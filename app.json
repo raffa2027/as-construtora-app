@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "A&S Obras",
+    "slug": "as-obras",
+    "owner": "andrade-silva-construtora",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "as-obras",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.com.andradesilva.obras"
+    },
+    "android": {
+      "package": "br.com.andradesilva.obras",
+      "adaptiveIcon": {
+        "backgroundColor": "#1F4D3A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router", "expo-status-bar"]
+  }
+}

@@ -1,0 +1,263 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Text, View } from 'react-native'
+import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
+import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
+import { nomeExibicaoPessoa } from '@/domain/pessoa'
+import type { Obra, StatusEmpreendimento, Unidade } from '@/domain/tipos'
+import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
+import { useSessao } from '@/estado/sessao'
+import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { tema } from '@/ui/tema'
+import { useFormulario } from '@/telas/usarFormulario'
+
+function entradaDaObra(obra?: Obra): EntradaObra {
+  return {
+    nome: obra?.nome ?? '',
+    endereco: obra?.endereco ?? '',
+    cidade: obra?.cidade ?? '',
+    uf: obra?.uf ?? '',
+    status: obra?.status ?? 'EM PLANEJAMENTO',
+    inicio: formatarDataIso(obra?.inicio),
+    previsaoTermino: formatarDataIso(obra?.previsaoTermino),
+    dataInicioVendas: formatarDataIso(obra?.dataInicioVendas),
+    areaTotal: obra?.areaTotal === null || obra?.areaTotal === undefined ? '' : formatarNumero(obra.areaTotal),
+    capitalInvestido: obra?.capitalInvestido === null || obra?.capitalInvestido === undefined ? '' : formatarNumero(obra.capitalInvestido),
+    engenheiroId: obra?.engenheiroId ?? null,
+    observacoes: obra?.observacoes ?? '',
+  }
+}
+
+export function ListaObras() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  const [status, setStatus] = useState<string>('TODAS')
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')) {
+    return <SemPermissao />
+  }
+  const visiveis = obrasVisiveis(base, usuario, perfil)
+    .filter((obra) => status === 'TODAS' || obra.status === status)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const podeCriar = podeCriarObra(usuario, perfil, base)
+  return (
+    <Tela titulo="Obras" subtitulo="No recorte de quem não é o administrador geral, só aparecem as obras vinculadas ao usuário.">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {['TODAS', ...STATUS_EMPREENDIMENTO].map((item) => (
+          <View key={item} style={{ flexGrow: 1 }}>
+            <Botao rotulo={item === 'TODAS' ? 'Todas' : item} variante={status === item ? 'primario' : 'secundario'} onPress={() => setStatus(item)} />
+          </View>
+        ))}
+      </View>
+      {podeCriar ? <Botao rotulo="Nova obra" onPress={() => router.push('/obras/nova')} testID="nova-obra" /> : null}
+      {visiveis.length === 0 ? (
+        <Vazio titulo="Nenhuma obra neste filtro" texto="Se você não é o administrador geral, peça para vincularem as obras em que você atua." />
+      ) : (
+        visiveis.map((obra) => (
+          <Cartao
+            key={obra.id}
+            titulo={obra.nome}
+            detalhe={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço ainda não informado'}
+            extra={obra.status}
+            onPress={() => router.push(`/obras/${obra.id}`)}
+          />
+        ))
+      )}
+    </Tela>
+  )
+}
+
+export function FormularioObra({ obraId }: { obraId?: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const obra = base?.obras.find((item) => item.id === obraId)
+  const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra))
+  if (!base || !usuario || !perfil) return null
+  if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
+  const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
+  if (!permitido) return <SemPermissao />
+  const engenheiros = base.pessoas.filter((pessoa) => pessoa.papel === 'ENGENHEIRO')
+  const statusTravado = Boolean(obra && !(STATUS_EDITAVEIS_ETAPA1 as readonly string[]).includes(obra.status))
+  function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
+    setEntrada((atual) => ({ ...atual, [campo]: valor }))
+  }
+  return (
+    <Tela titulo={obra ? 'Editar obra' : 'Nova obra'}>
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Campo rotulo="Nome" valor={entrada.nome} onChange={(valor) => atualizar('nome', valor)} erro={formulario.erros.nome} testID="obra-nome" />
+      <Campo rotulo="Endereço" valor={entrada.endereco} onChange={(valor) => atualizar('endereco', valor)} />
+      <Campo rotulo="Cidade" valor={entrada.cidade} onChange={(valor) => atualizar('cidade', valor)} />
+      <Seletor
+        rotulo="UF"
+        valor={entrada.uf || null}
+        permitirVazio
+        opcoes={['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'].map((uf) => ({ valor: uf, rotulo: uf }))}
+        onChange={(valor) => atualizar('uf', valor ?? '')}
+        erro={formulario.erros.uf}
+      />
+      {statusTravado ? (
+        <Faixa texto={`Status atual: ${obra?.status}. A mudança para obra concluída ou empreendimento finalizado fica na etapa de encerramento, só com o administrador geral.`} />
+      ) : (
+        <Seletor
+          rotulo="Status"
+          valor={entrada.status}
+          opcoes={STATUS_EDITAVEIS_ETAPA1.map((item) => ({ valor: item, rotulo: item }))}
+          onChange={(valor) => atualizar('status', (valor ?? 'EM PLANEJAMENTO') as StatusEmpreendimento)}
+          erro={formulario.erros.status}
+          dica="Obra concluída e empreendimento finalizado não se marcam por aqui."
+        />
+      )}
+      <Campo rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', valor)} erro={formulario.erros.inicio} dica="dia/mês/ano" teclado="numeric" />
+      <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', valor)} erro={formulario.erros.previsaoTermino} dica="dia/mês/ano" teclado="numeric" />
+      <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', valor)} erro={formulario.erros.dataInicioVendas} dica="dia/mês/ano" teclado="numeric" />
+      <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
+      <Campo rotulo="Capital investido (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Serve ao retorno na etapa de fechamento." teclado="decimal-pad" />
+      <Seletor
+        rotulo="Engenheiro"
+        valor={entrada.engenheiroId}
+        permitirVazio
+        opcoes={engenheiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeExibicaoPessoa(pessoa) }))}
+        onChange={(valor) => atualizar('engenheiroId', valor)}
+        erro={formulario.erros.engenheiroId}
+        dica="O engenheiro vem do cadastro único."
+      />
+      <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
+      <Botao
+        rotulo={formulario.salvando ? 'Salvando…' : 'Salvar obra'}
+        desabilitado={formulario.salvando}
+        testID="salvar-obra"
+        onPress={() => {
+          const relogio = relogioReal()
+          const resultado = obraId ? atualizarObra(base, usuario.id, obraId, entrada) : criarObra(base, usuario.id, entrada, relogio)
+          const destino = resultado.ok && resultado.id ? `/obras/${resultado.id}` : undefined
+          void formulario.executar(resultado, obraId ? undefined : destino)
+        }}
+      />
+    </Tela>
+  )
+}
+
+export function DetalheObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  const unidades = base.unidades.filter((item) => item.obraId === obra.id).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
+  const soma = unidades.reduce((total, unidade) => total + (unidade.area ?? 0), 0)
+  const engenheiro = base.pessoas.find((pessoa) => pessoa.id === obra.engenheiroId)
+  const verUnidades = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
+  const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
+  return (
+    <Tela titulo={obra.nome} subtitulo={obra.status}>
+      <Selo texto={obra.status} />
+      <Text style={{ color: tema.tinta, fontSize: 15, lineHeight: 22 }}>
+        {[obra.endereco, obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço não informado'}
+      </Text>
+      <Text style={{ color: tema.apagado, fontSize: 14, lineHeight: 20 }}>
+        {obra.inicio ? `Início ${formatarDataIso(obra.inicio)}` : 'Início não informado'}
+        {obra.previsaoTermino ? ` · previsão ${formatarDataIso(obra.previsaoTermino)}` : ''}
+      </Text>
+      {obra.areaTotal !== null ? <Text style={{ color: tema.tinta }}>Área total: {formatarNumero(obra.areaTotal)} m²</Text> : null}
+      {unidades.some((unidade) => unidade.area !== null) ? (
+        <Text style={{ color: tema.apagado, fontSize: 14 }}>Soma das áreas informadas nas unidades: {formatarNumero(soma)} m²</Text>
+      ) : null}
+      {obra.capitalInvestido !== null ? <Text style={{ color: tema.tinta }}>Capital investido: {formatarMoeda(obra.capitalInvestido)}</Text> : null}
+      {engenheiro ? <Text style={{ color: tema.tinta }}>Engenheiro: {nomeExibicaoPessoa(engenheiro)}</Text> : null}
+      {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
+      {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar ficha" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}
+      {verUnidades ? (
+        <>
+          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Unidades</Text>
+          {lancarUnidade ? <Botao rotulo="Nova unidade" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
+          {unidades.length === 0 ? <Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /> : null}
+          {unidades.map((unidade) => (
+            <Cartao
+              key={unidade.id}
+              titulo={`Unidade ${unidade.numero}`}
+              detalhe={[unidade.andarOuBloco, unidade.tipologia, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : ''].filter(Boolean).join(' · ') || 'Sem complemento'}
+              extra="DISPONÍVEL"
+              onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
+            />
+          ))}
+        </>
+      ) : null}
+    </Tela>
+  )
+}
+
+function entradaDaUnidade(unidade?: Unidade): EntradaUnidade {
+  return {
+    numero: unidade?.numero ?? '',
+    andarOuBloco: unidade?.andarOuBloco ?? '',
+    tipologia: unidade?.tipologia ?? '',
+    area: unidade?.area === null || unidade?.area === undefined ? '' : formatarNumero(unidade.area),
+    valorPedido: unidade?.valorPedido === null || unidade?.valorPedido === undefined ? '' : formatarNumero(unidade.valorPedido),
+    dataDisponibilidade: formatarDataIso(unidade?.dataDisponibilidade),
+    camposPersonalizados: unidade?.camposPersonalizados.map((campo) => ({ ...campo })) ?? [],
+  }
+}
+
+export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unidadeId?: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const unidade = base?.unidades.find((item) => item.id === unidadeId && item.obraId === obraId)
+  const [entrada, setEntrada] = useState<EntradaUnidade>(() => entradaDaUnidade(unidade))
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Unidade"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (unidadeId && !unidade) return <Tela titulo="Unidade"><Faixa tom="erro" texto="Unidade não encontrada." /></Tela>
+  const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
+  const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
+  if (!podeVer || (podeLancar === false && !unidade)) return <SemPermissao />
+  if (!unidade && !podeLancar) return <SemPermissao />
+  function atualizarCampo(indice: number, chave: 'nome' | 'valor', valor: string) {
+    setEntrada((atual) => ({
+      ...atual,
+      camposPersonalizados: atual.camposPersonalizados.map((campo, i) => (i === indice ? { ...campo, [chave]: valor } : campo)),
+    }))
+  }
+  return (
+    <Tela titulo={unidade ? `Unidade ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
+      <Selo texto="DISPONÍVEL" />
+      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível." />
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Campo rotulo="Número" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
+      <Campo rotulo="Andar ou bloco" valor={entrada.andarOuBloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, andarOuBloco: valor }))} editavel={podeLancar} />
+      <Campo rotulo="Tipologia" valor={entrada.tipologia} onChange={(valor) => setEntrada((atual) => ({ ...atual, tipologia: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
+      <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
+      <Campo rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} teclado="decimal-pad" editavel={podeLancar} />
+      <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano" teclado="numeric" editavel={podeLancar} />
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos personalizados</Text>
+      {entrada.camposPersonalizados.map((campo, indice) => (
+        <View key={campo.id ?? `novo-${indice}`} style={{ gap: 8 }}>
+          <Campo rotulo="Nome do campo" valor={campo.nome} onChange={(valor) => atualizarCampo(indice, 'nome', valor)} erro={formulario.erros[`campo-${indice}`]} editavel={podeLancar} />
+          <Campo rotulo="Valor" valor={campo.valor} onChange={(valor) => atualizarCampo(indice, 'valor', valor)} editavel={podeLancar} />
+        </View>
+      ))}
+      {podeLancar ? (
+        <Botao
+          rotulo="+ Incluir campo"
+          variante="secundario"
+          testID="incluir-campo"
+          onPress={() => setEntrada((atual) => ({ ...atual, camposPersonalizados: [...atual.camposPersonalizados, { nome: '', valor: '' }] }))}
+        />
+      ) : null}
+      {podeLancar ? (
+        <Botao
+          rotulo={formulario.salvando ? 'Salvando…' : 'Salvar unidade'}
+          desabilitado={formulario.salvando}
+          testID="salvar-unidade"
+          onPress={() => {
+            const relogio = relogioReal()
+            const resultado = unidade
+              ? atualizarUnidade(base, usuario.id, unidade.id, entrada, relogio)
+              : criarUnidade(base, usuario.id, obraId, entrada, relogio)
+            void formulario.executar(resultado, unidade ? undefined : `/obras/${obraId}`)
+          }}
+        />
+      ) : null}
+    </Tela>
+  )
+}

@@ -1,0 +1,207 @@
+import type { PapelPessoa, Pessoa, TipoPessoa, Usuario, Perfil } from '@/domain/tipos'
+
+export type IdCampoPessoa =
+  | 'nome'
+  | 'cpf'
+  | 'razaoSocial'
+  | 'nomeFantasia'
+  | 'cnpj'
+  | 'inscricao'
+  | 'contato'
+  | 'pix'
+  | 'banco'
+  | 'agencia'
+  | 'conta'
+  | 'servicosOuMateriais'
+  | 'emiteNf'
+  | 'usuarioId'
+
+export type CampoPessoa = {
+  id: IdCampoPessoa
+  obrigatorio: boolean
+  grupo: 'identidade' | 'contato' | 'pagamento' | 'outros' | 'vinculo'
+}
+
+const PAGAMENTO: CampoPessoa[] = [
+  { id: 'pix', obrigatorio: false, grupo: 'pagamento' },
+  { id: 'banco', obrigatorio: false, grupo: 'pagamento' },
+  { id: 'agencia', obrigatorio: false, grupo: 'pagamento' },
+  { id: 'conta', obrigatorio: false, grupo: 'pagamento' },
+]
+
+const COMUNS: CampoPessoa[] = [
+  { id: 'contato', obrigatorio: false, grupo: 'contato' },
+  ...PAGAMENTO,
+  { id: 'servicosOuMateriais', obrigatorio: false, grupo: 'outros' },
+  { id: 'emiteNf', obrigatorio: false, grupo: 'outros' },
+]
+
+export function papelExigeUsuario(papel: PapelPessoa): boolean {
+  return papel === 'ENGENHEIRO' || papel === 'ENCARREGADO'
+}
+
+/** O formulário muda com o tipo de pessoa. Pix e banco entram em todos os papéis. */
+export function camposDoCadastro(tipo: TipoPessoa, papel: PapelPessoa): CampoPessoa[] {
+  const identidade: CampoPessoa[] =
+    tipo === 'PF'
+      ? [
+          { id: 'nome', obrigatorio: true, grupo: 'identidade' },
+          { id: 'cpf', obrigatorio: true, grupo: 'identidade' },
+        ]
+      : [
+          { id: 'razaoSocial', obrigatorio: true, grupo: 'identidade' },
+          { id: 'nomeFantasia', obrigatorio: true, grupo: 'identidade' },
+          { id: 'cnpj', obrigatorio: true, grupo: 'identidade' },
+          { id: 'inscricao', obrigatorio: false, grupo: 'identidade' },
+        ]
+  const vinculo: CampoPessoa[] = papelExigeUsuario(papel)
+    ? [{ id: 'usuarioId', obrigatorio: true, grupo: 'vinculo' }]
+    : []
+  return [...identidade, ...COMUNS, ...vinculo]
+}
+
+export function soDigitos(valor: string): string {
+  return valor.replace(/\D/g, '')
+}
+
+export function cpfValido(valor: string): boolean {
+  const d = soDigitos(valor)
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false
+  const digito = (tamanho: number) => {
+    let soma = 0
+    for (let i = 0; i < tamanho; i += 1) soma += Number(d[i]) * (tamanho + 1 - i)
+    const mod = (soma * 10) % 11
+    return mod === 10 ? 0 : mod
+  }
+  return digito(9) === Number(d[9]) && digito(10) === Number(d[10])
+}
+
+export function cnpjValido(valor: string): boolean {
+  const d = soDigitos(valor)
+  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false
+  const digito = (tamanho: number) => {
+    const pesos = tamanho === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    let soma = 0
+    for (let i = 0; i < tamanho; i += 1) soma += Number(d[i]) * pesos[i]!
+    const mod = soma % 11
+    return mod < 2 ? 0 : 11 - mod
+  }
+  return digito(12) === Number(d[12]) && digito(13) === Number(d[13])
+}
+
+export function nomeExibicaoPessoa(pessoa: Pick<Pessoa, 'tipoPessoa' | 'nome' | 'nomeFantasia' | 'razaoSocial'>): string {
+  if (pessoa.tipoPessoa === 'PF') return pessoa.nome.trim()
+  return pessoa.nomeFantasia.trim() || pessoa.razaoSocial.trim()
+}
+
+export type RascunhoPessoa = {
+  papel: PapelPessoa
+  tipoPessoa: TipoPessoa
+  nome: string
+  cpf: string
+  razaoSocial: string
+  nomeFantasia: string
+  cnpj: string
+  inscricao: string
+  contato: string
+  pix: string
+  banco: string
+  agencia: string
+  conta: string
+  servicosOuMateriais: string
+  emiteNf: boolean
+  usuarioId: string | null
+}
+
+export function rascunhoVazio(): RascunhoPessoa {
+  return {
+    papel: 'EMPREITEIRO',
+    tipoPessoa: 'PF',
+    nome: '',
+    cpf: '',
+    razaoSocial: '',
+    nomeFantasia: '',
+    cnpj: '',
+    inscricao: '',
+    contato: '',
+    pix: '',
+    banco: '',
+    agencia: '',
+    conta: '',
+    servicosOuMateriais: '',
+    emiteNf: false,
+    usuarioId: null,
+  }
+}
+
+export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
+  return {
+    papel: pessoa.papel,
+    tipoPessoa: pessoa.tipoPessoa,
+    nome: pessoa.nome,
+    cpf: pessoa.cpf,
+    razaoSocial: pessoa.razaoSocial,
+    nomeFantasia: pessoa.nomeFantasia,
+    cnpj: pessoa.cnpj,
+    inscricao: pessoa.inscricao,
+    contato: pessoa.contato,
+    pix: pessoa.pix,
+    banco: pessoa.banco,
+    agencia: pessoa.agencia,
+    conta: pessoa.conta,
+    servicosOuMateriais: pessoa.servicosOuMateriais,
+    emiteNf: pessoa.emiteNf,
+    usuarioId: pessoa.usuarioId,
+  }
+}
+
+export function usuarioCompativelComPapel(usuario: Usuario, perfil: Perfil | undefined, papel: PapelPessoa): boolean {
+  if (!papelExigeUsuario(papel)) return false
+  if (!usuario.ativo || usuario.administradorGeral || !perfil) return false
+  if (perfil.codigo === null) return true
+  return papel === 'ENGENHEIRO' ? perfil.codigo === 'engenheiro' : perfil.codigo === 'encarregado'
+}
+
+export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit<Pessoa, 'id'> } | { ok: false; erros: Record<string, string> } {
+  const erros: Record<string, string> = {}
+  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papel)
+  const ids = new Set(campos.map((campo) => campo.id))
+
+  if (ids.has('nome') && !rascunho.nome.trim()) erros.nome = 'Informe o nome.'
+  if (ids.has('cpf')) {
+    if (!rascunho.cpf.trim()) erros.cpf = 'Informe o CPF.'
+    else if (!cpfValido(rascunho.cpf)) erros.cpf = 'CPF inválido.'
+  }
+  if (ids.has('razaoSocial') && !rascunho.razaoSocial.trim()) erros.razaoSocial = 'Informe a razão social.'
+  if (ids.has('nomeFantasia') && !rascunho.nomeFantasia.trim()) erros.nomeFantasia = 'Informe o nome fantasia.'
+  if (ids.has('cnpj')) {
+    if (!rascunho.cnpj.trim()) erros.cnpj = 'Informe o CNPJ.'
+    else if (!cnpjValido(rascunho.cnpj)) erros.cnpj = 'CNPJ inválido.'
+  }
+  if (ids.has('usuarioId') && !rascunho.usuarioId) erros.usuarioId = 'Vincule o usuário do app.'
+
+  if (Object.keys(erros).length > 0) return { ok: false, erros }
+
+  const pf = rascunho.tipoPessoa === 'PF'
+  return {
+    ok: true,
+    valor: {
+      papel: rascunho.papel,
+      tipoPessoa: rascunho.tipoPessoa,
+      nome: pf ? rascunho.nome.trim() : '',
+      cpf: pf ? soDigitos(rascunho.cpf) : '',
+      razaoSocial: pf ? '' : rascunho.razaoSocial.trim(),
+      nomeFantasia: pf ? '' : rascunho.nomeFantasia.trim(),
+      cnpj: pf ? '' : soDigitos(rascunho.cnpj),
+      inscricao: pf ? '' : rascunho.inscricao.trim(),
+      contato: rascunho.contato.trim(),
+      pix: rascunho.pix.trim(),
+      banco: rascunho.banco.trim(),
+      agencia: rascunho.agencia.trim(),
+      conta: rascunho.conta.trim(),
+      servicosOuMateriais: rascunho.servicosOuMateriais.trim(),
+      emiteNf: rascunho.emiteNf,
+      usuarioId: papelExigeUsuario(rascunho.papel) ? rascunho.usuarioId : null,
+    },
+  }
+}

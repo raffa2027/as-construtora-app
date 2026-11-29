@@ -1,0 +1,418 @@
+import { useRouter } from 'expo-router'
+import { useState, type ReactNode } from 'react'
+import { useSessao } from '@/estado/sessao'
+import { Avatar, Marca } from '@/ui/marca'
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type KeyboardTypeOptions,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { tema } from '@/ui/tema'
+
+export function Tela({
+  titulo,
+  subtitulo,
+  voltar = true,
+  acao,
+  children,
+}: {
+  titulo: string
+  subtitulo?: string
+  voltar?: boolean
+  acao?: ReactNode
+  children: ReactNode
+}) {
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const { usuario } = useSessao()
+  return (
+    <View style={estilos.fundo}>
+      <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
+        <View style={estilos.barraLinha}>
+          <View style={estilos.marcaLinha}>
+            <Marca lugar="cabecalho" altura={32} />
+            {voltar ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Voltar"
+                onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              >
+                <Text style={estilos.voltar}>Voltar</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={estilos.marcaLinha}>
+            {usuario ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Minha conta" testID="avatar-logado" onPress={() => router.push(`/usuarios/${usuario.id}`)}>
+                <Avatar nome={usuario.nome} foto={usuario.foto} tamanho={32} />
+              </Pressable>
+            ) : null}
+            {acao}
+          </View>
+        </View>
+        <Text style={estilos.titulo}>{titulo}</Text>
+        {subtitulo ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <View style={estilos.miolo}>{children}</View>
+      </ScrollView>
+    </View>
+  )
+}
+
+export function Botao({
+  rotulo,
+  onPress,
+  variante = 'primario',
+  desabilitado,
+  testID,
+}: {
+  rotulo: string
+  onPress: () => void
+  variante?: 'primario' | 'secundario' | 'perigo' | 'fantasma'
+  desabilitado?: boolean
+  testID?: string
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rotulo}
+      testID={testID}
+      disabled={desabilitado}
+      onPress={onPress}
+      style={({ pressed }) => [
+        estilos.botao,
+        variante === 'primario' && estilos.botaoPrimario,
+        variante === 'secundario' && estilos.botaoSecundario,
+        variante === 'perigo' && estilos.botaoPerigo,
+        variante === 'fantasma' && estilos.botaoFantasma,
+        pressed && !desabilitado && estilos.pressionado,
+        desabilitado && estilos.desabilitado,
+      ]}
+    >
+      <Text
+        style={[
+          estilos.botaoTexto,
+          variante === 'primario' && estilos.botaoTextoClaro,
+          variante === 'secundario' && estilos.botaoTextoVerde,
+          variante === 'perigo' && estilos.botaoTextoPerigo,
+          variante === 'fantasma' && estilos.botaoTextoVerde,
+        ]}
+      >
+        {rotulo}
+      </Text>
+    </Pressable>
+  )
+}
+
+export function Campo({
+  rotulo,
+  valor,
+  onChange,
+  erro,
+  senha,
+  multilinha,
+  teclado,
+  dica,
+  testID,
+  editavel = true,
+  semMaiusculas,
+}: {
+  rotulo: string
+  valor: string
+  onChange: (valor: string) => void
+  erro?: string
+  senha?: boolean
+  multilinha?: boolean
+  teclado?: KeyboardTypeOptions
+  dica?: string
+  testID?: string
+  editavel?: boolean
+  semMaiusculas?: boolean
+}) {
+  return (
+    <View style={estilos.campo}>
+      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <TextInput
+        accessibilityLabel={rotulo}
+        testID={testID}
+        value={valor}
+        editable={editavel}
+        onChangeText={onChange}
+        secureTextEntry={senha}
+        multiline={multilinha}
+        keyboardType={teclado}
+        autoCapitalize={senha || semMaiusculas ? 'none' : 'sentences'}
+        autoCorrect={!senha && !semMaiusculas}
+        placeholderTextColor={tema.apagado}
+        style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura]}
+      />
+      {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
+      {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+    </View>
+  )
+}
+
+export function Seletor({
+  rotulo,
+  valor,
+  opcoes,
+  onChange,
+  erro,
+  dica,
+  permitirVazio,
+  testID,
+  editavel = true,
+}: {
+  rotulo: string
+  valor: string | null
+  opcoes: { valor: string; rotulo: string }[]
+  onChange: (valor: string | null) => void
+  erro?: string
+  dica?: string
+  permitirVazio?: boolean
+  testID?: string
+  editavel?: boolean
+}) {
+  const [aberto, setAberto] = useState(false)
+  const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? 'Selecionar'
+  return (
+    <View style={estilos.campo}>
+      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={rotulo}
+        testID={testID}
+        disabled={!editavel}
+        onPress={() => setAberto(true)}
+        style={[estilos.input, estilos.seletor, !editavel && estilos.somenteLeitura]}
+      >
+        <Text style={[estilos.seletorTexto, !valor && estilos.placeholder]}>{atual}</Text>
+      </Pressable>
+      {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
+      {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+      <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)}>
+        <Pressable style={estilos.backdrop} onPress={() => setAberto(false)}>
+          <Pressable style={estilos.modal} onPress={() => undefined}>
+            <Text style={estilos.modalTitulo}>{rotulo}</Text>
+            <ScrollView style={estilos.modalLista}>
+              {permitirVazio ? (
+                <Pressable
+                  onPress={() => {
+                    onChange(null)
+                    setAberto(false)
+                  }}
+                  style={estilos.opcao}
+                >
+                  <Text style={estilos.opcaoTexto}>Nenhum</Text>
+                </Pressable>
+              ) : null}
+              {opcoes.map((opcao) => (
+                <Pressable
+                  key={opcao.valor}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    onChange(opcao.valor)
+                    setAberto(false)
+                  }}
+                  style={[estilos.opcao, opcao.valor === valor && estilos.opcaoAtiva]}
+                >
+                  <Text style={estilos.opcaoTexto}>{opcao.rotulo}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Botao rotulo="Fechar" variante="fantasma" onPress={() => setAberto(false)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  )
+}
+
+export function Interruptor({
+  rotulo,
+  valor,
+  onChange,
+  desabilitado,
+}: {
+  rotulo: string
+  valor: boolean
+  onChange: (valor: boolean) => void
+  desabilitado?: boolean
+}) {
+  return (
+    <View style={estilos.interruptor}>
+      <Text style={estilos.interruptorTexto}>{rotulo}</Text>
+      <Switch
+        accessibilityLabel={rotulo}
+        value={valor}
+        disabled={desabilitado}
+        onValueChange={onChange}
+        trackColor={{ false: tema.borda, true: tema.verde }}
+        thumbColor={tema.branco}
+      />
+    </View>
+  )
+}
+
+export function Faixa({ texto, tom = 'info' }: { texto: string; tom?: 'info' | 'alerta' | 'erro' }) {
+  return (
+    <View style={[estilos.faixa, tom === 'alerta' && estilos.faixaAlerta, tom === 'erro' && estilos.faixaErro]}>
+      <Text style={[estilos.faixaTexto, tom === 'alerta' && estilos.faixaTextoAlerta, tom === 'erro' && estilos.faixaTextoErro]}>{texto}</Text>
+    </View>
+  )
+}
+
+export function Cartao({
+  titulo,
+  detalhe,
+  extra,
+  onPress,
+  testID,
+  lado,
+}: {
+  titulo: string
+  detalhe?: string
+  extra?: string
+  onPress?: () => void
+  testID?: string
+  lado?: ReactNode
+}) {
+  const conteudo = (
+    <View style={[estilos.cartao, lado ? estilos.cartaoComLado : null]}>
+      {lado}
+      <View style={estilos.cartaoTexto}>
+        <Text style={estilos.cartaoTitulo}>{titulo}</Text>
+        {detalhe ? <Text style={estilos.cartaoDetalhe}>{detalhe}</Text> : null}
+        {extra ? <Text style={estilos.cartaoExtra}>{extra}</Text> : null}
+      </View>
+    </View>
+  )
+  if (!onPress) return conteudo
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={titulo} testID={testID} onPress={onPress}>
+      {conteudo}
+    </Pressable>
+  )
+}
+
+export function Vazio({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <View style={estilos.vazio}>
+      <Text style={estilos.vazioTitulo}>{titulo}</Text>
+      <Text style={estilos.vazioTexto}>{texto}</Text>
+    </View>
+  )
+}
+
+export function Selo({ texto }: { texto: string }) {
+  return (
+    <View style={estilos.selo}>
+      <Text style={estilos.seloTexto}>{texto}</Text>
+    </View>
+  )
+}
+
+export function Carregando() {
+  return (
+    <View style={[estilos.fundo, estilos.centro]}>
+      <Text style={estilos.cartaoTitulo}>Carregando…</Text>
+    </View>
+  )
+}
+
+export function SemPermissao({ texto = 'Seu perfil não acessa esta tela.' }: { texto?: string }) {
+  return (
+    <Tela titulo="Sem permissão">
+      <Faixa tom="alerta" texto={texto} />
+    </Tela>
+  )
+}
+
+const estilos = StyleSheet.create({
+  fundo: { flex: 1, backgroundColor: tema.fundo },
+  centro: { alignItems: 'center', justifyContent: 'center' },
+  barra: { backgroundColor: tema.verde, paddingHorizontal: 20, paddingBottom: 16 },
+  barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  voltar: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  titulo: { color: '#FFFFFF', fontSize: 26, fontWeight: '700' },
+  subtitulo: { color: '#D5E6DC', fontSize: 15, marginTop: 4 },
+  miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
+  botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  botaoPrimario: { backgroundColor: tema.verde },
+  botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.verde },
+  botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: '#E2C4BE' },
+  botaoFantasma: { backgroundColor: 'transparent' },
+  botaoTexto: { fontSize: 16, fontWeight: '700' },
+  botaoTextoClaro: { color: '#FFFFFF' },
+  botaoTextoVerde: { color: tema.verde },
+  botaoTextoPerigo: { color: tema.perigo },
+  pressionado: { opacity: 0.82 },
+  desabilitado: { opacity: 0.45 },
+  campo: { gap: 6 },
+  rotulo: { color: tema.tinta, fontSize: 14, fontWeight: '700' },
+  input: {
+    backgroundColor: tema.branco,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    borderRadius: 12,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: tema.tinta,
+  },
+  multilinha: { minHeight: 96, textAlignVertical: 'top' },
+  somenteLeitura: { backgroundColor: '#EBE6DC' },
+  seletor: { justifyContent: 'center' },
+  seletorTexto: { fontSize: 16, color: tema.tinta },
+  placeholder: { color: tema.apagado },
+  dica: { color: tema.apagado, fontSize: 13 },
+  erro: { color: tema.perigo, fontSize: 13, fontWeight: '600' },
+  interruptor: {
+    backgroundColor: tema.branco,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: tema.borda,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  interruptorTexto: { flex: 1, color: tema.tinta, fontSize: 16 },
+  faixa: { backgroundColor: tema.infoFundo, borderRadius: 12, padding: 12 },
+  faixaAlerta: { backgroundColor: tema.alertaFundo },
+  faixaErro: { backgroundColor: tema.perigoFundo },
+  faixaTexto: { color: tema.info, fontSize: 14, lineHeight: 20 },
+  faixaTextoAlerta: { color: tema.alerta },
+  faixaTextoErro: { color: tema.perigo },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 4 },
+  cartaoComLado: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cartaoTexto: { flex: 1, gap: 4 },
+  cartaoTitulo: { color: tema.tinta, fontSize: 17, fontWeight: '700' },
+  cartaoDetalhe: { color: tema.apagado, fontSize: 14, lineHeight: 20 },
+  cartaoExtra: { color: tema.verde, fontSize: 13, fontWeight: '700', marginTop: 4 },
+  vazio: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 16, gap: 6 },
+  vazioTitulo: { color: tema.tinta, fontSize: 16, fontWeight: '700' },
+  vazioTexto: { color: tema.apagado, fontSize: 14, lineHeight: 20 },
+  selo: { alignSelf: 'flex-start', backgroundColor: tema.verdeClaro, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  seloTexto: { color: tema.verdeEscuro, fontSize: 12, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(28, 25, 21, 0.45)', justifyContent: 'flex-end' },
+  modal: { backgroundColor: tema.fundo, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, gap: 8, maxHeight: '80%' },
+  modalTitulo: { color: tema.tinta, fontSize: 18, fontWeight: '700' },
+  modalLista: { maxHeight: 420 },
+  opcao: { paddingVertical: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
+  opcaoAtiva: { backgroundColor: tema.verdeClaro },
+  opcaoTexto: { color: tema.tinta, fontSize: 16 },
+})

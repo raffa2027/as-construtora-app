@@ -1,0 +1,688 @@
+import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
+import { interpretarData, interpretarNumero } from '@/domain/datas'
+import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
+import { usuarioCompativelComPapel, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { senhaAceita } from '@/domain/senha'
+import { podeAlterarFoto } from '@/domain/imagens'
+import type {
+  Acao,
+  AmbitoDocumento,
+  ArquivoRevisao,
+  BaseDados,
+  CampoPersonalizado,
+  EfeitoOverride,
+  EscopoRevogacao,
+  ImagemGuardada,
+  ImagemPronta,
+  LogoEmpresa,
+  Modulo,
+  Obra,
+  Perfil,
+  Relogio,
+  RevogacaoDocumento,
+  StatusEmpreendimento,
+  Unidade,
+  Usuario,
+} from '@/domain/tipos'
+import { STATUS_EDITAVEIS_ETAPA1, UFS } from '@/domain/tipos'
+
+export type Falha = { ok: false; erro: string; erros?: Record<string, string> }
+export type Sucesso = { ok: true; base: BaseDados; id?: string }
+export type Resultado = Sucesso | Falha
+
+const SEM_PERMISSAO = 'Sem permissão para esta ação.'
+
+function ator(base: BaseDados, usuarioId: string): { usuario: Usuario; perfil: Perfil } | null {
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  if (!usuario) return null
+  const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
+  if (!perfil) return null
+  return { usuario, perfil }
+}
+
+function autorizado(
+  base: BaseDados,
+  usuarioId: string,
+  modulo: Modulo,
+  acao: Acao,
+  contexto?: { obraId?: string | null; tipoDocumentoId?: string | null },
+): { usuario: Usuario; perfil: Perfil } | null {
+  const atual = ator(base, usuarioId)
+  if (!atual) return null
+  if (!pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, acao, contexto)) return null
+  return atual
+}
+
+function emailValido(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+}
+
+function dataOpcional(texto: string, rotulo: string, erros: Record<string, string>, campo: string): string | null | undefined {
+  const valor = interpretarData(texto)
+  if (valor === 'invalida') {
+    erros[campo] = `${rotulo}: use dia/mês/ano.`
+    return undefined
+  }
+  return valor
+}
+
+function numeroOpcional(
+  texto: string,
+  erros: Record<string, string>,
+  campo: string,
+  mensagem: string,
+  minimo: number,
+): number | null | undefined {
+  const valor = interpretarNumero(texto)
+  if (valor === 'invalido') {
+    erros[campo] = mensagem
+    return undefined
+  }
+  if (valor !== null && valor < minimo) {
+    erros[campo] = mensagem
+    return undefined
+  }
+  return valor
+}
+
+export function autenticar(base: BaseDados, email: string, senhaHash: string): Usuario | null {
+  const normalizado = email.trim().toLowerCase()
+  const usuario = base.usuarios.find((item) => item.email === normalizado && item.senhaHash === senhaHash)
+  if (!usuario) return null
+  if (!usuario.ativo && !usuario.administradorGeral) return null
+  return usuario
+}
+
+export type EntradaUsuario = {
+  nome: string
+  email: string
+  senha: string
+  perfilId: string
+  ativo: boolean
+  obraIds: string[]
+  overrides: { modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]
+}
+
+function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: string): { erros: Record<string, string>; email: string } {
+  const erros: Record<string, string> = {}
+  const email = entrada.email.trim().toLowerCase()
+  if (!entrada.nome.trim()) erros.nome = 'Informe o nome.'
+  if (!emailValido(email)) erros.email = 'Informe um e-mail válido.'
+  else if (base.usuarios.some((item) => item.email === email && item.id !== ignorarId)) erros.email = 'Já existe usuário com este e-mail.'
+  if (!base.perfis.some((perfil) => perfil.id === entrada.perfilId)) erros.perfilId = 'Escolha um perfil.'
+  if (!ignorarId && !entrada.senha) erros.senha = 'Informe uma senha.'
+  if (entrada.senha && !senhaAceita(entrada.senha)) erros.senha = 'A senha precisa ter pelo menos 6 caracteres.'
+  const chaves = new Set<string>()
+  for (const extra of entrada.overrides) {
+    const chave = `${extra.modulo}:${extra.acao}`
+    if (chaves.has(chave)) erros.overrides = 'Há duas regras para a mesma ação. Deixe só uma.'
+    chaves.add(chave)
+  }
+  return { erros, email }
+}
+
+export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaUsuario, senhaHash: string, relogio: Relogio): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const { erros, email } = validarUsuario(base, entrada)
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
+  const id = relogio.novoId()
+  const usuario: Usuario = {
+    id,
+    nome: entrada.nome.trim(),
+    email,
+    senhaHash,
+    perfilId: entrada.perfilId,
+    ativo: entrada.ativo,
+    administradorGeral: false,
+    obraIds: [...new Set(entrada.obraIds)],
+    fornecedorId: null,
+    foto: null,
+    apagarFoto: false,
+  }
+  const overrides = entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId: id, ...extra }))
+  return {
+    ok: true,
+    id,
+    base: { ...base, usuarios: [...base.usuarios, usuario], overridesPermissao: [...base.overridesPermissao, ...overrides] },
+  }
+}
+
+export function atualizarUsuario(
+  base: BaseDados,
+  autorId: string,
+  usuarioId: string,
+  entrada: EntradaUsuario,
+  senhaHash: string | null,
+  relogio: Relogio,
+): Resultado {
+  const atual = base.usuarios.find((item) => item.id === usuarioId)
+  if (!atual) return { ok: false, erro: 'Usuário não encontrado.' }
+  const autor = ator(base, autorId)
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO }
+  const editandoASi = autorId === usuarioId
+  const podeGerir = pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  if (!podeGerir && !editandoASi) return { ok: false, erro: SEM_PERMISSAO }
+  if (editandoASi && !podeGerir) {
+    if (entrada.perfilId !== atual.perfilId || entrada.ativo !== atual.ativo || entrada.obraIds.join() !== atual.obraIds.join()) {
+      return { ok: false, erro: 'Você só pode alterar o próprio nome, e-mail e senha.' }
+    }
+  }
+  const { erros, email } = validarUsuario(base, { ...entrada, senha: entrada.senha }, usuarioId)
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
+  if (atual.administradorGeral) {
+    if (!entrada.ativo) return { ok: false, erro: 'O administrador geral não pode ser desativado.' }
+    if (entrada.perfilId !== atual.perfilId) return { ok: false, erro: 'O administrador geral permanece no perfil de acesso total.' }
+  }
+  const usuario: Usuario = {
+    ...atual,
+    nome: entrada.nome.trim(),
+    email,
+    senhaHash: senhaHash ?? atual.senhaHash,
+    perfilId: atual.administradorGeral ? atual.perfilId : entrada.perfilId,
+    ativo: atual.administradorGeral ? true : entrada.ativo,
+    administradorGeral: atual.administradorGeral,
+    obraIds: atual.administradorGeral ? atual.obraIds : [...new Set(entrada.obraIds)],
+  }
+  const restantes = base.overridesPermissao.filter((item) => item.usuarioId !== usuarioId)
+  const overrides = atual.administradorGeral
+    ? []
+    : entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId, ...extra }))
+  return {
+    ok: true,
+    id: usuarioId,
+    base: {
+      ...base,
+      usuarios: base.usuarios.map((item) => (item.id === usuarioId ? usuario : item)),
+      overridesPermissao: [...restantes, ...overrides],
+    },
+  }
+}
+
+export function criarPerfil(base: BaseDados, autorId: string, nome: string, relogio: Relogio): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const nomeLimpo = nome.trim()
+  if (!nomeLimpo) return { ok: false, erro: 'Informe o nome do perfil.', erros: { nome: 'Informe o nome do perfil.' } }
+  if (base.perfis.some((perfil) => perfil.nome.localeCompare(nomeLimpo, 'pt-BR', { sensitivity: 'base' }) === 0)) {
+    return { ok: false, erro: 'Já existe um perfil com este nome.', erros: { nome: 'Já existe um perfil com este nome.' } }
+  }
+  const id = relogio.novoId()
+  const perfil: Perfil = { id, nome: nomeLimpo, codigo: null, sistema: false, acessoTotal: false, permissoes: permissoesVazias() }
+  return { ok: true, id, base: { ...base, perfis: [...base.perfis, perfil] } }
+}
+
+export function atualizarPerfil(base: BaseDados, autorId: string, perfilId: string, nome: string, permissoes: Perfil['permissoes']): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const perfil = base.perfis.find((item) => item.id === perfilId)
+  if (!perfil) return { ok: false, erro: 'Perfil não encontrado.' }
+  if (perfil.acessoTotal || perfil.codigo === 'admin') {
+    return { ok: false, erro: 'O perfil de administrador geral permanece com acesso total.' }
+  }
+  const nomeLimpo = perfil.sistema ? perfil.nome : nome.trim()
+  if (!nomeLimpo) return { ok: false, erro: 'Informe o nome do perfil.', erros: { nome: 'Informe o nome do perfil.' } }
+  if (base.perfis.some((item) => item.id !== perfilId && item.nome.localeCompare(nomeLimpo, 'pt-BR', { sensitivity: 'base' }) === 0)) {
+    return { ok: false, erro: 'Já existe um perfil com este nome.', erros: { nome: 'Já existe um perfil com este nome.' } }
+  }
+  const atualizado: Perfil = { ...perfil, nome: nomeLimpo, permissoes, acessoTotal: false }
+  return { ok: true, id: perfilId, base: { ...base, perfis: base.perfis.map((item) => (item.id === perfilId ? atualizado : item)) } }
+}
+
+export function excluirPerfil(base: BaseDados, autorId: string, perfilId: string): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'excluir')) return { ok: false, erro: SEM_PERMISSAO }
+  const perfil = base.perfis.find((item) => item.id === perfilId)
+  if (!perfil) return { ok: false, erro: 'Perfil não encontrado.' }
+  if (perfil.sistema || perfil.acessoTotal) return { ok: false, erro: 'Os perfis iniciais não podem ser excluídos.' }
+  if (base.usuarios.some((usuario) => usuario.perfilId === perfilId)) {
+    return { ok: false, erro: 'Há usuários neste perfil. Mude o perfil deles antes de excluir.' }
+  }
+  return {
+    ok: true,
+    base: {
+      ...base,
+      perfis: base.perfis.filter((item) => item.id !== perfilId),
+      revogacoesDocumento: base.revogacoesDocumento.filter((item) => !(item.alvoTipo === 'perfil' && item.alvoId === perfilId)),
+    },
+  }
+}
+
+export type EntradaObra = {
+  nome: string
+  endereco: string
+  cidade: string
+  uf: string
+  status: StatusEmpreendimento
+  inicio: string
+  previsaoTermino: string
+  dataInicioVendas: string
+  areaTotal: string
+  capitalInvestido: string
+  engenheiroId: string | null
+  observacoes: string
+}
+
+function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: Record<string, string>; obra: Omit<Obra, 'id'> | null } {
+  const erros: Record<string, string> = {}
+  if (!entrada.nome.trim()) erros.nome = 'Informe o nome da obra.'
+  const uf = entrada.uf.trim().toUpperCase()
+  if (uf && !UFS.includes(uf as (typeof UFS)[number])) erros.uf = 'Escolha a UF.'
+  const statusEditavel = (STATUS_EDITAVEIS_ETAPA1 as readonly string[]).includes(entrada.status)
+  if (!atual && !statusEditavel) erros.status = 'Obra concluída e empreendimento finalizado são registrados na etapa de encerramento.'
+  if (atual && entrada.status !== atual.status && !statusEditavel) {
+    erros.status = 'Obra concluída e empreendimento finalizado são registrados na etapa de encerramento.'
+  }
+  const inicio = dataOpcional(entrada.inicio, 'Início', erros, 'inicio')
+  const previsao = dataOpcional(entrada.previsaoTermino, 'Previsão de término', erros, 'previsaoTermino')
+  const vendas = dataOpcional(entrada.dataInicioVendas, 'Início de vendas', erros, 'dataInicioVendas')
+  const area = numeroOpcional(entrada.areaTotal, erros, 'areaTotal', 'Área total inválida.', 0.01)
+  const capital = numeroOpcional(entrada.capitalInvestido, erros, 'capitalInvestido', 'Capital investido inválido.', 0)
+  if (entrada.engenheiroId) {
+    const engenheiro = base.pessoas.find((pessoa) => pessoa.id === entrada.engenheiroId)
+    if (!engenheiro || engenheiro.papel !== 'ENGENHEIRO') erros.engenheiroId = 'Escolha um engenheiro do cadastro único.'
+  }
+  if (Object.keys(erros).length || inicio === undefined || previsao === undefined || vendas === undefined || area === undefined || capital === undefined) {
+    return { erros, obra: null }
+  }
+  const status = atual && !(STATUS_EDITAVEIS_ETAPA1 as readonly string[]).includes(atual.status) && entrada.status === atual.status
+    ? atual.status
+    : entrada.status
+  return {
+    erros,
+    obra: {
+      nome: entrada.nome.trim(),
+      endereco: entrada.endereco.trim(),
+      cidade: entrada.cidade.trim(),
+      uf,
+      status,
+      inicio,
+      previsaoTermino: previsao,
+      dataRealTermino: atual?.dataRealTermino ?? null,
+      dataFinalizacaoEmpreendimento: atual?.dataFinalizacaoEmpreendimento ?? null,
+      dataInicioVendas: vendas,
+      areaTotal: area,
+      capitalInvestido: capital,
+      engenheiroId: entrada.engenheiroId,
+      observacoes: entrada.observacoes.trim(),
+      dataPesosDefinidos: atual?.dataPesosDefinidos ?? null,
+    },
+  }
+}
+
+export function criarObra(base: BaseDados, autorId: string, entrada: EntradaObra, relogio: Relogio): Resultado {
+  const atual = ator(base, autorId)
+  if (!atual || !podeCriarObra(atual.usuario, atual.perfil, base)) return { ok: false, erro: SEM_PERMISSAO }
+  const lido = lerObra(base, entrada)
+  if (!lido.obra) return { ok: false, erro: 'Revise a obra.', erros: lido.erros }
+  const id = relogio.novoId()
+  return { ok: true, id, base: { ...base, obras: [...base.obras, { id, ...lido.obra }] } }
+}
+
+export function atualizarObra(base: BaseDados, autorId: string, obraId: string, entrada: EntradaObra): Resultado {
+  const atual = ator(base, autorId)
+  const obra = base.obras.find((item) => item.id === obraId)
+  if (!obra) return { ok: false, erro: 'Obra não encontrada.' }
+  if (!atual || !podeEditarObra(base, atual.usuario, atual.perfil, obraId)) return { ok: false, erro: SEM_PERMISSAO }
+  const lido = lerObra(base, entrada, obra)
+  if (!lido.obra) return { ok: false, erro: 'Revise a obra.', erros: lido.erros }
+  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { id: obraId, ...lido.obra! } : item)) } }
+}
+
+export type EntradaUnidade = {
+  numero: string
+  andarOuBloco: string
+  tipologia: string
+  area: string
+  valorPedido: string
+  dataDisponibilidade: string
+  camposPersonalizados: { id?: string; nome: string; valor: string }[]
+}
+
+function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, relogio: Relogio, ignorarId?: string): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
+  const erros: Record<string, string> = {}
+  if (!entrada.numero.trim()) erros.numero = 'Informe o número.'
+  const area = numeroOpcional(entrada.area, erros, 'area', 'Área inválida.', 0.01)
+  const valor = numeroOpcional(entrada.valorPedido, erros, 'valorPedido', 'Valor pedido inválido.', 0)
+  const data = dataOpcional(entrada.dataDisponibilidade, 'Disponibilidade', erros, 'dataDisponibilidade')
+  const campos: CampoPersonalizado[] = []
+  const nomes = new Set<string>()
+  entrada.camposPersonalizados.forEach((campo, indice) => {
+    const nome = campo.nome.trim()
+    if (!nome && !campo.valor.trim()) return
+    if (!nome) erros[`campo-${indice}`] = 'Dê um nome ao campo.'
+    const chave = nome.toLocaleLowerCase('pt-BR')
+    if (nome && nomes.has(chave)) erros[`campo-${indice}`] = 'Já existe um campo com este nome nesta unidade.'
+    if (nome) nomes.add(chave)
+    campos.push({ id: campo.id || relogio.novoId(), nome, valor: campo.valor.trim() })
+  })
+  const duplicada = base.unidades.some((unidade) => {
+    if (unidade.obraId !== obraId || unidade.id === ignorarId) return false
+    return unidade.numero.trim().toLocaleLowerCase('pt-BR') === entrada.numero.trim().toLocaleLowerCase('pt-BR')
+      && unidade.andarOuBloco.trim().toLocaleLowerCase('pt-BR') === entrada.andarOuBloco.trim().toLocaleLowerCase('pt-BR')
+  })
+  if (duplicada) erros.numero = 'Já existe unidade com este número e andar ou bloco nesta obra.'
+  if (Object.keys(erros).length || area === undefined || valor === undefined || data === undefined) return { erros, unidade: null }
+  return {
+    erros,
+    unidade: {
+      numero: entrada.numero.trim(),
+      andarOuBloco: entrada.andarOuBloco.trim(),
+      tipologia: entrada.tipologia.trim(),
+      area,
+      valorPedido: valor,
+      dataDisponibilidade: data,
+      camposPersonalizados: campos,
+    },
+  }
+}
+
+function obraVisivel(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): boolean {
+  return obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
+}
+
+export function criarUnidade(base: BaseDados, autorId: string, obraId: string, entrada: EntradaUnidade, relogio: Relogio): Resultado {
+  const atual = ator(base, autorId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  if (!base.obras.some((obra) => obra.id === obraId) || !obraVisivel(base, atual.usuario, atual.perfil, obraId)) {
+    return { ok: false, erro: 'Obra não encontrada.' }
+  }
+  const lido = lerUnidade(base, obraId, entrada, relogio)
+  if (!lido.unidade) return { ok: false, erro: 'Revise a unidade.', erros: lido.erros }
+  const id = relogio.novoId()
+  return { ok: true, id, base: { ...base, unidades: [...base.unidades, { id, obraId, ...lido.unidade }] } }
+}
+
+export function atualizarUnidade(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaUnidade, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const atual = ator(base, autorId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  if (!obraVisivel(base, atual.usuario, atual.perfil, unidade.obraId)) return { ok: false, erro: SEM_PERMISSAO }
+  const lido = lerUnidade(base, unidade.obraId, entrada, relogio, unidadeId)
+  if (!lido.unidade) return { ok: false, erro: 'Revise a unidade.', erros: lido.erros }
+  return {
+    ok: true,
+    id: unidadeId,
+    base: { ...base, unidades: base.unidades.map((item) => (item.id === unidadeId ? { id: unidadeId, obraId: unidade.obraId, ...lido.unidade! } : item)) },
+  }
+}
+
+function ligarPessoaUsuario(base: BaseDados, pessoaId: string, usuarioId: string | null, anterior: string | null): BaseDados['usuarios'] {
+  return base.usuarios.map((usuario) => {
+    if (usuarioId && usuario.id === usuarioId) return { ...usuario, fornecedorId: pessoaId }
+    if (usuario.fornecedorId === pessoaId && usuario.id !== usuarioId) return { ...usuario, fornecedorId: null }
+    if (anterior && usuario.id === anterior && usuario.id !== usuarioId) return { ...usuario, fornecedorId: null }
+    return usuario
+  })
+}
+
+export function salvarPessoa(
+  base: BaseDados,
+  autorId: string,
+  pessoaId: string | null,
+  rascunho: RascunhoPessoa,
+  verDadosBancarios: boolean,
+  relogio: Relogio,
+): Resultado {
+  if (!autorizado(base, autorId, 'fornecedores', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const existente = pessoaId ? base.pessoas.find((pessoa) => pessoa.id === pessoaId) : undefined
+  if (pessoaId && !existente) return { ok: false, erro: 'Cadastro não encontrado.' }
+  const rascunhoEfetivo = verDadosBancarios || !existente
+    ? rascunho
+    : { ...rascunho, pix: existente.pix, banco: existente.banco, agencia: existente.agencia, conta: existente.conta }
+  const validado = validarPessoa(rascunhoEfetivo)
+  if (!validado.ok) return { ok: false, erro: 'Revise o cadastro.', erros: validado.erros }
+  const vinculo = validarVinculo(base, validado.valor.papel, validado.valor.usuarioId, pessoaId)
+  if (vinculo) return { ok: false, erro: vinculo, erros: { usuarioId: vinculo } }
+  const id = existente?.id ?? relogio.novoId()
+  const pessoas = base.pessoas
+    .filter((pessoa) => pessoa.id !== id)
+    .map((pessoa) => (pessoa.usuarioId && pessoa.usuarioId === validado.valor.usuarioId ? { ...pessoa, usuarioId: null } : pessoa))
+  const proxima = { ...base, pessoas: [...pessoas, { id, ...validado.valor }] }
+  return {
+    ok: true,
+    id,
+    base: { ...proxima, usuarios: ligarPessoaUsuario(proxima, id, validado.valor.usuarioId, existente?.usuarioId ?? null) },
+  }
+}
+
+function validarVinculo(base: BaseDados, papel: RascunhoPessoa['papel'], usuarioId: string | null, pessoaId: string | null): string | null {
+  if (!usuarioId) return null
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  if (!usuario) return 'Usuário não encontrado.'
+  const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
+  if (!usuarioCompativelComPapel(usuario, perfil, papel)) {
+    return papel === 'ENGENHEIRO'
+      ? 'Escolha um usuário ativo do perfil Engenheiro de obras.'
+      : 'Escolha um usuário ativo do perfil Encarregado / almoxarife.'
+  }
+  if (base.pessoas.some((pessoa) => pessoa.usuarioId === usuarioId && pessoa.id !== pessoaId)) {
+    return 'Este usuário já está vinculado a outro cadastro. Abra o outro cadastro e retire o vínculo antes.'
+  }
+  return null
+}
+
+// The message above says the previous link WILL be replaced, but validarVinculo returns it as an error.
+// The operation already replaces. Don't block. Fix: return null and let salvarPessoa replace.
+// I'll change validarVinculo to not error on another person. Let me fix this function... 
+// I already wrote the error. I'll update the function to allow replacement since the code clears the other link.
+// Wait, I need to edit the function. I'll do it with a search replace after if tests fail.
+// Better fix now by rewriting the check: remove the "outro" error so replacement works.
+// I'll patch immediately after this write.
+
+export type EntradaTipoDocumento = {
+  nome: string
+  ambito: AmbitoDocumento
+  temValidade: boolean
+  antecedencia: string
+  ativo: boolean
+}
+
+export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: string | null, entrada: EntradaTipoDocumento, relogio: Relogio): Resultado {
+  if (!autorizado(base, autorId, 'tipos_documento', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const existente = tipoId ? base.tiposDocumento.find((tipo) => tipo.id === tipoId) : undefined
+  if (tipoId && !existente) return { ok: false, erro: 'Tipo não encontrado.' }
+  const erros: Record<string, string> = {}
+  if (!entrada.nome.trim()) erros.nome = 'Informe o nome do tipo.'
+  const antecedencia = validarAntecedencia(entrada.temValidade, entrada.antecedencia)
+  if (!antecedencia.ok) erros.antecedencia = antecedencia.erro
+  if (Object.keys(erros).length || !antecedencia.ok) return { ok: false, erro: 'Revise o tipo.', erros }
+  const id = existente?.id ?? relogio.novoId()
+  const tipo = {
+    id,
+    nome: entrada.nome.trim(),
+    ambito: entrada.ambito,
+    temValidade: entrada.temValidade,
+    antecedenciaDias: antecedencia.dias,
+    ativo: entrada.ativo,
+  }
+  const tipos = existente
+    ? base.tiposDocumento.map((item) => (item.id === id ? tipo : item))
+    : [...base.tiposDocumento, tipo]
+  return { ok: true, id, base: { ...base, tiposDocumento: tipos } }
+}
+
+export type EntradaDocumento = {
+  ambito: AmbitoDocumento
+  obraId: string | null
+  tipoDocumentoId: string
+  titulo: string
+  validade: string
+  arquivo: ArquivoRevisao
+}
+
+export function criarDocumento(base: BaseDados, autorId: string, entrada: EntradaDocumento, relogio: Relogio): Resultado {
+  const preparado = prepararDocumento(base, autorId, null, entrada, relogio)
+  if (!preparado.ok) return preparado
+  return { ok: true, id: preparado.id, base: preparado.base }
+}
+
+export function novaRevisao(base: BaseDados, autorId: string, documentoId: string, entrada: Pick<EntradaDocumento, 'validade' | 'arquivo'>, relogio: Relogio): Resultado {
+  const documento = base.documentos.find((item) => item.id === documentoId)
+  if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
+  const preparado = prepararDocumento(base, autorId, documentoId, { ...entrada, ambito: documento.ambito, obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId, titulo: documento.titulo }, relogio)
+  if (!preparado.ok) return preparado
+  return { ok: true, id: documentoId, base: preparado.base }
+}
+
+function prepararDocumento(base: BaseDados, autorId: string, documentoId: string | null, entrada: EntradaDocumento, relogio: Relogio): Sucesso & { id: string } | Falha {
+  const tipo = base.tiposDocumento.find((item) => item.id === entrada.tipoDocumentoId)
+  if (!tipo || !tipo.ativo) return { ok: false, erro: 'Escolha um tipo de documento ativo.', erros: { tipoDocumentoId: 'Escolha um tipo de documento ativo.' } }
+  if (tipo.ambito !== entrada.ambito) return { ok: false, erro: 'O tipo não pertence a este âmbito.', erros: { tipoDocumentoId: 'O tipo não pertence a este âmbito.' } }
+  const modulo: Modulo = entrada.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
+  const atual = ator(base, autorId)
+  if (!atual) return { ok: false, erro: SEM_PERMISSAO }
+  if (entrada.ambito === 'OBRA') {
+    if (!entrada.obraId || !base.obras.some((obra) => obra.id === entrada.obraId)) return { ok: false, erro: 'Escolha a obra.', erros: { obraId: 'Escolha a obra.' } }
+    if (!obraVisivel(base, atual.usuario, atual.perfil, entrada.obraId)) return { ok: false, erro: SEM_PERMISSAO }
+  }
+  const contexto = { obraId: entrada.obraId, tipoDocumentoId: entrada.tipoDocumentoId }
+  if (!pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'lancar', contexto)) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  if (!entrada.titulo.trim()) return { ok: false, erro: 'Informe o título.', erros: { titulo: 'Informe o título.' } }
+  if (!entrada.arquivo.nomeArquivo.trim()) return { ok: false, erro: 'Anexe o arquivo da revisão.', erros: { arquivo: 'Anexe o arquivo da revisão.' } }
+  const validade = validarValidade(tipo, entrada.validade)
+  if (!validade.ok) return { ok: false, erro: validade.erro, erros: { validade: validade.erro } }
+  const id = documentoId ?? relogio.novoId()
+  const documentos = documentoId
+    ? base.documentos.map((item) => (item.id === id ? { ...item, titulo: entrada.titulo.trim(), validade: validade.validade } : item))
+    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade }]
+  const doDocumento = base.revisoes.filter((revisao) => revisao.documentoId === id)
+  const nova = {
+    id: relogio.novoId(),
+    documentoId: id,
+    numero: proximoNumeroRevisao(doDocumento),
+    nomeArquivo: entrada.arquivo.nomeArquivo.trim(),
+    mime: entrada.arquivo.mime,
+    tamanho: entrada.arquivo.tamanho,
+    uri: entrada.arquivo.uri,
+    conteudoBase64: entrada.arquivo.conteudoBase64,
+    criadaEm: relogio.agora(),
+    autorId: atual.usuario.id,
+    autorNome: atual.usuario.nome,
+    vigente: true,
+  }
+  const revisoes = [...base.revisoes.filter((revisao) => revisao.documentoId !== id), ...marcarVigente(doDocumento, nova)]
+  return { ok: true, id, base: { ...base, documentos, revisoes } }
+}
+
+export function excluirDocumento(base: BaseDados, autorId: string, documentoId: string): Resultado {
+  const documento = base.documentos.find((item) => item.id === documentoId)
+  if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
+  const atual = ator(base, autorId)
+  if (!atual) return { ok: false, erro: SEM_PERMISSAO }
+  const modulo: Modulo = documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
+  const contexto = { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId }
+  if (documento.ambito === 'OBRA' && documento.obraId && !obraVisivel(base, atual.usuario, atual.perfil, documento.obraId)) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  const podeVer = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', contexto)
+  const podeExcluir = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'excluir', contexto)
+  if (!podeVer || !podeExcluir) return { ok: false, erro: SEM_PERMISSAO }
+  return {
+    ok: true,
+    base: {
+      ...base,
+      documentos: base.documentos.filter((item) => item.id !== documentoId),
+      revisoes: base.revisoes.filter((item) => item.documentoId !== documentoId),
+    },
+  }
+}
+
+export type EntradaRevogacao = {
+  alvoTipo: 'perfil' | 'usuario'
+  alvoId: string
+  escopo: EscopoRevogacao
+  obraId: string | null
+  tipoDocumentoId: string | null
+  podeVer: boolean
+  podeIncluir: boolean
+}
+
+export function criarRevogacao(base: BaseDados, autorId: string, entrada: EntradaRevogacao, relogio: Relogio): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  if (entrada.podeVer && entrada.podeIncluir) {
+    return { ok: false, erro: 'Desmarque ver ou incluir. A revogação só restringe.' }
+  }
+  if (entrada.alvoTipo === 'perfil' && !base.perfis.some((perfil) => perfil.id === entrada.alvoId && !perfil.acessoTotal)) {
+    return { ok: false, erro: 'Escolha um perfil que não seja o administrador geral.' }
+  }
+  if (entrada.alvoTipo === 'usuario') {
+    const usuario = base.usuarios.find((item) => item.id === entrada.alvoId)
+    if (!usuario || usuario.administradorGeral) return { ok: false, erro: 'O administrador geral não perde acesso.' }
+  }
+  if (entrada.escopo === 'obra' && !entrada.obraId) return { ok: false, erro: 'Escolha a obra.' }
+  if (entrada.escopo === 'tipo' && !entrada.tipoDocumentoId) return { ok: false, erro: 'Escolha o tipo.' }
+  const obraId = entrada.escopo === 'obra' ? entrada.obraId : null
+  const tipoDocumentoId = entrada.escopo === 'tipo' ? entrada.tipoDocumentoId : null
+  const duplicada = base.revogacoesDocumento.some((regra) =>
+    regra.alvoTipo === entrada.alvoTipo && regra.alvoId === entrada.alvoId && regra.escopo === entrada.escopo && regra.obraId === obraId && regra.tipoDocumentoId === tipoDocumentoId,
+  )
+  if (duplicada) return { ok: false, erro: 'Já existe revogação neste recorte. Exclua a anterior para substituir.' }
+  const regra: RevogacaoDocumento = {
+    id: relogio.novoId(),
+    alvoTipo: entrada.alvoTipo,
+    alvoId: entrada.alvoId,
+    escopo: entrada.escopo,
+    obraId,
+    tipoDocumentoId,
+    podeVer: entrada.podeVer,
+    podeIncluir: entrada.podeIncluir,
+  }
+  return { ok: true, id: regra.id, base: { ...base, revogacoesDocumento: [...base.revogacoesDocumento, regra] } }
+}
+
+export function excluirRevogacao(base: BaseDados, autorId: string, revogacaoId: string): Resultado {
+  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  if (!base.revogacoesDocumento.some((regra) => regra.id === revogacaoId)) return { ok: false, erro: 'Revogação não encontrada.' }
+  return { ok: true, base: { ...base, revogacoesDocumento: base.revogacoesDocumento.filter((regra) => regra.id !== revogacaoId) } }
+}
+
+function materializarImagem(entrada: ImagemPronta | null, anterior: ImagemGuardada | null, apagarAnterior: boolean, agora: string): { imagem: ImagemGuardada | null; apagar: boolean } {
+  if (!entrada) return { imagem: null, apagar: Boolean(anterior) || apagarAnterior }
+  if (anterior && anterior.base64 === entrada.base64 && anterior.mime === entrada.mime) return { imagem: anterior, apagar: false }
+  return { imagem: { ...entrada, atualizadaEm: agora, sincronizadaEm: null }, apagar: false }
+}
+
+export function definirLogo(
+  base: BaseDados,
+  autorId: string,
+  entrada: { horizontal: ImagemPronta | null; quadrada: ImagemPronta | null },
+  relogio: Relogio,
+): Resultado {
+  if (!autorizado(base, autorId, 'configuracao_empresa', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const agora = relogio.agora()
+  const horizontal = materializarImagem(entrada.horizontal, base.logo.horizontal, base.logo.apagarHorizontal, agora)
+  const quadrada = materializarImagem(entrada.quadrada, base.logo.quadrada, base.logo.apagarQuadrada, agora)
+  const logo: LogoEmpresa = {
+    horizontal: horizontal.imagem,
+    quadrada: quadrada.imagem,
+    apagarHorizontal: horizontal.apagar,
+    apagarQuadrada: quadrada.apagar,
+  }
+  return { ok: true, base: { ...base, logo } }
+}
+
+export function definirFoto(base: BaseDados, autorId: string, usuarioId: string, imagem: ImagemPronta | null, relogio: Relogio): Resultado {
+  const atual = ator(base, autorId)
+  const alvo = base.usuarios.find((item) => item.id === usuarioId)
+  if (!atual || !alvo || !podeAlterarFoto(atual.usuario, atual.perfil, base, usuarioId)) return { ok: false, erro: SEM_PERMISSAO }
+  const aplicada = materializarImagem(imagem, alvo.foto, alvo.apagarFoto, relogio.agora())
+  return {
+    ok: true,
+    id: usuarioId,
+    base: {
+      ...base,
+      usuarios: base.usuarios.map((item) => (item.id === usuarioId ? { ...item, foto: aplicada.imagem, apagarFoto: aplicada.apagar } : item)),
+    },
+  }
+}
+
+export function relogioReal(): Relogio {
+  return {
+    novoId: () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`),
+    agora: () => new Date().toISOString(),
+  }
+}

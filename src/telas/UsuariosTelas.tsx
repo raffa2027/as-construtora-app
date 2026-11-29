@@ -1,0 +1,266 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
+import {
+  atualizarPerfil,
+  atualizarUsuario,
+  criarPerfil,
+  criarUsuario,
+  definirFoto,
+  excluirPerfil,
+  relogioReal,
+  type EntradaUsuario,
+} from '@/domain/operacoes'
+import { permissoesVazias, pode } from '@/domain/permissoes'
+import { sha256 } from '@/domain/senha'
+import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
+import { ACOES, GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
+import { useSessao } from '@/estado/sessao'
+import { escolherImagem } from '@/telas/escolherImagem'
+import { Avatar } from '@/ui/marca'
+import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { tema } from '@/ui/tema'
+import { useFormulario } from '@/telas/usarFormulario'
+
+export function ListaUsuarios() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'ver')) return <SemPermissao />
+  const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  const usuarios = [...base.usuarios].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <Tela titulo="Usuários" subtitulo="Pessoas, perfis e permissões.">
+      {podeLancar ? <Botao rotulo="Novo usuário" onPress={() => router.push('/usuarios/novo')} testID="novo-usuario" /> : null}
+      <Botao rotulo="Perfis e permissões" variante="secundario" onPress={() => router.push('/usuarios/perfis')} testID="abrir-perfis" />
+      {usuarios.map((item) => {
+        const perfilItem = base.perfis.find((perfilAtual) => perfilAtual.id === item.perfilId)
+        return (
+          <Cartao
+            key={item.id}
+            lado={<Avatar nome={item.nome} foto={item.foto} tamanho={44} />}
+            titulo={item.nome}
+            detalhe={`${item.email} · ${perfilItem?.nome ?? 'Sem perfil'}${item.ativo ? '' : ' · inativo'}`}
+            extra={item.administradorGeral ? 'Acesso total' : 'Abrir'}
+            onPress={() => router.push(`/usuarios/${item.id}`)}
+          />
+        )
+      })}
+      {!base.usuarios.some((item) => base.perfis.find((perfilItem) => perfilItem.id === item.perfilId)?.codigo === 'financeiro') ? (
+        <Faixa texto="O perfil Administrativo-financeiro existe. A pessoa do financeiro ainda não foi cadastrada." />
+      ) : null}
+    </Tela>
+  )
+}
+
+export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const editado = base?.usuarios.find((item) => item.id === usuarioId)
+  const [nome, setNome] = useState(editado?.nome ?? '')
+  const [email, setEmail] = useState(editado?.email ?? '')
+  const [senha, setSenha] = useState('')
+  const [perfilId, setPerfilId] = useState(editado?.perfilId ?? base?.perfis.find((item) => item.codigo === 'engenheiro')?.id ?? '')
+  const [ativo, setAtivo] = useState(editado?.ativo ?? true)
+  const [obraIds, setObraIds] = useState<string[]>(editado?.obraIds ?? [])
+  const [extras, setExtras] = useState<{ modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]>(() =>
+    base && editado ? base.overridesPermissao.filter((item) => item.usuarioId === editado.id).map(({ modulo, acao, efeito }) => ({ modulo, acao, efeito })) : [],
+  )
+  const [extraModulo, setExtraModulo] = useState<Modulo>('vendas')
+  const [extraAcao, setExtraAcao] = useState<Acao>('ver')
+  const [extraEfeito, setExtraEfeito] = useState<EfeitoOverride>('conceder')
+  const [erroFoto, setErroFoto] = useState<string | null>(null)
+  if (!base || !usuario || !perfil) return null
+  if (usuarioId && !editado) return <Tela titulo="Usuário"><Faixa tom="erro" texto="Usuário não encontrado." /></Tela>
+  const podeGerir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  const editandoASi = usuarioId === usuario.id
+  if (!podeGerir && !editandoASi) return <SemPermissao />
+  if (!usuarioId && !podeGerir) return <SemPermissao />
+  const geral = Boolean(editado?.administradorGeral)
+  const podeFoto = editado ? podeAlterarFoto(usuario, perfil, base, editado.id) : podeGerir
+  function alternarObra(id: string) {
+    setObraIds((atual) => (atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]))
+  }
+  function salvar() {
+    if (!base || !usuario) return
+    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, overrides: extras }
+    const hash = senha ? sha256(senha) : null
+    const resultado = editado
+      ? atualizarUsuario(base, usuario.id, editado.id, entrada, hash, relogioReal())
+      : criarUsuario(base, usuario.id, entrada, hash ?? '', relogioReal())
+    void formulario.executar(resultado, editado ? undefined : '/usuarios')
+  }
+  return (
+    <Tela titulo={editado?.nome ?? 'Novo usuário'}>
+      {geral ? <Faixa texto="O administrador geral tem acesso total permanente. Dá para trocar o nome, o e-mail e a senha. Não dá para desativar, restringir ou mudar o perfil." /> : null}
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      {editado ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar nome={editado.nome} foto={base.usuarios.find((item) => item.id === editado.id)?.foto ?? null} tamanho={64} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Text style={{ color: tema.apagado }}>A foto é opcional. Sem ela, aparecem as iniciais.</Text>
+            {erroFoto ? <Text style={{ color: tema.perigo }}>{erroFoto}</Text> : null}
+            {podeFoto ? (
+              <Botao
+                rotulo={editado.foto ? 'Trocar foto' : 'Enviar foto'}
+                variante="secundario"
+                testID="enviar-foto"
+                onPress={() => {
+                  void escolherImagem(['image/png', 'image/jpeg']).then((escolhida) => {
+                    if (!escolhida) return
+                    const validada = validarFoto(escolhida)
+                    if (!validada.ok) {
+                      setErroFoto(validada.erro)
+                      return
+                    }
+                    setErroFoto(null)
+                    void formulario.executar(definirFoto(base, usuario.id, editado.id, validada.imagem, relogioReal()), 'ficar')
+                  })
+                }}
+              />
+            ) : null}
+            {podeFoto && editado.foto ? (
+              <Botao rotulo="Remover foto" variante="perigo" testID="remover-foto" onPress={() => void formulario.executar(definirFoto(base, usuario.id, editado.id, null, relogioReal()), 'ficar')} />
+            ) : null}
+          </View>
+        </View>
+      ) : (
+        <Faixa texto="A foto é opcional e pode ser incluída depois de criar o usuário, por ele mesmo ou pelo administrador." />
+      )}
+      <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="usuario-nome" />
+      <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" />
+      <Campo rotulo={editado ? 'Nova senha' : 'Senha'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} dica={editado ? 'Deixe em branco para manter a senha atual.' : 'Mínimo de 6 caracteres.'} />
+      {geral ? null : (
+        <>
+          <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} />
+          <Interruptor rotulo="Ativo" valor={ativo} onChange={setAtivo} desabilitado={!podeGerir} />
+          <Text style={{ color: tema.tinta, fontWeight: '700' }}>Obras em que atua</Text>
+          <Text style={{ color: tema.apagado, fontSize: 13 }}>Quem não é administrador geral só vê estas obras.</Text>
+          {base.obras.length === 0 ? <Faixa texto="Ainda não há obra cadastrada." /> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {base.obras.map((obra) => {
+              const marcada = obraIds.includes(obra.id)
+              return (
+                <Pressable key={obra.id} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ backgroundColor: marcada ? tema.verde : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.verde, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: marcada ? '#FFFFFF' : tema.verde, fontWeight: '700' }}>{obra.nome}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+          {podeGerir ? (
+            <>
+              <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Permissão extra ou restrição</Text>
+              <Faixa texto="Isto vale só para esta pessoa e fica acima do perfil. Não alcança o administrador geral. Revogação de documento, na tela de documentos, continua podendo tirar ver e incluir." />
+              {extras.map((extra, indice) => (
+                <Cartao
+                  key={`${extra.modulo}-${extra.acao}-${indice}`}
+                  titulo={`${ROTULO_MODULO[extra.modulo]} · ${ROTULO_ACAO[extra.acao]}`}
+                  detalhe={extra.efeito === 'conceder' ? 'Conceder' : 'Revogar'}
+                  extra="Remover"
+                  onPress={() => setExtras((atual) => atual.filter((_, i) => i !== indice))}
+                />
+              ))}
+              {formulario.erros.overrides ? <Text style={{ color: tema.perigo }}>{formulario.erros.overrides}</Text> : null}
+              <Seletor rotulo="Módulo" valor={extraModulo} opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => setExtraModulo((valor ?? 'vendas') as Modulo)} />
+              <Seletor rotulo="Ação" valor={extraAcao} opcoes={ACOES.map((acao) => ({ valor: acao, rotulo: ROTULO_ACAO[acao] }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
+              <Seletor rotulo="Efeito" valor={extraEfeito} opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor ?? 'conceder') as EfeitoOverride)} />
+              <Botao rotulo="Incluir regra desta pessoa" variante="secundario" onPress={() => setExtras((atual) => [...atual.filter((item) => !(item.modulo === extraModulo && item.acao === extraAcao)), { modulo: extraModulo, acao: extraAcao, efeito: extraEfeito }])} />
+            </>
+          ) : null}
+        </>
+      )}
+      <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar usuário'} desabilitado={formulario.salvando} testID="salvar-usuario" onPress={salvar} />
+    </Tela>
+  )
+}
+
+export function ListaPerfis() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'ver')) return <SemPermissao />
+  const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  return (
+    <Tela titulo="Perfis" subtitulo="Dá para criar um perfil novo, por exemplo Vendas, sem alterar código.">
+      {podeLancar ? <Botao rotulo="Novo perfil" onPress={() => router.push('/usuarios/perfis/novo')} testID="novo-perfil" /> : null}
+      {base.perfis.map((item) => (
+        <Cartao
+          key={item.id}
+          titulo={item.nome}
+          detalhe={item.acessoTotal ? 'Acesso total, permanente.' : item.sistema ? 'Perfil inicial. As permissões podem ser ajustadas.' : 'Perfil criado no app.'}
+          extra="Abrir"
+          onPress={() => router.push(`/usuarios/perfis/${item.id}`)}
+          testID={`perfil-${item.codigo ?? item.id}`}
+        />
+      ))}
+    </Tela>
+  )
+}
+
+export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const existente = base?.perfis.find((item) => item.id === perfilId)
+  const [nome, setNome] = useState(existente?.nome ?? '')
+  const [permissoes, setPermissoes] = useState<Permissoes>(() => structuredClone(existente?.permissoes ?? permissoesVazias()))
+  const [mostrarProximas, setMostrarProximas] = useState(false)
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) return <SemPermissao />
+  if (perfilId && !existente) return <Tela titulo="Perfil"><Faixa tom="erro" texto="Perfil não encontrado." /></Tela>
+  const bloqueado = Boolean(existente?.acessoTotal)
+  function alternar(modulo: Modulo, acao: Acao) {
+    setPermissoes((atual) => ({ ...atual, [modulo]: { ...atual[modulo], [acao]: !atual[modulo][acao] } }))
+  }
+  function salvar() {
+    if (!base || !usuario) return
+    if (!existente) {
+      const criado = criarPerfil(base, usuario.id, nome, relogioReal())
+      if (!criado.ok || !criado.id) {
+        void formulario.executar(criado)
+        return
+      }
+      const comPermissoes = atualizarPerfil(criado.base, usuario.id, criado.id, nome, permissoes)
+      void formulario.executar(comPermissoes, `/usuarios/perfis/${criado.id}`)
+      return
+    }
+    void formulario.executar(atualizarPerfil(base, usuario.id, existente.id, nome, permissoes))
+  }
+  const grupos = GRUPOS_MODULO.filter((grupo) => mostrarProximas || grupo.detalhe === 'Etapa 1')
+  return (
+    <Tela titulo={existente?.nome ?? 'Novo perfil'} subtitulo="Ver, lançar, aprovar e excluir, por módulo.">
+      {bloqueado ? <Faixa texto="O administrador geral permanece com acesso total. Este perfil não pode ser reduzido nem excluído." /> : null}
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} editavel={!existente?.sistema && !bloqueado} testID="perfil-nome" />
+      {grupos.map((grupo) => (
+        <View key={grupo.titulo} style={{ gap: 8 }}>
+          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>{grupo.titulo}</Text>
+          <Text style={{ color: tema.apagado }}>{grupo.detalhe}</Text>
+          {grupo.modulos.map((modulo) => (
+            <View key={modulo} style={{ gap: 6 }}>
+              <Text style={{ color: tema.tinta, fontWeight: '700' }}>{ROTULO_MODULO[modulo]}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {ACOES.map((acao) => (
+                  <View key={acao} style={{ width: '48%' }}>
+                    <Interruptor
+                      rotulo={ROTULO_ACAO[acao]}
+                      valor={permissoes[modulo][acao]}
+                      desabilitado={bloqueado}
+                      onChange={() => alternar(modulo, acao)}
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
+      <Botao rotulo={mostrarProximas ? 'Ocultar módulos das próximas etapas' : 'Mostrar módulos das próximas etapas'} variante="secundario" onPress={() => setMostrarProximas((atual) => !atual)} testID="modulos-futuros" />
+      {bloqueado ? null : <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar perfil'} desabilitado={formulario.salvando} testID="salvar-perfil" onPress={salvar} />}
+      {existente && !existente.sistema ? (
+        <Botao rotulo="Excluir perfil" variante="perigo" onPress={() => void formulario.executar(excluirPerfil(base, usuario.id, existente.id), '/usuarios/perfis')} />
+      ) : null}
+      {!existente ? <Vazio titulo="Perfil novo começa sem acessos" texto="Marque ver, lançar, aprovar ou excluir. O que não for marcado fica fechado." /> : null}
+    </Tela>
+  )
+}

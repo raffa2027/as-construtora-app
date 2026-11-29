@@ -1,0 +1,56 @@
+import { useRouter } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Text, View } from 'react-native'
+import { ACESSO_INICIAL, senhaAindaEhInicial } from '@/dados/seed'
+import { situacaoRemota } from '@/dados/sincronizacao'
+import { useSessao } from '@/estado/sessao'
+import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
+import { Marca } from '@/ui/marca'
+import { tema } from '@/ui/tema'
+
+export function LoginTela() {
+  const { pronto, usuario, base, entrar, erroLeitura } = useSessao()
+  const router = useRouter()
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const remoto = situacaoRemota()
+  const rafael = base?.usuarios.find((item) => item.administradorGeral)
+  const mostrarAcessoInicial = Boolean(rafael && senhaAindaEhInicial(rafael.senhaHash))
+
+  useEffect(() => {
+    if (pronto && usuario) router.replace('/')
+  }, [pronto, usuario, router])
+
+  async function aoEntrar() {
+    setEnviando(true)
+    const mensagem = await entrar(email, senha)
+    setEnviando(false)
+    if (mensagem) setErro(mensagem)
+  }
+
+  return (
+    <Tela titulo="Entrar" subtitulo="Andrade Silva Construtora" voltar={false}>
+      <View style={{ alignItems: 'center' }} testID="logo-login">
+        <Marca lugar="login" altura={140} />
+      </View>
+      <Text style={{ color: tema.apagado, fontSize: 15, lineHeight: 22 }}>
+        Gestão das obras do Minha Casa Minha Vida. Uso interno, no canteiro e no escritório.
+      </Text>
+      {erroLeitura ? <Faixa tom="erro" texto={erroLeitura} /> : null}
+      <Campo rotulo="E-mail" valor={email} onChange={setEmail} teclado="email-address" semMaiusculas testID="email" />
+      <Campo rotulo="Senha" valor={senha} onChange={setSenha} senha testID="senha" />
+      {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      <Botao rotulo={enviando ? 'Entrando…' : 'Entrar'} onPress={() => void aoEntrar()} desabilitado={enviando || !pronto} testID="entrar" />
+      {mostrarAcessoInicial ? (
+        <View style={{ gap: 6 }}>
+          <Faixa
+            texto={`Acesso inicial do ${ACESSO_INICIAL.nome}: ${ACESSO_INICIAL.email} · senha ${ACESSO_INICIAL.senha}. Troque a senha em Usuários antes do uso no canteiro. O financeiro ainda não tem pessoa.`}
+          />
+        </View>
+      ) : null}
+      <Text style={{ color: tema.apagado, fontSize: 13, lineHeight: 18 }}>{remoto.aviso}</Text>
+    </Tela>
+  )
+}

@@ -1,0 +1,327 @@
+import * as DocumentPicker from 'expo-document-picker'
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Alert, Platform, Pressable, Text, View } from 'react-native'
+import { formatarDataHora, formatarDataIso } from '@/domain/datas'
+import { revisaoVigente, rotuloRevisao } from '@/domain/documentos'
+import {
+  criarDocumento,
+  criarRevogacao,
+  excluirDocumento,
+  excluirRevogacao,
+  novaRevisao,
+  relogioReal,
+  salvarTipoDocumento,
+  type EntradaRevogacao,
+  type EntradaTipoDocumento,
+} from '@/domain/operacoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
+import type { AmbitoDocumento, ArquivoRevisao, EscopoRevogacao } from '@/domain/tipos'
+import { useSessao } from '@/estado/sessao'
+import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { tema } from '@/ui/tema'
+import { useFormulario } from '@/telas/usarFormulario'
+
+async function escolherArquivo(): Promise<ArquivoRevisao | null> {
+  const resultado = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, base64: true })
+  if (resultado.canceled) return null
+  const asset = resultado.assets[0]
+  if (!asset) return null
+  const conteudo = asset.base64 && asset.base64.length <= 1_500_000 ? asset.base64 : null
+  return {
+    nomeArquivo: asset.name,
+    mime: asset.mimeType ?? 'application/octet-stream',
+    tamanho: asset.size ?? null,
+    uri: asset.uri,
+    conteudoBase64: conteudo,
+  }
+}
+
+function abrirArquivo(arquivo: ArquivoRevisao) {
+  if (Platform.OS === 'web' && arquivo.conteudoBase64 && typeof document !== 'undefined') {
+    const link = document.createElement('a')
+    link.href = `data:${arquivo.mime};base64,${arquivo.conteudoBase64}`
+    link.download = arquivo.nomeArquivo
+    link.click()
+    return
+  }
+  Alert.alert('Arquivo', `${arquivo.nomeArquivo} ficou registrado nesta revisão.`)
+}
+
+export function ListaDocumentos() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  const verEmpresa = Boolean(base && usuario && perfil && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver'))
+  const verObra = Boolean(base && usuario && perfil && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver'))
+  const [ambito, setAmbito] = useState<AmbitoDocumento>(verEmpresa ? 'EMPRESA' : 'OBRA')
+  const [obraId, setObraId] = useState<string | null>(null)
+  if (!base || !usuario || !perfil) return null
+  if (!verEmpresa && !verObra) return <SemPermissao />
+  const obras = obrasVisiveis(base, usuario, perfil)
+  const filtroObra = obraId ?? obras[0]?.id ?? null
+  const documentos = base.documentos
+    .filter((documento) => documento.ambito === ambito)
+    .filter((documento) => ambito === 'EMPRESA' || documento.obraId === filtroObra)
+    .filter((documento) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'ver', { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId }))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'lancar', ambito === 'OBRA' ? { obraId: filtroObra } : undefined)
+  const verTipos = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')
+  const podeRevogar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  return (
+    <Tela titulo="Documentos" subtitulo="A consulta mostra a revisão vigente. As anteriores ficam no histórico.">
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {verEmpresa ? <View style={{ flex: 1 }}><Botao rotulo="Empresa" variante={ambito === 'EMPRESA' ? 'primario' : 'secundario'} onPress={() => setAmbito('EMPRESA')} /></View> : null}
+        {verObra ? <View style={{ flex: 1 }}><Botao rotulo="Obra" variante={ambito === 'OBRA' ? 'primario' : 'secundario'} onPress={() => setAmbito('OBRA')} /></View> : null}
+      </View>
+      {ambito === 'OBRA' ? (
+        <Seletor rotulo="Obra" valor={filtroObra} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} />
+      ) : (
+        <Faixa texto="Documentos da empresa ficam com administrador geral e financeiro, no padrão." />
+      )}
+      {podeIncluir ? (
+        <Botao
+          rotulo="Incluir documento"
+          testID="incluir-documento"
+          onPress={() => router.push(ambito === 'OBRA' && filtroObra ? `/documentos/novo?ambito=OBRA&obraId=${filtroObra}` : `/documentos/novo?ambito=${ambito}`)}
+        />
+      ) : null}
+      {verTipos ? <Botao rotulo="Tipos de documento" variante="secundario" onPress={() => router.push('/documentos/tipos')} /> : null}
+      {podeRevogar ? <Botao rotulo="Revogar acesso" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
+      {ambito === 'OBRA' && obras.length === 0 ? <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." /> : null}
+      {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
+      {documentos.map((documento) => {
+        const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
+        const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
+        return (
+          <Cartao
+            key={documento.id}
+            titulo={documento.titulo}
+            detalhe={`${tipo?.nome ?? 'Tipo'} · ${vigente ? rotuloRevisao(vigente.numero) : 'sem revisão'}${documento.validade ? ` · validade ${formatarDataIso(documento.validade)}` : ''}`}
+            extra="Abrir"
+            onPress={() => router.push(`/documentos/${documento.id}`)}
+          />
+        )
+      })}
+    </Tela>
+  )
+}
+
+export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoInicial: string; obraIdInicial: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const [ambito, setAmbito] = useState<AmbitoDocumento>(ambitoInicial === 'EMPRESA' ? 'EMPRESA' : 'OBRA')
+  const [obraId, setObraId] = useState<string | null>(obraIdInicial || null)
+  const [tipoId, setTipoId] = useState<string | null>(null)
+  const [titulo, setTitulo] = useState('')
+  const [validade, setValidade] = useState('')
+  const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
+  if (!base || !usuario || !perfil) return null
+  const verEmpresa = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'lancar')
+  const verObra = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'lancar')
+  if (!verEmpresa && !verObra) return <SemPermissao />
+  const obras = obrasVisiveis(base, usuario, perfil)
+  const tipos = base.tiposDocumento.filter((tipo) => tipo.ativo && tipo.ambito === ambito)
+  const tipo = tipos.find((item) => item.id === tipoId)
+  return (
+    <Tela titulo="Incluir documento">
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      {verEmpresa && verObra ? (
+        <Seletor rotulo="Âmbito" valor={ambito} opcoes={[{ valor: 'EMPRESA', rotulo: 'Empresa' }, { valor: 'OBRA', rotulo: 'Obra' }]} onChange={(valor) => { setAmbito((valor ?? 'OBRA') as AmbitoDocumento); setTipoId(null) }} />
+      ) : (
+        <Faixa texto={ambito === 'EMPRESA' ? 'Documento da empresa.' : 'Documento da obra. Quem está no canteiro inclui e não exclui.'} />
+      )}
+      {ambito === 'OBRA' ? (
+        <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} erro={formulario.erros.obraId} />
+      ) : null}
+      <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setTipoId} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
+      <Campo rotulo="Título" valor={titulo} onChange={setTitulo} erro={formulario.erros.titulo} testID="documento-titulo" />
+      {tipo?.temValidade ? <Campo rotulo="Validade" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Obrigatória neste tipo. dia/mês/ano" teclado="numeric" /> : null}
+      <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar arquivo'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
+      {formulario.erros.arquivo ? <Text style={{ color: tema.perigo }}>{formulario.erros.arquivo}</Text> : null}
+      <Botao
+        rotulo={formulario.salvando ? 'Salvando…' : 'Salvar documento'}
+        desabilitado={formulario.salvando || !tipoId}
+        testID="salvar-documento"
+        onPress={() => {
+          if (!tipoId || !arquivo) {
+            formulario.setErro('Anexe o arquivo da revisão.')
+            return
+          }
+          const resultado = criarDocumento(base, usuario.id, {
+            ambito,
+            obraId: ambito === 'OBRA' ? obraId : null,
+            tipoDocumentoId: tipoId,
+            titulo,
+            validade,
+            arquivo,
+          }, relogioReal())
+          void formulario.executar(resultado, resultado.ok && resultado.id ? `/documentos/${resultado.id}` : undefined)
+        }}
+      />
+    </Tela>
+  )
+}
+
+export function DetalheDocumento({ documentoId }: { documentoId: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const [validade, setValidade] = useState('')
+  const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
+  if (!base || !usuario || !perfil) return null
+  const documento = base.documentos.find((item) => item.id === documentoId)
+  if (!documento) return <Tela titulo="Documento"><Faixa tom="erro" texto="Documento não encontrado." /></Tela>
+  const modulo = documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
+  const contexto = { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId }
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', contexto)) return <SemPermissao />
+  const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
+  const revisoes = base.revisoes.filter((item) => item.documentoId === documento.id).sort((a, b) => b.numero - a.numero)
+  const vigente = revisoes.find((item) => item.vigente)
+  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'lancar', contexto)
+  const podeExcluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'excluir', contexto)
+  const obra = base.obras.find((item) => item.id === documento.obraId)
+  return (
+    <Tela titulo={documento.titulo} subtitulo={tipo?.nome ?? 'Documento'}>
+      <Selo texto={vigente ? rotuloRevisao(vigente.numero) : 'Sem revisão'} />
+      <Text style={{ color: tema.apagado }}>{documento.ambito === 'EMPRESA' ? 'Empresa' : obra?.nome ?? 'Obra'}</Text>
+      {documento.validade ? <Text style={{ color: tema.tinta }}>Validade: {formatarDataIso(documento.validade)}</Text> : null}
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      {vigente ? (
+        <Cartao titulo={vigente.nomeArquivo} detalhe={`${formatarDataHora(vigente.criadaEm)} · ${vigente.autorNome}`} extra="Arquivo vigente" onPress={() => abrirArquivo(vigente)} />
+      ) : null}
+      {podeIncluir ? (
+        <>
+          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Nova revisão</Text>
+          {tipo?.temValidade ? <Campo rotulo="Validade da nova revisão" valor={validade} onChange={setValidade} dica="dia/mês/ano" teclado="numeric" /> : null}
+          <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar nova revisão'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
+          <Botao
+            rotulo={formulario.salvando ? 'Salvando…' : 'Publicar revisão'}
+            desabilitado={formulario.salvando}
+            onPress={() => {
+              if (!arquivo) {
+                formulario.setErro('Anexe o arquivo da nova revisão.')
+                return
+              }
+              const resultado = novaRevisao(base, usuario.id, documento.id, { validade: validade || formatarDataIso(documento.validade), arquivo }, relogioReal())
+              if (resultado.ok) {
+                setArquivo(null)
+                setValidade('')
+              }
+              void formulario.executar(resultado, `/documentos/${documento.id}`)
+            }}
+          />
+        </>
+      ) : null}
+      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Histórico</Text>
+      {revisoes.map((revisao) => (
+        <Pressable key={revisao.id} onPress={() => abrirArquivo(revisao)}>
+          <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 }}>
+            <Text style={{ color: tema.tinta, fontWeight: '700' }}>{rotuloRevisao(revisao.numero)} · {revisao.nomeArquivo}</Text>
+            <Text style={{ color: tema.apagado }}>{formatarDataHora(revisao.criadaEm)} · {revisao.autorNome}{revisao.vigente ? ' · vigente' : ''}</Text>
+          </View>
+        </Pressable>
+      ))}
+      {podeExcluir ? (
+        <Botao
+          rotulo="Excluir documento"
+          variante="perigo"
+          onPress={() => {
+            Alert.alert('Excluir documento', 'Excluir este documento e todo o histórico de revisões? Esta ação não pode ser desfeita.', [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Excluir',
+                style: 'destructive',
+                onPress: () => void formulario.executar(excluirDocumento(base, usuario.id, documento.id), '/documentos'),
+              },
+            ])
+          }}
+        />
+      ) : null}
+    </Tela>
+  )
+}
+
+export function TiposDocumento() {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const [editando, setEditando] = useState<string | null>(null)
+  const [entrada, setEntrada] = useState<EntradaTipoDocumento>({ nome: '', ambito: 'OBRA', temValidade: false, antecedencia: '', ativo: true })
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')) return <SemPermissao />
+  const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar')
+  const tipos = [...base.tiposDocumento].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <Tela titulo="Tipos de documento" subtitulo="A antecedência do aviso substitui um prazo fixo.">
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      {podeLancar ? (
+        <>
+          <Campo rotulo="Nome" valor={entrada.nome} onChange={(valor) => setEntrada((atual) => ({ ...atual, nome: valor }))} erro={formulario.erros.nome} testID="tipo-nome" />
+          <Seletor rotulo="Âmbito" valor={entrada.ambito} opcoes={[{ valor: 'EMPRESA', rotulo: 'Empresa' }, { valor: 'OBRA', rotulo: 'Obra' }]} onChange={(valor) => setEntrada((atual) => ({ ...atual, ambito: (valor ?? 'OBRA') as AmbitoDocumento }))} />
+          <Interruptor rotulo="Tem validade" valor={entrada.temValidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, temValidade: valor }))} />
+          {entrada.temValidade ? <Campo rotulo="Antecedência do aviso (dias)" valor={entrada.antecedencia} onChange={(valor) => setEntrada((atual) => ({ ...atual, antecedencia: valor }))} erro={formulario.erros.antecedencia} teclado="numeric" dica="Ex.: licença ambiental 120, certidão 15. O aviso em si entra na etapa 6." testID="tipo-antecedencia" /> : null}
+          {editando ? <Interruptor rotulo="Ativo" valor={entrada.ativo} onChange={(valor) => setEntrada((atual) => ({ ...atual, ativo: valor }))} /> : null}
+          <Botao
+            rotulo={formulario.salvando ? 'Salvando…' : editando ? 'Salvar tipo' : 'Cadastrar tipo'}
+            testID="salvar-tipo"
+            desabilitado={formulario.salvando}
+            onPress={() => void formulario.executar(salvarTipoDocumento(base, usuario.id, editando, entrada, relogioReal()), '/documentos/tipos')}
+          />
+        </>
+      ) : (
+        <Faixa texto="No padrão, o financeiro vê os tipos e o administrador cria." />
+      )}
+      {tipos.length === 0 ? <Vazio titulo="Nenhum tipo" texto="Crie o tipo antes de incluir o documento." /> : null}
+      {tipos.map((tipo) => (
+        <Cartao
+          key={tipo.id}
+          titulo={tipo.nome}
+          detalhe={`${tipo.ambito === 'EMPRESA' ? 'Empresa' : 'Obra'}${tipo.temValidade ? ` · validade, aviso ${tipo.antecedenciaDias} dias antes` : ' · sem validade'}${tipo.ativo ? '' : ' · inativo'}`}
+          extra={podeLancar ? 'Editar' : undefined}
+          onPress={podeLancar ? () => {
+            setEditando(tipo.id)
+            setEntrada({ nome: tipo.nome, ambito: tipo.ambito, temValidade: tipo.temValidade, antecedencia: tipo.antecedenciaDias === null ? '' : String(tipo.antecedenciaDias), ativo: tipo.ativo })
+          } : undefined}
+        />
+      ))}
+    </Tela>
+  )
+}
+
+export function RevogacoesDocumento() {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const [entrada, setEntrada] = useState<EntradaRevogacao>({ alvoTipo: 'perfil', alvoId: 'perfil-engenheiro', escopo: 'geral', obraId: null, tipoDocumentoId: null, podeVer: true, podeIncluir: false })
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) return <SemPermissao />
+  const alvos = entrada.alvoTipo === 'perfil'
+    ? base.perfis.filter((item) => !item.acessoTotal).map((item) => ({ valor: item.id, rotulo: item.nome }))
+    : base.usuarios.filter((item) => !item.administradorGeral).map((item) => ({ valor: item.id, rotulo: item.nome }))
+  const tiposObra = base.tiposDocumento.filter((tipo) => tipo.ambito === 'OBRA')
+  return (
+    <Tela titulo="Revogar acesso" subtitulo="Tira do engenheiro, ou de outro perfil, o direito de ver e/ou incluir documentos da obra.">
+      <Faixa texto="A revogação só restringe. Vale no geral, por obra ou por tipo. Se houver mais de uma, todas se somam: uma regra por tipo não devolve o que a regra geral já tirou. O administrador geral não é afetado. Excluir documento continua só com quem tem essa permissão." />
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Seletor rotulo="Revogar de" valor={entrada.alvoTipo} opcoes={[{ valor: 'perfil', rotulo: 'Um perfil' }, { valor: 'usuario', rotulo: 'Uma pessoa' }]} onChange={(valor) => setEntrada((atual) => ({ ...atual, alvoTipo: (valor ?? 'perfil') as 'perfil' | 'usuario', alvoId: '' }))} />
+      <Seletor rotulo={entrada.alvoTipo === 'perfil' ? 'Perfil' : 'Pessoa'} valor={entrada.alvoId || null} opcoes={alvos} onChange={(valor) => setEntrada((atual) => ({ ...atual, alvoId: valor ?? '' }))} />
+      <Seletor rotulo="Recorte" valor={entrada.escopo} opcoes={[{ valor: 'geral', rotulo: 'No geral' }, { valor: 'obra', rotulo: 'Por obra' }, { valor: 'tipo', rotulo: 'Por tipo' }]} onChange={(valor) => setEntrada((atual) => ({ ...atual, escopo: (valor ?? 'geral') as EscopoRevogacao }))} />
+      {entrada.escopo === 'obra' ? <Seletor rotulo="Obra" valor={entrada.obraId} opcoes={base.obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setEntrada((atual) => ({ ...atual, obraId: valor }))} /> : null}
+      {entrada.escopo === 'tipo' ? <Seletor rotulo="Tipo da obra" valor={entrada.tipoDocumentoId} opcoes={tiposObra.map((tipo) => ({ valor: tipo.id, rotulo: tipo.nome }))} onChange={(valor) => setEntrada((atual) => ({ ...atual, tipoDocumentoId: valor }))} /> : null}
+      <Interruptor rotulo="Pode ver" valor={entrada.podeVer} onChange={(valor) => setEntrada((atual) => ({ ...atual, podeVer: valor }))} />
+      <Interruptor rotulo="Pode incluir" valor={entrada.podeIncluir} onChange={(valor) => setEntrada((atual) => ({ ...atual, podeIncluir: valor }))} />
+      <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Registrar revogação'} desabilitado={formulario.salvando} testID="salvar-revogacao" onPress={() => void formulario.executar(criarRevogacao(base, usuario.id, entrada, relogioReal()), '/documentos/revogacoes')} />
+      {base.revogacoesDocumento.length === 0 ? <Vazio titulo="Nenhuma revogação" texto="O engenheiro inclui documento da obra até que o administrador retire esse direito." /> : null}
+      {base.revogacoesDocumento.map((regra) => {
+        const alvo = regra.alvoTipo === 'perfil' ? base.perfis.find((item) => item.id === regra.alvoId)?.nome : base.usuarios.find((item) => item.id === regra.alvoId)?.nome
+        const recorte = regra.escopo === 'geral' ? 'no geral' : regra.escopo === 'obra' ? `na obra ${base.obras.find((obra) => obra.id === regra.obraId)?.nome ?? ''}` : `no tipo ${base.tiposDocumento.find((tipo) => tipo.id === regra.tipoDocumentoId)?.nome ?? ''}`
+        return (
+          <Cartao
+            key={regra.id}
+            titulo={alvo ?? 'Alvo'}
+            detalhe={`${recorte}. Ver: ${regra.podeVer ? 'sim' : 'não'}. Incluir: ${regra.podeIncluir ? 'sim' : 'não'}.`}
+            extra="Excluir regra"
+            onPress={() => void formulario.executar(excluirRevogacao(base, usuario.id, regra.id), '/documentos/revogacoes')}
+          />
+        )
+      })}
+    </Tela>
+  )
+}

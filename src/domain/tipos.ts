@@ -1,0 +1,364 @@
+export const ACOES = ['ver', 'lancar', 'aprovar', 'excluir'] as const
+export type Acao = (typeof ACOES)[number]
+
+export const MODULOS = [
+  'usuarios',
+  'obras',
+  'unidades',
+  'documentos_empresa',
+  'documentos_obra',
+  'tipos_documento',
+  'fornecedores',
+  'dados_bancarios',
+  'contratos',
+  'etapas',
+  'avanco',
+  'diario',
+  'orcamento',
+  'cotacoes',
+  'pedidos',
+  'nf_compra',
+  'recebimento',
+  'estoque',
+  'empreitadas',
+  'pagamento_compra',
+  'despesas',
+  'indicadores_m2',
+  'fechamento',
+  'ranking',
+  'vendas',
+  'repasse',
+  'comissao',
+  'pagamento_avulso',
+  'prestacao_terceiro',
+  'publicidade',
+  'itbi',
+  'avisos',
+  'configuracao_empresa',
+] as const
+export type Modulo = (typeof MODULOS)[number]
+
+export type PermissaoModulo = Record<Acao, boolean>
+export type Permissoes = Record<Modulo, PermissaoModulo>
+
+export type CodigoPerfilSistema = 'admin' | 'financeiro' | 'engenheiro' | 'encarregado'
+
+export type Perfil = {
+  id: string
+  nome: string
+  codigo: CodigoPerfilSistema | null
+  sistema: boolean
+  acessoTotal: boolean
+  permissoes: Permissoes
+}
+
+export type Usuario = {
+  id: string
+  nome: string
+  email: string
+  senhaHash: string
+  perfilId: string
+  ativo: boolean
+  administradorGeral: boolean
+  obraIds: string[]
+  fornecedorId: string | null
+  foto: ImagemGuardada | null
+  apagarFoto: boolean
+}
+
+export const STATUS_EMPREENDIMENTO = [
+  'EM PLANEJAMENTO',
+  'EM EXECUÇÃO',
+  'PARALISADA',
+  'OBRA CONCLUÍDA',
+  'EMPREENDIMENTO FINALIZADO',
+] as const
+export type StatusEmpreendimento = (typeof STATUS_EMPREENDIMENTO)[number]
+
+/** Status que a ficha da etapa 1 pode gravar. Os outros dois só pelos botões da etapa 6. */
+export const STATUS_EDITAVEIS_ETAPA1 = ['EM PLANEJAMENTO', 'EM EXECUÇÃO', 'PARALISADA'] as const
+
+export type Obra = {
+  id: string
+  nome: string
+  endereco: string
+  cidade: string
+  uf: string
+  status: StatusEmpreendimento
+  inicio: string | null
+  previsaoTermino: string | null
+  dataRealTermino: string | null
+  dataFinalizacaoEmpreendimento: string | null
+  dataInicioVendas: string | null
+  areaTotal: number | null
+  capitalInvestido: number | null
+  engenheiroId: string | null
+  observacoes: string
+  dataPesosDefinidos: string | null
+}
+
+export type CampoPersonalizado = {
+  id: string
+  nome: string
+  valor: string
+}
+
+export type Unidade = {
+  id: string
+  obraId: string
+  numero: string
+  andarOuBloco: string
+  tipologia: string
+  area: number | null
+  valorPedido: number | null
+  dataDisponibilidade: string | null
+  camposPersonalizados: CampoPersonalizado[]
+}
+
+export const PAPEIS_PESSOA = ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const
+export type PapelPessoa = (typeof PAPEIS_PESSOA)[number]
+
+export const TIPOS_PESSOA = ['PF', 'MEI', 'EMPRESA'] as const
+export type TipoPessoa = (typeof TIPOS_PESSOA)[number]
+
+export type Pessoa = {
+  id: string
+  papel: PapelPessoa
+  tipoPessoa: TipoPessoa
+  nome: string
+  cpf: string
+  razaoSocial: string
+  nomeFantasia: string
+  cnpj: string
+  inscricao: string
+  contato: string
+  pix: string
+  banco: string
+  agencia: string
+  conta: string
+  servicosOuMateriais: string
+  emiteNf: boolean
+  usuarioId: string | null
+}
+
+export const AMBITOS_DOCUMENTO = ['EMPRESA', 'OBRA'] as const
+export type AmbitoDocumento = (typeof AMBITOS_DOCUMENTO)[number]
+
+export type TipoDocumento = {
+  id: string
+  ambito: AmbitoDocumento
+  nome: string
+  temValidade: boolean
+  antecedenciaDias: number | null
+  ativo: boolean
+}
+
+export type Documento = {
+  id: string
+  ambito: AmbitoDocumento
+  obraId: string | null
+  tipoDocumentoId: string
+  titulo: string
+  validade: string | null
+}
+
+export type RevisaoDocumento = {
+  id: string
+  documentoId: string
+  numero: number
+  nomeArquivo: string
+  mime: string
+  tamanho: number | null
+  uri: string
+  conteudoBase64: string | null
+  criadaEm: string
+  autorId: string
+  autorNome: string
+  vigente: boolean
+}
+
+export const ESCOPOS_REVOGACAO = ['geral', 'obra', 'tipo'] as const
+export type EscopoRevogacao = (typeof ESCOPOS_REVOGACAO)[number]
+
+export type RevogacaoDocumento = {
+  id: string
+  alvoTipo: 'perfil' | 'usuario'
+  alvoId: string
+  escopo: EscopoRevogacao
+  obraId: string | null
+  tipoDocumentoId: string | null
+  podeVer: boolean
+  podeIncluir: boolean
+}
+
+export type EfeitoOverride = 'conceder' | 'revogar'
+
+export type OverridePermissao = {
+  id: string
+  usuarioId: string
+  modulo: Modulo
+  acao: Acao
+  efeito: EfeitoOverride
+}
+
+export type MimeLogo = 'image/png' | 'image/svg+xml'
+export type MimeFoto = 'image/png' | 'image/jpeg'
+export type MimeImagem = MimeLogo | MimeFoto
+
+export type ImagemGuardada = {
+  nomeArquivo: string
+  mime: MimeImagem
+  base64: string
+  largura: number | null
+  altura: number | null
+  atualizadaEm: string
+  sincronizadaEm: string | null
+}
+
+export type ImagemPronta = {
+  nomeArquivo: string
+  mime: MimeImagem
+  base64: string
+  largura: number | null
+  altura: number | null
+}
+
+/** Horizontal no cabeçalho; quadrada no login. Se só uma existir, ela vale para os dois. */
+export type LogoEmpresa = {
+  horizontal: ImagemGuardada | null
+  quadrada: ImagemGuardada | null
+  apagarHorizontal: boolean
+  apagarQuadrada: boolean
+}
+
+export function logoVazia(): LogoEmpresa {
+  return { horizontal: null, quadrada: null, apagarHorizontal: false, apagarQuadrada: false }
+}
+
+export type BaseDados = {
+  versao: 1
+  usuarios: Usuario[]
+  perfis: Perfil[]
+  obras: Obra[]
+  unidades: Unidade[]
+  pessoas: Pessoa[]
+  tiposDocumento: TipoDocumento[]
+  documentos: Documento[]
+  revisoes: RevisaoDocumento[]
+  revogacoesDocumento: RevogacaoDocumento[]
+  overridesPermissao: OverridePermissao[]
+  logo: LogoEmpresa
+}
+
+export type ArquivoRevisao = {
+  nomeArquivo: string
+  mime: string
+  tamanho: number | null
+  uri: string
+  conteudoBase64: string | null
+}
+
+export type Relogio = {
+  novoId: () => string
+  agora: () => string
+}
+
+export const UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
+  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const
+
+export const ROTULO_MODULO: Record<Modulo, string> = {
+  usuarios: 'Usuários e perfis',
+  obras: 'Cadastro da obra',
+  unidades: 'Unidades',
+  documentos_empresa: 'Documentos da empresa',
+  documentos_obra: 'Documentos da obra',
+  tipos_documento: 'Tipos de documento',
+  fornecedores: 'Fornecedores e prestadores',
+  dados_bancarios: 'Pix e dados bancários',
+  contratos: 'Central de contratos',
+  etapas: 'Etapas da obra',
+  avanco: 'Avanço semanal e peso',
+  diario: 'Diário de obra',
+  orcamento: 'Orçamento e orçado x realizado',
+  cotacoes: 'Cotações',
+  pedidos: 'Pedidos',
+  nf_compra: 'NF de compra',
+  recebimento: 'Recebimento de material',
+  estoque: 'Estoque',
+  empreitadas: 'Empreitadas',
+  pagamento_compra: 'Pagamento de compra',
+  despesas: 'Despesas e desembolso',
+  indicadores_m2: 'Indicadores por m²',
+  fechamento: 'Fechamento e comparativo',
+  ranking: 'Ranking de parceiros',
+  vendas: 'Vendas e funil',
+  repasse: 'Repasse da Caixa',
+  comissao: 'Comissão',
+  pagamento_avulso: 'Pagamento avulso',
+  prestacao_terceiro: 'Parcelas de engenheiro e encarregado',
+  publicidade: 'Verba e despesas de publicidade',
+  itbi: 'ITBI e despesas por unidade',
+  avisos: 'Avisos',
+  configuracao_empresa: 'Configurações da empresa',
+}
+
+export const ROTULO_ACAO: Record<Acao, string> = {
+  ver: 'Ver',
+  lancar: 'Lançar',
+  aprovar: 'Aprovar',
+  excluir: 'Excluir',
+}
+
+export const ROTULO_PAPEL: Record<PapelPessoa, string> = {
+  MATERIAL: 'Fornecedor de material',
+  EMPREITEIRO: 'Empreiteiro',
+  PRESTADOR: 'Prestador',
+  ENGENHEIRO: 'Engenheiro',
+  ENCARREGADO: 'Encarregado',
+}
+
+export const ROTULO_TIPO_PESSOA: Record<TipoPessoa, string> = {
+  PF: 'Pessoa física',
+  MEI: 'MEI',
+  EMPRESA: 'Empresa',
+}
+
+export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[] }[] = [
+  {
+    titulo: 'Base',
+    detalhe: 'Etapa 1',
+    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'configuracao_empresa', 'avisos'],
+  },
+  {
+    titulo: 'Documentos',
+    detalhe: 'Etapa 1',
+    modulos: ['documentos_empresa', 'documentos_obra'],
+  },
+  {
+    titulo: 'Obra e canteiro',
+    detalhe: 'Etapa 2',
+    modulos: ['etapas', 'avanco', 'diario', 'orcamento'],
+  },
+  {
+    titulo: 'Compras e estoque',
+    detalhe: 'Etapa 3',
+    modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'],
+  },
+  {
+    titulo: 'Contratos e desembolso',
+    detalhe: 'Etapa 4',
+    modulos: ['contratos', 'empreitadas', 'pagamento_compra', 'despesas', 'prestacao_terceiro'],
+  },
+  {
+    titulo: 'Vendas',
+    detalhe: 'Etapa 5',
+    modulos: ['vendas', 'repasse', 'comissao', 'pagamento_avulso', 'publicidade', 'itbi'],
+  },
+  {
+    titulo: 'Relatórios',
+    detalhe: 'Etapa 6',
+    modulos: ['indicadores_m2', 'fechamento', 'ranking'],
+  },
+]

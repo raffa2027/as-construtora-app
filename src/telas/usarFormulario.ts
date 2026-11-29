@@ -1,0 +1,37 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { sincronizarImagens } from '@/dados/imagensRemotas'
+import { useSessao } from '@/estado/sessao'
+import type { Resultado } from '@/domain/operacoes'
+
+export function useFormulario() {
+  const sessao = useSessao()
+  const router = useRouter()
+  const [erro, setErro] = useState<string | null>(null)
+  const [erros, setErros] = useState<Record<string, string>>({})
+  const [salvando, setSalvando] = useState(false)
+
+  async function executar(resultado: Resultado, destino?: string) {
+    if (!resultado.ok) {
+      setErro(resultado.erro)
+      setErros(resultado.erros ?? {})
+      return
+    }
+    setSalvando(true)
+    setErro(null)
+    try {
+      const sincronizada = await sincronizarImagens(resultado.base)
+      await sessao.persistir(sincronizada)
+      if (destino === 'ficar') return
+      if (destino) router.replace(destino)
+      else if (router.canGoBack()) router.back()
+      else router.replace('/')
+    } catch {
+      setErro('Não foi possível gravar neste aparelho.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return { ...sessao, erro, erros, salvando, executar, setErro }
+}

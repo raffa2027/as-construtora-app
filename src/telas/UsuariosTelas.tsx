@@ -264,11 +264,15 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
     <Tela titulo={existente?.nome ?? 'Novo perfil'} subtitulo="Ver, lançar, aprovar e excluir, por módulo.">
       {bloqueado ? <Faixa texto="O administrador geral permanece com acesso total. Este perfil não pode ser reduzido nem excluído." /> : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} editavel={!existente?.sistema && !bloqueado} testID="perfil-nome" />
+      <Campo rotulo="Nome do perfil" valor={nome} onChange={setNome} erro={formulario.erros.nome} editavel={!existente?.sistema && !bloqueado} testID="perfil-nome" />
       {grupos.map((grupo) => (
         <View key={grupo.titulo} style={{ gap: 8 }}>
-          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>{grupo.titulo}</Text>
-          <Text style={{ color: tema.apagado }}>{grupo.detalhe}</Text>
+          {grupo.detalhe === 'Etapa 1' ? null : (
+            <>
+              <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>{grupo.titulo}</Text>
+              <Text style={{ color: tema.apagado }}>{grupo.detalhe}</Text>
+            </>
+          )}
           {grupo.modulos.map((modulo) => (
             <View key={modulo} style={{ gap: 6 }}>
               <Text style={{ color: tema.tinta, fontWeight: '700' }}>{ROTULO_MODULO[modulo]}</Text>

@@ -332,7 +332,7 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   documentos_empresa: 'Documentos da empresa',
   documentos_obra: 'Documentos da obra',
   tipos_documento: 'Tipos de documento',
-  fornecedores: 'Fornecedores e prestadores',
+  fornecedores: 'Parceiros',
   dados_bancarios: 'Pix e dados bancários',
   contratos: 'Central de contratos',
   etapas: 'Etapas da obra',

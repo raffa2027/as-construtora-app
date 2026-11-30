@@ -11,7 +11,7 @@ export function CadastrosTela() {
   const verTipos = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')
   if (!verPessoas && !verTipos) return <SemPermissao />
   return (
-    <Tela titulo="Cadastros" subtitulo="Fornecedores, prestadores e tipos de documento.">
+    <Tela titulo="Cadastros" subtitulo="Parceiros e tipos de documento.">
       {verPessoas ? (
         <Cartao
           titulo="Parceiros"

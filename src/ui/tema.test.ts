@@ -22,6 +22,6 @@ describe('tipografia Jost', () => {
   it('escolhe a logo branca no fundo escuro e a cinza no fundo claro', () => {
     expect(varianteDoFundo(tema.primaria)).toBe('escura')
     expect(varianteDoFundo(tema.fundo)).toBe('clara')
-    expect(varianteDoFundo('#FFFFFF')).toBe('clara')
+    expect(varianteDoFundo(tema.branco)).toBe('clara')
   })
 })

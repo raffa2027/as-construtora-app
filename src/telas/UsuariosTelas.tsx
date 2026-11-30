@@ -146,7 +146,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
               const marcada = obraIds.includes(obra.id)
               return (
                 <Pressable key={obra.id} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={{ color: marcada ? '#FFFFFF' : tema.primaria, fontWeight: '700' }}>{obra.nome}</Text>
+                  <Text style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700' }}>{obra.nome}</Text>
                 </Pressable>
               )
             })}

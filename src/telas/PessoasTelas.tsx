@@ -110,7 +110,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
               onPress={() => definir('papeis', marcado ? rascunho.papeis.filter((item) => item !== papel) : [...rascunho.papeis, papel])}
               style={{ backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}
             >
-              <Text style={{ color: marcado ? '#FFFFFF' : tema.primaria, fontWeight: '700' }}>{ROTULO_PAPEL[papel]}</Text>
+              <Text style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700' }}>{ROTULO_PAPEL[papel]}</Text>
             </Pressable>
           )
         })}

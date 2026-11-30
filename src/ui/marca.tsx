@@ -45,7 +45,7 @@ export function QuadroLogo({
   return (
     <View style={{ width: largura, height: altura, padding: margem, backgroundColor: fundo, alignItems: 'center', justifyContent: 'center' }}>
       {!imagem && !oficial ? (
-        <Text style={{ color: clara ? '#FFFFFF' : tema.primaria, fontWeight: '800', fontSize: Math.max(13, altura * 0.34) }}>A&S</Text>
+        <Text style={{ color: clara ? tema.sobrePrimaria : tema.primaria, fontWeight: '800', fontSize: Math.max(13, altura * 0.34) }}>A&S</Text>
       ) : imagem?.mime === 'image/svg+xml' ? (
         <SvgXml xml={base64ParaTexto(imagem.base64) ?? '<svg xmlns="http://www.w3.org/2000/svg" />'} width={internoL} height={internoA} preserveAspectRatio="xMidYMid meet" />
       ) : (

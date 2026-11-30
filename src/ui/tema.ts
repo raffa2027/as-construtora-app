@@ -28,6 +28,9 @@ export const tema = {
   primaria: '#1A1A1A',
   primariaPress: '#000000',
   sobrePrimaria: '#FFFFFF',
+  sobrePrimariaSuave: '#D4D4D4',
+  perigoBorda: '#E2C4BE',
+  velatura: 'rgba(26, 26, 26, 0.45)',
   tinta: '#1A1A1A',
   branco: '#FFFFFF',
   superficie: '#FFFFFF',
@@ -89,7 +92,7 @@ export const tipografia = {
 }
 
 export const sombra = {
-  shadowColor: '#1C1915',
+  shadowColor: tema.primaria,
   shadowOpacity: 0.06,
   shadowRadius: 8,
   shadowOffset: { width: 0, height: 2 },

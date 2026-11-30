@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -14,6 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
+
+const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> & { activeThumbColor?: string; activeTrackColor?: string }>
 
 export function Tela({
   titulo,
@@ -100,9 +102,9 @@ export function Botao({
         style={[
           estilos.botaoTexto,
           variante === 'primario' && estilos.botaoTextoClaro,
-          variante === 'secundario' && estilos.botaoTextoVerde,
+          variante === 'secundario' && estilos.botaoTextoPrimario,
           variante === 'perigo' && estilos.botaoTextoPerigo,
-          variante === 'fantasma' && estilos.botaoTextoVerde,
+          variante === 'fantasma' && estilos.botaoTextoPrimario,
         ]}
       >
         {rotulo}
@@ -249,13 +251,15 @@ export function Interruptor({
   return (
     <View style={estilos.interruptor}>
       <Text style={estilos.interruptorTexto}>{rotulo}</Text>
-      <Switch
+      <InterruptorNativo
         accessibilityLabel={rotulo}
         value={valor}
         disabled={desabilitado}
         onValueChange={onChange}
         trackColor={{ false: tema.borda, true: tema.primaria }}
         thumbColor={tema.branco}
+        activeThumbColor={tema.branco}
+        activeTrackColor={tema.primaria}
       />
     </View>
   )
@@ -341,18 +345,18 @@ const estilos = StyleSheet.create({
   barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 16 },
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  voltar: { ...tipografia.titulo, color: '#FFFFFF', fontSize: 16 },
-  titulo: { ...tipografia.titulo, color: '#FFFFFF', fontSize: 26 },
-  subtitulo: { ...tipografia.texto, color: '#D5E6DC', fontSize: 15, marginTop: 4 },
+  voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
+  titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 26 },
+  subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 15, marginTop: 4 },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
   botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   botaoPrimario: { backgroundColor: tema.primaria },
   botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
-  botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: '#E2C4BE' },
+  botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: tema.perigoBorda },
   botaoFantasma: { backgroundColor: 'transparent' },
   botaoTexto: { ...tipografia.titulo, fontSize: 16 },
-  botaoTextoClaro: { color: '#FFFFFF' },
-  botaoTextoVerde: { color: tema.primaria },
+  botaoTextoClaro: { color: tema.sobrePrimaria },
+  botaoTextoPrimario: { color: tema.primaria },
   botaoTextoPerigo: { color: tema.perigo },
   pressionado: { opacity: 0.82 },
   desabilitado: { opacity: 0.45 },
@@ -370,7 +374,7 @@ const estilos = StyleSheet.create({
     color: tema.tinta,
   },
   multilinha: { minHeight: 96, textAlignVertical: 'top' },
-  somenteLeitura: { backgroundColor: '#EBE6DC' },
+  somenteLeitura: { backgroundColor: tema.suave },
   seletor: { justifyContent: 'center' },
   seletorTexto: { fontSize: 16, color: tema.tinta },
   placeholder: { color: tema.apagado },
@@ -407,7 +411,7 @@ const estilos = StyleSheet.create({
   vazioTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14, lineHeight: 20 },
   selo: { alignSelf: 'flex-start', backgroundColor: tema.suave, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   seloTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 12 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(28, 25, 21, 0.45)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: tema.velatura, justifyContent: 'flex-end' },
   modal: { backgroundColor: tema.fundo, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, gap: 8, maxHeight: '80%' },
   modalTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
   modalLista: { maxHeight: 420 },

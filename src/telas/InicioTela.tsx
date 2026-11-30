@@ -5,6 +5,7 @@ import { categoriasVisiveis } from '@/domain/permissoes'
 import type { CategoriaInicio } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { Cartao, Tela } from '@/ui/componentes'
+import { tema } from '@/ui/tema'
 
 const ROTAS: Partial<Record<CategoriaInicio['id'], string>> = {
   obras: '/obras',
@@ -34,7 +35,7 @@ export function InicioTela() {
       voltar={false}
       acao={
         <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={() => void sair()}>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Sair</Text>
+          <Text style={{ color: tema.sobrePrimaria, fontSize: 16, fontWeight: '700' }}>Sair</Text>
         </Pressable>
       }
     >

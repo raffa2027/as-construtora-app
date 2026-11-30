@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
-import { criarLinhasEmBranco, decidirRemocao, indicesDuplicados, POLITICA_REMOCAO_UNIDADE } from '@/domain/unidades'
+import { criarLinhasEmBranco, decidirRemocao, indicesDuplicados } from '@/domain/unidades'
 import type { EntradaUnidade } from '@/domain/operacoes'
 
 function entrada(parcial: Partial<EntradaUnidade> = {}): EntradaUnidade {
@@ -78,17 +78,19 @@ describe('unidades na ficha da obra', () => {
     expect(outroBloco.ok).toBe(true)
   })
 
-  it('remove unidade sem vínculo e bloqueia quando houver venda, proposta ou lançamento', () => {
+  it('não remove nem desativa unidade, e incluir outra continua permitido', () => {
     const relogio = relogioReal()
     const criada = criarUnidade(base(), 'u-rafael', 'obra-1', entrada(), relogio)
     expect(criada.ok).toBe(true)
     if (!criada.ok || !criada.id) return
-    const bloqueada = removerUnidade(criada.base, 'u-rafael', criada.id, { venda: true, proposta: false, lancamento: false })
-    expect(bloqueada.ok).toBe(false)
-    expect(decidirRemocao(criada.id, { venda: false, proposta: true, lancamento: false }).acao).toBe('bloquear')
-    expect(POLITICA_REMOCAO_UNIDADE).toBe('excluir')
-    const removida = removerUnidade(criada.base, 'u-rafael', criada.id)
-    expect(removida.ok).toBe(true)
-    if (removida.ok) expect(removida.base.unidades).toHaveLength(0)
+    const recusa = removerUnidade(criada.base, 'u-rafael', criada.id)
+    expect(recusa.ok).toBe(false)
+    if (recusa.ok) return
+    expect(recusa.erro).toBe('Unidade não pode ser removida nem desativada. Corrija o cadastro se houver erro.')
+    expect(decidirRemocao().acao).toBe('bloquear')
+    expect(criada.base.unidades).toHaveLength(1)
+    const outra = criarUnidade(criada.base, 'u-rafael', 'obra-1', entrada({ bloco: 'B', numero: '202' }), relogio)
+    expect(outra.ok).toBe(true)
+    if (outra.ok) expect(outra.base.unidades).toHaveLength(2)
   })
 })

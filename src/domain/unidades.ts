@@ -11,15 +11,6 @@ export type LinhaUnidade = {
   valoresCampos: ValorCampo[]
 }
 
-export type VinculoUnidade = {
-  venda: boolean
-  proposta: boolean
-  lancamento: boolean
-}
-
-/** Rafael ainda vai decidir entre excluir e desativar. Só este valor muda a política. */
-export const POLITICA_REMOCAO_UNIDADE = 'excluir' as 'excluir' | 'desativar'
-
 export function linhaEmBranco(chave: string, campos: { id: string }[]): LinhaUnidade {
   return {
     chave,
@@ -60,22 +51,10 @@ export function indicesDuplicados(linhas: Pick<LinhaUnidade, 'bloco' | 'numero'>
   return [...ruins]
 }
 
-/** Etapa 1 ainda não tem venda, proposta nem lançamento. O ponto de consulta fica aqui. */
-export function vinculosDaUnidade(_unidadeId: string): VinculoUnidade {
-  return { venda: false, proposta: false, lancamento: false }
-}
-
-export function unidadeTemVinculo(vinculo: VinculoUnidade): boolean {
-  return vinculo.venda || vinculo.proposta || vinculo.lancamento
-}
-
-export function decidirRemocao(unidadeId: string, vinculo: VinculoUnidade = vinculosDaUnidade(unidadeId)):
-  | { acao: 'excluir' }
-  | { acao: 'desativar' }
-  | { acao: 'bloquear'; motivo: string } {
-  if (unidadeTemVinculo(vinculo)) {
-    return { acao: 'bloquear', motivo: 'Esta unidade tem venda, proposta ou lançamento. A remoção fica bloqueada.' }
+/** Unidade nunca é removida nem desativada. O cadastro só é corrigido. */
+export function decidirRemocao(): { acao: 'bloquear'; motivo: string } {
+  return {
+    acao: 'bloquear',
+    motivo: 'Unidade não pode ser removida nem desativada. Corrija o cadastro se houver erro.',
   }
-  if (POLITICA_REMOCAO_UNIDADE === 'desativar') return { acao: 'desativar' }
-  return { acao: 'excluir' }
 }

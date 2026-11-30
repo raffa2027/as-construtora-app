@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
-import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, removerUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
+import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
@@ -259,7 +259,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>
         {`Bloco ${entrada.bloco || '—'} · Andar ${entrada.andar || '—'} · Apartamento ${entrada.numero || '—'}`}
       </Text>
-      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível." />
+      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível. Se houver erro, corrija o cadastro: a unidade não é removida nem desativada." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Campo rotulo="Bloco" valor={entrada.bloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor }))} dica="Opcional." editavel={podeLancar} testID="unidade-bloco" />
       <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
@@ -295,7 +295,6 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
           }}
         />
       ) : null}
-      {podeLancar && unidade ? <RemocaoUnidade unidadeId={unidade.id} onExecutar={formulario.executar} onErro={formulario.setErro} base={base} usuarioId={usuario.id} /> : null}
     </Tela>
   )
 }
@@ -353,7 +352,6 @@ function SecaoUnidades({
   const [idObra, setIdObra] = useState(obraIdInicial)
   const [quantidade, setQuantidade] = useState('')
   const [linhas, setLinhas] = useState<LinhaUnidade[]>(() => linhasDasUnidades(unidades.filter((item) => item.obraId === obraIdInicial)))
-  const [confirmar, setConfirmar] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const duplicadas = new Set(indicesDuplicados(linhas))
 
@@ -434,27 +432,10 @@ function SecaoUnidades({
     await onExecutar({ ok: true, base: baseAtual, id: obra.id }, `/obras/${obra.id}`)
   }
 
-  async function confirmarRemocao() {
-    const linha = linhas.find((item) => item.chave === confirmar)
-    setConfirmar(null)
-    if (!linha) return
-    if (!linha.id) {
-      setLinhas((atual) => atual.filter((item) => item.chave !== linha.chave))
-      return
-    }
-    const resultado = removerUnidade(base, usuarioId, linha.id)
-    if (!resultado.ok) {
-      onErro(resultado.erro)
-      return
-    }
-    setLinhas((atual) => atual.filter((item) => item.chave !== linha.chave))
-    await onExecutar(resultado, 'ficar')
-  }
-
   return (
     <>
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade sempre pertence a esta obra. O número do apartamento não é gerado.</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade sempre pertence a esta obra e não é removida nem desativada. Se houver erro, corrija o cadastro. O número do apartamento não é gerado.</Text>
       {podeLancar ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
@@ -500,17 +481,7 @@ function SecaoUnidades({
               />
             ))}
             {podeLancar ? (
-              <Botao rotulo={linha.id ? 'Salvar linha' : 'Salvar linha'} variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
-            ) : null}
-            {podeLancar && confirmar !== linha.chave ? (
-              <Botao rotulo="Remover" variante="perigo" onPress={() => setConfirmar(linha.chave)} />
-            ) : null}
-            {confirmar === linha.chave ? (
-              <>
-                <Faixa tom="alerta" texto="Remover esta unidade? A confirmação vale só para unidade sem venda, proposta ou lançamento." />
-                <Botao rotulo="Confirmar remoção" variante="perigo" testID={`confirmar-remover-${indice}`} onPress={() => void confirmarRemocao()} />
-                <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmar(null)} />
-              </>
+              <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
             ) : null}
           </View>
         )
@@ -520,35 +491,3 @@ function SecaoUnidades({
   )
 }
 
-function RemocaoUnidade({
-  unidadeId,
-  base,
-  usuarioId,
-  onExecutar,
-  onErro,
-}: {
-  unidadeId: string
-  base: import('@/domain/tipos').BaseDados
-  usuarioId: string
-  onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<void>
-  onErro: (erro: string | null) => void
-}) {
-  const [confirmar, setConfirmar] = useState(false)
-  if (!confirmar) return <Botao rotulo="Remover unidade" variante="perigo" onPress={() => setConfirmar(true)} />
-  return (
-    <>
-      <Faixa tom="alerta" texto="Remover esta unidade? Só segue se ela não tiver venda, proposta ou lançamento." />
-      <Botao rotulo="Confirmar remoção" variante="perigo" onPress={() => {
-        const resultado = removerUnidade(base, usuarioId, unidadeId)
-        if (!resultado.ok) {
-          onErro(resultado.erro)
-          setConfirmar(false)
-          return
-        }
-        void onExecutar(resultado, 'ficar')
-        setConfirmar(false)
-      }} />
-      <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmar(false)} />
-    </>
-  )
-}

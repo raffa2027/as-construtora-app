@@ -2,7 +2,7 @@ import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValida
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
-import { decidirRemocao, type VinculoUnidade } from '@/domain/unidades'
+import { decidirRemocao } from '@/domain/unidades'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -466,18 +466,9 @@ export function atualizarUnidade(base: BaseDados, autorId: string, unidadeId: st
   }
 }
 
-export function removerUnidade(base: BaseDados, autorId: string, unidadeId: string, vinculo?: VinculoUnidade): Resultado {
-  const unidade = base.unidades.find((item) => item.id === unidadeId)
-  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
-  const atual = ator(base, autorId)
-  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')) {
-    return { ok: false, erro: SEM_PERMISSAO }
-  }
-  if (!obraVisivel(base, atual.usuario, atual.perfil, unidade.obraId)) return { ok: false, erro: SEM_PERMISSAO }
-  const decisao = decidirRemocao(unidadeId, vinculo)
-  if (decisao.acao === 'bloquear') return { ok: false, erro: decisao.motivo }
-  if (decisao.acao === 'desativar') return { ok: false, erro: 'A desativação da unidade ainda não foi definida.' }
-  return { ok: true, id: unidadeId, base: { ...base, unidades: base.unidades.filter((item) => item.id !== unidadeId) } }
+export function removerUnidade(base: BaseDados, _autorId: string, unidadeId: string): Resultado {
+  if (!base.unidades.some((item) => item.id === unidadeId)) return { ok: false, erro: 'Unidade não encontrada.' }
+  return { ok: false, erro: decidirRemocao().motivo }
 }
 
 function aplicarVinculoParceiro(base: BaseDados, usuarioId: string, parceiroId: string | null): Resultado {

@@ -50,9 +50,15 @@ export function permissoesTotais(): Permissoes {
  */
 export const MODULOS_COM_APROVACAO: readonly Modulo[] = ['obra_concluida', 'empreendimento_finalizado']
 
+/** Módulos sem exclusão. Unidades nunca saem do cadastro, então a matriz não oferece Excluir. */
+export const MODULOS_SEM_EXCLUSAO: readonly Modulo[] = ['unidades']
+
 export function acoesDoModulo(modulo: Modulo): Acao[] {
-  if (MODULOS_COM_APROVACAO.includes(modulo)) return [...ACOES]
-  return ACOES.filter((acao) => acao !== 'aprovar')
+  return ACOES.filter((acao) => {
+    if (acao === 'aprovar' && !MODULOS_COM_APROVACAO.includes(modulo)) return false
+    if (acao === 'excluir' && MODULOS_SEM_EXCLUSAO.includes(modulo)) return false
+    return true
+  })
 }
 
 function conceder(permissoes: Permissoes, modulo: Modulo, ...acoes: Acao[]): void {

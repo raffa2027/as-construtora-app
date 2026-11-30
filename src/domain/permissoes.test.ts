@@ -212,16 +212,19 @@ describe('permissões', () => {
 })
 
 describe('ações visíveis na matriz', () => {
-  it('esconde Aprovar onde a Etapa 1 não tem fluxo e preserva o valor já salvo', () => {
-    for (const modulo of ['unidades', 'obras', 'fornecedores', 'documentos_empresa', 'documentos_obra'] as const) {
+  it('esconde Aprovar onde a Etapa 1 não tem fluxo, esconde Excluir em Unidades e preserva o valor já salvo', () => {
+    expect(acoesDoModulo('unidades')).toEqual(['ver', 'lancar'])
+    for (const modulo of ['obras', 'fornecedores', 'documentos_empresa', 'documentos_obra'] as const) {
       expect(acoesDoModulo(modulo)).toEqual(['ver', 'lancar', 'excluir'])
     }
     expect(acoesDoModulo('obra_concluida')).toContain('aprovar')
+    expect(acoesDoModulo('obra_concluida')).toContain('excluir')
     expect(acoesDoModulo('empreendimento_finalizado')).toContain('aprovar')
     const salvas = completarPermissoes({
-      unidades: { ver: true, lancar: false, aprovar: true, excluir: false },
+      unidades: { ver: true, lancar: false, aprovar: true, excluir: true },
     })
     expect(salvas.unidades.aprovar).toBe(true)
+    expect(salvas.unidades.excluir).toBe(true)
     expect(salvas.unidades.ver).toBe(true)
   })
 })

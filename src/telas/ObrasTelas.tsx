@@ -1,19 +1,19 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
-import type { Obra, StatusEmpreendimento, Unidade } from '@/domain/tipos'
+import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
-function entradaDaObra(obra?: Obra): EntradaObra {
+function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra {
   return {
     nome: obra?.nome ?? '',
     endereco: obra?.endereco ?? '',
@@ -28,6 +28,7 @@ function entradaDaObra(obra?: Obra): EntradaObra {
     engenheiroId: obra?.engenheiroId ?? null,
     observacoes: obra?.observacoes ?? '',
     campos: obra?.campos.map((campo) => ({ ...campo })) ?? [],
+    equipeIds: obra ? usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obra.id)).map((item) => item.id) : [],
   }
 }
 
@@ -74,12 +75,19 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const obra = base?.obras.find((item) => item.id === obraId)
-  const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra))
+  const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra, base?.usuarios ?? []))
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
   if (!permitido) return <SemPermissao />
   const engenheiros = base.pessoas.filter((pessoa) => pessoa.papeis.includes('ENGENHEIRO'))
+  const podeEquipe = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  const masters = base.usuarios.filter((item) => item.administradorGeral)
+  const equipe = base.usuarios.filter((item) => !item.administradorGeral).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  function alternarEquipe(id: string) {
+    if (!podeEquipe) return
+    atualizar('equipeIds', entrada.equipeIds.includes(id) ? entrada.equipeIds.filter((item) => item !== id) : [...entrada.equipeIds, id])
+  }
   const statusTravado = Boolean(obra && !(STATUS_EDITAVEIS_ETAPA1 as readonly string[]).includes(obra.status))
   function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
@@ -125,6 +133,29 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         dica="O engenheiro vem do cadastro único."
       />
       <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Equipe da obra</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>É o mesmo vínculo de Obras em que atua, na ficha do usuário.</Text>
+      {masters.map((item) => (
+        <Text key={item.id} style={{ color: tema.apagado }}>{item.nome} vê todas as obras</Text>
+      ))}
+      {equipe.length === 0 ? <Faixa texto="Não há outros usuários para marcar." /> : null}
+      {!podeEquipe ? <Faixa texto="Só quem gerencia usuários altera a equipe." /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {equipe.map((item) => {
+          const marcada = entrada.equipeIds.includes(item.id)
+          return (
+            <Pressable
+              key={item.id}
+              disabled={!podeEquipe}
+              testID={`equipe-${item.id}`}
+              onPress={() => alternarEquipe(item.id)}
+              style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, opacity: podeEquipe ? 1 : 0.7 }}
+            >
+              <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{item.nome}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>O campo entra em todas as unidades desta obra.</Text>
       {entrada.campos.map((campo, indice) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { marcarVigente, rotuloRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
-import { criarDocumento, novaRevisao } from '@/domain/operacoes'
+import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import type { BaseDados, RevisaoDocumento } from '@/domain/tipos'
 
@@ -88,5 +88,47 @@ describe('revisões de documento', () => {
     const nova: RevisaoDocumento = { ...anteriores[0]!, id: 'b', numero: 2, vigente: true }
     const resultado = marcarVigente(anteriores, nova)
     expect(resultado.filter((item) => item.vigente).map((item) => item.numero)).toEqual([2])
+  })
+})
+
+function entradaObra(equipeIds: string[]): EntradaObra {
+  return {
+    nome: 'Residencial Norte',
+    endereco: '',
+    cidade: '',
+    uf: '',
+    status: 'EM PLANEJAMENTO',
+    inicio: '',
+    previsaoTermino: '',
+    dataInicioVendas: '',
+    areaTotal: '',
+    capitalInvestido: '',
+    engenheiroId: null,
+    observacoes: '',
+    campos: [],
+    equipeIds,
+  }
+}
+
+describe('equipe da obra', () => {
+  it('grava a equipe no mesmo obraIds da ficha do usuário e ignora o master', () => {
+    const criada = criarObra(dados(), 'u-rafael', entradaObra(['u-eng', 'u-rafael']), relogio)
+    expect(criada.ok).toBe(true)
+    if (!criada.ok || !criada.id) return
+    const engenheiro = criada.base.usuarios.find((item) => item.id === 'u-eng')
+    const master = criada.base.usuarios.find((item) => item.id === 'u-rafael')
+    expect(engenheiro?.obraIds).toContain(criada.id)
+    expect(engenheiro?.obraIds).toContain('obra-1')
+    expect(master?.obraIds).toEqual([])
+
+    const bloqueada = atualizarObra(criada.base, 'u-eng', criada.id, entradaObra([]))
+    expect(bloqueada.ok).toBe(true)
+    if (!bloqueada.ok) return
+    expect(bloqueada.base.usuarios.find((item) => item.id === 'u-eng')?.obraIds).toContain(criada.id)
+
+    const retirada = atualizarObra(criada.base, 'u-rafael', criada.id, entradaObra([]))
+    expect(retirada.ok).toBe(true)
+    if (!retirada.ok) return
+    expect(retirada.base.usuarios.find((item) => item.id === 'u-eng')?.obraIds).toEqual(['obra-1'])
   })
 })

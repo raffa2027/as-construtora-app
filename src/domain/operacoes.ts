@@ -274,6 +274,7 @@ export type EntradaObra = {
   engenheiroId: string | null
   observacoes: string
   campos: { id?: string; nome: string }[]
+  equipeIds: string[]
 }
 
 function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: Record<string, string>; obra: Omit<Obra, 'id'> | null } {
@@ -341,7 +342,8 @@ export function criarObra(base: BaseDados, autorId: string, entrada: EntradaObra
   const lido = lerObra(base, entrada)
   if (!lido.obra) return { ok: false, erro: 'Revise a obra.', erros: lido.erros }
   const id = relogio.novoId()
-  return { ok: true, id, base: { ...base, obras: [...base.obras, { id, ...lido.obra }] } }
+  const comObra = { ...base, obras: [...base.obras, { id, ...lido.obra }] }
+  return { ok: true, id, base: aplicarEquipe(comObra, atual, id, entrada.equipeIds) }
 }
 
 export function atualizarObra(base: BaseDados, autorId: string, obraId: string, entrada: EntradaObra): Resultado {
@@ -351,7 +353,28 @@ export function atualizarObra(base: BaseDados, autorId: string, obraId: string, 
   if (!atual || !podeEditarObra(base, atual.usuario, atual.perfil, obraId)) return { ok: false, erro: SEM_PERMISSAO }
   const lido = lerObra(base, entrada, obra)
   if (!lido.obra) return { ok: false, erro: 'Revise a obra.', erros: lido.erros }
-  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { id: obraId, ...lido.obra! } : item)) } }
+  const comObra = { ...base, obras: base.obras.map((item) => (item.id === obraId ? { id: obraId, ...lido.obra! } : item)) }
+  return { ok: true, id: obraId, base: aplicarEquipe(comObra, atual, obraId, entrada.equipeIds) }
+}
+
+/** A equipe é a lista obraIds de cada usuário. Quem não gerencia usuários não altera essa lista. */
+function aplicarEquipe(base: BaseDados, autor: { usuario: Usuario; perfil: Perfil }, obraId: string, equipeIds: string[]): BaseDados {
+  const gereUsuarios = pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
+  if (!gereUsuarios) return base
+  const marcados = new Set(equipeIds)
+  return {
+    ...base,
+    usuarios: base.usuarios.map((usuario) => {
+      if (usuario.administradorGeral) return usuario
+      const participa = marcados.has(usuario.id) && base.usuarios.some((item) => item.id === usuario.id)
+      const ja = usuario.obraIds.includes(obraId)
+      if (participa === ja) return usuario
+      return {
+        ...usuario,
+        obraIds: participa ? [...usuario.obraIds, obraId] : usuario.obraIds.filter((id) => id !== obraId),
+      }
+    }),
+  }
 }
 
 export type EntradaUnidade = {

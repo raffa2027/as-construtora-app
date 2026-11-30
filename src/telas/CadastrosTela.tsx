@@ -14,8 +14,8 @@ export function CadastrosTela() {
     <Tela titulo="Cadastros" subtitulo="Fornecedores, prestadores e tipos de documento.">
       {verPessoas ? (
         <Cartao
-          titulo="Pessoas"
-          detalhe="Material, empreiteiro, prestador, engenheiro e encarregado. Pessoa física, MEI ou empresa."
+          titulo="Parceiros"
+          detalhe="Material, empreiteiro, prestador, engenheiro e encarregado. Pessoa física ou jurídica."
           extra="Abrir"
           onPress={() => router.push('/cadastros/pessoas')}
           testID="abrir-pessoas"

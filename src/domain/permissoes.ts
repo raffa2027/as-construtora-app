@@ -263,7 +263,7 @@ export const CATEGORIAS: CategoriaInicio[] = [
   {
     id: 'cadastros',
     titulo: 'Cadastros',
-    descricao: 'Fornecedores, prestadores e tipos de documento.',
+    descricao: 'Parceiros e tipos de documento.',
     requisitos: [
       { modulo: 'fornecedores', acao: 'ver' },
       { modulo: 'tipos_documento', acao: 'ver' },

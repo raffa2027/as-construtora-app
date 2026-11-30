@@ -14,8 +14,7 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import type { TipoPessoa } from '@/domain/tipos'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, TIPOS_PESSOA } from '@/domain/tipos'
+import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
@@ -51,10 +50,10 @@ export function ListaPessoas() {
     .filter((pessoa) => !termo || nomeExibicaoPessoa(pessoa).toLocaleLowerCase('pt-BR').includes(termo) || pessoa.cpf.includes(termo) || pessoa.cnpj.includes(termo))
     .sort((a, b) => nomeExibicaoPessoa(a).localeCompare(nomeExibicaoPessoa(b), 'pt-BR'))
   return (
-    <Tela titulo="Pessoas" subtitulo="Cadastro único de fornecedores e prestadores.">
+    <Tela titulo="Parceiros" subtitulo="Cadastro único de fornecedores e prestadores.">
       <Campo rotulo="Buscar" valor={busca} onChange={setBusca} />
-      {podeLancar ? <Botao rotulo="Nova pessoa" onPress={() => router.push('/cadastros/pessoas/nova')} testID="nova-pessoa" /> : null}
-      {pessoas.length === 0 ? <Vazio titulo="Nenhuma pessoa" texto="O mesmo cadastro serve para material, empreiteiro, prestador, engenheiro e encarregado." /> : null}
+      {podeLancar ? <Botao rotulo="Novo parceiro" onPress={() => router.push('/cadastros/pessoas/nova')} testID="nova-pessoa" /> : null}
+      {pessoas.length === 0 ? <Vazio titulo="Nenhum parceiro" texto="O mesmo cadastro serve para material, empreiteiro, prestador, engenheiro e encarregado." /> : null}
       {pessoas.map((pessoa) => (
         <Cartao
           key={pessoa.id}
@@ -78,7 +77,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
     return pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'dados_bancarios', 'ver')
   }, [usuario, perfil, base])
   if (!base || !usuario || !perfil) return null
-  if (pessoaId && !pessoa) return <Tela titulo="Pessoa"><Faixa tom="erro" texto="Cadastro não encontrado." /></Tela>
+  if (pessoaId && !pessoa) return <Tela titulo="Parceiro"><Faixa tom="erro" texto="Parceiro não encontrado." /></Tela>
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
   if (!podeVer || (!pessoa && !podeLancar)) return <SemPermissao />
@@ -88,8 +87,9 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
     setRascunho((atual) => ({ ...atual, [campo]: valor }))
   }
   const vinculado = rascunho.usuarioId ? base.usuarios.find((item) => item.id === rascunho.usuarioId) : undefined
+  const juridica = rascunho.tipoPessoa !== 'PF'
   return (
-    <Tela titulo={pessoa ? nomeExibicaoPessoa(pessoa) : 'Nova pessoa'} subtitulo="O formulário muda conforme o tipo de pessoa.">
+    <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica.' : 'Pessoa física ou jurídica. As funções podem se acumular.'}>
       {vinculado && papeisExigemVinculo(rascunho.papeis) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar nome={vinculado.nome} foto={vinculado.foto} tamanho={56} />
@@ -97,9 +97,9 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
         </View>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Papéis</Text>
+      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Funções</Text>
       {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {PAPEIS_PESSOA.map((papel) => {
           const marcado = rascunho.papeis.includes(papel)
           return (
@@ -108,26 +108,36 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
               disabled={!podeLancar}
               testID={`papel-${papel}`}
               onPress={() => definir('papeis', marcado ? rascunho.papeis.filter((item) => item !== papel) : [...rascunho.papeis, papel])}
-              style={{ backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}
+              style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
             >
-              <Text style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700' }}>{ROTULO_PAPEL[papel]}</Text>
+              <Text numberOfLines={1} style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>
             </Pressable>
           )
         })}
       </View>
-      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Tipo de pessoa</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {TIPOS_PESSOA.map((tipo) => (
-          <View key={tipo} style={{ flex: 1 }}>
-            <Botao
-              rotulo={ROTULO_TIPO_PESSOA[tipo]}
-              variante={rascunho.tipoPessoa === tipo ? 'primario' : 'secundario'}
-              onPress={() => podeLancar && definir('tipoPessoa', tipo as TipoPessoa)}
-              testID={`tipo-${tipo}`}
-            />
-          </View>
-        ))}
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!podeLancar}
+          testID="tipo-PF"
+          onPress={() => definir('tipoPessoa', 'PF')}
+          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: rascunho.tipoPessoa === 'PF' ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
+        >
+          <Text numberOfLines={1} style={{ color: rascunho.tipoPessoa === 'PF' ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa física</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={!podeLancar}
+          testID="tipo-PJ"
+          onPress={() => definir('tipoPessoa', rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
+          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: juridica ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
+        >
+          <Text numberOfLines={1} style={{ color: juridica ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa jurídica</Text>
+        </Pressable>
       </View>
+      {juridica ? (
+        <Interruptor rotulo="É MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
+      ) : null}
       {!verBanco ? <Faixa texto="Pix e dados bancários estão ocultos para o seu perfil. Uma alteração não apaga o que já foi lançado." /> : null}
       {campos.map((campo) => {
         if (campo.id === 'emiteNf') {

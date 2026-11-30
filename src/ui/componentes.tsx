@@ -242,17 +242,20 @@ export function Interruptor({
   valor,
   onChange,
   desabilitado,
+  testID,
 }: {
   rotulo: string
   valor: boolean
   onChange: (valor: boolean) => void
   desabilitado?: boolean
+  testID?: string
 }) {
   return (
     <View style={estilos.interruptor}>
       <Text style={estilos.interruptorTexto}>{rotulo}</Text>
       <InterruptorNativo
         accessibilityLabel={rotulo}
+        testID={testID}
         value={valor}
         disabled={desabilitado}
         onValueChange={onChange}

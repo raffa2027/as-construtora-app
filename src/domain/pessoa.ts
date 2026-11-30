@@ -191,7 +191,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
     if (!rascunho.cnpj.trim()) erros.cnpj = 'Informe o CNPJ.'
     else if (!cnpjValido(rascunho.cnpj)) erros.cnpj = 'CNPJ inválido.'
   }
-  if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um papel.'
+  if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos uma função.'
 
   if (Object.keys(erros).length > 0) return { ok: false, erros }
 

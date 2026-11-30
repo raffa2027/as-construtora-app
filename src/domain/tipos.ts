@@ -382,8 +382,8 @@ export const ROTULO_PAPEL: Record<PapelPessoa, string> = {
 
 export const ROTULO_TIPO_PESSOA: Record<TipoPessoa, string> = {
   PF: 'Pessoa física',
-  MEI: 'MEI',
-  EMPRESA: 'Empresa',
+  MEI: 'Pessoa jurídica · MEI',
+  EMPRESA: 'Pessoa jurídica',
 }
 
 export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[] }[] = [

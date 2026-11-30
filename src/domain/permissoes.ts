@@ -44,6 +44,17 @@ export function permissoesTotais(): Permissoes {
   return permissoes
 }
 
+/**
+ * Módulos com fluxo de aprovação. A matriz do perfil só mostra Aprovar nestes.
+ * Nas próximas etapas, inclua o módulo aqui quando o botão de aprovar existir.
+ */
+export const MODULOS_COM_APROVACAO: readonly Modulo[] = ['obra_concluida', 'empreendimento_finalizado']
+
+export function acoesDoModulo(modulo: Modulo): Acao[] {
+  if (MODULOS_COM_APROVACAO.includes(modulo)) return [...ACOES]
+  return ACOES.filter((acao) => acao !== 'aprovar')
+}
+
 function conceder(permissoes: Permissoes, modulo: Modulo, ...acoes: Acao[]): void {
   for (const acao of acoes) permissoes[modulo][acao] = true
 }

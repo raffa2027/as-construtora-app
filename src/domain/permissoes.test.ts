@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarDocumento, criarRevogacao, excluirDocumento, relogioReal } from '@/domain/operacoes'
-import { categoriasVisiveis, obrasVisiveis, permissoesPadrao, permissoesVazias, pode } from '@/domain/permissoes'
+import { acoesDoModulo, categoriasVisiveis, completarPermissoes, obrasVisiveis, permissoesPadrao, permissoesVazias, pode } from '@/domain/permissoes'
 import type { BaseDados, Perfil, Usuario } from '@/domain/tipos'
 
 const relogio = { novoId: (() => { let n = 0; return () => `id-${++n}` })(), agora: () => '2026-11-29T15:00:00.000Z' }
@@ -208,5 +208,20 @@ describe('permissões', () => {
       ambito: 'EMPRESA', obraId: null, tipoDocumentoId: 'tipo-empresa', titulo: 'Contrato social', validade: '', arquivo,
     }, relogio)
     expect(daEmpresa.ok).toBe(false)
+  })
+})
+
+describe('ações visíveis na matriz', () => {
+  it('esconde Aprovar onde a Etapa 1 não tem fluxo e preserva o valor já salvo', () => {
+    for (const modulo of ['unidades', 'obras', 'fornecedores', 'documentos_empresa', 'documentos_obra'] as const) {
+      expect(acoesDoModulo(modulo)).toEqual(['ver', 'lancar', 'excluir'])
+    }
+    expect(acoesDoModulo('obra_concluida')).toContain('aprovar')
+    expect(acoesDoModulo('empreendimento_finalizado')).toContain('aprovar')
+    const salvas = completarPermissoes({
+      unidades: { ver: true, lancar: false, aprovar: true, excluir: false },
+    })
+    expect(salvas.unidades.aprovar).toBe(true)
+    expect(salvas.unidades.ver).toBe(true)
   })
 })

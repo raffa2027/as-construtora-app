@@ -14,11 +14,11 @@ import {
   relogioReal,
   type EntradaUsuario,
 } from '@/domain/operacoes'
-import { permissoesVazias, pode } from '@/domain/permissoes'
+import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
-import { ACOES, GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
+import { GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem } from '@/telas/escolherImagem'
 import { Avatar } from '@/ui/marca'
@@ -182,8 +182,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
                 />
               ))}
               {formulario.erros.overrides ? <Text style={{ color: tema.perigo }}>{formulario.erros.overrides}</Text> : null}
-              <Seletor rotulo="Módulo" valor={extraModulo} opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => setExtraModulo((valor ?? 'vendas') as Modulo)} />
-              <Seletor rotulo="Ação" valor={extraAcao} opcoes={ACOES.map((acao) => ({ valor: acao, rotulo: ROTULO_ACAO[acao] }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
+              <Seletor rotulo="Módulo" valor={extraModulo} opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => {
+                const modulo = (valor ?? 'vendas') as Modulo
+                setExtraModulo(modulo)
+                if (!acoesDoModulo(modulo).includes(extraAcao)) setExtraAcao('ver')
+              }} />
+              <Seletor rotulo="Ação" valor={extraAcao} opcoes={acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: ROTULO_ACAO[acao] }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
               <Seletor rotulo="Efeito" valor={extraEfeito} opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor ?? 'conceder') as EfeitoOverride)} />
               <Botao rotulo="Incluir regra desta pessoa" variante="secundario" onPress={() => setExtras((atual) => [...atual.filter((item) => !(item.modulo === extraModulo && item.acao === extraAcao)), { modulo: extraModulo, acao: extraAcao, efeito: extraEfeito }])} />
             </>
@@ -277,7 +281,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
             <View key={modulo} style={{ gap: 6 }}>
               <Text style={{ color: tema.tinta, fontWeight: '700' }}>{ROTULO_MODULO[modulo]}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {ACOES.map((acao) => (
+                {acoesDoModulo(modulo).map((acao) => (
                   <View key={acao} style={{ width: '48%' }}>
                     <Interruptor
                       rotulo={ROTULO_ACAO[acao]}

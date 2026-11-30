@@ -120,8 +120,13 @@ export type ValorCampo = {
 export type Unidade = {
   id: string
   obraId: string
+  bloco: string
+  andar: string
   numero: string
+  caracteristicas: string
+  /** Espelho de bloco e andar, para leituras antigas. */
   andarOuBloco: string
+  /** Espelho de características, para leituras antigas. */
   tipologia: string
   area: number | null
   valorPedido: number | null

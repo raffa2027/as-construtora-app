@@ -44,7 +44,15 @@ export async function carregarBase(): Promise<BaseDados> {
       sessaoVersao: usuario.sessaoVersao ?? 0,
     })),
     obras: (lido.obras ?? []).map((obra) => ({ ...obra, campos: obra.campos ?? [] })),
-    unidades: (lido.unidades ?? []).map((unidade) => ({ ...unidade, valoresCampos: unidade.valoresCampos ?? [] })),
+    unidades: (lido.unidades ?? []).map((unidade) => ({
+      ...unidade,
+      bloco: unidade.bloco ?? '',
+      andar: unidade.andar ?? unidade.andarOuBloco ?? '',
+      caracteristicas: unidade.caracteristicas ?? unidade.tipologia ?? '',
+      andarOuBloco: unidade.andarOuBloco ?? [unidade.bloco, unidade.andar].filter(Boolean).join(' · '),
+      tipologia: unidade.tipologia ?? unidade.caracteristicas ?? '',
+      valoresCampos: unidade.valoresCampos ?? [],
+    })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),
     revisoes: (lido.revisoes ?? []).map((revisao) => ({
       ...revisao,

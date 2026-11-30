@@ -2,6 +2,7 @@ import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValida
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { decidirRemocao, type VinculoUnidade } from '@/domain/unidades'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -378,18 +379,20 @@ function aplicarEquipe(base: BaseDados, autor: { usuario: Usuario; perfil: Perfi
 }
 
 export type EntradaUnidade = {
+  bloco: string
+  andar: string
   numero: string
-  andarOuBloco: string
-  tipologia: string
+  caracteristicas: string
   area: string
   valorPedido: string
   dataDisponibilidade: string
   valoresCampos: { campoId: string; valor: string }[]
 }
 
-function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _relogio: Relogio, ignorarId?: string): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
+function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _relogio: Relogio, ignorarId?: string, outrasLinhas: Pick<EntradaUnidade, 'bloco' | 'numero'>[] = []): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
   const erros: Record<string, string> = {}
-  if (!entrada.numero.trim()) erros.numero = 'Informe o número.'
+  if (!entrada.andar.trim()) erros.andar = 'Informe o andar.'
+  if (!entrada.numero.trim()) erros.numero = 'Informe o número do apartamento.'
   const area = numeroOpcional(entrada.area, erros, 'area', 'Área inválida.', 0.01)
   const valor = numeroOpcional(entrada.valorPedido, erros, 'valorPedido', 'Valor pedido inválido.', 0)
   const data = dataOpcional(entrada.dataDisponibilidade, 'Disponibilidade', erros, 'dataDisponibilidade')
@@ -398,19 +401,28 @@ function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _r
     campoId: campo.id,
     valor: entrada.valoresCampos.find((item) => item.campoId === campo.id)?.valor.trim() ?? '',
   }))
-  const duplicada = base.unidades.some((unidade) => {
-    if (unidade.obraId !== obraId || unidade.id === ignorarId) return false
-    return unidade.numero.trim().toLocaleLowerCase('pt-BR') === entrada.numero.trim().toLocaleLowerCase('pt-BR')
-      && unidade.andarOuBloco.trim().toLocaleLowerCase('pt-BR') === entrada.andarOuBloco.trim().toLocaleLowerCase('pt-BR')
-  })
-  if (duplicada) erros.numero = 'Já existe unidade com este número e andar ou bloco nesta obra.'
+  const chave = `${entrada.bloco.trim().toLocaleLowerCase('pt-BR')}|${entrada.numero.trim().toLocaleLowerCase('pt-BR')}`
+  const duplicada = entrada.numero.trim() && (
+    base.unidades.some((unidade) => {
+      if (unidade.obraId !== obraId || unidade.id === ignorarId) return false
+      return `${(unidade.bloco ?? '').trim().toLocaleLowerCase('pt-BR')}|${unidade.numero.trim().toLocaleLowerCase('pt-BR')}` === chave
+    })
+    || outrasLinhas.some((linha) => linha.numero.trim() && `${linha.bloco.trim().toLocaleLowerCase('pt-BR')}|${linha.numero.trim().toLocaleLowerCase('pt-BR')}` === chave)
+  )
+  if (duplicada) erros.numero = 'Já existe outra unidade com este bloco e número nesta obra.'
   if (Object.keys(erros).length || area === undefined || valor === undefined || data === undefined) return { erros, unidade: null }
+  const bloco = entrada.bloco.trim()
+  const andar = entrada.andar.trim()
+  const caracteristicas = entrada.caracteristicas.trim()
   return {
     erros,
     unidade: {
+      bloco,
+      andar,
       numero: entrada.numero.trim(),
-      andarOuBloco: entrada.andarOuBloco.trim(),
-      tipologia: entrada.tipologia.trim(),
+      caracteristicas,
+      andarOuBloco: [bloco, andar].filter(Boolean).join(' · '),
+      tipologia: caracteristicas,
       area,
       valorPedido: valor,
       dataDisponibilidade: data,
@@ -452,6 +464,20 @@ export function atualizarUnidade(base: BaseDados, autorId: string, unidadeId: st
     id: unidadeId,
     base: { ...base, unidades: base.unidades.map((item) => (item.id === unidadeId ? { id: unidadeId, obraId: unidade.obraId, ...lido.unidade! } : item)) },
   }
+}
+
+export function removerUnidade(base: BaseDados, autorId: string, unidadeId: string, vinculo?: VinculoUnidade): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const atual = ator(base, autorId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  if (!obraVisivel(base, atual.usuario, atual.perfil, unidade.obraId)) return { ok: false, erro: SEM_PERMISSAO }
+  const decisao = decidirRemocao(unidadeId, vinculo)
+  if (decisao.acao === 'bloquear') return { ok: false, erro: decisao.motivo }
+  if (decisao.acao === 'desativar') return { ok: false, erro: 'A desativação da unidade ainda não foi definida.' }
+  return { ok: true, id: unidadeId, base: { ...base, unidades: base.unidades.filter((item) => item.id !== unidadeId) } }
 }
 
 function aplicarVinculoParceiro(base: BaseDados, usuarioId: string, parceiroId: string | null): Resultado {

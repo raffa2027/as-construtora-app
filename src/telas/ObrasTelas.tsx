@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
-import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
+import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, removerUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
+import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
@@ -162,16 +163,16 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         <Campo key={campo.id ?? indice} rotulo="Nome do campo" valor={campo.nome} erro={formulario.erros[`campo-${indice}`] ?? formulario.erros.campos} onChange={(valor) => atualizar('campos', entrada.campos.map((item, i) => i === indice ? { ...item, nome: valor } : item))} />
       ))}
       <Botao rotulo="+ Incluir campo" variante="secundario" testID="incluir-campo-obra" onPress={() => atualizar('campos', [...entrada.campos, { id: `campo-${Date.now()}`, nome: '' }])} />
-      <Botao
-        rotulo={formulario.salvando ? 'Salvando…' : 'Salvar obra'}
-        desabilitado={formulario.salvando}
-        testID="salvar-obra"
-        onPress={() => {
-          const relogio = relogioReal()
-          const resultado = obraId ? atualizarObra(base, usuario.id, obraId, entrada) : criarObra(base, usuario.id, entrada, relogio)
-          const destino = resultado.ok && resultado.id ? `/obras/${resultado.id}` : undefined
-          void formulario.executar(resultado, obraId ? undefined : destino)
-        }}
+      <SecaoUnidades
+        base={base}
+        usuarioId={usuario.id}
+        obraIdInicial={obraId ?? null}
+        entrada={entrada}
+        unidades={base.unidades}
+        podeLancar={pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')}
+        salvando={formulario.salvando}
+        onExecutar={formulario.executar}
+        onErro={formulario.setErro}
       />
     </Tela>
   )
@@ -214,8 +215,8 @@ export function DetalheObra({ obraId }: { obraId: string }) {
           {unidades.map((unidade) => (
             <Cartao
               key={unidade.id}
-              titulo={`Unidade ${unidade.numero}`}
-              detalhe={[unidade.andarOuBloco, unidade.tipologia, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : ''].filter(Boolean).join(' · ') || 'Sem complemento'}
+              titulo={`Apto ${unidade.numero || 'sem número'}`}
+              detalhe={[unidade.bloco ? `Bloco ${unidade.bloco}` : '', unidade.andar ? `Andar ${unidade.andar}` : '', unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : ''].filter(Boolean).join(' · ') || 'Sem complemento'}
               extra="DISPONÍVEL"
               onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
             />
@@ -228,9 +229,10 @@ export function DetalheObra({ obraId }: { obraId: string }) {
 
 function entradaDaUnidade(unidade?: Unidade): EntradaUnidade {
   return {
+    bloco: unidade?.bloco ?? '',
+    andar: unidade?.andar || unidade?.andarOuBloco || '',
     numero: unidade?.numero ?? '',
-    andarOuBloco: unidade?.andarOuBloco ?? '',
-    tipologia: unidade?.tipologia ?? '',
+    caracteristicas: unidade?.caracteristicas || unidade?.tipologia || '',
     area: unidade?.area === null || unidade?.area === undefined ? '' : formatarNumero(unidade.area),
     valorPedido: unidade?.valorPedido === null || unidade?.valorPedido === undefined ? '' : formatarNumero(unidade.valorPedido),
     dataDisponibilidade: formatarDataIso(unidade?.dataDisponibilidade),
@@ -252,13 +254,17 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
   if (!podeVer || (podeLancar === false && !unidade)) return <SemPermissao />
   if (!unidade && !podeLancar) return <SemPermissao />
   return (
-    <Tela titulo={unidade ? `Unidade ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
+    <Tela titulo={unidade ? `Apto ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
       <Selo texto="DISPONÍVEL" />
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>
+        {`Bloco ${entrada.bloco || '—'} · Andar ${entrada.andar || '—'} · Apartamento ${entrada.numero || '—'}`}
+      </Text>
       <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Campo rotulo="Número" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
-      <Campo rotulo="Andar ou bloco" valor={entrada.andarOuBloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, andarOuBloco: valor }))} editavel={podeLancar} />
-      <Campo rotulo="Tipologia" valor={entrada.tipologia} onChange={(valor) => setEntrada((atual) => ({ ...atual, tipologia: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
+      <Campo rotulo="Bloco" valor={entrada.bloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor }))} dica="Opcional." editavel={podeLancar} testID="unidade-bloco" />
+      <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
+      <Campo rotulo="Número do apartamento" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
+      <Campo rotulo="Características" valor={entrada.caracteristicas} onChange={(valor) => setEntrada((atual) => ({ ...atual, caracteristicas: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
       <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano" teclado="numeric" editavel={podeLancar} />
@@ -289,6 +295,260 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
           }}
         />
       ) : null}
+      {podeLancar && unidade ? <RemocaoUnidade unidadeId={unidade.id} onExecutar={formulario.executar} onErro={formulario.setErro} base={base} usuarioId={usuario.id} /> : null}
     </Tela>
+  )
+}
+
+function linhasDasUnidades(unidades: Unidade[]): LinhaUnidade[] {
+  return unidades.map((unidade) => ({
+    chave: unidade.id,
+    id: unidade.id,
+    bloco: unidade.bloco ?? '',
+    andar: unidade.andar || unidade.andarOuBloco || '',
+    numero: unidade.numero,
+    area: unidade.area === null || unidade.area === undefined ? '' : formatarNumero(unidade.area),
+    caracteristicas: unidade.caracteristicas || unidade.tipologia || '',
+    valoresCampos: unidade.valoresCampos.map((campo) => ({ ...campo })),
+  }))
+}
+
+function paraEntrada(linha: LinhaUnidade, campos: { id?: string }[]): EntradaUnidade {
+  return {
+    bloco: linha.bloco,
+    andar: linha.andar,
+    numero: linha.numero,
+    caracteristicas: linha.caracteristicas,
+    area: linha.area,
+    valorPedido: '',
+    dataDisponibilidade: '',
+    valoresCampos: campos.filter((campo) => campo.id).map((campo) => ({
+      campoId: campo.id ?? '',
+      valor: linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? '',
+    })),
+  }
+}
+
+function SecaoUnidades({
+  base,
+  usuarioId,
+  obraIdInicial,
+  entrada,
+  unidades,
+  podeLancar,
+  salvando,
+  onExecutar,
+  onErro,
+}: {
+  base: import('@/domain/tipos').BaseDados
+  usuarioId: string
+  obraIdInicial: string | null
+  entrada: EntradaObra
+  unidades: Unidade[]
+  podeLancar: boolean
+  salvando: boolean
+  onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<void>
+  onErro: (erro: string | null) => void
+}) {
+  const [idObra, setIdObra] = useState(obraIdInicial)
+  const [quantidade, setQuantidade] = useState('')
+  const [linhas, setLinhas] = useState<LinhaUnidade[]>(() => linhasDasUnidades(unidades.filter((item) => item.obraId === obraIdInicial)))
+  const [confirmar, setConfirmar] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const duplicadas = new Set(indicesDuplicados(linhas))
+
+  function alterar(indice: number, campo: keyof Pick<LinhaUnidade, 'bloco' | 'andar' | 'numero' | 'area' | 'caracteristicas'>, valor: string) {
+    setLinhas((atual) => atual.map((linha, i) => (i === indice ? { ...linha, [campo]: valor } : linha)))
+  }
+
+  function alterarCampo(indice: number, campoId: string, valor: string) {
+    setLinhas((atual) => atual.map((linha, i) => (i === indice ? {
+      ...linha,
+      valoresCampos: [...linha.valoresCampos.filter((item) => item.campoId !== campoId), { campoId, valor }],
+    } : linha)))
+  }
+
+  async function garantirObra(): Promise<{ id: string; base: import('@/domain/tipos').BaseDados } | null> {
+    if (idObra) {
+      const atualizada = atualizarObra(base, usuarioId, idObra, entrada)
+      if (!atualizada.ok) {
+        await onExecutar(atualizada)
+        return null
+      }
+      await onExecutar(atualizada, 'ficar')
+      return { id: idObra, base: atualizada.base }
+    }
+    const criada = criarObra(base, usuarioId, entrada, relogioReal())
+    if (!criada.ok || !criada.id) {
+      await onExecutar(criada)
+      return null
+    }
+    setIdObra(criada.id)
+    await onExecutar(criada, 'ficar')
+    return { id: criada.id, base: criada.base }
+  }
+
+  async function salvarLinha(indice: number) {
+    if (duplicadas.has(indice)) return
+    const obra = await garantirObra()
+    if (!obra) return
+    const linha = linhas[indice]
+    if (!linha) return
+    const relogio = relogioReal()
+    const resultado = linha.id
+      ? atualizarUnidade(obra.base, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
+      : criarUnidade(obra.base, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
+    if (!resultado.ok) {
+      setAviso(resultado.erro)
+      return
+    }
+    setLinhas((atual) => atual.map((item, i) => (i === indice ? { ...item, id: resultado.id ?? item.id } : item)))
+    setAviso(null)
+    await onExecutar(resultado, 'ficar')
+  }
+
+  async function salvarObra() {
+    const obra = await garantirObra()
+    if (!obra) return
+    let baseAtual = obra.base
+    for (const [indice, linha] of linhas.entries()) {
+      if (duplicadas.has(indice) || !linha.numero.trim()) continue
+      const relogio = relogioReal()
+      const resultado = linha.id
+        ? atualizarUnidade(baseAtual, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
+        : criarUnidade(baseAtual, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
+      if (!resultado.ok) {
+        setAviso(resultado.erro)
+        await onExecutar({ ok: true, base: baseAtual, id: obra.id }, 'ficar')
+        return
+      }
+      baseAtual = resultado.base
+      setLinhas((atual) => atual.map((item, i) => (i === indice ? { ...item, id: resultado.id ?? item.id } : item)))
+    }
+    if (duplicadas.size > 0) {
+      setAviso('As linhas com bloco e número repetidos não foram salvas. Corrija só essas linhas.')
+      await onExecutar({ ok: true, base: baseAtual, id: obra.id }, 'ficar')
+      return
+    }
+    setAviso(null)
+    await onExecutar({ ok: true, base: baseAtual, id: obra.id }, `/obras/${obra.id}`)
+  }
+
+  async function confirmarRemocao() {
+    const linha = linhas.find((item) => item.chave === confirmar)
+    setConfirmar(null)
+    if (!linha) return
+    if (!linha.id) {
+      setLinhas((atual) => atual.filter((item) => item.chave !== linha.chave))
+      return
+    }
+    const resultado = removerUnidade(base, usuarioId, linha.id)
+    if (!resultado.ok) {
+      onErro(resultado.erro)
+      return
+    }
+    setLinhas((atual) => atual.filter((item) => item.chave !== linha.chave))
+    await onExecutar(resultado, 'ficar')
+  }
+
+  return (
+    <>
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade sempre pertence a esta obra. O número do apartamento não é gerado.</Text>
+      {podeLancar ? (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Botao
+              rotulo="Criar linhas"
+              variante="secundario"
+              testID="gerar-unidades"
+              onPress={() => {
+                const total = Number(quantidade)
+                if (!Number.isFinite(total) || total < 1) {
+                  onErro('Informe a quantidade de unidades.')
+                  return
+                }
+                onErro(null)
+                setLinhas((atual) => [...atual, ...criarLinhasEmBranco(total, entrada.campos.filter((campo) => campo.id).map((campo) => ({ id: campo.id ?? '' })), atual.length)])
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
+      {linhas.map((linha, indice) => {
+        const repetida = duplicadas.has(indice)
+        return (
+          <View key={linha.chave} style={{ gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: repetida ? tema.perigo : tema.borda, padding: 12 }}>
+            <Text style={{ color: tema.tinta, fontWeight: '700' }}>{`Unidade ${indice + 1}`}</Text>
+            {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
+            <Campo rotulo="Bloco" valor={linha.bloco} onChange={(valor) => alterar(indice, 'bloco', valor)} dica="Opcional." editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
+            <Campo rotulo="Andar" valor={linha.andar} onChange={(valor) => alterar(indice, 'andar', valor)} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
+            <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
+            <Campo rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} teclado="decimal-pad" editavel={podeLancar} testID={`unidade-area-${indice}`} />
+            <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
+            {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
+              <Campo
+                key={campo.id}
+                rotulo={campo.nome}
+                valor={linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
+                editavel={podeLancar}
+                onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
+              />
+            ))}
+            {podeLancar ? (
+              <Botao rotulo={linha.id ? 'Salvar linha' : 'Salvar linha'} variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
+            ) : null}
+            {podeLancar && confirmar !== linha.chave ? (
+              <Botao rotulo="Remover" variante="perigo" onPress={() => setConfirmar(linha.chave)} />
+            ) : null}
+            {confirmar === linha.chave ? (
+              <>
+                <Faixa tom="alerta" texto="Remover esta unidade? A confirmação vale só para unidade sem venda, proposta ou lançamento." />
+                <Botao rotulo="Confirmar remoção" variante="perigo" testID={`confirmar-remover-${indice}`} onPress={() => void confirmarRemocao()} />
+                <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmar(null)} />
+              </>
+            ) : null}
+          </View>
+        )
+      })}
+      <Botao rotulo={salvando ? 'Salvando…' : 'Salvar obra'} desabilitado={salvando} testID="salvar-obra" onPress={() => void salvarObra()} />
+    </>
+  )
+}
+
+function RemocaoUnidade({
+  unidadeId,
+  base,
+  usuarioId,
+  onExecutar,
+  onErro,
+}: {
+  unidadeId: string
+  base: import('@/domain/tipos').BaseDados
+  usuarioId: string
+  onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<void>
+  onErro: (erro: string | null) => void
+}) {
+  const [confirmar, setConfirmar] = useState(false)
+  if (!confirmar) return <Botao rotulo="Remover unidade" variante="perigo" onPress={() => setConfirmar(true)} />
+  return (
+    <>
+      <Faixa tom="alerta" texto="Remover esta unidade? Só segue se ela não tiver venda, proposta ou lançamento." />
+      <Botao rotulo="Confirmar remoção" variante="perigo" onPress={() => {
+        const resultado = removerUnidade(base, usuarioId, unidadeId)
+        if (!resultado.ok) {
+          onErro(resultado.erro)
+          setConfirmar(false)
+          return
+        }
+        void onExecutar(resultado, 'ficar')
+        setConfirmar(false)
+      }} />
+      <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmar(false)} />
+    </>
   )
 }

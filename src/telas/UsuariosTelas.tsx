@@ -15,6 +15,7 @@ import {
   type EntradaUsuario,
 } from '@/domain/operacoes'
 import { permissoesVazias, pode } from '@/domain/permissoes'
+import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { ACOES, GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
@@ -66,6 +67,9 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [perfilId, setPerfilId] = useState(editado?.perfilId ?? base?.perfis.find((item) => item.codigo === 'engenheiro')?.id ?? '')
   const [ativo, setAtivo] = useState(editado?.ativo ?? true)
   const [obraIds, setObraIds] = useState<string[]>(editado?.obraIds ?? [])
+  const [parceiroId, setParceiroId] = useState<string | null>(
+    editado ? (base?.pessoas.find((pessoa) => pessoa.usuarioId === editado.id)?.id ?? editado.fornecedorId) : null,
+  )
   const [extras, setExtras] = useState<{ modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]>(() =>
     base && editado ? base.overridesPermissao.filter((item) => item.usuarioId === editado.id).map(({ modulo, acao, efeito }) => ({ modulo, acao, efeito })) : [],
   )
@@ -87,7 +91,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   }
   function salvar() {
     if (!base || !usuario) return
-    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, overrides: extras }
+    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
     const hash = senha ? sha256(senha) : null
     const resultado = editado
       ? atualizarUsuario(base, usuario.id, editado.id, entrada, hash, relogioReal())
@@ -134,6 +138,19 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="usuario-nome" />
       <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" testID="usuario-email" />
       <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? 'Deixe em branco para manter a senha. O administrador não vê a senha gravada.' : 'Mínimo de 8 caracteres. A troca é obrigatória no primeiro acesso.'} />
+      {podeGerir ? (
+        <Seletor
+          rotulo="Parceiro vinculado"
+          valor={parceiroId}
+          permitirVazio
+          opcoes={base.pessoas.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeExibicaoPessoa(pessoa) || 'Sem nome' }))}
+          onChange={setParceiroId}
+          erro={formulario.erros.parceiroId}
+          editavel
+          testID="usuario-parceiro"
+          dica={base.pessoas.length === 0 ? 'Opcional. Cadastre o parceiro antes, em Cadastros.' : 'Opcional. O login do engenheiro ou encarregado continua opcional e usa o perfil correspondente.'}
+        />
+      ) : null}
       {geral ? null : (
         <>
           <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.filter((item) => usuario.administradorGeral || item.codigo !== 'admin').map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} dica={base.perfis.find((item) => item.id === perfilId)?.codigo === 'admin' ? 'Este administrador só vê e mexe nas obras marcadas abaixo.' : undefined} />

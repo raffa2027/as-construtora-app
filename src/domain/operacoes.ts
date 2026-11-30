@@ -1,7 +1,7 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
-import { usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -99,6 +99,7 @@ export type EntradaUsuario = {
   perfilId: string
   ativo: boolean
   obraIds: string[]
+  parceiroId: string | null
   overrides: { modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]
 }
 
@@ -151,11 +152,13 @@ export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaU
     sessaoVersao: 0,
   }
   const overrides = entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId: id, ...extra }))
-  return {
-    ok: true,
+  const ligado = aplicarVinculoParceiro(
+    { ...base, usuarios: [...base.usuarios, usuario], overridesPermissao: [...base.overridesPermissao, ...overrides] },
     id,
-    base: { ...base, usuarios: [...base.usuarios, usuario], overridesPermissao: [...base.overridesPermissao, ...overrides] },
-  }
+    entrada.parceiroId,
+  )
+  if (!ligado.ok) return ligado
+  return { ok: true, id, base: ligado.base }
 }
 
 export function atualizarUsuario(
@@ -198,15 +201,17 @@ export function atualizarUsuario(
   const overrides = atual.administradorGeral
     ? []
     : entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId, ...extra }))
-  return {
-    ok: true,
-    id: usuarioId,
-    base: {
+  const ligado = aplicarVinculoParceiro(
+    {
       ...base,
       usuarios: base.usuarios.map((item) => (item.id === usuarioId ? usuario : item)),
       overridesPermissao: [...restantes, ...overrides],
     },
-  }
+    usuarioId,
+    podeGerir ? entrada.parceiroId : atual.fornecedorId,
+  )
+  if (!ligado.ok) return ligado
+  return { ok: true, id: usuarioId, base: ligado.base }
 }
 
 export function criarPerfil(base: BaseDados, autorId: string, nome: string, relogio: Relogio): Resultado {
@@ -426,6 +431,48 @@ export function atualizarUnidade(base: BaseDados, autorId: string, unidadeId: st
   }
 }
 
+function aplicarVinculoParceiro(base: BaseDados, usuarioId: string, parceiroId: string | null): Resultado {
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  if (!usuario) return { ok: false, erro: 'Usuário não encontrado.' }
+  if (!parceiroId) {
+    return {
+      ok: true,
+      base: {
+        ...base,
+        usuarios: base.usuarios.map((item) => (item.id === usuarioId ? { ...item, fornecedorId: null } : item)),
+        pessoas: base.pessoas.map((pessoa) => (pessoa.usuarioId === usuarioId ? { ...pessoa, usuarioId: null } : pessoa)),
+      },
+    }
+  }
+  const pessoa = base.pessoas.find((item) => item.id === parceiroId)
+  if (!pessoa) return { ok: false, erro: 'Parceiro não encontrado.', erros: { parceiroId: 'Parceiro não encontrado.' } }
+  const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
+  if (papeisExigemVinculo(pessoa.papeis) && !usuarioCompativelComPapeis(usuario, perfil, pessoa.papeis)) {
+    const erro = 'O login, quando houver, usa o perfil de engenheiro ou de encarregado correspondente e vê só as obras vinculadas.'
+    return { ok: false, erro, erros: { parceiroId: erro } }
+  }
+  if (pessoa.usuarioId && pessoa.usuarioId !== usuarioId) {
+    const erro = 'Este parceiro já está vinculado a outro usuário.'
+    return { ok: false, erro, erros: { parceiroId: erro } }
+  }
+  return {
+    ok: true,
+    base: {
+      ...base,
+      usuarios: base.usuarios.map((item) => {
+        if (item.id === usuarioId) return { ...item, fornecedorId: parceiroId }
+        if (item.fornecedorId === parceiroId) return { ...item, fornecedorId: null }
+        return item
+      }),
+      pessoas: base.pessoas.map((item) => {
+        if (item.id === parceiroId) return { ...item, usuarioId }
+        if (item.usuarioId === usuarioId) return { ...item, usuarioId: null }
+        return item
+      }),
+    },
+  }
+}
+
 function ligarPessoaUsuario(base: BaseDados, pessoaId: string, usuarioId: string | null, anterior: string | null): BaseDados['usuarios'] {
   return base.usuarios.map((usuario) => {
     if (usuarioId && usuario.id === usuarioId) return { ...usuario, fornecedorId: pessoaId }
@@ -445,7 +492,7 @@ export function salvarPessoa(
 ): Resultado {
   if (!autorizado(base, autorId, 'fornecedores', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
   const existente = pessoaId ? base.pessoas.find((pessoa) => pessoa.id === pessoaId) : undefined
-  if (pessoaId && !existente) return { ok: false, erro: 'Cadastro não encontrado.' }
+  if (pessoaId && !existente) return { ok: false, erro: 'Parceiro não encontrado.' }
   const rascunhoEfetivo = verDadosBancarios || !existente
     ? rascunho
     : { ...rascunho, pix: existente.pix, banco: existente.banco, agencia: existente.agencia, conta: existente.conta }

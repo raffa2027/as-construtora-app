@@ -86,10 +86,14 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   function definir<K extends keyof RascunhoPessoa>(campo: K, valor: RascunhoPessoa[K]) {
     setRascunho((atual) => ({ ...atual, [campo]: valor }))
   }
-  const vinculado = rascunho.usuarioId ? base.usuarios.find((item) => item.id === rascunho.usuarioId) : undefined
+  const vinculado = (pessoa?.usuarioId ? base.usuarios.find((item) => item.id === pessoa.usuarioId) : undefined)
+    ?? base.usuarios.find((item) => pessoa && item.fornecedorId === pessoa.id)
   const juridica = rascunho.tipoPessoa !== 'PF'
   return (
     <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica.' : 'Pessoa física ou jurídica. Dá para marcar mais de um parceiro.'}>
+      {pessoa ? (
+        <Faixa texto={vinculado ? `Acesso ao app: ${vinculado.nome} · ${vinculado.email}.` : 'Sem acesso ao app. O login deste parceiro é opcional.'} />
+      ) : null}
       {vinculado && papeisExigemVinculo(rascunho.papeis) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar nome={vinculado.nome} foto={vinculado.foto} tamanho={56} />
@@ -174,7 +178,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
       })}
       {podeLancar ? (
         <Botao
-          rotulo={formulario.salvando ? 'Salvando…' : 'Salvar pessoa'}
+          rotulo={formulario.salvando ? 'Salvando…' : 'Salvar parceiro'}
           desabilitado={formulario.salvando}
           testID="salvar-pessoa"
           onPress={() => {

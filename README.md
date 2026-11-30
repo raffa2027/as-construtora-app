@@ -65,7 +65,7 @@ A interface usa a Jost 3.5, sob a SIL Open Font License 1.1. Os arquivos estáti
 - Entrar, sair, criar usuário e perfil novo com ver, lançar, aprovar e excluir, sem alterar código.
 - O administrador master não perde o acesso total e é o único que cria outro administrador, marcando as obras dele.
 - Cadastrar obra e unidades. **+ Incluir campo** define o campo na obra; ele aparece em todas as unidades.
-- Cadastro único de parceiros, com várias funções no mesmo cadastro. Pessoa física ou jurídica; MEI é pessoa jurídica. O login de engenheiro ou encarregado é opcional.
+- Cadastro único de parceiros. O campo Parceiro aceita mais de uma opção no mesmo cadastro. Pessoa física ou jurídica; MEI é pessoa jurídica. O login de engenheiro ou encarregado é opcional.
 - Documentos com revisão vigente e histórico. Excluir é lógico: a vigente vai ao histórico com autor, data e motivo.
 - A tela inicial por categoria só mostra o que já existe nesta etapa e o que o perfil pode ver.
 - **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo enviada, o login mostra a marca oficial completa e o cabeçalho mostra só o monograma. No fundo escuro, a marca cinza vira branca e o dourado permanece. Dá para enviar, à parte, a versão de fundo escuro.

@@ -89,7 +89,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   const vinculado = rascunho.usuarioId ? base.usuarios.find((item) => item.id === rascunho.usuarioId) : undefined
   const juridica = rascunho.tipoPessoa !== 'PF'
   return (
-    <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica.' : 'Pessoa física ou jurídica. As funções podem se acumular.'}>
+    <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica.' : 'Pessoa física ou jurídica. Dá para marcar mais de um parceiro.'}>
       {vinculado && papeisExigemVinculo(rascunho.papeis) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar nome={vinculado.nome} foto={vinculado.foto} tamanho={56} />
@@ -97,7 +97,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
         </View>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Funções</Text>
+      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Parceiro</Text>
       {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {PAPEIS_PESSOA.map((papel) => {

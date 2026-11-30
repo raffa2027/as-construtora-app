@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { descreverUsoLogo, logoPara, validarLogo } from '@/domain/imagens'
 import { definirLogo, relogioReal } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'

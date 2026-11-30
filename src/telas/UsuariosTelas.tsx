@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { bloquearUsuario, encerrarSessoes, redefinirSenha } from '@/domain/acesso'
 import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
 import {

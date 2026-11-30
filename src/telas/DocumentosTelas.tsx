@@ -1,7 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Platform, Pressable, Text, View } from 'react-native'
+import { Alert, Platform, Pressable, View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { formatarDataHora, formatarDataIso } from '@/domain/datas'
 import { revisaoVigente, rotuloRevisao } from '@/domain/documentos'
 import {

@@ -1,4 +1,5 @@
-import { Image, Text, View } from 'react-native'
+import { Image, View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { SvgXml } from 'react-native-svg'
 import { useSessao } from '@/estado/sessao'
 import { base64ParaTexto, caber, iniciais, logoPara, type LugarLogo } from '@/domain/imagens'

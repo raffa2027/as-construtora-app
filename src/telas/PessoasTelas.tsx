@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { ACESSO_INICIAL, senhaAindaEhInicial } from '@/dados/seed'
 import { situacaoRemota } from '@/dados/sincronizacao'
 import { useSessao } from '@/estado/sessao'

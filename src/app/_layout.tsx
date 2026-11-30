@@ -1,10 +1,24 @@
+import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ProvedorSessao } from '@/estado/sessao'
+import { fontesCarregadas } from '@/ui/fontes'
 import { tema } from '@/ui/tema'
 
+SplashScreen.preventAutoHideAsync().catch(() => undefined)
+
 export default function LayoutRaiz() {
+  const [carregadas, erro] = useFonts(fontesCarregadas)
+
+  useEffect(() => {
+    if (carregadas || erro) SplashScreen.hideAsync().catch(() => undefined)
+  }, [carregadas, erro])
+
+  if (!carregadas && !erro) return null
+
   return (
     <SafeAreaProvider>
       <ProvedorSessao>

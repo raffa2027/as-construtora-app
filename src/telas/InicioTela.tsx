@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
-import { Pressable, Text, useWindowDimensions, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { categoriasVisiveis } from '@/domain/permissoes'
 import type { CategoriaInicio } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'

@@ -26,6 +26,21 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "plugins": ["expo-router", "expo-status-bar"]
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Jost-Regular.ttf",
+            "./assets/fonts/Jost-Italic.ttf",
+            "./assets/fonts/Jost-Bold.ttf",
+            "./assets/fonts/Jost-BoldItalic.ttf"
+          ]
+        }
+      ],
+      "expo-splash-screen"
+    ]
   }
 }

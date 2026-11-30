@@ -56,6 +56,10 @@ O login de demonstração do administrador master é `rafael@andrade-silva.local
 
 O perfil Administrativo-financeiro existe. A pessoa do financeiro ainda não foi cadastrada. Engenheiro e encarregado também são perfis, sem usuário até o master criar.
 
+## Fonte
+
+A interface usa a Jost 3.5, sob a SIL Open Font License 1.1. Os arquivos estáticos e o `OFL.txt` ficam em `assets/fonts/`. Títulos em Jost Bold, texto em Jost Regular, itálico quando o estilo pede. A abertura espera as fontes; elas vão no pacote e funcionam sem internet.
+
 ## O que dá para fazer
 
 - Entrar, sair, criar usuário e perfil novo com ver, lançar, aprovar e excluir, sem alterar código.

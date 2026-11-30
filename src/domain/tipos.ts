@@ -264,16 +264,29 @@ export type ImagemPronta = {
   altura: number | null
 }
 
-/** Horizontal no cabeçalho; quadrada no login. Se só uma existir, ela vale para os dois. */
+/** Horizontal no cabeçalho; quadrada no login. As versões escuras são opcionais: sem elas, vale a clara. */
 export type LogoEmpresa = {
   horizontal: ImagemGuardada | null
   quadrada: ImagemGuardada | null
+  horizontalEscura: ImagemGuardada | null
+  quadradaEscura: ImagemGuardada | null
   apagarHorizontal: boolean
   apagarQuadrada: boolean
+  apagarHorizontalEscura: boolean
+  apagarQuadradaEscura: boolean
 }
 
 export function logoVazia(): LogoEmpresa {
-  return { horizontal: null, quadrada: null, apagarHorizontal: false, apagarQuadrada: false }
+  return {
+    horizontal: null,
+    quadrada: null,
+    horizontalEscura: null,
+    quadradaEscura: null,
+    apagarHorizontal: false,
+    apagarQuadrada: false,
+    apagarHorizontalEscura: false,
+    apagarQuadradaEscura: false,
+  }
 }
 
 export type BaseDados = {

@@ -49,6 +49,9 @@ describe('logo da empresa', () => {
     expect(logoPara('login', { horizontal: null, quadrada: null })).toBeNull()
     expect(descreverUsoLogo({ horizontal, quadrada: null })).toMatch(/horizontal/)
     expect(descreverUsoLogo({ horizontal: null, quadrada: null })).toMatch(/marca oficial/)
+    expect(logoPara('cabecalho', { horizontal, quadrada: null, horizontalEscura: { ...horizontal, nomeArquivo: 'h-escura.png' } }, 'escura')?.nomeArquivo).toBe('h-escura.png')
+    expect(logoPara('login', { horizontal, quadrada, horizontalEscura: null, quadradaEscura: null }, 'escura')?.nomeArquivo).toBe('q.png')
+    expect(descreverUsoLogo({ horizontal, quadrada: null, horizontalEscura: null })).toMatch(/mesma logo/)
     expect(caber(1000, 200, 120, 36, 4).largura).toBeLessThanOrEqual(112)
     expect(caber(1000, 200, 120, 36, 4).altura).toBeLessThanOrEqual(28)
   })
@@ -135,9 +138,9 @@ describe('foto de perfil', () => {
     const logo = validarLogo({ nomeArquivo: 'marca.png', mime: 'image/png', base64: PNG_1X1 })
     expect(logo.ok).toBe(true)
     if (!logo.ok) return
-    const negado = definirLogo(dados, engenheiro.id, { horizontal: logo.imagem, quadrada: null }, relogioReal())
+    const negado = definirLogo(dados, engenheiro.id, { horizontal: logo.imagem, quadrada: null, horizontalEscura: null, quadradaEscura: null }, relogioReal())
     expect(negado.ok).toBe(false)
-    const gravada = definirLogo(dados, rafael.id, { horizontal: logo.imagem, quadrada: null }, relogioReal())
+    const gravada = definirLogo(dados, rafael.id, { horizontal: logo.imagem, quadrada: null, horizontalEscura: null, quadradaEscura: null }, relogioReal())
     expect(gravada.ok).toBe(true)
     if (gravada.ok) {
       expect(logoPara('login', gravada.base.logo)?.nomeArquivo).toBe('marca.png')

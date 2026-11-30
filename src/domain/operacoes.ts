@@ -672,18 +672,24 @@ function materializarImagem(entrada: ImagemPronta | null, anterior: ImagemGuarda
 export function definirLogo(
   base: BaseDados,
   autorId: string,
-  entrada: { horizontal: ImagemPronta | null; quadrada: ImagemPronta | null },
+  entrada: { horizontal: ImagemPronta | null; quadrada: ImagemPronta | null; horizontalEscura: ImagemPronta | null; quadradaEscura: ImagemPronta | null },
   relogio: Relogio,
 ): Resultado {
   if (!autorizado(base, autorId, 'configuracao_empresa', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
   const agora = relogio.agora()
   const horizontal = materializarImagem(entrada.horizontal, base.logo.horizontal, base.logo.apagarHorizontal, agora)
   const quadrada = materializarImagem(entrada.quadrada, base.logo.quadrada, base.logo.apagarQuadrada, agora)
+  const horizontalEscura = materializarImagem(entrada.horizontalEscura, base.logo.horizontalEscura, base.logo.apagarHorizontalEscura, agora)
+  const quadradaEscura = materializarImagem(entrada.quadradaEscura, base.logo.quadradaEscura, base.logo.apagarQuadradaEscura, agora)
   const logo: LogoEmpresa = {
     horizontal: horizontal.imagem,
     quadrada: quadrada.imagem,
+    horizontalEscura: horizontalEscura.imagem,
+    quadradaEscura: quadradaEscura.imagem,
     apagarHorizontal: horizontal.apagar,
     apagarQuadrada: quadrada.apagar,
+    apagarHorizontalEscura: horizontalEscura.apagar,
+    apagarQuadradaEscura: quadradaEscura.apagar,
   }
   return { ok: true, base: { ...base, logo } }
 }

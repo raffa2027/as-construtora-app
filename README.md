@@ -35,7 +35,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon
 
 Sem o `.env`, o app abre do mesmo jeito. Tudo fica no aparelho. Quando as variáveis existirem, logo e fotos passam a ser enviadas ao Storage e continuam em cache para abrir sem rede.
 
-No app, a logo padrão é transparente: marca completa no login e monograma no cabeçalho. Ícone, ícone adaptativo e splash usam o mesmo monograma; o branco fica só no fundo configurado do ícone adaptativo e da splash, não num retângulo atrás da marca. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
+No app, a logo padrão é transparente: marca completa no login e monograma no cabeçalho. Fundo claro usa cinza e dourado; fundo escuro, como o cabeçalho, usa branco e dourado. Em Configurações dá para enviar também a versão de fundo escuro; se não enviar, vale a mesma. Ícone, ícone adaptativo e splash usam o monograma cinza, porque o fundo deles é branco. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
 
 ## Como abrir
 
@@ -68,7 +68,7 @@ A interface usa a Jost 3.5, sob a SIL Open Font License 1.1. Os arquivos estáti
 - Cadastro único de pessoas, com vários papéis no mesmo cadastro. O login de engenheiro ou encarregado é opcional.
 - Documentos com revisão vigente e histórico. Excluir é lógico: a vigente vai ao histórico com autor, data e motivo.
 - A tela inicial por categoria só mostra o que já existe nesta etapa e o que o perfil pode ver.
-- **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo enviada, o login mostra a marca oficial completa e o cabeçalho mostra só o monograma, recortado do mesmo arquivo.
+- **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo enviada, o login mostra a marca oficial completa e o cabeçalho mostra só o monograma. No fundo escuro, a marca cinza vira branca e o dourado permanece. Dá para enviar, à parte, a versão de fundo escuro.
 - **Foto de perfil opcional** em qualquer usuário. Sem foto, iniciais. O administrador inclui, troca e remove a de qualquer um. O próprio usuário troca e também remove a sua, porque a foto não é obrigatória. Aparece na lista, no cabeçalho e no cadastro da pessoa vinculada (engenheiro ou encarregado).
 
 Obra concluída e empreendimento finalizado não se marcam neste formulário. São os botões da etapa 6, só do administrador geral.

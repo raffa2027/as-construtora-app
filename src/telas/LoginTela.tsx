@@ -7,7 +7,7 @@ import { situacaoRemota } from '@/dados/sincronizacao'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
 import { Marca } from '@/ui/marca'
-import { tema } from '@/ui/tema'
+import { tema, varianteDoFundo } from '@/ui/tema'
 
 export function LoginTela() {
   const { pronto, usuario, base, entrar, erroLeitura } = useSessao()
@@ -34,7 +34,7 @@ export function LoginTela() {
   return (
     <Tela titulo="Entrar" subtitulo="Andrade Silva Construtora" voltar={false}>
       <View style={{ alignItems: 'center' }} testID="logo-login">
-        <Marca lugar="login" altura={140} />
+        <Marca lugar="login" altura={140} variante={varianteDoFundo(tema.fundo)} />
       </View>
       <Text style={{ color: tema.apagado, fontSize: 15, lineHeight: 22 }}>
         Gestão das obras do Minha Casa Minha Vida. Uso interno, no canteiro e no escritório.

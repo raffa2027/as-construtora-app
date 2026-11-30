@@ -49,7 +49,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     revisoes: [],
     revogacoesDocumento: [],
     overridesPermissao: [],
-    logo: { horizontal: null, quadrada: null, apagarHorizontal: false, apagarQuadrada: false },
+    logo: { horizontal: null, quadrada: null, horizontalEscura: null, quadradaEscura: null, apagarHorizontal: false, apagarQuadrada: false, apagarHorizontalEscura: false, apagarQuadradaEscura: false },
     eventosAcesso: [],
     recuperacoesEmail: [],
     configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },

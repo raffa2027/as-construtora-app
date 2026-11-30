@@ -29,6 +29,8 @@ export async function carregarBase(): Promise<BaseDados> {
       ...lido.logo,
       horizontal: lido.logo?.horizontal ?? null,
       quadrada: lido.logo?.quadrada ?? null,
+      horizontalEscura: lido.logo?.horizontalEscura ?? null,
+      quadradaEscura: lido.logo?.quadradaEscura ?? null,
     },
     perfis: lido.perfis.map((perfil) => ({ ...perfil, permissoes: completarPermissoes(perfil.permissoes) })),
     usuarios: lido.usuarios.map((usuario) => ({

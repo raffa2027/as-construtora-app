@@ -3,6 +3,26 @@
  * Sucesso, erro e aviso só entram onde o estado é semântico.
  * Contraste: branco sobre #1A1A1A e #1A1A1A sobre #F2F2F2 passam AA.
  */
+export type VarianteLogo = 'clara' | 'escura'
+
+function luminancia(cor: string): number | null {
+  const hex = cor.trim().replace('#', '')
+  const cheio = hex.length === 3 ? hex.split('').map((parte) => parte + parte).join('') : hex
+  if (!/^[0-9a-fA-F]{6}$/.test(cheio)) return null
+  const canal = (inicio: number) => {
+    const valor = parseInt(cheio.slice(inicio, inicio + 2), 16) / 255
+    return valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * canal(0) + 0.7152 * canal(2) + 0.0722 * canal(4)
+}
+
+/** Fundo escuro pede a marca branca. Fundo claro pede a marca cinza. */
+export function varianteDoFundo(cor: string): VarianteLogo {
+  const luz = luminancia(cor)
+  if (luz === null) return 'clara'
+  return luz < 0.4 ? 'escura' : 'clara'
+}
+
 export const tema = {
   fundo: '#F2F2F2',
   primaria: '#1A1A1A',

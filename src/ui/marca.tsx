@@ -2,14 +2,20 @@ import { Image, View, type ImageSourcePropType } from 'react-native'
 import { Text } from '@/ui/texto'
 import { SvgXml } from 'react-native-svg'
 import { useSessao } from '@/estado/sessao'
-import { base64ParaTexto, caber, iniciais, logoPara, type LugarLogo } from '@/domain/imagens'
+import { base64ParaTexto, caber, iniciais, logoPara, type LugarLogo, type VarianteLogo } from '@/domain/imagens'
 import type { ImagemGuardada, LogoEmpresa } from '@/domain/tipos'
 import { tema } from '@/ui/tema'
 
-/** PNGs oficiais com fundo transparente. O cabeçalho usa só o monograma. */
-export const marcaOficial: Record<LugarLogo, { fonte: ImageSourcePropType; largura: number; altura: number }> = {
-  cabecalho: { fonte: require('../../assets/marca/monograma.png'), largura: 503, altura: 453 },
-  login: { fonte: require('../../assets/marca/logo-oficial.png'), largura: 773, altura: 597 },
+/** PNGs oficiais transparentes. Fundo claro: cinza e dourado. Fundo escuro: branco e dourado. */
+export const marcaOficial: Record<VarianteLogo, Record<LugarLogo, { fonte: ImageSourcePropType; largura: number; altura: number }>> = {
+  clara: {
+    cabecalho: { fonte: require('../../assets/marca/monograma.png'), largura: 503, altura: 453 },
+    login: { fonte: require('../../assets/marca/logo-oficial.png'), largura: 773, altura: 597 },
+  },
+  escura: {
+    cabecalho: { fonte: require('../../assets/marca/monograma-escuro.png'), largura: 503, altura: 453 },
+    login: { fonte: require('../../assets/marca/logo-oficial-escura.png'), largura: 773, altura: 597 },
+  },
 }
 
 export function QuadroLogo({
@@ -20,6 +26,7 @@ export function QuadroLogo({
   fundo = 'transparent',
   clara = false,
   padrao = null,
+  variante = 'clara',
 }: {
   imagem: ImagemGuardada | null
   largura: number
@@ -28,10 +35,11 @@ export function QuadroLogo({
   fundo?: string
   clara?: boolean
   padrao?: LugarLogo | null
+  variante?: VarianteLogo
 }) {
   const internoL = Math.max(1, largura - margem * 2)
   const internoA = Math.max(1, altura - margem * 2)
-  const oficial = !imagem && padrao ? marcaOficial[padrao] : null
+  const oficial = !imagem && padrao ? marcaOficial[variante][padrao] : null
   const medidas = imagem?.largura && imagem.altura ? { largura: imagem.largura, altura: imagem.altura } : oficial
   const encaixe = medidas ? caber(medidas.largura, medidas.altura, largura, altura, margem) : { largura: internoL, altura: internoA }
   return (
@@ -56,19 +64,20 @@ export function Marca({
   lugar,
   altura,
   logo,
-  clara = false,
+  variante,
 }: {
   lugar: LugarLogo
   altura: number
   logo?: LogoEmpresa | null
-  clara?: boolean
+  variante: VarianteLogo
 }) {
   const { base } = useSessao()
   const efetiva = logo === undefined ? base?.logo : logo
-  const imagem = logoPara(lugar, efetiva)
-  const proporcao = imagem?.largura && imagem.altura ? imagem.largura / imagem.altura : marcaOficial[lugar].largura / marcaOficial[lugar].altura
+  const imagem = logoPara(lugar, efetiva, variante)
+  const oficial = marcaOficial[variante][lugar]
+  const proporcao = imagem?.largura && imagem.altura ? imagem.largura / imagem.altura : oficial.largura / oficial.altura
   const largura = lugar === 'cabecalho' ? Math.round(altura * Math.min(proporcao, 3.4)) : altura
-  return <QuadroLogo imagem={imagem} largura={largura} altura={altura} clara={clara || lugar === 'cabecalho'} padrao={imagem ? null : lugar} />
+  return <QuadroLogo imagem={imagem} largura={largura} altura={altura} clara={variante === 'escura'} padrao={imagem ? null : lugar} variante={variante} />
 }
 
 export function Avatar({ nome, foto, tamanho = 36 }: { nome: string; foto: ImagemGuardada | null; tamanho?: number }) {

@@ -12,7 +12,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { tema, tipografia } from '@/ui/tema'
+import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
 
 export function Tela({
@@ -36,7 +36,7 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={44} />
+            <Marca lugar="cabecalho" altura={44} variante={varianteDoFundo(tema.primaria)} />
             {voltar ? (
               <Pressable
                 accessibilityRole="button"

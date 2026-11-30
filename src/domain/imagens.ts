@@ -5,7 +5,8 @@ export const LADO_MINIMO_RECOMENDADO = 512
 export const TAMANHO_MAXIMO_IMAGEM = 1_500_000
 
 export type LugarLogo = 'cabecalho' | 'login'
-export type VersaoLogo = 'horizontal' | 'quadrada'
+export type VersaoLogo = 'horizontal' | 'quadrada' | 'horizontalEscura' | 'quadradaEscura'
+export type VarianteLogo = 'clara' | 'escura'
 
 export function somenteBase64(valor: string): string {
   let atual = valor.trim()
@@ -135,17 +136,29 @@ export function validarFoto(entrada: EntradaArquivo) {
   return lerImagem(entrada, ['image/png', 'image/jpeg'])
 }
 
-export function logoPara(lugar: LugarLogo, logo: Pick<LogoEmpresa, 'horizontal' | 'quadrada'> | null | undefined): ImagemGuardada | null {
+type LogoEscolha = Pick<LogoEmpresa, 'horizontal' | 'quadrada'> & Partial<Pick<LogoEmpresa, 'horizontalEscura' | 'quadradaEscura'>>
+
+export function logoPara(lugar: LugarLogo, logo: LogoEscolha | null | undefined, variante: VarianteLogo = 'clara'): ImagemGuardada | null {
   if (!logo) return null
-  if (lugar === 'cabecalho') return logo.horizontal ?? logo.quadrada
-  return logo.quadrada ?? logo.horizontal
+  const clara = lugar === 'cabecalho' ? (logo.horizontal ?? logo.quadrada) : (logo.quadrada ?? logo.horizontal)
+  if (variante === 'clara') return clara
+  const escura = lugar === 'cabecalho' ? (logo.horizontalEscura ?? logo.quadradaEscura) : (logo.quadradaEscura ?? logo.horizontalEscura)
+  return escura ?? clara
 }
 
-export function descreverUsoLogo(logo: Pick<LogoEmpresa, 'horizontal' | 'quadrada'>): string {
-  if (logo.horizontal && logo.quadrada) return 'O cabeçalho usa a horizontal. O login usa a quadrada.'
-  if (logo.horizontal) return 'Cabeçalho e login usam a versão horizontal, porque a quadrada não foi enviada.'
-  if (logo.quadrada) return 'Cabeçalho e login usam a versão quadrada, porque a horizontal não foi enviada.'
-  return 'Sem logo enviada, o aplicativo usa a marca oficial: monograma no cabeçalho e a marca completa no login.'
+export function descreverUsoLogo(logo: LogoEscolha): string {
+  if (!logo.horizontal && !logo.quadrada && !logo.horizontalEscura && !logo.quadradaEscura) {
+    return 'Sem logo enviada, o aplicativo usa a marca oficial: cinza e dourado no fundo claro, branco e dourado no fundo escuro.'
+  }
+  const lugar = logo.horizontal && logo.quadrada
+    ? 'O cabeçalho usa a horizontal. O login usa a quadrada.'
+    : logo.horizontal
+      ? 'Cabeçalho e login usam a versão horizontal, porque a quadrada não foi enviada.'
+      : 'Cabeçalho e login usam a versão quadrada, porque a horizontal não foi enviada.'
+  const escura = logo.horizontalEscura || logo.quadradaEscura
+    ? ' No fundo escuro, entra a versão branca enviada.'
+    : ' No fundo escuro, usa a mesma logo, porque a versão branca não foi enviada.'
+  return lugar + escura
 }
 
 /** Encaixa a imagem na caixa sem esticar nem cortar, deixando margem. */

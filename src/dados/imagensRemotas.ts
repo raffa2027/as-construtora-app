@@ -109,6 +109,8 @@ export async function sincronizarImagens(base: BaseDados): Promise<BaseDados> {
   const agora = new Date().toISOString()
   const horizontal = await slot(cfg, base.logo.horizontal, base.logo.apagarHorizontal, 'empresa/logo-horizontal', 'logo-horizontal', agora)
   const quadrada = await slot(cfg, base.logo.quadrada, base.logo.apagarQuadrada, 'empresa/logo-quadrada', 'logo-quadrada', agora)
+  const horizontalEscura = await slot(cfg, base.logo.horizontalEscura, base.logo.apagarHorizontalEscura, 'empresa/logo-horizontal-escura', 'logo-horizontal-escura', agora)
+  const quadradaEscura = await slot(cfg, base.logo.quadradaEscura, base.logo.apagarQuadradaEscura, 'empresa/logo-quadrada-escura', 'logo-quadrada-escura', agora)
   const usuarios = []
   for (const usuario of base.usuarios) {
     const foto = await slot(cfg, usuario.foto, usuario.apagarFoto, `usuarios/${usuario.id}/foto`, 'foto', agora)
@@ -116,7 +118,16 @@ export async function sincronizarImagens(base: BaseDados): Promise<BaseDados> {
   }
   return {
     ...base,
-    logo: { horizontal: horizontal.imagem, quadrada: quadrada.imagem, apagarHorizontal: horizontal.apagar, apagarQuadrada: quadrada.apagar },
+    logo: {
+      horizontal: horizontal.imagem,
+      quadrada: quadrada.imagem,
+      horizontalEscura: horizontalEscura.imagem,
+      quadradaEscura: quadradaEscura.imagem,
+      apagarHorizontal: horizontal.apagar,
+      apagarQuadrada: quadrada.apagar,
+      apagarHorizontalEscura: horizontalEscura.apagar,
+      apagarQuadradaEscura: quadradaEscura.apagar,
+    },
     usuarios,
   }
 }

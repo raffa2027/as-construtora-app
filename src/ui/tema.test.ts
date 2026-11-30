@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { faceJost, fontes, tipografia } from '@/ui/tema'
+import { faceJost, fontes, tema, tipografia, varianteDoFundo } from '@/ui/tema'
 
 describe('tipografia Jost', () => {
   it('título usa a Bold e o texto usa a Regular, sem peso sintético', () => {
@@ -17,5 +17,11 @@ describe('tipografia Jost', () => {
       fontStyle: 'normal',
     })
     expect(faceJost('400').fontFamily).toBe(fontes.regular)
+  })
+
+  it('escolhe a logo branca no fundo escuro e a cinza no fundo claro', () => {
+    expect(varianteDoFundo(tema.primaria)).toBe('escura')
+    expect(varianteDoFundo(tema.fundo)).toBe('clara')
+    expect(varianteDoFundo('#FFFFFF')).toBe('clara')
   })
 })

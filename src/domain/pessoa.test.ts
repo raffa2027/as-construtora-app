@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { camposDoCadastro, cnpjValido, cpfValido, nomeExibicaoPessoa, rascunhoVazio, validarPessoa } from '@/domain/pessoa'
+import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, nomeExibicaoPessoa, rascunhoVazio, validarPessoa } from '@/domain/pessoa'
+import type { PapelPessoa } from '@/domain/tipos'
 
-function ids(tipo: 'PF' | 'MEI' | 'EMPRESA', papel: 'MATERIAL' | 'EMPREITEIRO' | 'PRESTADOR' | 'ENGENHEIRO' | 'ENCARREGADO') {
-  return camposDoCadastro(tipo, papel).map((campo) => campo.id)
+function ids(tipo: 'PF' | 'MEI' | 'EMPRESA', papeis: PapelPessoa[]) {
+  return camposDoCadastro(tipo, papeis).map((campo) => campo.id)
 }
 
 describe('formulário adaptável de pessoa', () => {
   it('pessoa física pede nome e CPF e não pede dados de empresa', () => {
-    const campos = ids('PF', 'MATERIAL')
+    const campos = ids('PF', ['MATERIAL'])
     expect(campos).toEqual(expect.arrayContaining(['nome', 'cpf', 'pix', 'banco', 'agencia', 'conta']))
     expect(campos).not.toEqual(expect.arrayContaining(['razaoSocial', 'nomeFantasia', 'cnpj', 'inscricao']))
-    expect(camposDoCadastro('PF', 'EMPREITEIRO').find((campo) => campo.id === 'usuarioId')).toBeUndefined()
+    expect(camposDoCadastro('PF', ['EMPREITEIRO']).find((campo) => campo.id === 'usuarioId')).toBeUndefined()
   })
 
   it('MEI e empresa pedem razão social, nome fantasia, CNPJ e inscrição opcional', () => {
     for (const tipo of ['MEI', 'EMPRESA'] as const) {
-      const campos = camposDoCadastro(tipo, 'PRESTADOR')
+      const campos = camposDoCadastro(tipo, ['PRESTADOR'])
       expect(campos.map((campo) => campo.id)).toEqual(expect.arrayContaining(['razaoSocial', 'nomeFantasia', 'cnpj', 'inscricao', 'pix', 'banco', 'agencia', 'conta']))
       expect(campos.find((campo) => campo.id === 'inscricao')?.obrigatorio).toBe(false)
       expect(campos.find((campo) => campo.id === 'cnpj')?.obrigatorio).toBe(true)
@@ -26,19 +27,22 @@ describe('formulário adaptável de pessoa', () => {
   it('Pix e dados bancários entram em qualquer papel e tipo', () => {
     for (const papel of ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const) {
       for (const tipo of ['PF', 'MEI', 'EMPRESA'] as const) {
-        const campos = ids(tipo, papel)
+        const campos = ids(tipo, [papel])
         expect(campos).toEqual(expect.arrayContaining(['pix', 'banco', 'agencia', 'conta']))
       }
     }
   })
 
-  it('engenheiro e encarregado exigem vínculo com usuário em qualquer tipo de pessoa', () => {
+  it('engenheiro e encarregado podem ter login, mas ele não é obrigatório, e a pessoa acumula papéis', () => {
     for (const papel of ['ENGENHEIRO', 'ENCARREGADO'] as const) {
       for (const tipo of ['PF', 'MEI', 'EMPRESA'] as const) {
-        const campo = camposDoCadastro(tipo, papel).find((item) => item.id === 'usuarioId')
-        expect(campo?.obrigatorio).toBe(true)
+        const campo = camposDoCadastro(tipo, [papel]).find((item) => item.id === 'usuarioId')
+        expect(campo?.obrigatorio).toBe(false)
       }
     }
+    const varios = validarPessoa({ ...rascunhoVazio(), nome: 'Ana Souza', cpf: '390.533.447-05', papeis: ['EMPREITEIRO', 'ENGENHEIRO'] })
+    expect(varios.ok).toBe(true)
+    if (varios.ok) expect(varios.valor.papeis).toEqual(['EMPREITEIRO', 'ENGENHEIRO'])
   })
 
   it('valida CPF, CNPJ e inscrição quando houver', () => {
@@ -72,19 +76,18 @@ describe('formulário adaptável de pessoa', () => {
 
     const empresa = validarPessoa({
       ...rascunhoVazio(),
-      papel: 'ENGENHEIRO',
+      papeis: ['ENGENHEIRO'],
       tipoPessoa: 'EMPRESA',
       razaoSocial: 'Silva Engenharia Ltda',
       nomeFantasia: 'Silva Engenharia',
       cnpj: '11.444.777/0001-61',
       usuarioId: null,
     })
-    expect(empresa.ok).toBe(false)
-    if (!empresa.ok) expect(empresa.erros.usuarioId).toBeTruthy()
+    expect(empresa.ok).toBe(true)
 
     const empresaVinculada = validarPessoa({
       ...rascunhoVazio(),
-      papel: 'ENCARREGADO',
+      papeis: ['ENCARREGADO'],
       tipoPessoa: 'EMPRESA',
       razaoSocial: 'Almox Ltda',
       nomeFantasia: 'Almox',
@@ -96,6 +99,8 @@ describe('formulário adaptável de pessoa', () => {
     if (empresaVinculada.ok) {
       expect(empresaVinculada.valor.inscricao).toBe('ISENTO')
       expect(nomeExibicaoPessoa(empresaVinculada.valor)).toBe('Almox')
+      expect(dadosParaPagamento(empresaVinculada.valor).ok).toBe(false)
+      expect(dadosParaPagamento({ ...empresaVinculada.valor, pix: 'almox@pix' }).ok).toBe(true)
     }
   })
 })

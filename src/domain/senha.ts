@@ -79,7 +79,7 @@ export function sha256(mensagem: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7].map((parte) => parte.toString(16).padStart(8, '0')).join('')
 }
 
-export const TAMANHO_MINIMO_SENHA = 6
+export const TAMANHO_MINIMO_SENHA = 8
 
 export function senhaAceita(senha: string): boolean {
   return senha.length >= TAMANHO_MINIMO_SENHA

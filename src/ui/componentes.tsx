@@ -255,7 +255,7 @@ export function Interruptor({
         value={valor}
         disabled={desabilitado}
         onValueChange={onChange}
-        trackColor={{ false: tema.borda, true: tema.verde }}
+        trackColor={{ false: tema.borda, true: tema.primaria }}
         thumbColor={tema.branco}
       />
     </View>
@@ -339,7 +339,7 @@ export function SemPermissao({ texto = 'Seu perfil não acessa esta tela.' }: { 
 const estilos = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: tema.fundo },
   centro: { alignItems: 'center', justifyContent: 'center' },
-  barra: { backgroundColor: tema.verde, paddingHorizontal: 20, paddingBottom: 16 },
+  barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 16 },
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
@@ -347,13 +347,13 @@ const estilos = StyleSheet.create({
   subtitulo: { color: '#D5E6DC', fontSize: 15, marginTop: 4 },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
   botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
-  botaoPrimario: { backgroundColor: tema.verde },
-  botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.verde },
+  botaoPrimario: { backgroundColor: tema.primaria },
+  botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
   botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: '#E2C4BE' },
   botaoFantasma: { backgroundColor: 'transparent' },
   botaoTexto: { fontSize: 16, fontWeight: '700' },
   botaoTextoClaro: { color: '#FFFFFF' },
-  botaoTextoVerde: { color: tema.verde },
+  botaoTextoVerde: { color: tema.primaria },
   botaoTextoPerigo: { color: tema.perigo },
   pressionado: { opacity: 0.82 },
   desabilitado: { opacity: 0.45 },
@@ -402,17 +402,17 @@ const estilos = StyleSheet.create({
   cartaoTexto: { flex: 1, gap: 4 },
   cartaoTitulo: { color: tema.tinta, fontSize: 17, fontWeight: '700' },
   cartaoDetalhe: { color: tema.apagado, fontSize: 14, lineHeight: 20 },
-  cartaoExtra: { color: tema.verde, fontSize: 13, fontWeight: '700', marginTop: 4 },
+  cartaoExtra: { color: tema.primaria, fontSize: 13, fontWeight: '700', marginTop: 4 },
   vazio: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 16, gap: 6 },
   vazioTitulo: { color: tema.tinta, fontSize: 16, fontWeight: '700' },
   vazioTexto: { color: tema.apagado, fontSize: 14, lineHeight: 20 },
-  selo: { alignSelf: 'flex-start', backgroundColor: tema.verdeClaro, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  seloTexto: { color: tema.verdeEscuro, fontSize: 12, fontWeight: '700' },
+  selo: { alignSelf: 'flex-start', backgroundColor: tema.suave, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  seloTexto: { color: tema.primaria, fontSize: 12, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(28, 25, 21, 0.45)', justifyContent: 'flex-end' },
   modal: { backgroundColor: tema.fundo, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, gap: 8, maxHeight: '80%' },
   modalTitulo: { color: tema.tinta, fontSize: 18, fontWeight: '700' },
   modalLista: { maxHeight: 420 },
   opcao: { paddingVertical: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
-  opcaoAtiva: { backgroundColor: tema.verdeClaro },
+  opcaoAtiva: { backgroundColor: tema.suave },
   opcaoTexto: { color: tema.tinta, fontSize: 16 },
 })

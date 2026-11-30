@@ -167,6 +167,8 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
   const { base, usuario, perfil } = formulario
   const [validade, setValidade] = useState('')
   const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
+  const [motivo, setMotivo] = useState('')
+  const [pedindoMotivo, setPedindoMotivo] = useState(false)
   if (!base || !usuario || !perfil) return null
   const documento = base.documentos.find((item) => item.id === documentoId)
   if (!documento) return <Tela titulo="Documento"><Faixa tom="erro" texto="Documento não encontrado." /></Tela>
@@ -216,25 +218,17 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
         <Pressable key={revisao.id} onPress={() => abrirArquivo(revisao)}>
           <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 }}>
             <Text style={{ color: tema.tinta, fontWeight: '700' }}>{rotuloRevisao(revisao.numero)} · {revisao.nomeArquivo}</Text>
-            <Text style={{ color: tema.apagado }}>{formatarDataHora(revisao.criadaEm)} · {revisao.autorNome}{revisao.vigente ? ' · vigente' : ''}</Text>
+            <Text style={{ color: tema.apagado }}>{formatarDataHora(revisao.criadaEm)} · {revisao.autorNome}{revisao.vigente ? ' · vigente' : ''}{revisao.excluida ? ` · excluída em ${formatarDataHora(revisao.excluidaEm ?? '')} por ${revisao.excluidaPorNome}: ${revisao.motivoExclusao}` : ''}</Text>
           </View>
         </Pressable>
       ))}
-      {podeExcluir ? (
-        <Botao
-          rotulo="Excluir documento"
-          variante="perigo"
-          onPress={() => {
-            Alert.alert('Excluir documento', 'Excluir este documento e todo o histórico de revisões? Esta ação não pode ser desfeita.', [
-              { text: 'Cancelar', style: 'cancel' },
-              {
-                text: 'Excluir',
-                style: 'destructive',
-                onPress: () => void formulario.executar(excluirDocumento(base, usuario.id, documento.id), '/documentos'),
-              },
-            ])
-          }}
-        />
+      {podeExcluir && !pedindoMotivo ? <Botao rotulo="Excluir documento" variante="perigo" testID="excluir-documento" onPress={() => setPedindoMotivo(true)} /> : null}
+      {podeExcluir && pedindoMotivo ? (
+        <>
+          <Faixa tom="alerta" texto="A revisão vigente vai para o histórico, marcada como excluída. As anteriores permanecem. Nada é apagado." />
+          <Campo rotulo="Motivo" valor={motivo} onChange={setMotivo} testID="motivo-exclusao" />
+          <Botao rotulo="Confirmar exclusão" variante="perigo" testID="confirmar-exclusao" onPress={() => void formulario.executar(excluirDocumento(base, usuario.id, documento.id, motivo, relogioReal()), 'ficar')} />
+        </>
       ) : null}
     </Tela>
   )

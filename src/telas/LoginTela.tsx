@@ -46,7 +46,7 @@ export function LoginTela() {
       {mostrarAcessoInicial ? (
         <View style={{ gap: 6 }}>
           <Faixa
-            texto={`Acesso inicial do ${ACESSO_INICIAL.nome}: ${ACESSO_INICIAL.email} · senha ${ACESSO_INICIAL.senha}. Troque a senha em Usuários antes do uso no canteiro. O financeiro ainda não tem pessoa.`}
+            texto={`Primeiro acesso de ${ACESSO_INICIAL.nome} (${ACESSO_INICIAL.email}): use a senha provisória recebida e troque-a em seguida. O financeiro ainda não tem pessoa.`}
           />
         </View>
       ) : null}

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { bloquearUsuario, encerrarSessoes, redefinirSenha } from '@/domain/acesso'
 import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
 import {
   atualizarPerfil,
@@ -71,6 +72,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [extraAcao, setExtraAcao] = useState<Acao>('ver')
   const [extraEfeito, setExtraEfeito] = useState<EfeitoOverride>('conceder')
   const [erroFoto, setErroFoto] = useState<string | null>(null)
+  const [senhaGerada, setSenhaGerada] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   if (usuarioId && !editado) return <Tela titulo="Usuário"><Faixa tom="erro" texto="Usuário não encontrado." /></Tela>
   const podeGerir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
@@ -129,11 +131,11 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
         <Faixa texto="A foto é opcional e pode ser incluída depois de criar o usuário, por ele mesmo ou pelo administrador." />
       )}
       <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="usuario-nome" />
-      <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" />
-      <Campo rotulo={editado ? 'Nova senha' : 'Senha'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} dica={editado ? 'Deixe em branco para manter a senha atual.' : 'Mínimo de 6 caracteres.'} />
+      <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" testID="usuario-email" />
+      <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? 'Deixe em branco para manter a senha. O administrador não vê a senha gravada.' : 'Mínimo de 8 caracteres. A troca é obrigatória no primeiro acesso.'} />
       {geral ? null : (
         <>
-          <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} />
+          <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.filter((item) => usuario.administradorGeral || item.codigo !== 'admin').map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} dica={base.perfis.find((item) => item.id === perfilId)?.codigo === 'admin' ? 'Este administrador só vê e mexe nas obras marcadas abaixo.' : undefined} />
           <Interruptor rotulo="Ativo" valor={ativo} onChange={setAtivo} desabilitado={!podeGerir} />
           <Text style={{ color: tema.tinta, fontWeight: '700' }}>Obras em que atua</Text>
           <Text style={{ color: tema.apagado, fontSize: 13 }}>Quem não é administrador geral só vê estas obras.</Text>
@@ -142,8 +144,8 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
             {base.obras.map((obra) => {
               const marcada = obraIds.includes(obra.id)
               return (
-                <Pressable key={obra.id} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ backgroundColor: marcada ? tema.verde : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.verde, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={{ color: marcada ? '#FFFFFF' : tema.verde, fontWeight: '700' }}>{obra.nome}</Text>
+                <Pressable key={obra.id} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}>
+                  <Text style={{ color: marcada ? '#FFFFFF' : tema.primaria, fontWeight: '700' }}>{obra.nome}</Text>
                 </Pressable>
               )
             })}
@@ -170,6 +172,19 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
           ) : null}
         </>
       )}
+      {senhaGerada ? <Faixa tom="alerta" texto={`Senha provisória, visível só agora: ${senhaGerada}. Ela não fica gravada em texto.`} /> : null}
+      {editado && podeGerir && !editado.administradorGeral ? (
+        <View style={{ gap: 8 }}>
+          <Botao rotulo="Redefinir senha" variante="secundario" testID="redefinir-senha" onPress={() => {
+            const resultado = redefinirSenha(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() })
+            if (!resultado.ok) { formulario.setErro(resultado.erro); return }
+            setSenhaGerada(resultado.senhaProvisoria)
+            void formulario.executar(resultado, 'ficar')
+          }} />
+          <Botao rotulo={editado.bloqueado ? 'Desbloquear' : 'Bloquear'} variante="secundario" testID="bloquear-usuario" onPress={() => void formulario.executar(bloquearUsuario(base, usuario.id, editado.id, !editado.bloqueado, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
+          <Botao rotulo="Encerrar sessões" variante="secundario" testID="encerrar-sessoes" onPress={() => void formulario.executar(encerrarSessoes(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
+        </View>
+      ) : null}
       <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar usuário'} desabilitado={formulario.salvando} testID="salvar-usuario" onPress={salvar} />
     </Tela>
   )

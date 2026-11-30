@@ -1,7 +1,7 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
-import { usuarioCompativelComPapel, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -9,7 +9,6 @@ import type {
   AmbitoDocumento,
   ArquivoRevisao,
   BaseDados,
-  CampoPersonalizado,
   EfeitoOverride,
   EscopoRevogacao,
   ImagemGuardada,
@@ -111,7 +110,7 @@ function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: st
   else if (base.usuarios.some((item) => item.email === email && item.id !== ignorarId)) erros.email = 'Já existe usuário com este e-mail.'
   if (!base.perfis.some((perfil) => perfil.id === entrada.perfilId)) erros.perfilId = 'Escolha um perfil.'
   if (!ignorarId && !entrada.senha) erros.senha = 'Informe uma senha.'
-  if (entrada.senha && !senhaAceita(entrada.senha)) erros.senha = 'A senha precisa ter pelo menos 6 caracteres.'
+  if (entrada.senha && !senhaAceita(entrada.senha)) erros.senha = 'A senha precisa ter pelo menos 8 caracteres.'
   const chaves = new Set<string>()
   for (const extra of entrada.overrides) {
     const chave = `${extra.modulo}:${extra.acao}`
@@ -122,7 +121,14 @@ function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: st
 }
 
 export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaUsuario, senhaHash: string, relogio: Relogio): Resultado {
-  if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const autor = ator(base, autorId)
+  if (!autor || !pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) {
+    return { ok: false, erro: SEM_PERMISSAO }
+  }
+  const perfilAlvo = base.perfis.find((perfil) => perfil.id === entrada.perfilId)
+  if (perfilAlvo?.codigo === 'admin' && !autor.usuario.administradorGeral) {
+    return { ok: false, erro: 'Só o administrador master cria outro administrador.' }
+  }
   const { erros, email } = validarUsuario(base, entrada)
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
   const id = relogio.novoId()
@@ -138,6 +144,11 @@ export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaU
     fornecedorId: null,
     foto: null,
     apagarFoto: false,
+    trocaSenhaObrigatoria: true,
+    bloqueado: false,
+    tentativasFalhas: 0,
+    bloqueioAte: null,
+    sessaoVersao: 0,
   }
   const overrides = entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId: id, ...extra }))
   return {
@@ -257,6 +268,7 @@ export type EntradaObra = {
   capitalInvestido: string
   engenheiroId: string | null
   observacoes: string
+  campos: { id?: string; nome: string }[]
 }
 
 function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: Record<string, string>; obra: Omit<Obra, 'id'> | null } {
@@ -276,8 +288,19 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
   const capital = numeroOpcional(entrada.capitalInvestido, erros, 'capitalInvestido', 'Capital investido inválido.', 0)
   if (entrada.engenheiroId) {
     const engenheiro = base.pessoas.find((pessoa) => pessoa.id === entrada.engenheiroId)
-    if (!engenheiro || engenheiro.papel !== 'ENGENHEIRO') erros.engenheiroId = 'Escolha um engenheiro do cadastro único.'
+    if (!engenheiro || !engenheiro.papeis.includes('ENGENHEIRO')) erros.engenheiroId = 'Escolha um engenheiro do cadastro único.'
   }
+  const nomesCampo = new Set<string>()
+  const campos: { id: string; nome: string }[] = []
+  entrada.campos.forEach((campo, indice) => {
+    const nome = campo.nome.trim()
+    if (!nome) return
+    const chave = nome.toLocaleLowerCase('pt-BR')
+    if (nomesCampo.has(chave)) erros.campos = 'Há dois campos com o mesmo nome nesta obra.'
+    nomesCampo.add(chave)
+    if (!campo.id) erros[`campo-${indice}`] = 'Não foi possível identificar o campo.'
+    else campos.push({ id: campo.id, nome })
+  })
   if (Object.keys(erros).length || inicio === undefined || previsao === undefined || vendas === undefined || area === undefined || capital === undefined) {
     return { erros, obra: null }
   }
@@ -302,6 +325,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       engenheiroId: entrada.engenheiroId,
       observacoes: entrada.observacoes.trim(),
       dataPesosDefinidos: atual?.dataPesosDefinidos ?? null,
+      campos,
     },
   }
 }
@@ -332,26 +356,20 @@ export type EntradaUnidade = {
   area: string
   valorPedido: string
   dataDisponibilidade: string
-  camposPersonalizados: { id?: string; nome: string; valor: string }[]
+  valoresCampos: { campoId: string; valor: string }[]
 }
 
-function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, relogio: Relogio, ignorarId?: string): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
+function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _relogio: Relogio, ignorarId?: string): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
   const erros: Record<string, string> = {}
   if (!entrada.numero.trim()) erros.numero = 'Informe o número.'
   const area = numeroOpcional(entrada.area, erros, 'area', 'Área inválida.', 0.01)
   const valor = numeroOpcional(entrada.valorPedido, erros, 'valorPedido', 'Valor pedido inválido.', 0)
   const data = dataOpcional(entrada.dataDisponibilidade, 'Disponibilidade', erros, 'dataDisponibilidade')
-  const campos: CampoPersonalizado[] = []
-  const nomes = new Set<string>()
-  entrada.camposPersonalizados.forEach((campo, indice) => {
-    const nome = campo.nome.trim()
-    if (!nome && !campo.valor.trim()) return
-    if (!nome) erros[`campo-${indice}`] = 'Dê um nome ao campo.'
-    const chave = nome.toLocaleLowerCase('pt-BR')
-    if (nome && nomes.has(chave)) erros[`campo-${indice}`] = 'Já existe um campo com este nome nesta unidade.'
-    if (nome) nomes.add(chave)
-    campos.push({ id: campo.id || relogio.novoId(), nome, valor: campo.valor.trim() })
-  })
+  const definicoes = base.obras.find((obra) => obra.id === obraId)?.campos ?? []
+  const valores = definicoes.map((campo) => ({
+    campoId: campo.id,
+    valor: entrada.valoresCampos.find((item) => item.campoId === campo.id)?.valor.trim() ?? '',
+  }))
   const duplicada = base.unidades.some((unidade) => {
     if (unidade.obraId !== obraId || unidade.id === ignorarId) return false
     return unidade.numero.trim().toLocaleLowerCase('pt-BR') === entrada.numero.trim().toLocaleLowerCase('pt-BR')
@@ -368,7 +386,7 @@ function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, re
       area,
       valorPedido: valor,
       dataDisponibilidade: data,
-      camposPersonalizados: campos,
+      valoresCampos: valores,
     },
   }
 }
@@ -433,7 +451,7 @@ export function salvarPessoa(
     : { ...rascunho, pix: existente.pix, banco: existente.banco, agencia: existente.agencia, conta: existente.conta }
   const validado = validarPessoa(rascunhoEfetivo)
   if (!validado.ok) return { ok: false, erro: 'Revise o cadastro.', erros: validado.erros }
-  const vinculo = validarVinculo(base, validado.valor.papel, validado.valor.usuarioId, pessoaId)
+  const vinculo = validarVinculo(base, validado.valor.papeis, validado.valor.usuarioId, pessoaId)
   if (vinculo) return { ok: false, erro: vinculo, erros: { usuarioId: vinculo } }
   const id = existente?.id ?? relogio.novoId()
   const pessoas = base.pessoas
@@ -447,29 +465,19 @@ export function salvarPessoa(
   }
 }
 
-function validarVinculo(base: BaseDados, papel: RascunhoPessoa['papel'], usuarioId: string | null, pessoaId: string | null): string | null {
+function validarVinculo(base: BaseDados, papeis: RascunhoPessoa['papeis'], usuarioId: string | null, pessoaId: string | null): string | null {
   if (!usuarioId) return null
   const usuario = base.usuarios.find((item) => item.id === usuarioId)
   if (!usuario) return 'Usuário não encontrado.'
   const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
-  if (!usuarioCompativelComPapel(usuario, perfil, papel)) {
-    return papel === 'ENGENHEIRO'
-      ? 'Escolha um usuário ativo do perfil Engenheiro de obras.'
-      : 'Escolha um usuário ativo do perfil Encarregado / almoxarife.'
+  if (!usuarioCompativelComPapeis(usuario, perfil, papeis)) {
+    return 'O login, quando houver, usa o perfil de engenheiro ou de encarregado correspondente e vê só as obras vinculadas.'
   }
   if (base.pessoas.some((pessoa) => pessoa.usuarioId === usuarioId && pessoa.id !== pessoaId)) {
     return 'Este usuário já está vinculado a outro cadastro. Abra o outro cadastro e retire o vínculo antes.'
   }
   return null
 }
-
-// The message above says the previous link WILL be replaced, but validarVinculo returns it as an error.
-// The operation already replaces. Don't block. Fix: return null and let salvarPessoa replace.
-// I'll change validarVinculo to not error on another person. Let me fix this function... 
-// I already wrote the error. I'll update the function to allow replacement since the code clears the other link.
-// Wait, I need to edit the function. I'll do it with a search replace after if tests fail.
-// Better fix now by rewriting the check: remove the "outro" error so replacement works.
-// I'll patch immediately after this write.
 
 export type EntradaTipoDocumento = {
   nome: string
@@ -563,14 +571,20 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
     autorId: atual.usuario.id,
     autorNome: atual.usuario.nome,
     vigente: true,
+    excluida: false,
+    excluidaEm: null,
+    excluidaPorId: null,
+    excluidaPorNome: null,
+    motivoExclusao: null,
   }
   const revisoes = [...base.revisoes.filter((revisao) => revisao.documentoId !== id), ...marcarVigente(doDocumento, nova)]
   return { ok: true, id, base: { ...base, documentos, revisoes } }
 }
 
-export function excluirDocumento(base: BaseDados, autorId: string, documentoId: string): Resultado {
+export function excluirDocumento(base: BaseDados, autorId: string, documentoId: string, motivo: string, relogio: Relogio): Resultado {
   const documento = base.documentos.find((item) => item.id === documentoId)
   if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
+  if (!motivo.trim()) return { ok: false, erro: 'Informe o motivo da exclusão.', erros: { motivo: 'Informe o motivo da exclusão.' } }
   const atual = ator(base, autorId)
   if (!atual) return { ok: false, erro: SEM_PERMISSAO }
   const modulo: Modulo = documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
@@ -581,12 +595,21 @@ export function excluirDocumento(base: BaseDados, autorId: string, documentoId: 
   const podeVer = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', contexto)
   const podeExcluir = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'excluir', contexto)
   if (!podeVer || !podeExcluir) return { ok: false, erro: SEM_PERMISSAO }
+  const vigente = base.revisoes.find((item) => item.documentoId === documentoId && item.vigente && !item.excluida)
+  if (!vigente) return { ok: false, erro: 'Não há revisão vigente para excluir.' }
   return {
     ok: true,
     base: {
       ...base,
-      documentos: base.documentos.filter((item) => item.id !== documentoId),
-      revisoes: base.revisoes.filter((item) => item.documentoId !== documentoId),
+      revisoes: base.revisoes.map((item) => item.id === vigente.id ? {
+        ...item,
+        vigente: false,
+        excluida: true,
+        excluidaEm: relogio.agora(),
+        excluidaPorId: atual.usuario.id,
+        excluidaPorNome: atual.usuario.nome,
+        motivoExclusao: motivo.trim(),
+      } : item),
     },
   }
 }

@@ -27,6 +27,11 @@ function usuario(parcial: Partial<Usuario> & Pick<Usuario, 'id' | 'perfilId'>): 
     fornecedorId: null,
     foto: null,
     apagarFoto: false,
+    trocaSenhaObrigatoria: false,
+    bloqueado: false,
+    tentativasFalhas: 0,
+    bloqueioAte: null,
+    sessaoVersao: 0,
     ...parcial,
   }
 }
@@ -45,6 +50,9 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     revogacoesDocumento: [],
     overridesPermissao: [],
     logo: { horizontal: null, quadrada: null, apagarHorizontal: false, apagarQuadrada: false },
+    eventosAcesso: [],
+    recuperacoesEmail: [],
+    configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
     ...extra,
   }
 }
@@ -66,7 +74,7 @@ function cenario(extra?: Partial<BaseDados>): BaseDados {
       id: 'obra-1', nome: 'Residencial Norte', endereco: '', cidade: 'Brasília', uf: 'DF',
       status: 'EM EXECUÇÃO', inicio: null, previsaoTermino: null, dataRealTermino: null,
       dataFinalizacaoEmpreendimento: null, dataInicioVendas: null, areaTotal: null, capitalInvestido: null,
-      engenheiroId: null, observacoes: '', dataPesosDefinidos: null,
+      engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
     }],
     ...extra,
   })
@@ -93,8 +101,9 @@ describe('permissões', () => {
   })
 
   it('aplica a matriz inicial de financeiro, engenheiro e encarregado', () => {
-    expect(pode(financeiro, finPerfil, [], [], 'documentos_empresa', 'excluir')).toBe(true)
-    expect(pode(financeiro, finPerfil, [], [], 'documentos_obra', 'excluir')).toBe(true)
+    expect(pode(financeiro, finPerfil, [], [], 'documentos_empresa', 'ver')).toBe(false)
+    expect(pode(financeiro, finPerfil, [], [], 'contas_pagar', 'lancar')).toBe(true)
+    expect(pode(financeiro, finPerfil, [], [], 'contas_receber', 'ver')).toBe(true)
     expect(pode(financeiro, finPerfil, [], [], 'contratos', 'ver')).toBe(false)
     expect(pode(financeiro, finPerfil, [], [], 'usuarios', 'ver')).toBe(false)
     expect(pode(financeiro, finPerfil, [], [], 'ranking', 'ver')).toBe(false)
@@ -139,13 +148,13 @@ describe('permissões', () => {
   it('a home mostra só a categoria permitida', () => {
     const ids = (pessoa: Usuario, perfilAtual: Perfil) =>
       categoriasVisiveis(pessoa, perfilAtual, [], []).map((categoria) => categoria.id)
-    expect(ids(rafael, adminPerfil)).toEqual(expect.arrayContaining(['usuarios', 'contratos', 'cadastros', 'documentos', 'obras']))
-    expect(ids(encarregado, encPerfil)).toEqual(['avisos', 'obras', 'compras'])
-    expect(ids(financeiro, finPerfil)).toEqual(expect.arrayContaining(['documentos', 'relatorios', 'cadastros']))
-    expect(ids(financeiro, finPerfil)).not.toContain('contratos')
-    expect(ids(financeiro, finPerfil)).not.toContain('usuarios')
-    expect(ids(engenheiro, engPerfil)).toEqual(expect.arrayContaining(['documentos', 'cadastros', 'financeiro']))
+    expect(ids(rafael, adminPerfil)).toEqual(expect.arrayContaining(['usuarios', 'cadastros', 'documentos', 'obras', 'configuracoes']))
+    expect(ids(encarregado, encPerfil)).toEqual(['obras'])
+    expect(ids(financeiro, finPerfil)).toEqual(['obras'])
+    expect(ids(engenheiro, engPerfil)).toEqual(expect.arrayContaining(['documentos', 'cadastros', 'obras']))
     expect(ids(engenheiro, engPerfil)).not.toContain('usuarios')
+    expect(ids(rafael, adminPerfil)).not.toContain('avisos')
+    expect(ids(rafael, adminPerfil)).not.toContain('compras')
   })
 
   it('quem não é administrador geral só vê as obras vinculadas', () => {
@@ -156,8 +165,8 @@ describe('permissões', () => {
       ],
     })
     expect(obrasVisiveis(dados, rafael, adminPerfil).map((obra) => obra.id)).toEqual(['obra-1', 'obra-2'])
-    expect(obrasVisiveis(dados, financeiro, finPerfil).map((obra) => obra.id)).toEqual(['obra-1'])
-    expect(obrasVisiveis(dados, { ...financeiro, obraIds: [] }, finPerfil)).toEqual([])
+    expect(obrasVisiveis(dados, financeiro, finPerfil).map((obra) => obra.id)).toEqual(['obra-1', 'obra-2'])
+    expect(obrasVisiveis(dados, { ...financeiro, obraIds: [] }, finPerfil).map((obra) => obra.id)).toEqual(['obra-1', 'obra-2'])
   })
 
   it('engenheiro não exclui documento; financeiro exclui e a revogação impede nova inclusão', () => {
@@ -174,10 +183,18 @@ describe('permissões', () => {
     expect(criado.ok).toBe(true)
     if (!criado.ok || !criado.id) return
     expect(criado.base.revisoes.find((revisao) => revisao.vigente)?.numero).toBe(1)
-    const exclusaoEngenheiro = excluirDocumento(criado.base, engenheiro.id, criado.id)
+    const exclusaoEngenheiro = excluirDocumento(criado.base, engenheiro.id, criado.id, 'não pode', relogio)
     expect(exclusaoEngenheiro.ok).toBe(false)
-    const exclusaoFinanceiro = excluirDocumento(criado.base, financeiro.id, criado.id)
-    expect(exclusaoFinanceiro.ok).toBe(true)
+    const exclusaoFinanceiro = excluirDocumento(criado.base, financeiro.id, criado.id, 'teste', relogio)
+    expect(exclusaoFinanceiro.ok).toBe(false)
+    const exclusaoMaster = excluirDocumento(criado.base, rafael.id, criado.id, 'arquivo substituído', relogio)
+    expect(exclusaoMaster.ok).toBe(true)
+    if (exclusaoMaster.ok) {
+      const marcada = exclusaoMaster.base.revisoes.find((item) => item.documentoId === criado.id && item.excluida)
+      expect(marcada?.motivoExclusao).toBe('arquivo substituído')
+      expect(exclusaoMaster.base.documentos.some((item) => item.id === criado.id)).toBe(true)
+      expect(exclusaoMaster.base.revisoes.filter((item) => item.documentoId === criado.id)).toHaveLength(1)
+    }
     const revogada = criarRevogacao(dados, rafael.id, {
       alvoTipo: 'perfil', alvoId: engPerfil.id, escopo: 'geral', obraId: null, tipoDocumentoId: null, podeVer: true, podeIncluir: false,
     }, relogioReal())

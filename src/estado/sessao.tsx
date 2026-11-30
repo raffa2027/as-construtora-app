@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { carregarBase, carregarSessao, salvarBase, salvarSessao } from '@/dados/armazenamento'
 import { sincronizarImagens } from '@/dados/imagensRemotas'
-import { autenticar } from '@/domain/operacoes'
+import { tentarLogin } from '@/domain/acesso'
 import { sha256 } from '@/domain/senha'
 import type { BaseDados, Perfil, Usuario } from '@/domain/tipos'
 
@@ -34,8 +34,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         const sessao = await carregarSessao()
         if (!vivo) return
         setBase(dados)
-        const usuario = dados.usuarios.find((item) => item.id === sessao)
-        if (usuario && (usuario.ativo || usuario.administradorGeral)) setUsuarioId(usuario.id)
+        const usuario = dados.usuarios.find((item) => item.id === sessao?.usuarioId)
+        if (usuario && (usuario.ativo || usuario.administradorGeral) && !usuario.bloqueado && usuario.sessaoVersao === (sessao?.versao ?? 0)) setUsuarioId(usuario.id)
         else if (sessao) await salvarSessao(null)
       } catch {
         if (vivo) setErroLeitura('Não foi possível ler os dados neste aparelho.')
@@ -54,10 +54,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const entrar = useCallback(async (email: string, senha: string) => {
     const dados = base
     if (!dados) return 'Os dados ainda não carregaram.'
-    const achado = autenticar(dados, email, sha256(senha))
-    if (!achado) return 'E-mail ou senha não conferem, ou o usuário está inativo.'
-    setUsuarioId(achado.id)
-    await salvarSessao(achado.id)
+    const achado = tentarLogin(dados, email, sha256(senha), {
+      novoId: () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `id-${Date.now()}`),
+      agora: new Date().toISOString(),
+    })
+    setBase(achado.base)
+    await salvarBase(achado.base)
+    if (!achado.ok) return achado.erro
+    setUsuarioId(achado.usuario.id)
+    await salvarSessao({ usuarioId: achado.usuario.id, versao: achado.usuario.sessaoVersao })
     return null
   }, [base])
 

@@ -26,6 +26,7 @@ function entradaDaObra(obra?: Obra): EntradaObra {
     capitalInvestido: obra?.capitalInvestido === null || obra?.capitalInvestido === undefined ? '' : formatarNumero(obra.capitalInvestido),
     engenheiroId: obra?.engenheiroId ?? null,
     observacoes: obra?.observacoes ?? '',
+    campos: obra?.campos.map((campo) => ({ ...campo })) ?? [],
   }
 }
 
@@ -77,7 +78,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
   if (!permitido) return <SemPermissao />
-  const engenheiros = base.pessoas.filter((pessoa) => pessoa.papel === 'ENGENHEIRO')
+  const engenheiros = base.pessoas.filter((pessoa) => pessoa.papeis.includes('ENGENHEIRO'))
   const statusTravado = Boolean(obra && !(STATUS_EDITAVEIS_ETAPA1 as readonly string[]).includes(obra.status))
   function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
@@ -123,6 +124,12 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         dica="O engenheiro vem do cadastro único."
       />
       <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>O campo entra em todas as unidades desta obra.</Text>
+      {entrada.campos.map((campo, indice) => (
+        <Campo key={campo.id ?? indice} rotulo="Nome do campo" valor={campo.nome} erro={formulario.erros[`campo-${indice}`] ?? formulario.erros.campos} onChange={(valor) => atualizar('campos', entrada.campos.map((item, i) => i === indice ? { ...item, nome: valor } : item))} />
+      ))}
+      <Botao rotulo="+ Incluir campo" variante="secundario" testID="incluir-campo-obra" onPress={() => atualizar('campos', [...entrada.campos, { id: `campo-${Date.now()}`, nome: '' }])} />
       <Botao
         rotulo={formulario.salvando ? 'Salvando…' : 'Salvar obra'}
         desabilitado={formulario.salvando}
@@ -195,7 +202,7 @@ function entradaDaUnidade(unidade?: Unidade): EntradaUnidade {
     area: unidade?.area === null || unidade?.area === undefined ? '' : formatarNumero(unidade.area),
     valorPedido: unidade?.valorPedido === null || unidade?.valorPedido === undefined ? '' : formatarNumero(unidade.valorPedido),
     dataDisponibilidade: formatarDataIso(unidade?.dataDisponibilidade),
-    camposPersonalizados: unidade?.camposPersonalizados.map((campo) => ({ ...campo })) ?? [],
+    valoresCampos: unidade?.valoresCampos.map((campo) => ({ ...campo })) ?? [],
   }
 }
 
@@ -212,12 +219,6 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
   if (!podeVer || (podeLancar === false && !unidade)) return <SemPermissao />
   if (!unidade && !podeLancar) return <SemPermissao />
-  function atualizarCampo(indice: number, chave: 'nome' | 'valor', valor: string) {
-    setEntrada((atual) => ({
-      ...atual,
-      camposPersonalizados: atual.camposPersonalizados.map((campo, i) => (i === indice ? { ...campo, [chave]: valor } : campo)),
-    }))
-  }
   return (
     <Tela titulo={unidade ? `Unidade ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
       <Selo texto="DISPONÍVEL" />
@@ -229,21 +230,19 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano" teclado="numeric" editavel={podeLancar} />
-      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos personalizados</Text>
-      {entrada.camposPersonalizados.map((campo, indice) => (
-        <View key={campo.id ?? `novo-${indice}`} style={{ gap: 8 }}>
-          <Campo rotulo="Nome do campo" valor={campo.nome} onChange={(valor) => atualizarCampo(indice, 'nome', valor)} erro={formulario.erros[`campo-${indice}`]} editavel={podeLancar} />
-          <Campo rotulo="Valor" valor={campo.valor} onChange={(valor) => atualizarCampo(indice, 'valor', valor)} editavel={podeLancar} />
-        </View>
-      ))}
-      {podeLancar ? (
-        <Botao
-          rotulo="+ Incluir campo"
-          variante="secundario"
-          testID="incluir-campo"
-          onPress={() => setEntrada((atual) => ({ ...atual, camposPersonalizados: [...atual.camposPersonalizados, { nome: '', valor: '' }] }))}
+      {obra.campos.length > 0 ? <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text> : null}
+      {obra.campos.map((campo) => (
+        <Campo
+          key={campo.id}
+          rotulo={campo.nome}
+          valor={entrada.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
+          editavel={podeLancar}
+          onChange={(valor) => setEntrada((atual) => ({
+            ...atual,
+            valoresCampos: [...atual.valoresCampos.filter((item) => item.campoId !== campo.id), { campoId: campo.id, valor }],
+          }))}
         />
-      ) : null}
+      ))}
       {podeLancar ? (
         <Botao
           rotulo={formulario.salvando ? 'Salvando…' : 'Salvar unidade'}

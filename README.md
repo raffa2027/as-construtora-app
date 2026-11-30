@@ -50,26 +50,20 @@ No iPhone, abra o **Expo Go** e leia o QR code. No Android, o mesmo. No computad
 npm run web
 ```
 
-### Acesso inicial (só enquanto a senha não for trocada)
+### Acesso inicial
 
-| | |
-| --- | --- |
-| Nome | Rafael Andrade |
-| E-mail | `rafael@andrade-silva.local` |
-| Senha | `demo-as-2026` |
-| Perfil | Administrador geral |
+O login de demonstração do administrador master é `rafael@andrade-silva.local`. A senha provisória fica só no seed local e a troca é obrigatória no primeiro acesso. O administrador não vê senhas gravadas. Recuperação por e-mail existe e nasce desligada. A verificação em duas etapas da conta master está preparada e desligada.
 
-O perfil Administrativo-financeiro existe. A pessoa do financeiro ainda não foi cadastrada, como pede a spec. Engenheiro e encarregado também são perfis, sem usuário até o administrador criar.
+O perfil Administrativo-financeiro existe. A pessoa do financeiro ainda não foi cadastrada. Engenheiro e encarregado também são perfis, sem usuário até o master criar.
 
 ## O que dá para fazer
 
 - Entrar, sair, criar usuário e perfil novo com ver, lançar, aprovar e excluir, sem alterar código.
-- O administrador geral não perde o acesso total: não dá para desativar, restringir ou mudar o perfil dele.
-- Cadastrar obra (planejamento, execução ou paralisada) e unidades, com **+ Incluir campo**.
-- Cadastro único de pessoas. O formulário muda: pessoa física pede nome e CPF; MEI e empresa pedem razão social, nome fantasia, CNPJ e inscrição, se houver. Pix e banco aparecem em todos, se o perfil puder ver.
-- Engenheiro e encarregado exigem vínculo com um usuário do app.
-- Documentos da empresa e da obra, tipos com validade e antecedência, revisão vigente e histórico com data e autor. Excluir é de administrador e financeiro. Dá para revogar ver e/ou incluir do engenheiro, no geral, por obra ou por tipo.
-- A tela inicial é por categoria e só mostra o que o perfil pode ver. Módulo de etapa futura abre um aviso, sem lançar dado que ainda não existe.
+- O administrador master não perde o acesso total e é o único que cria outro administrador, marcando as obras dele.
+- Cadastrar obra e unidades. **+ Incluir campo** define o campo na obra; ele aparece em todas as unidades.
+- Cadastro único de pessoas, com vários papéis no mesmo cadastro. O login de engenheiro ou encarregado é opcional.
+- Documentos com revisão vigente e histórico. Excluir é lógico: a vigente vai ao histórico com autor, data e motivo.
+- A tela inicial por categoria só mostra o que já existe nesta etapa e o que o perfil pode ver.
 - **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo, aparece **A&S**.
 - **Foto de perfil opcional** em qualquer usuário. Sem foto, iniciais. O administrador inclui, troca e remove a de qualquer um. O próprio usuário troca e também remove a sua, porque a foto não é obrigatória. Aparece na lista, no cabeçalho e no cadastro da pessoa vinculada (engenheiro ou encarregado).
 

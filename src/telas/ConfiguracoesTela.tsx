@@ -74,8 +74,8 @@ export function ConfiguracoesTela() {
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Pré-visualização, antes de salvar</Text>
       <Text style={{ color: tema.apagado }}>{descreverUsoLogo(previa)}</Text>
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Cabeçalho</Text>
-      <View testID="previa-cabecalho" style={{ backgroundColor: tema.verde, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'flex-start' }}>
-        <QuadroLogo imagem={logoPara('cabecalho', previa)} largura={180} altura={48} clara fundo={tema.verde} />
+      <View testID="previa-cabecalho" style={{ backgroundColor: tema.primaria, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'flex-start' }}>
+        <QuadroLogo imagem={logoPara('cabecalho', previa)} largura={180} altura={48} clara fundo={tema.primaria} />
       </View>
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Login</Text>
       <View testID="previa-login" style={{ alignSelf: 'flex-start', backgroundColor: tema.fundo, borderWidth: 1, borderColor: tema.borda, borderRadius: 12, padding: 12 }}>

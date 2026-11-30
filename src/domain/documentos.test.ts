@@ -14,13 +14,13 @@ function dados(): BaseDados {
       { id: 'p-eng', nome: 'Engenheiro de obras', codigo: 'engenheiro', sistema: true, acessoTotal: false, permissoes: permissoesPadrao('engenheiro') },
     ],
     usuarios: [
-      { id: 'u-rafael', nome: 'Rafael Andrade', email: 'rafael@andrade-silva.local', senhaHash: 'x', perfilId: 'p-admin', ativo: true, administradorGeral: true, obraIds: [], fornecedorId: null, foto: null, apagarFoto: false },
-      { id: 'u-eng', nome: 'Engenheiro', email: 'eng@andrade-silva.local', senhaHash: 'x', perfilId: 'p-eng', ativo: true, administradorGeral: false, obraIds: ['obra-1'], fornecedorId: null, foto: null, apagarFoto: false },
+      { id: 'u-rafael', nome: 'Rafael Andrade', email: 'rafael@andrade-silva.local', senhaHash: 'x', perfilId: 'p-admin', ativo: true, administradorGeral: true, obraIds: [], fornecedorId: null, foto: null, apagarFoto: false, trocaSenhaObrigatoria: false, bloqueado: false, tentativasFalhas: 0, bloqueioAte: null, sessaoVersao: 0 },
+      { id: 'u-eng', nome: 'Engenheiro', email: 'eng@andrade-silva.local', senhaHash: 'x', perfilId: 'p-eng', ativo: true, administradorGeral: false, obraIds: ['obra-1'], fornecedorId: null, foto: null, apagarFoto: false, trocaSenhaObrigatoria: false, bloqueado: false, tentativasFalhas: 0, bloqueioAte: null, sessaoVersao: 0 },
     ],
     obras: [{
       id: 'obra-1', nome: 'Obra', endereco: '', cidade: '', uf: '', status: 'EM PLANEJAMENTO', inicio: null,
       previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null,
-      areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null,
+      areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
     }],
     unidades: [],
     pessoas: [],
@@ -33,6 +33,9 @@ function dados(): BaseDados {
     revogacoesDocumento: [],
     overridesPermissao: [],
     logo: { horizontal: null, quadrada: null, apagarHorizontal: false, apagarQuadrada: false },
+    eventosAcesso: [],
+    recuperacoesEmail: [],
+    configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
   }
 }
 
@@ -80,7 +83,7 @@ describe('revisões de documento', () => {
 
   it('marca uma única vigente mesmo se o histórico vier inconsistente', () => {
     const anteriores: RevisaoDocumento[] = [
-      { id: 'a', documentoId: 'd', numero: 1, nomeArquivo: 'a.pdf', mime: 'application/pdf', tamanho: 1, uri: 'a', conteudoBase64: null, criadaEm: '2026-11-01T00:00:00.000Z', autorId: 'u', autorNome: 'A', vigente: true },
+      { id: 'a', documentoId: 'd', numero: 1, nomeArquivo: 'a.pdf', mime: 'application/pdf', tamanho: 1, uri: 'a', conteudoBase64: null, criadaEm: '2026-11-01T00:00:00.000Z', autorId: 'u', autorNome: 'A', vigente: true, excluida: false, excluidaEm: null, excluidaPorId: null, excluidaPorNome: null, motivoExclusao: null },
     ]
     const nova: RevisaoDocumento = { ...anteriores[0]!, id: 'b', numero: 2, vigente: true }
     const resultado = marcarVigente(anteriores, nova)

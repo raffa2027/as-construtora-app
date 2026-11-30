@@ -49,38 +49,18 @@ function conceder(permissoes: Permissoes, modulo: Modulo, ...acoes: Acao[]): voi
 }
 
 export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
-  if (codigo === 'admin') return permissoesTotais()
+  if (codigo === 'admin') {
+    const totais = permissoesTotais()
+    totais.obra_concluida = { ver: false, lancar: false, aprovar: false, excluir: false }
+    totais.empreendimento_finalizado = { ver: false, lancar: false, aprovar: false, excluir: false }
+    return totais
+  }
   const permissoes = permissoesVazias()
   conceder(permissoes, 'avisos', 'ver')
   if (codigo === 'financeiro') {
     conceder(permissoes, 'obras', 'ver')
-    conceder(permissoes, 'unidades', 'ver', 'lancar')
-    conceder(permissoes, 'documentos_empresa', 'ver', 'lancar', 'excluir')
-    conceder(permissoes, 'documentos_obra', 'ver', 'lancar', 'excluir')
-    conceder(permissoes, 'tipos_documento', 'ver')
-    conceder(permissoes, 'fornecedores', 'ver')
-    conceder(permissoes, 'dados_bancarios', 'ver')
-    conceder(permissoes, 'etapas', 'ver')
-    conceder(permissoes, 'avanco', 'ver')
-    conceder(permissoes, 'diario', 'ver')
-    conceder(permissoes, 'orcamento', 'ver')
-    conceder(permissoes, 'cotacoes', 'ver')
-    conceder(permissoes, 'pedidos', 'ver')
-    conceder(permissoes, 'nf_compra', 'ver', 'lancar')
-    conceder(permissoes, 'recebimento', 'ver')
-    conceder(permissoes, 'estoque', 'ver')
-    conceder(permissoes, 'empreitadas', 'ver')
-    conceder(permissoes, 'pagamento_compra', 'ver', 'lancar')
-    conceder(permissoes, 'despesas', 'ver', 'lancar')
-    conceder(permissoes, 'indicadores_m2', 'ver')
-    conceder(permissoes, 'fechamento', 'ver')
-    conceder(permissoes, 'vendas', 'ver', 'lancar')
-    conceder(permissoes, 'repasse', 'ver')
-    conceder(permissoes, 'comissao', 'ver')
-    conceder(permissoes, 'pagamento_avulso', 'ver', 'lancar')
-    conceder(permissoes, 'prestacao_terceiro', 'ver')
-    conceder(permissoes, 'publicidade', 'ver', 'lancar')
-    conceder(permissoes, 'itbi', 'ver', 'lancar')
+    conceder(permissoes, 'contas_pagar', 'ver', 'lancar')
+    conceder(permissoes, 'contas_receber', 'ver', 'lancar')
   }
   if (codigo === 'engenheiro') {
     conceder(permissoes, 'obras', 'ver', 'lancar')
@@ -117,8 +97,8 @@ export type ContextoDocumento = {
   tipoDocumentoId?: string | null
 }
 
-function acessoIrrestrito(usuario: Usuario, perfil: Perfil): boolean {
-  return usuario.administradorGeral || perfil.acessoTotal
+function ehMaster(usuario: Usuario): boolean {
+  return usuario.administradorGeral
 }
 
 function overrideEfetivo(overrides: OverridePermissao[], usuarioId: string, modulo: Modulo, acao: Acao): boolean | null {
@@ -171,8 +151,7 @@ export function pode(
   contexto?: ContextoDocumento,
 ): boolean {
   if (usuario.administradorGeral) return true
-  if (!usuario.ativo) return false
-  if (perfil.acessoTotal) return true
+  if (!usuario.ativo || usuario.bloqueado) return false
   const override = overrideEfetivo(overrides, usuario.id, modulo, acao)
   const base = override ?? perfil.permissoes[modulo][acao]
   return aplicarRevogacao(base, usuario, revogacoes, modulo, acao, contexto)
@@ -316,7 +295,7 @@ export function categoriasVisiveis(
   overrides: OverridePermissao[],
   revogacoes: RevogacaoDocumento[],
 ): CategoriaInicio[] {
-  return CATEGORIAS.filter((categoria) =>
+  return CATEGORIAS.filter((categoria) => categoria.disponivel).filter((categoria) =>
     categoria.requisitos.some((requisito) =>
       pode(usuario, perfil, overrides, revogacoes, requisito.modulo, requisito.acao),
     ),
@@ -325,12 +304,18 @@ export function categoriasVisiveis(
 
 export function obrasVisiveis(base: BaseDados, usuario: Usuario, perfil: Perfil): Obra[] {
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')) return []
-  if (acessoIrrestrito(usuario, perfil)) return base.obras
+  if (ehMaster(usuario) || perfil.codigo === 'financeiro') return base.obras
   return base.obras.filter((obra) => usuario.obraIds.includes(obra.id))
 }
 
+export function podeEncerrarObra(usuario: Usuario, perfil: Perfil, base: BaseDados, obraId: string, qual: 'obra_concluida' | 'empreendimento_finalizado'): boolean {
+  if (!obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)) return false
+  if (ehMaster(usuario)) return true
+  return pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, qual, 'aprovar')
+}
+
 export function podeCriarObra(usuario: Usuario, perfil: Perfil, base: BaseDados): boolean {
-  if (acessoIrrestrito(usuario, perfil)) return true
+  if (ehMaster(usuario)) return true
   // No perfil de sistema, "lançar" é editar a ficha, não abrir obra nova.
   if (perfil.codigo === 'engenheiro') return false
   return pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'lancar')
@@ -338,7 +323,7 @@ export function podeCriarObra(usuario: Usuario, perfil: Perfil, base: BaseDados)
 
 export function podeEditarObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): boolean {
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'lancar')) return false
-  if (acessoIrrestrito(usuario, perfil)) return true
+  if (ehMaster(usuario)) return true
   return usuario.obraIds.includes(obraId)
 }
 

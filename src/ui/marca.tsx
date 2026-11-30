@@ -26,7 +26,7 @@ export function QuadroLogo({
   return (
     <View style={{ width: largura, height: altura, padding: margem, backgroundColor: fundo, alignItems: 'center', justifyContent: 'center' }}>
       {!imagem ? (
-        <Text style={{ color: clara ? '#FFFFFF' : tema.verde, fontWeight: '800', fontSize: Math.max(13, altura * 0.34) }}>A&S</Text>
+        <Text style={{ color: clara ? '#FFFFFF' : tema.primaria, fontWeight: '800', fontSize: Math.max(13, altura * 0.34) }}>A&S</Text>
       ) : imagem.mime === 'image/svg+xml' ? (
         <SvgXml xml={base64ParaTexto(imagem.base64) ?? '<svg xmlns="http://www.w3.org/2000/svg" />'} width={internoL} height={internoA} preserveAspectRatio="xMidYMid meet" />
       ) : (
@@ -61,13 +61,13 @@ export function Avatar({ nome, foto, tamanho = 36 }: { nome: string; foto: Image
         accessibilityLabel={`Foto de ${nome}`}
         source={{ uri: `data:${foto.mime};base64,${foto.base64}` }}
         resizeMode="cover"
-        style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.verdeClaro }}
+        style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.suave }}
       />
     )
   }
   return (
-    <View style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.verdeClaro, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: tema.verdeEscuro, fontWeight: '800', fontSize: Math.max(11, tamanho * 0.34) }}>{iniciais(nome)}</Text>
+    <View style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: tema.primaria, fontWeight: '800', fontSize: Math.max(11, tamanho * 0.34) }}>{iniciais(nome)}</Text>
     </View>
   )
 }

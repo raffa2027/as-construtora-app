@@ -35,6 +35,10 @@ export const MODULOS = [
   'itbi',
   'avisos',
   'configuracao_empresa',
+  'contas_pagar',
+  'contas_receber',
+  'obra_concluida',
+  'empreendimento_finalizado',
 ] as const
 export type Modulo = (typeof MODULOS)[number]
 
@@ -64,6 +68,11 @@ export type Usuario = {
   fornecedorId: string | null
   foto: ImagemGuardada | null
   apagarFoto: boolean
+  trocaSenhaObrigatoria: boolean
+  bloqueado: boolean
+  tentativasFalhas: number
+  bloqueioAte: string | null
+  sessaoVersao: number
 }
 
 export const STATUS_EMPREENDIMENTO = [
@@ -95,11 +104,16 @@ export type Obra = {
   engenheiroId: string | null
   observacoes: string
   dataPesosDefinidos: string | null
+  campos: DefinicaoCampo[]
 }
 
-export type CampoPersonalizado = {
+export type DefinicaoCampo = {
   id: string
   nome: string
+}
+
+export type ValorCampo = {
+  campoId: string
   valor: string
 }
 
@@ -112,7 +126,7 @@ export type Unidade = {
   area: number | null
   valorPedido: number | null
   dataDisponibilidade: string | null
-  camposPersonalizados: CampoPersonalizado[]
+  valoresCampos: ValorCampo[]
 }
 
 export const PAPEIS_PESSOA = ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const
@@ -123,7 +137,7 @@ export type TipoPessoa = (typeof TIPOS_PESSOA)[number]
 
 export type Pessoa = {
   id: string
-  papel: PapelPessoa
+  papeis: PapelPessoa[]
   tipoPessoa: TipoPessoa
   nome: string
   cpf: string
@@ -175,6 +189,33 @@ export type RevisaoDocumento = {
   autorId: string
   autorNome: string
   vigente: boolean
+  excluida: boolean
+  excluidaEm: string | null
+  excluidaPorId: string | null
+  excluidaPorNome: string | null
+  motivoExclusao: string | null
+}
+
+export type TipoEventoAcesso = 'login' | 'login_falho' | 'troca_senha' | 'redefinicao_senha' | 'bloqueio' | 'desbloqueio' | 'encerrar_sessoes'
+
+export type EventoAcesso = {
+  id: string
+  usuarioId: string
+  tipo: TipoEventoAcesso
+  quando: string
+  autorId: string | null
+}
+
+export type RecuperacaoEmail = {
+  id: string
+  usuarioId: string
+  expiraEm: string
+  usadoEm: string | null
+}
+
+export type ConfiguracaoApp = {
+  recuperacaoEmailLigada: boolean
+  doisFatoresMasterAtivo: boolean
 }
 
 export const ESCOPOS_REVOGACAO = ['geral', 'obra', 'tipo'] as const
@@ -248,6 +289,9 @@ export type BaseDados = {
   revogacoesDocumento: RevogacaoDocumento[]
   overridesPermissao: OverridePermissao[]
   logo: LogoEmpresa
+  eventosAcesso: EventoAcesso[]
+  recuperacoesEmail: RecuperacaoEmail[]
+  configuracao: ConfiguracaoApp
 }
 
 export type ArquivoRevisao = {
@@ -302,6 +346,10 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   itbi: 'ITBI e despesas por unidade',
   avisos: 'Avisos',
   configuracao_empresa: 'Configurações da empresa',
+  contas_pagar: 'Contas a pagar',
+  contas_receber: 'Contas a receber',
+  obra_concluida: 'Botão Obra concluída',
+  empreendimento_finalizado: 'Botão Empreendimento finalizado',
 }
 
 export const ROTULO_ACAO: Record<Acao, string> = {
@@ -329,7 +377,7 @@ export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[]
   {
     titulo: 'Base',
     detalhe: 'Etapa 1',
-    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'configuracao_empresa', 'avisos'],
+    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'configuracao_empresa', 'obra_concluida', 'empreendimento_finalizado', 'contas_pagar', 'contas_receber', 'avisos'],
   },
   {
     titulo: 'Documentos',

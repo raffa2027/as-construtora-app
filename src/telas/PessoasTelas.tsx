@@ -1,18 +1,19 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {
   camposDoCadastro,
   nomeExibicaoPessoa,
+  papeisExigemVinculo,
   pessoaParaRascunho,
   rascunhoVazio,
-  usuarioCompativelComPapel,
+  usuarioCompativelComPapeis,
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import type { PapelPessoa, TipoPessoa } from '@/domain/tipos'
+import type { TipoPessoa } from '@/domain/tipos'
 import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, TIPOS_PESSOA } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
@@ -57,7 +58,7 @@ export function ListaPessoas() {
         <Cartao
           key={pessoa.id}
           titulo={nomeExibicaoPessoa(pessoa) || 'Sem nome'}
-          detalhe={`${ROTULO_PAPEL[pessoa.papel]} · ${ROTULO_TIPO_PESSOA[pessoa.tipoPessoa]}`}
+          detalhe={`${pessoa.papeis.map((papel) => ROTULO_PAPEL[papel]).join(', ')} · ${ROTULO_TIPO_PESSOA[pessoa.tipoPessoa]}`}
           extra="Abrir"
           onPress={() => router.push(`/cadastros/pessoas/${pessoa.id}`)}
         />
@@ -80,28 +81,39 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
   if (!podeVer || (!pessoa && !podeLancar)) return <SemPermissao />
-  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papel).filter((campo) => verBanco || campo.grupo !== 'pagamento')
-  const usuarios = base.usuarios.filter((item) => usuarioCompativelComPapel(item, base.perfis.find((perfilItem) => perfilItem.id === item.perfilId), rascunho.papel))
+  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papeis).filter((campo) => verBanco || campo.grupo !== 'pagamento')
+  const usuarios = base.usuarios.filter((item) => usuarioCompativelComPapeis(item, base.perfis.find((perfilItem) => perfilItem.id === item.perfilId), rascunho.papeis))
   function definir<K extends keyof RascunhoPessoa>(campo: K, valor: RascunhoPessoa[K]) {
     setRascunho((atual) => ({ ...atual, [campo]: valor }))
   }
   const vinculado = rascunho.usuarioId ? base.usuarios.find((item) => item.id === rascunho.usuarioId) : undefined
   return (
     <Tela titulo={pessoa ? nomeExibicaoPessoa(pessoa) : 'Nova pessoa'} subtitulo="O formulário muda conforme o tipo de pessoa.">
-      {vinculado && (rascunho.papel === 'ENGENHEIRO' || rascunho.papel === 'ENCARREGADO') ? (
+      {vinculado && papeisExigemVinculo(rascunho.papeis) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar nome={vinculado.nome} foto={vinculado.foto} tamanho={56} />
           <Text style={{ color: tema.tinta, flex: 1 }}>Usuário vinculado: {vinculado.nome}. Sem foto, aparecem as iniciais. A troca é feita no cadastro desse usuário.</Text>
         </View>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Seletor
-        rotulo="Papel"
-        valor={rascunho.papel}
-        editavel={podeLancar}
-        opcoes={PAPEIS_PESSOA.map((papel) => ({ valor: papel, rotulo: ROTULO_PAPEL[papel] }))}
-        onChange={(valor) => definir('papel', (valor ?? 'EMPREITEIRO') as PapelPessoa)}
-      />
+      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Papéis</Text>
+      {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {PAPEIS_PESSOA.map((papel) => {
+          const marcado = rascunho.papeis.includes(papel)
+          return (
+            <Pressable
+              key={papel}
+              disabled={!podeLancar}
+              testID={`papel-${papel}`}
+              onPress={() => definir('papeis', marcado ? rascunho.papeis.filter((item) => item !== papel) : [...rascunho.papeis, papel])}
+              style={{ backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: marcado ? '#FFFFFF' : tema.primaria, fontWeight: '700' }}>{ROTULO_PAPEL[papel]}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Tipo de pessoa</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {TIPOS_PESSOA.map((tipo) => (

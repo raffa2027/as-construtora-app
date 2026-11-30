@@ -75,6 +75,11 @@ function usuario(parcial: Partial<Usuario> & Pick<Usuario, 'id' | 'perfilId'>): 
     fornecedorId: null,
     foto: null,
     apagarFoto: false,
+    trocaSenhaObrigatoria: false,
+    bloqueado: false,
+    tentativasFalhas: 0,
+    bloqueioAte: null,
+    sessaoVersao: 0,
     ...parcial,
   }
 }
@@ -93,6 +98,9 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     revogacoesDocumento: [],
     overridesPermissao: [],
     logo: logoVazia(),
+    eventosAcesso: [],
+    recuperacoesEmail: [],
+    configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
   }
 }
 

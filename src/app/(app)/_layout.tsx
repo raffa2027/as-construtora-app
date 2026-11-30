@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { useSessao } from '@/estado/sessao'
+import { TrocaSenhaTela } from '@/telas/TrocaSenhaTela'
 import { Carregando, Faixa, Tela } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 
@@ -22,6 +23,8 @@ export default function LayoutApp() {
     }
     return <Carregando />
   }
+
+  if (usuario.trocaSenhaObrigatoria) return <TrocaSenhaTela />
 
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tema.fundo } }} />
 }

@@ -40,8 +40,12 @@ export function papelExigeUsuario(papel: PapelPessoa): boolean {
   return papel === 'ENGENHEIRO' || papel === 'ENCARREGADO'
 }
 
-/** O formulário muda com o tipo de pessoa. Pix e banco entram em todos os papéis. */
-export function camposDoCadastro(tipo: TipoPessoa, papel: PapelPessoa): CampoPessoa[] {
+export function papeisExigemVinculo(papeis: PapelPessoa[]): boolean {
+  return papeis.some(papelExigeUsuario)
+}
+
+/** O formulário muda com o tipo de pessoa. Pix e banco entram em todos os papéis. O login do engenheiro ou encarregado é opcional. */
+export function camposDoCadastro(tipo: TipoPessoa, papeis: PapelPessoa[]): CampoPessoa[] {
   const identidade: CampoPessoa[] =
     tipo === 'PF'
       ? [
@@ -54,8 +58,8 @@ export function camposDoCadastro(tipo: TipoPessoa, papel: PapelPessoa): CampoPes
           { id: 'cnpj', obrigatorio: true, grupo: 'identidade' },
           { id: 'inscricao', obrigatorio: false, grupo: 'identidade' },
         ]
-  const vinculo: CampoPessoa[] = papelExigeUsuario(papel)
-    ? [{ id: 'usuarioId', obrigatorio: true, grupo: 'vinculo' }]
+  const vinculo: CampoPessoa[] = papeisExigemVinculo(papeis)
+    ? [{ id: 'usuarioId', obrigatorio: false, grupo: 'vinculo' }]
     : []
   return [...identidade, ...COMUNS, ...vinculo]
 }
@@ -95,7 +99,7 @@ export function nomeExibicaoPessoa(pessoa: Pick<Pessoa, 'tipoPessoa' | 'nome' | 
 }
 
 export type RascunhoPessoa = {
-  papel: PapelPessoa
+  papeis: PapelPessoa[]
   tipoPessoa: TipoPessoa
   nome: string
   cpf: string
@@ -115,7 +119,7 @@ export type RascunhoPessoa = {
 
 export function rascunhoVazio(): RascunhoPessoa {
   return {
-    papel: 'EMPREITEIRO',
+    papeis: ['EMPREITEIRO'],
     tipoPessoa: 'PF',
     nome: '',
     cpf: '',
@@ -136,7 +140,7 @@ export function rascunhoVazio(): RascunhoPessoa {
 
 export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
   return {
-    papel: pessoa.papel,
+    papeis: pessoa.papeis,
     tipoPessoa: pessoa.tipoPessoa,
     nome: pessoa.nome,
     cpf: pessoa.cpf,
@@ -155,16 +159,25 @@ export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
   }
 }
 
-export function usuarioCompativelComPapel(usuario: Usuario, perfil: Perfil | undefined, papel: PapelPessoa): boolean {
-  if (!papelExigeUsuario(papel)) return false
+export function usuarioCompativelComPapeis(usuario: Usuario, perfil: Perfil | undefined, papeis: PapelPessoa[]): boolean {
+  if (!papeisExigemVinculo(papeis)) return false
   if (!usuario.ativo || usuario.administradorGeral || !perfil) return false
   if (perfil.codigo === null) return true
-  return papel === 'ENGENHEIRO' ? perfil.codigo === 'engenheiro' : perfil.codigo === 'encarregado'
+  if (papeis.includes('ENGENHEIRO') && perfil.codigo === 'engenheiro') return true
+  if (papeis.includes('ENCARREGADO') && perfil.codigo === 'encarregado') return true
+  return false
+}
+
+export function dadosParaPagamento(pessoa: Pick<Pessoa, 'pix' | 'banco' | 'agencia' | 'conta'>): { ok: true } | { ok: false; erro: string } {
+  const temPix = pessoa.pix.trim().length > 0
+  const temBanco = Boolean(pessoa.banco.trim() && pessoa.agencia.trim() && pessoa.conta.trim())
+  if (temPix || temBanco) return { ok: true }
+  return { ok: false, erro: 'Para solicitar pagamento, informe o Pix ou o banco, a agência e a conta.' }
 }
 
 export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit<Pessoa, 'id'> } | { ok: false; erros: Record<string, string> } {
   const erros: Record<string, string> = {}
-  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papel)
+  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papeis)
   const ids = new Set(campos.map((campo) => campo.id))
 
   if (ids.has('nome') && !rascunho.nome.trim()) erros.nome = 'Informe o nome.'
@@ -178,7 +191,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
     if (!rascunho.cnpj.trim()) erros.cnpj = 'Informe o CNPJ.'
     else if (!cnpjValido(rascunho.cnpj)) erros.cnpj = 'CNPJ inválido.'
   }
-  if (ids.has('usuarioId') && !rascunho.usuarioId) erros.usuarioId = 'Vincule o usuário do app.'
+  if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um papel.'
 
   if (Object.keys(erros).length > 0) return { ok: false, erros }
 
@@ -186,7 +199,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
   return {
     ok: true,
     valor: {
-      papel: rascunho.papel,
+      papeis: rascunho.papeis,
       tipoPessoa: rascunho.tipoPessoa,
       nome: pf ? rascunho.nome.trim() : '',
       cpf: pf ? soDigitos(rascunho.cpf) : '',
@@ -201,7 +214,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       conta: rascunho.conta.trim(),
       servicosOuMateriais: rascunho.servicosOuMateriais.trim(),
       emiteNf: rascunho.emiteNf,
-      usuarioId: papelExigeUsuario(rascunho.papel) ? rascunho.usuarioId : null,
+      usuarioId: papeisExigemVinculo(rascunho.papeis) ? rascunho.usuarioId : null,
     },
   }
 }

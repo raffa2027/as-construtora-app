@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
-import { categoriasVisiveis, contarAvisosNaoLidos, pode } from '@/domain/permissoes'
+import { categoriasVisiveis } from '@/domain/permissoes'
 import type { CategoriaInicio } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { Cartao, Tela } from '@/ui/componentes'
-import { tema } from '@/ui/tema'
 
 const ROTAS: Partial<Record<CategoriaInicio['id'], string>> = {
   obras: '/obras',
@@ -19,11 +18,8 @@ export function InicioTela() {
   const router = useRouter()
   const { width } = useWindowDimensions()
   if (!usuario || !perfil || !base) return null
-  const categorias = categoriasVisiveis(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento)
-  const avisos = categorias.find((categoria) => categoria.id === 'avisos')
-  const grade = categorias.filter((categoria) => categoria.id !== 'avisos')
+  const grade = categoriasVisiveis(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento)
   const colunas = width >= 800
-  const naoLidos = contarAvisosNaoLidos()
 
   function abrir(categoria: CategoriaInicio) {
     const rota = categoria.disponivel ? ROTAS[categoria.id] : `/modulos/${categoria.id}`
@@ -41,29 +37,19 @@ export function InicioTela() {
         </Pressable>
       }
     >
-      {avisos && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avisos', 'ver') ? (
-        <Cartao
-          titulo={`Avisos · ${naoLidos} não ${naoLidos === 1 ? 'lido' : 'lidos'}`}
-          detalhe="A central de avisos entra na etapa 6. Até lá a contagem permanece em zero."
-          extra="Abrir"
-          onPress={() => router.push('/modulos/avisos')}
-          testID="atalho-avisos"
-        />
-      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {grade.map((categoria) => (
           <View key={categoria.id} style={{ width: colunas ? '48%' : '100%' }}>
             <Cartao
               titulo={categoria.titulo}
               detalhe={categoria.descricao}
-              extra={categoria.disponivel ? 'Abrir' : `Etapa ${categoria.etapa}`}
+              extra="Abrir"
               onPress={() => abrir(categoria)}
               testID={`categoria-${categoria.id}`}
             />
           </View>
         ))}
       </View>
-      <View style={{ height: 0, backgroundColor: tema.fundo }} />
     </Tela>
   )
 }

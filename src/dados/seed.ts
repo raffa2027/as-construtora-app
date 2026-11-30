@@ -21,7 +21,7 @@ function perfilInicial(item: (typeof PERFIS)[number]): Perfil {
     nome: item.nome,
     codigo: item.codigo,
     sistema: true,
-    acessoTotal: item.codigo === 'admin',
+    acessoTotal: false,
     permissoes: permissoesPadrao(item.codigo),
   }
 }
@@ -43,6 +43,11 @@ export function criarBaseInicial(): BaseDados {
         fornecedorId: null,
         foto: null,
         apagarFoto: false,
+        trocaSenhaObrigatoria: true,
+        bloqueado: false,
+        tentativasFalhas: 0,
+        bloqueioAte: null,
+        sessaoVersao: 0,
       },
     ],
     obras: [],
@@ -54,6 +59,9 @@ export function criarBaseInicial(): BaseDados {
     revogacoesDocumento: [],
     overridesPermissao: [],
     logo: logoVazia(),
+    eventosAcesso: [],
+    recuperacoesEmail: [],
+    configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
   }
 }
 

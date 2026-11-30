@@ -31,7 +31,30 @@ export async function carregarBase(): Promise<BaseDados> {
       quadrada: lido.logo?.quadrada ?? null,
     },
     perfis: lido.perfis.map((perfil) => ({ ...perfil, permissoes: completarPermissoes(perfil.permissoes) })),
-    usuarios: lido.usuarios.map((usuario) => ({ ...usuario, foto: usuario.foto ?? null, apagarFoto: usuario.apagarFoto ?? false })),
+    usuarios: lido.usuarios.map((usuario) => ({
+      ...usuario,
+      foto: usuario.foto ?? null,
+      apagarFoto: usuario.apagarFoto ?? false,
+      trocaSenhaObrigatoria: usuario.trocaSenhaObrigatoria ?? false,
+      bloqueado: usuario.bloqueado ?? false,
+      tentativasFalhas: usuario.tentativasFalhas ?? 0,
+      bloqueioAte: usuario.bloqueioAte ?? null,
+      sessaoVersao: usuario.sessaoVersao ?? 0,
+    })),
+    obras: (lido.obras ?? []).map((obra) => ({ ...obra, campos: obra.campos ?? [] })),
+    unidades: (lido.unidades ?? []).map((unidade) => ({ ...unidade, valoresCampos: unidade.valoresCampos ?? [] })),
+    pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),
+    revisoes: (lido.revisoes ?? []).map((revisao) => ({
+      ...revisao,
+      excluida: revisao.excluida ?? false,
+      excluidaEm: revisao.excluidaEm ?? null,
+      excluidaPorId: revisao.excluidaPorId ?? null,
+      excluidaPorNome: revisao.excluidaPorNome ?? null,
+      motivoExclusao: revisao.motivoExclusao ?? null,
+    })),
+    eventosAcesso: lido.eventosAcesso ?? [],
+    recuperacoesEmail: lido.recuperacoesEmail ?? [],
+    configuracao: lido.configuracao ?? { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
   }
 }
 
@@ -39,11 +62,19 @@ export async function salvarBase(base: BaseDados): Promise<void> {
   await AsyncStorage.setItem(CHAVE_BASE, JSON.stringify(base))
 }
 
-export async function carregarSessao(): Promise<string | null> {
-  return AsyncStorage.getItem(CHAVE_SESSAO)
+export async function carregarSessao(): Promise<{ usuarioId: string; versao: number } | null> {
+  const bruto = await AsyncStorage.getItem(CHAVE_SESSAO)
+  if (!bruto) return null
+  try {
+    const lido = JSON.parse(bruto) as { usuarioId?: string; versao?: number }
+    if (lido?.usuarioId) return { usuarioId: lido.usuarioId, versao: lido.versao ?? 0 }
+  } catch {
+    return { usuarioId: bruto, versao: 0 }
+  }
+  return null
 }
 
-export async function salvarSessao(usuarioId: string | null): Promise<void> {
-  if (!usuarioId) await AsyncStorage.removeItem(CHAVE_SESSAO)
-  else await AsyncStorage.setItem(CHAVE_SESSAO, usuarioId)
+export async function salvarSessao(sessao: { usuarioId: string; versao: number } | null): Promise<void> {
+  if (!sessao) await AsyncStorage.removeItem(CHAVE_SESSAO)
+  else await AsyncStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao))
 }

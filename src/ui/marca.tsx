@@ -6,10 +6,10 @@ import { base64ParaTexto, caber, iniciais, logoPara, type LugarLogo } from '@/do
 import type { ImagemGuardada, LogoEmpresa } from '@/domain/tipos'
 import { tema } from '@/ui/tema'
 
-/** Recortes da marca oficial. O monograma sai do mesmo arquivo, sem o texto de baixo. */
+/** PNGs oficiais com fundo transparente. O cabeçalho usa só o monograma. */
 export const marcaOficial: Record<LugarLogo, { fonte: ImageSourcePropType; largura: number; altura: number }> = {
-  cabecalho: { fonte: require('../../assets/marca/monograma.png'), largura: 576, altura: 526 },
-  login: { fonte: require('../../assets/marca/logo-oficial.png'), largura: 856, altura: 677 },
+  cabecalho: { fonte: require('../../assets/marca/monograma.png'), largura: 503, altura: 453 },
+  login: { fonte: require('../../assets/marca/logo-oficial.png'), largura: 773, altura: 597 },
 }
 
 export function QuadroLogo({

@@ -35,7 +35,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon
 
 Sem o `.env`, o app abre do mesmo jeito. Tudo fica no aparelho. Quando as variáveis existirem, logo e fotos passam a ser enviadas ao Storage e continuam em cache para abrir sem rede.
 
-Ícone, ícone adaptativo e tela de abertura usam o monograma oficial sobre fundo branco, com margem. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
+No app, a logo padrão é transparente: marca completa no login e monograma no cabeçalho. Ícone, ícone adaptativo e splash usam o mesmo monograma; o branco fica só no fundo configurado do ícone adaptativo e da splash, não num retângulo atrás da marca. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
 
 ## Como abrir
 

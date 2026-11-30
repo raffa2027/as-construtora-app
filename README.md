@@ -35,7 +35,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon
 
 Sem o `.env`, o app abre do mesmo jeito. Tudo fica no aparelho. Quando as variáveis existirem, logo e fotos passam a ser enviadas ao Storage e continuam em cache para abrir sem rede.
 
-Ícone e tela de abertura do Expo continuam o placeholder do template. A logo quadrada fica guardada para um ícone futuro. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
+Ícone, ícone adaptativo e tela de abertura usam o monograma oficial sobre fundo branco, com margem. Trocar ícone ou splash exige um build novo; não muda pelo Expo Go.
 
 ## Como abrir
 
@@ -68,7 +68,7 @@ A interface usa a Jost 3.5, sob a SIL Open Font License 1.1. Os arquivos estáti
 - Cadastro único de pessoas, com vários papéis no mesmo cadastro. O login de engenheiro ou encarregado é opcional.
 - Documentos com revisão vigente e histórico. Excluir é lógico: a vigente vai ao histórico com autor, data e motivo.
 - A tela inicial por categoria só mostra o que já existe nesta etapa e o que o perfil pode ver.
-- **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo, aparece **A&S**.
+- **Configurações da empresa** (administrador, ou perfil com a permissão): logo horizontal para o cabeçalho e logo quadrada para o login. PNG ou SVG, proporção mantida, pré-visualização antes de salvar. Abaixo de 512 px no lado maior, o app avisa e não bloqueia. Se só uma versão for enviada, ela vale para os dois lugares. Sem logo enviada, o login mostra a marca oficial completa e o cabeçalho mostra só o monograma, recortado do mesmo arquivo.
 - **Foto de perfil opcional** em qualquer usuário. Sem foto, iniciais. O administrador inclui, troca e remove a de qualquer um. O próprio usuário troca e também remove a sua, porque a foto não é obrigatória. Aparece na lista, no cabeçalho e no cadastro da pessoa vinculada (engenheiro ou encarregado).
 
 Obra concluída e empreendimento finalizado não se marcam neste formulário. São os botões da etapa 6, só do administrador geral.

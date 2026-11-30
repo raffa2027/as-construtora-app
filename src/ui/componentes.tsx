@@ -36,7 +36,7 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={32} />
+            <Marca lugar="cabecalho" altura={44} />
             {voltar ? (
               <Pressable
                 accessibilityRole="button"

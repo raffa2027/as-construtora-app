@@ -76,11 +76,11 @@ export function ConfiguracoesTela() {
       <Text style={{ color: tema.apagado }}>{descreverUsoLogo(previa)}</Text>
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Cabeçalho</Text>
       <View testID="previa-cabecalho" style={{ backgroundColor: tema.primaria, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'flex-start' }}>
-        <QuadroLogo imagem={logoPara('cabecalho', previa)} largura={180} altura={48} clara fundo={tema.primaria} />
+        <QuadroLogo imagem={logoPara('cabecalho', previa)} largura={logoPara('cabecalho', previa) ? 180 : 64} altura={52} clara fundo={tema.primaria} padrao="cabecalho" />
       </View>
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Login</Text>
       <View testID="previa-login" style={{ alignSelf: 'flex-start', backgroundColor: tema.fundo, borderWidth: 1, borderColor: tema.borda, borderRadius: 12, padding: 12 }}>
-        <QuadroLogo imagem={logoPara('login', previa)} largura={160} altura={160} />
+        <QuadroLogo imagem={logoPara('login', previa)} largura={160} altura={160} padrao="login" />
       </View>
       {podeLancar ? (
         <Botao

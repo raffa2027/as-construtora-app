@@ -145,7 +145,7 @@ export function descreverUsoLogo(logo: Pick<LogoEmpresa, 'horizontal' | 'quadrad
   if (logo.horizontal && logo.quadrada) return 'O cabeçalho usa a horizontal. O login usa a quadrada.'
   if (logo.horizontal) return 'Cabeçalho e login usam a versão horizontal, porque a quadrada não foi enviada.'
   if (logo.quadrada) return 'Cabeçalho e login usam a versão quadrada, porque a horizontal não foi enviada.'
-  return 'Sem logo, o aplicativo mostra A&S.'
+  return 'Sem logo enviada, o aplicativo usa a marca oficial: monograma no cabeçalho e a marca completa no login.'
 }
 
 /** Encaixa a imagem na caixa sem esticar nem cortar, deixando margem. */

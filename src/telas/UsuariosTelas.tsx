@@ -59,6 +59,7 @@ export function ListaUsuarios() {
 
 export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const formulario = useFormulario()
+  const router = useRouter()
   const { base, usuario, perfil } = formulario
   const editado = base?.usuarios.find((item) => item.id === usuarioId)
   const [nome, setNome] = useState(editado?.nome ?? '')
@@ -154,6 +155,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       {geral ? null : (
         <>
           <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.filter((item) => usuario.administradorGeral || item.codigo !== 'admin').map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} dica={base.perfis.find((item) => item.id === perfilId)?.codigo === 'admin' ? 'Este administrador só vê e mexe nas obras marcadas abaixo.' : undefined} />
+          {perfilId ? <Botao rotulo="Ver o que este perfil permite" variante="secundario" testID="ver-permissoes-perfil" onPress={() => router.push(`/usuarios/perfis/${perfilId}`)} /> : null}
           <Interruptor rotulo="Ativo" valor={ativo} onChange={setAtivo} desabilitado={!podeGerir} />
           <Text style={{ color: tema.tinta, fontWeight: '700' }}>Obras em que atua</Text>
           <Text style={{ color: tema.apagado, fontSize: 13 }}>Quem não é administrador geral só vê estas obras.</Text>

@@ -172,8 +172,8 @@ describe('permissões', () => {
   it('engenheiro não exclui documento; financeiro exclui e a revogação impede nova inclusão', () => {
     const dados = cenario({
       tiposDocumento: [
-      { id: 'tipo-1', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, ativo: true },
-      { id: 'tipo-empresa', ambito: 'EMPRESA', nome: 'Contrato social', temValidade: false, antecedenciaDias: null, ativo: true },
+      { id: 'tipo-1', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, exigidoNaVenda: false, ativo: true },
+      { id: 'tipo-empresa', ambito: 'EMPRESA', nome: 'Contrato social', temValidade: false, antecedenciaDias: null, exigidoNaVenda: false, ativo: true },
     ],
     })
     const arquivo = { nomeArquivo: 'projeto.pdf', mime: 'application/pdf', tamanho: 10, uri: 'arquivo://projeto.pdf', conteudoBase64: null }

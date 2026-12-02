@@ -571,6 +571,7 @@ export type EntradaTipoDocumento = {
   ambito: AmbitoDocumento
   temValidade: boolean
   antecedencia: string
+  exigidoNaVenda: boolean
   ativo: boolean
 }
 
@@ -590,6 +591,7 @@ export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: st
     ambito: entrada.ambito,
     temValidade: entrada.temValidade,
     antecedenciaDias: antecedencia.dias,
+    exigidoNaVenda: entrada.exigidoNaVenda,
     ativo: entrada.ativo,
   }
   const tipos = existente

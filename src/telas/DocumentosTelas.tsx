@@ -242,7 +242,7 @@ export function TiposDocumento() {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const [editando, setEditando] = useState<string | null>(null)
-  const [entrada, setEntrada] = useState<EntradaTipoDocumento>({ nome: '', ambito: 'OBRA', temValidade: false, antecedencia: '', ativo: true })
+  const [entrada, setEntrada] = useState<EntradaTipoDocumento>({ nome: '', ambito: 'OBRA', temValidade: false, antecedencia: '', exigidoNaVenda: false, ativo: true })
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')) return <SemPermissao />
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar')
@@ -256,6 +256,8 @@ export function TiposDocumento() {
           <Seletor rotulo="Âmbito" valor={entrada.ambito} opcoes={[{ valor: 'EMPRESA', rotulo: 'Empresa' }, { valor: 'OBRA', rotulo: 'Obra' }]} onChange={(valor) => setEntrada((atual) => ({ ...atual, ambito: (valor ?? 'OBRA') as AmbitoDocumento }))} />
           <Interruptor rotulo="Tem validade" valor={entrada.temValidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, temValidade: valor }))} testID="tipo-tem-validade" />
           {entrada.temValidade ? <Campo rotulo="Antecedência do aviso (dias)" valor={entrada.antecedencia} onChange={(valor) => setEntrada((atual) => ({ ...atual, antecedencia: valor }))} erro={formulario.erros.antecedencia} teclado="numeric" dica="Ex.: licença ambiental 120, certidão 15. O aviso em si entra na etapa 6." testID="tipo-antecedencia" /> : null}
+          <Interruptor rotulo="Exigido na venda" valor={entrada.exigidoNaVenda} onChange={(valor) => setEntrada((atual) => ({ ...atual, exigidoNaVenda: valor }))} testID="tipo-exigido-venda" />
+          <Text style={{ color: tema.apagado, fontSize: 13 }}>Na Etapa 1 só marca o tipo. O bloqueio na venda entra na Etapa 5.</Text>
           {editando ? <Interruptor rotulo="Ativo" valor={entrada.ativo} onChange={(valor) => setEntrada((atual) => ({ ...atual, ativo: valor }))} /> : null}
           <Botao
             rotulo={formulario.salvando ? 'Salvando…' : editando ? 'Salvar tipo' : 'Cadastrar tipo'}
@@ -272,11 +274,11 @@ export function TiposDocumento() {
         <Cartao
           key={tipo.id}
           titulo={tipo.nome}
-          detalhe={`${tipo.ambito === 'EMPRESA' ? 'Empresa' : 'Obra'}${tipo.temValidade ? ` · validade, aviso ${tipo.antecedenciaDias} dias antes` : ' · sem validade'}${tipo.ativo ? '' : ' · inativo'}`}
+          detalhe={`${tipo.ambito === 'EMPRESA' ? 'Empresa' : 'Obra'}${tipo.temValidade ? ` · validade, aviso ${tipo.antecedenciaDias} dias antes` : ' · sem validade'}${tipo.exigidoNaVenda ? ' · exigido na venda' : ''}${tipo.ativo ? '' : ' · inativo'}`}
           extra={podeLancar ? 'Editar' : undefined}
           onPress={podeLancar ? () => {
             setEditando(tipo.id)
-            setEntrada({ nome: tipo.nome, ambito: tipo.ambito, temValidade: tipo.temValidade, antecedencia: tipo.antecedenciaDias === null ? '' : String(tipo.antecedenciaDias), ativo: tipo.ativo })
+            setEntrada({ nome: tipo.nome, ambito: tipo.ambito, temValidade: tipo.temValidade, antecedencia: tipo.antecedenciaDias === null ? '' : String(tipo.antecedenciaDias), exigidoNaVenda: tipo.exigidoNaVenda, ativo: tipo.ativo })
           } : undefined}
         />
       ))}

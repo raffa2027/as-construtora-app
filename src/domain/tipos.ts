@@ -169,6 +169,8 @@ export type TipoDocumento = {
   nome: string
   temValidade: boolean
   antecedenciaDias: number | null
+  /** Só a marcação na Etapa 1. O bloqueio na venda entra na Etapa 5. */
+  exigidoNaVenda: boolean
   ativo: boolean
 }
 

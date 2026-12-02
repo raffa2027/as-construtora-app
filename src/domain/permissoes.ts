@@ -331,6 +331,11 @@ export function podeEncerrarObra(usuario: Usuario, perfil: Perfil, base: BaseDad
   return pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, qual, 'aprovar')
 }
 
+/** Depois que a obra existe, só o administrador inclui unidade. A abertura da obra continua com quem cria a ficha. */
+export function podeIncluirUnidadeDepois(usuario: Usuario, perfil: Perfil): boolean {
+  return usuario.administradorGeral || perfil.codigo === 'admin'
+}
+
 export function podeCriarObra(usuario: Usuario, perfil: Perfil, base: BaseDados): boolean {
   if (ehMaster(usuario)) return true
   // No perfil de sistema, "lançar" é editar a ficha, não abrir obra nova.

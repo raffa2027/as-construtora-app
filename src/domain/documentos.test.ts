@@ -23,6 +23,7 @@ function dados(): BaseDados {
       areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
     }],
     unidades: [],
+    alteracoesUnidade: [],
     pessoas: [],
     tiposDocumento: [
       { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, exigidoNaVenda: false, ativo: true },

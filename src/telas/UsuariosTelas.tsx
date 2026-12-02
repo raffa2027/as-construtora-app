@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { bloquearUsuario, encerrarSessoes, redefinirSenha } from '@/domain/acesso'
 import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
@@ -22,7 +22,7 @@ import { GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem } from '@/telas/escolherImagem'
 import { Avatar } from '@/ui/marca'
-import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, Cartao, Chip, Faixa, GradeChips, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -158,16 +158,11 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
           <Text style={{ color: tema.tinta, fontWeight: '700' }}>Obras em que atua</Text>
           <Text style={{ color: tema.apagado, fontSize: 13 }}>Quem não é administrador geral só vê estas obras.</Text>
           {base.obras.length === 0 ? <Faixa texto="Ainda não há obra cadastrada." /> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {base.obras.map((obra) => {
-              const marcada = obraIds.includes(obra.id)
-              return (
-                <Pressable key={obra.id} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <Text style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700' }}>{obra.nome}</Text>
-                </Pressable>
-              )
-            })}
-          </View>
+          <GradeChips>
+            {base.obras.map((obra) => (
+              <Chip key={obra.id} rotulo={obra.nome} marcado={obraIds.includes(obra.id)} desabilitado={!podeGerir} onPress={() => alternarObra(obra.id)} />
+            ))}
+          </GradeChips>
           {podeGerir ? (
             <>
               <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Permissão extra ou restrição</Text>

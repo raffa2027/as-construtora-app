@@ -1,4 +1,4 @@
-import type { PapelPessoa, Pessoa, TipoPessoa, Usuario, Perfil } from '@/domain/tipos'
+import { UFS, type PapelPessoa, type Pessoa, type TipoPessoa, type Usuario, type Perfil } from '@/domain/tipos'
 
 export type IdCampoPessoa =
   | 'nome'
@@ -7,7 +7,14 @@ export type IdCampoPessoa =
   | 'nomeFantasia'
   | 'cnpj'
   | 'inscricao'
-  | 'contato'
+  | 'telefone'
+  | 'cep'
+  | 'logradouro'
+  | 'numero'
+  | 'complemento'
+  | 'bairro'
+  | 'cidade'
+  | 'uf'
   | 'pix'
   | 'banco'
   | 'agencia'
@@ -29,8 +36,19 @@ const PAGAMENTO: CampoPessoa[] = [
   { id: 'conta', obrigatorio: false, grupo: 'pagamento' },
 ]
 
+const ENDERECO: CampoPessoa[] = [
+  { id: 'cep', obrigatorio: false, grupo: 'contato' },
+  { id: 'logradouro', obrigatorio: false, grupo: 'contato' },
+  { id: 'numero', obrigatorio: false, grupo: 'contato' },
+  { id: 'complemento', obrigatorio: false, grupo: 'contato' },
+  { id: 'bairro', obrigatorio: false, grupo: 'contato' },
+  { id: 'cidade', obrigatorio: false, grupo: 'contato' },
+  { id: 'uf', obrigatorio: false, grupo: 'contato' },
+  { id: 'telefone', obrigatorio: false, grupo: 'contato' },
+]
+
 const COMUNS: CampoPessoa[] = [
-  { id: 'contato', obrigatorio: false, grupo: 'contato' },
+  ...ENDERECO,
   ...PAGAMENTO,
   { id: 'servicosOuMateriais', obrigatorio: false, grupo: 'outros' },
   { id: 'emiteNf', obrigatorio: false, grupo: 'outros' },
@@ -107,7 +125,14 @@ export type RascunhoPessoa = {
   nomeFantasia: string
   cnpj: string
   inscricao: string
-  contato: string
+  telefone: string
+  cep: string
+  logradouro: string
+  numero: string
+  complemento: string
+  bairro: string
+  cidade: string
+  uf: string
   pix: string
   banco: string
   agencia: string
@@ -127,7 +152,14 @@ export function rascunhoVazio(): RascunhoPessoa {
     nomeFantasia: '',
     cnpj: '',
     inscricao: '',
-    contato: '',
+    telefone: '',
+    cep: '',
+    logradouro: '',
+    numero: '',
+    complemento: '',
+    bairro: '',
+    cidade: '',
+    uf: '',
     pix: '',
     banco: '',
     agencia: '',
@@ -148,7 +180,14 @@ export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
     nomeFantasia: pessoa.nomeFantasia,
     cnpj: pessoa.cnpj,
     inscricao: pessoa.inscricao,
-    contato: pessoa.contato,
+    telefone: pessoa.telefone,
+    cep: pessoa.cep,
+    logradouro: pessoa.logradouro,
+    numero: pessoa.numero,
+    complemento: pessoa.complemento,
+    bairro: pessoa.bairro,
+    cidade: pessoa.cidade,
+    uf: pessoa.uf,
     pix: pessoa.pix,
     banco: pessoa.banco,
     agencia: pessoa.agencia,
@@ -192,6 +231,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
     else if (!cnpjValido(rascunho.cnpj)) erros.cnpj = 'CNPJ inválido.'
   }
   if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um parceiro.'
+  if (rascunho.uf.trim() && !UFS.includes(rascunho.uf.trim() as (typeof UFS)[number])) erros.uf = 'Escolha a UF.'
 
   if (Object.keys(erros).length > 0) return { ok: false, erros }
 
@@ -207,7 +247,14 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       nomeFantasia: pf ? '' : rascunho.nomeFantasia.trim(),
       cnpj: pf ? '' : soDigitos(rascunho.cnpj),
       inscricao: pf ? '' : rascunho.inscricao.trim(),
-      contato: rascunho.contato.trim(),
+      telefone: rascunho.telefone.trim(),
+      cep: rascunho.cep.trim(),
+      logradouro: rascunho.logradouro.trim(),
+      numero: rascunho.numero.trim(),
+      complemento: rascunho.complemento.trim(),
+      bairro: rascunho.bairro.trim(),
+      cidade: rascunho.cidade.trim(),
+      uf: rascunho.uf.trim(),
       pix: rascunho.pix.trim(),
       banco: rascunho.banco.trim(),
       agencia: rascunho.agencia.trim(),

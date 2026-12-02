@@ -134,6 +134,17 @@ export type Unidade = {
   valoresCampos: ValorCampo[]
 }
 
+export type AlteracaoUnidade = {
+  id: string
+  unidadeId: string
+  autorId: string
+  autorNome: string
+  quando: string
+  campo: string
+  antes: string
+  depois: string
+}
+
 export const PAPEIS_PESSOA = ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const
 export type PapelPessoa = (typeof PAPEIS_PESSOA)[number]
 
@@ -150,7 +161,14 @@ export type Pessoa = {
   nomeFantasia: string
   cnpj: string
   inscricao: string
-  contato: string
+  telefone: string
+  cep: string
+  logradouro: string
+  numero: string
+  complemento: string
+  bairro: string
+  cidade: string
+  uf: string
   pix: string
   banco: string
   agencia: string
@@ -302,6 +320,7 @@ export type BaseDados = {
   perfis: Perfil[]
   obras: Obra[]
   unidades: Unidade[]
+  alteracoesUnidade: AlteracaoUnidade[]
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]
   documentos: Documento[]

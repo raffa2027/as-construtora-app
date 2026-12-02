@@ -1,16 +1,16 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { formatarDataHora, formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
-import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
+import { obrasVisiveis, pode, podeCriarObra, podeEditarObra, podeIncluirUnidadeDepois } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
-import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
+import type { AlteracaoUnidade, Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, Cartao, Chip, Faixa, GradeChips, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -141,22 +141,18 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       ))}
       {equipe.length === 0 ? <Faixa texto="Não há outros usuários para marcar." /> : null}
       {!podeEquipe ? <Faixa texto="Só quem gerencia usuários altera a equipe." /> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {equipe.map((item) => {
-          const marcada = entrada.equipeIds.includes(item.id)
-          return (
-            <Pressable
-              key={item.id}
-              disabled={!podeEquipe}
-              testID={`equipe-${item.id}`}
-              onPress={() => alternarEquipe(item.id)}
-              style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, opacity: podeEquipe ? 1 : 0.7 }}
-            >
-              <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{item.nome}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
+      <GradeChips>
+        {equipe.map((item) => (
+          <Chip
+            key={item.id}
+            rotulo={item.nome}
+            marcado={entrada.equipeIds.includes(item.id)}
+            desabilitado={!podeEquipe}
+            testID={`equipe-${item.id}`}
+            onPress={() => alternarEquipe(item.id)}
+          />
+        ))}
+      </GradeChips>
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>O campo entra em todas as unidades desta obra.</Text>
       {entrada.campos.map((campo, indice) => (
@@ -170,6 +166,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         entrada={entrada}
         unidades={base.unidades}
         podeLancar={pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')}
+        podeIncluirNova={!obraId || podeIncluirUnidadeDepois(usuario, perfil)}
         salvando={formulario.salvando}
         onExecutar={formulario.executar}
         onErro={formulario.setErro}
@@ -188,7 +185,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
   const soma = unidades.reduce((total, unidade) => total + (unidade.area ?? 0), 0)
   const engenheiro = base.pessoas.find((pessoa) => pessoa.id === obra.engenheiroId)
   const verUnidades = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
-  const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
+  const incluirUnidade = podeIncluirUnidadeDepois(usuario, perfil) && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
   return (
     <Tela titulo={obra.nome} subtitulo={obra.status}>
       <Selo texto={obra.status} />
@@ -213,7 +210,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       {verUnidades ? (
         <>
           <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Unidades</Text>
-          {lancarUnidade ? <Botao rotulo="Nova unidade" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
+          {incluirUnidade ? <Botao rotulo="Nova unidade" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : <Text style={{ color: tema.apagado, fontSize: 13 }}>Só o administrador inclui unidade depois que a obra existe.</Text>}
           {unidades.length === 0 ? <Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /> : null}
           {unidades.map((unidade) => (
             <Cartao
@@ -254,8 +251,9 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
   if (unidadeId && !unidade) return <Tela titulo="Unidade"><Faixa tom="erro" texto="Unidade não encontrada." /></Tela>
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
+  const podeIncluir = podeIncluirUnidadeDepois(usuario, perfil)
   if (!podeVer || (podeLancar === false && !unidade)) return <SemPermissao />
-  if (!unidade && !podeLancar) return <SemPermissao />
+  if (!unidade && !podeIncluir) return <SemPermissao />
   return (
     <Tela titulo={unidade ? `Apto ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
       <Selo texto="DISPONÍVEL" />
@@ -268,7 +266,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
       <Campo rotulo="Número do apartamento" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
       <Campo rotulo="Características" valor={entrada.caracteristicas} onChange={(valor) => setEntrada((atual) => ({ ...atual, caracteristicas: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
-      <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
+      <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} testID="unidade-area" />
       <Campo rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano" teclado="numeric" editavel={podeLancar} />
       {obra.campos.length > 0 ? <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text> : null}
@@ -294,10 +292,11 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
             const resultado = unidade
               ? atualizarUnidade(base, usuario.id, unidade.id, entrada, relogio)
               : criarUnidade(base, usuario.id, obraId, entrada, relogio)
-            void formulario.executar(resultado, unidade ? undefined : `/obras/${obraId}`)
+            void formulario.executar(resultado, unidade ? 'ficar' : `/obras/${obraId}`)
           }}
         />
       ) : null}
+      {unidade ? <HistoricoUnidade alteracoes={(base.alteracoesUnidade ?? []).filter((item) => item.unidadeId === unidade.id)} /> : null}
     </Tela>
   )
 }
@@ -338,6 +337,7 @@ function SecaoUnidades({
   entrada,
   unidades,
   podeLancar,
+  podeIncluirNova,
   salvando,
   onExecutar,
   onErro,
@@ -348,6 +348,7 @@ function SecaoUnidades({
   entrada: EntradaObra
   unidades: Unidade[]
   podeLancar: boolean
+  podeIncluirNova: boolean
   salvando: boolean
   onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<void>
   onErro: (erro: string | null) => void
@@ -398,7 +399,7 @@ function SecaoUnidades({
     const relogio = relogioReal()
     const resultado = linha.id
       ? atualizarUnidade(obra.base, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
-      : criarUnidade(obra.base, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
+      : criarUnidade(obra.base, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio, obraIdInicial === null)
     if (!resultado.ok) {
       setAviso(resultado.erro)
       return
@@ -417,7 +418,7 @@ function SecaoUnidades({
       const relogio = relogioReal()
       const resultado = linha.id
         ? atualizarUnidade(baseAtual, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
-        : criarUnidade(baseAtual, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
+        : criarUnidade(baseAtual, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio, obraIdInicial === null)
       if (!resultado.ok) {
         setAviso(resultado.erro)
         await onExecutar({ ok: true, base: baseAtual, id: obra.id }, 'ficar')
@@ -439,7 +440,7 @@ function SecaoUnidades({
     <>
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade sempre pertence a esta obra e não é removida nem desativada. Se houver erro, corrija o cadastro. O número do apartamento não é gerado.</Text>
-      {podeLancar ? (
+      {podeIncluirNova ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
             <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
@@ -461,7 +462,9 @@ function SecaoUnidades({
             />
           </View>
         </View>
-      ) : null}
+      ) : (
+        <Text style={{ color: tema.apagado, fontSize: 13 }}>Só o administrador inclui unidade depois que a obra existe.</Text>
+      )}
       {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
       {linhas.map((linha, indice) => {
         const repetida = duplicadas.has(indice)
@@ -491,6 +494,27 @@ function SecaoUnidades({
       })}
       <Botao rotulo={salvando ? 'Salvando…' : 'Salvar obra'} desabilitado={salvando} testID="salvar-obra" onPress={() => void salvarObra()} />
     </>
+  )
+}
+
+function valorHistorico(texto: string): string {
+  return texto.trim() ? texto : 'vazio'
+}
+
+function HistoricoUnidade({ alteracoes }: { alteracoes: AlteracaoUnidade[] }) {
+  const ordem = [...alteracoes].sort((a, b) => b.quando.localeCompare(a.quando) || b.id.localeCompare(a.id))
+  return (
+    <View testID="historico-unidade" style={{ gap: 8 }}>
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Histórico</Text>
+      {ordem.length === 0 ? <Text style={{ color: tema.apagado, fontSize: 13 }}>Nenhuma alteração no cadastro.</Text> : null}
+      {ordem.map((item) => (
+        <View key={item.id} style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 }}>
+          <Text style={{ color: tema.tinta, fontWeight: '700' }}>{item.campo}</Text>
+          <Text style={{ color: tema.apagado, fontSize: 13 }}>{`${item.autorNome} · ${formatarDataHora(item.quando)}`}</Text>
+          <Text style={{ color: tema.tinta, fontSize: 14 }}>{`${valorHistorico(item.antes)} → ${valorHistorico(item.depois)}`}</Text>
+        </View>
+      ))}
+    </View>
   )
 }
 

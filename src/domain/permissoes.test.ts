@@ -43,6 +43,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     perfis: [],
     obras: [],
     unidades: [],
+    alteracoesUnidade: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

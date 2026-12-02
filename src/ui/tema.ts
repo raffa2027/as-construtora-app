@@ -91,6 +91,15 @@ export const tipografia = {
   textoNegritoItalico: faceJost('700', 'italic'),
 }
 
+/** Raio, altura e respiro dos chips. O mesmo valor vale em todo o app. */
+export const medidas = {
+  raio: 12,
+  alturaChip: 56,
+  paddingChip: 12,
+  espaco: 8,
+  espacoGrupo: 16,
+}
+
 export const sombra = {
   shadowColor: tema.primaria,
   shadowOpacity: 0.06,

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { Children, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -12,7 +12,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
+import { medidas, tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
 
 const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> & { activeThumbColor?: string; activeTrackColor?: string }>
@@ -237,6 +237,71 @@ export function Seletor({
   )
 }
 
+export function Chip({
+  rotulo,
+  marcado,
+  onPress,
+  desabilitado,
+  testID,
+}: {
+  rotulo: string
+  marcado: boolean
+  onPress: () => void
+  desabilitado?: boolean
+  testID?: string
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rotulo}
+      accessibilityState={{ selected: marcado, disabled: Boolean(desabilitado) }}
+      testID={testID}
+      disabled={desabilitado}
+      onPress={onPress}
+      style={[estilos.chip, marcado ? estilos.chipMarcado : estilos.chipLivre, desabilitado && estilos.desabilitado]}
+    >
+      <Text numberOfLines={2} style={[estilos.chipTexto, marcado && estilos.chipTextoMarcado]}>{rotulo}</Text>
+    </Pressable>
+  )
+}
+
+/** Duas colunas de largura igual. A sobra da última linha fica no centro. */
+export function GradeChips({ children }: { children: ReactNode }) {
+  return <View style={estilos.gradeChips}>{Children.map(children, (filho) => filho)}</View>
+}
+
+export function Segmento({
+  rotulo,
+  opcoes,
+  valor,
+  onChange,
+  desabilitado,
+}: {
+  rotulo: string
+  opcoes: { valor: string; rotulo: string; testID?: string }[]
+  valor: string
+  onChange: (valor: string) => void
+  desabilitado?: boolean
+}) {
+  return (
+    <View style={estilos.segmento}>
+      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <GradeChips>
+        {opcoes.map((opcao) => (
+          <Chip
+            key={opcao.valor}
+            rotulo={opcao.rotulo}
+            marcado={opcao.valor === valor}
+            desabilitado={desabilitado}
+            testID={opcao.testID}
+            onPress={() => onChange(opcao.valor)}
+          />
+        ))}
+      </GradeChips>
+    </View>
+  )
+}
+
 export function Interruptor({
   rotulo,
   valor,
@@ -412,6 +477,27 @@ const estilos = StyleSheet.create({
   vazio: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 16, gap: 6 },
   vazioTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   vazioTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14, lineHeight: 20 },
+  gradeChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'stretch',
+    gap: medidas.espaco,
+  },
+  chip: {
+    width: '48%',
+    height: medidas.alturaChip,
+    borderRadius: medidas.raio,
+    borderWidth: 1,
+    paddingHorizontal: medidas.paddingChip,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipLivre: { backgroundColor: tema.branco, borderColor: tema.primaria },
+  chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  chipTexto: { ...tipografia.textoNegrito, color: tema.primaria, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+  chipTextoMarcado: { color: tema.sobrePrimaria },
+  segmento: { gap: medidas.espaco, marginTop: medidas.espacoGrupo, marginBottom: medidas.espacoGrupo },
   selo: { alignSelf: 'flex-start', backgroundColor: tema.suave, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   seloTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 12 },
   backdrop: { flex: 1, backgroundColor: tema.velatura, justifyContent: 'flex-end' },

@@ -26,6 +26,31 @@ describe('formulário adaptável de pessoa', () => {
     }
   })
 
+  it('endereço e telefone entram em PF, MEI e empresa e ficam opcionais', () => {
+    const endereco = ['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'telefone']
+    for (const tipo of ['PF', 'MEI', 'EMPRESA'] as const) {
+      const campos = camposDoCadastro(tipo, ['MATERIAL'])
+      for (const id of endereco) expect(campos.find((campo) => campo.id === id)?.obrigatorio).toBe(false)
+    }
+    const vazio = validarPessoa({ ...rascunhoVazio(), nome: 'Ana Souza', cpf: '390.533.447-05' })
+    expect(vazio.ok).toBe(true)
+    if (!vazio.ok) return
+    expect(vazio.valor.telefone).toBe('')
+    const preenchido = validarPessoa({
+      ...rascunhoVazio(),
+      nome: 'Ana Souza',
+      cpf: '390.533.447-05',
+      telefone: '61999990000',
+      cep: '70000000',
+      logradouro: 'SQN 100',
+      numero: '10',
+      uf: 'DF',
+    })
+    expect(preenchido.ok).toBe(true)
+    if (preenchido.ok) expect(preenchido.valor.logradouro).toBe('SQN 100')
+    expect(validarPessoa({ ...rascunhoVazio(), nome: 'Ana Souza', cpf: '390.533.447-05', uf: 'XX' }).ok).toBe(false)
+  })
+
   it('Pix e dados bancários entram em qualquer papel e tipo', () => {
     for (const papel of ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const) {
       for (const tipo of ['PF', 'MEI', 'EMPRESA'] as const) {
@@ -118,7 +143,14 @@ function pessoaBase(id: string, nome: string, papeis: PapelPessoa[]): Pessoa {
     nomeFantasia: '',
     cnpj: '',
     inscricao: '',
-    contato: '',
+    telefone: '',
+    cep: '',
+    logradouro: '',
+    numero: '',
+    complemento: '',
+    bairro: '',
+    cidade: '',
+    uf: '',
     pix: '',
     banco: '',
     agencia: '',
@@ -141,6 +173,7 @@ function baseComParceiro(): BaseDados {
     ],
     obras: [],
     unidades: [],
+    alteracoesUnidade: [],
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],
     tiposDocumento: [],
     documentos: [],

@@ -53,7 +53,24 @@ export async function carregarBase(): Promise<BaseDados> {
       tipologia: unidade.tipologia ?? unidade.caracteristicas ?? '',
       valoresCampos: unidade.valoresCampos ?? [],
     })),
-    pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),
+    pessoas: (lido.pessoas ?? []).map((pessoa) => {
+      const guardada = pessoa as typeof pessoa & { contato?: string }
+      const { contato, ...resto } = guardada
+      return {
+        ...resto,
+        papeis: resto.papeis ?? [],
+        telefone: resto.telefone || contato || '',
+        cep: resto.cep ?? '',
+        logradouro: resto.logradouro ?? '',
+        numero: resto.numero ?? '',
+        complemento: resto.complemento ?? '',
+        bairro: resto.bairro ?? '',
+        cidade: resto.cidade ?? '',
+        uf: resto.uf ?? '',
+      }
+    }),
+    alteracoesUnidade: lido.alteracoesUnidade ?? [],
+    tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, exigidoNaVenda: tipo.exigidoNaVenda ?? false })),
     revisoes: (lido.revisoes ?? []).map((revisao) => ({
       ...revisao,
       excluida: revisao.excluida ?? false,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { marcarVigente, rotuloRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
-import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
+import { atualizarObra, criarDocumento, criarObra, novaRevisao, salvarTipoDocumento, type EntradaObra } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import type { BaseDados, RevisaoDocumento } from '@/domain/tipos'
 
@@ -23,10 +23,11 @@ function dados(): BaseDados {
       areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
     }],
     unidades: [],
+    alteracoesUnidade: [],
     pessoas: [],
     tiposDocumento: [
-      { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, ativo: true },
-      { id: 'projeto', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, ativo: true },
+      { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, exigidoNaVenda: false, ativo: true },
+      { id: 'projeto', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, exigidoNaVenda: false, ativo: true },
     ],
     documentos: [],
     revisoes: [],
@@ -79,6 +80,28 @@ describe('revisões de documento', () => {
       ambito: 'OBRA', obraId: 'obra-1', tipoDocumentoId: 'licenca', titulo: 'Licença', validade: '', arquivo,
     }, relogio)
     expect(semData.ok).toBe(false)
+  })
+
+  it('Exigido na venda começa desligado, fica gravado no tipo e não bloqueia o documento', () => {
+    const base = dados()
+    const desligado = salvarTipoDocumento(base, 'u-rafael', null, {
+      nome: 'Contrato', ambito: 'OBRA', temValidade: false, antecedencia: '', exigidoNaVenda: false, ativo: true,
+    }, relogio)
+    expect(desligado.ok).toBe(true)
+    if (!desligado.ok || !desligado.id) return
+    expect(desligado.base.tiposDocumento.find((tipo) => tipo.id === desligado.id)?.exigidoNaVenda).toBe(false)
+
+    const ligado = salvarTipoDocumento(desligado.base, 'u-rafael', desligado.id, {
+      nome: 'Contrato', ambito: 'OBRA', temValidade: false, antecedencia: '', exigidoNaVenda: true, ativo: true,
+    }, relogio)
+    expect(ligado.ok).toBe(true)
+    if (!ligado.ok) return
+    expect(ligado.base.tiposDocumento.find((tipo) => tipo.id === desligado.id)?.exigidoNaVenda).toBe(true)
+
+    const documento = criarDocumento(ligado.base, 'u-eng', {
+      ambito: 'OBRA', obraId: 'obra-1', tipoDocumentoId: desligado.id, titulo: 'Contrato da unidade', validade: '', arquivo,
+    }, relogio)
+    expect(documento.ok).toBe(true)
   })
 
   it('marca uma única vigente mesmo se o histórico vier inconsistente', () => {

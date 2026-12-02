@@ -1,8 +1,8 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
-import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
+import { permissoesVazias, pode, podeCriarObra, podeEditarObra, podeIncluirUnidadeDepois, obrasVisiveis } from '@/domain/permissoes'
 import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
-import { decidirRemocao } from '@/domain/unidades'
+import { decidirRemocao, mudancasDoCadastro } from '@/domain/unidades'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -435,10 +435,20 @@ function obraVisivel(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: 
   return obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
 }
 
-export function criarUnidade(base: BaseDados, autorId: string, obraId: string, entrada: EntradaUnidade, relogio: Relogio): Resultado {
+export function criarUnidade(
+  base: BaseDados,
+  autorId: string,
+  obraId: string,
+  entrada: EntradaUnidade,
+  relogio: Relogio,
+  naAberturaDaObra = false,
+): Resultado {
   const atual = ator(base, autorId)
   if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')) {
     return { ok: false, erro: SEM_PERMISSAO }
+  }
+  if (!naAberturaDaObra && !podeIncluirUnidadeDepois(atual.usuario, atual.perfil)) {
+    return { ok: false, erro: 'Só o administrador inclui unidade depois que a obra existe.' }
   }
   if (!base.obras.some((obra) => obra.id === obraId) || !obraVisivel(base, atual.usuario, atual.perfil, obraId)) {
     return { ok: false, erro: 'Obra não encontrada.' }
@@ -459,10 +469,27 @@ export function atualizarUnidade(base: BaseDados, autorId: string, unidadeId: st
   if (!obraVisivel(base, atual.usuario, atual.perfil, unidade.obraId)) return { ok: false, erro: SEM_PERMISSAO }
   const lido = lerUnidade(base, unidade.obraId, entrada, relogio, unidadeId)
   if (!lido.unidade) return { ok: false, erro: 'Revise a unidade.', erros: lido.erros }
+  const obra = base.obras.find((item) => item.id === unidade.obraId)
+  const mudancas = mudancasDoCadastro(unidade, lido.unidade, obra?.campos ?? [])
+  const quando = relogio.agora()
+  const alteracoes = mudancas.map((mudanca) => ({
+    id: relogio.novoId(),
+    unidadeId,
+    autorId,
+    autorNome: atual.usuario.nome,
+    quando,
+    campo: mudanca.campo,
+    antes: mudanca.antes,
+    depois: mudanca.depois,
+  }))
   return {
     ok: true,
     id: unidadeId,
-    base: { ...base, unidades: base.unidades.map((item) => (item.id === unidadeId ? { id: unidadeId, obraId: unidade.obraId, ...lido.unidade! } : item)) },
+    base: {
+      ...base,
+      unidades: base.unidades.map((item) => (item.id === unidadeId ? { id: unidadeId, obraId: unidade.obraId, ...lido.unidade! } : item)),
+      alteracoesUnidade: [...(base.alteracoesUnidade ?? []), ...alteracoes],
+    },
   }
 }
 
@@ -571,6 +598,7 @@ export type EntradaTipoDocumento = {
   ambito: AmbitoDocumento
   temValidade: boolean
   antecedencia: string
+  exigidoNaVenda: boolean
   ativo: boolean
 }
 
@@ -590,6 +618,7 @@ export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: st
     ambito: entrada.ambito,
     temValidade: entrada.temValidade,
     antecedenciaDias: antecedencia.dias,
+    exigidoNaVenda: entrada.exigidoNaVenda,
     ativo: entrada.ativo,
   }
   const tipos = existente

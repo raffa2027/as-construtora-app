@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
@@ -14,10 +14,10 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA } from '@/domain/tipos'
+import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, UFS } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
-import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, Cartao, Chip, Faixa, GradeChips, Interruptor, Segmento, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -28,7 +28,14 @@ const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
   nomeFantasia: 'Nome fantasia',
   cnpj: 'CNPJ',
   inscricao: 'Inscrição, se houver',
-  contato: 'Contato',
+  telefone: 'Telefone',
+  cep: 'CEP',
+  logradouro: 'Logradouro',
+  numero: 'Número',
+  complemento: 'Complemento',
+  bairro: 'Bairro',
+  cidade: 'Cidade',
+  uf: 'UF',
   pix: 'Pix',
   banco: 'Banco',
   agencia: 'Agência',
@@ -103,47 +110,51 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Parceiro</Text>
       {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <GradeChips>
         {PAPEIS_PESSOA.map((papel) => {
           const marcado = rascunho.papeis.includes(papel)
           return (
-            <Pressable
+            <Chip
               key={papel}
-              disabled={!podeLancar}
+              rotulo={ROTULO_PAPEL[papel]}
+              marcado={marcado}
+              desabilitado={!podeLancar}
               testID={`papel-${papel}`}
               onPress={() => definir('papeis', marcado ? rascunho.papeis.filter((item) => item !== papel) : [...rascunho.papeis, papel])}
-              style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
-            >
-              <Text numberOfLines={1} style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>
-            </Pressable>
+            />
           )
         })}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={!podeLancar}
-          testID="tipo-PF"
-          onPress={() => definir('tipoPessoa', 'PF')}
-          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: rascunho.tipoPessoa === 'PF' ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
-        >
-          <Text numberOfLines={1} style={{ color: rascunho.tipoPessoa === 'PF' ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa física</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          disabled={!podeLancar}
-          testID="tipo-PJ"
-          onPress={() => definir('tipoPessoa', rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
-          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: juridica ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
-        >
-          <Text numberOfLines={1} style={{ color: juridica ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa jurídica</Text>
-        </Pressable>
-      </View>
+      </GradeChips>
+      <Segmento
+        rotulo="Pessoa"
+        valor={juridica ? 'PJ' : 'PF'}
+        desabilitado={!podeLancar}
+        opcoes={[
+          { valor: 'PF', rotulo: 'Pessoa física', testID: 'tipo-PF' },
+          { valor: 'PJ', rotulo: 'Pessoa jurídica', testID: 'tipo-PJ' },
+        ]}
+        onChange={(valor) => definir('tipoPessoa', valor === 'PF' ? 'PF' : rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
+      />
       {juridica ? (
-        <Interruptor rotulo="É MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
+        <Interruptor rotulo="Cadastro de MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
       ) : null}
       {!verBanco ? <Faixa texto="Pix e dados bancários estão ocultos para o seu perfil. Uma alteração não apaga o que já foi lançado." /> : null}
       {campos.map((campo) => {
+        if (campo.id === 'uf') {
+          return (
+            <Seletor
+              key={campo.id}
+              rotulo={ROTULO_CAMPO.uf}
+              valor={rascunho.uf || null}
+              permitirVazio
+              editavel={podeLancar}
+              opcoes={UFS.map((uf) => ({ valor: uf, rotulo: uf }))}
+              onChange={(valor) => definir('uf', valor ?? '')}
+              erro={formulario.erros.uf}
+              testID="campo-uf"
+            />
+          )
+        }
         if (campo.id === 'emiteNf') {
           return <Interruptor key={campo.id} rotulo={ROTULO_CAMPO.emiteNf} valor={rascunho.emiteNf} onChange={(valor) => definir('emiteNf', valor)} desabilitado={!podeLancar} />
         }
@@ -171,6 +182,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
             erro={formulario.erros[campo.id]}
             editavel={podeLancar}
             multilinha={campo.id === 'servicosOuMateriais'}
+            teclado={campo.id === 'cep' ? 'numeric' : campo.id === 'telefone' ? 'phone-pad' : undefined}
             dica={campo.id === 'inscricao' ? 'Estadual ou municipal, somente quando houver.' : undefined}
             testID={`campo-${campo.id}`}
           />

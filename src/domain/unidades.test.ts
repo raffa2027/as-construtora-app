@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
+import { atualizarUnidade, criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
 import { criarLinhasEmBranco, decidirRemocao, indicesDuplicados } from '@/domain/unidades'
@@ -34,6 +34,7 @@ function base(): BaseDados {
       areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [{ id: 'vaga', nome: 'Vaga' }],
     }],
     unidades: [],
+    alteracoesUnidade: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],
@@ -92,5 +93,40 @@ describe('unidades na ficha da obra', () => {
     const outra = criarUnidade(criada.base, 'u-rafael', 'obra-1', entrada({ bloco: 'B', numero: '202' }), relogio)
     expect(outra.ok).toBe(true)
     if (outra.ok) expect(outra.base.unidades).toHaveLength(2)
+  })
+
+  it('grava o histórico da edição e só o administrador inclui unidade depois', () => {
+    const relogio = { novoId: (() => { let n = 0; return () => `id-${++n}` })(), agora: () => '2026-11-30T02:10:00.000Z' }
+    const dados = base()
+    const perfilCadastro = {
+      id: 'p-cadastro',
+      nome: 'Cadastro',
+      codigo: null,
+      sistema: false,
+      acessoTotal: false,
+      permissoes: permissoesPadrao('engenheiro'),
+    }
+    perfilCadastro.permissoes.unidades.lancar = true
+    const comCadastro: BaseDados = {
+      ...dados,
+      perfis: [...dados.perfis, perfilCadastro],
+      usuarios: [
+        ...dados.usuarios,
+        { id: 'u-cadastro', nome: 'Lia Campos', email: 'lia@andrade-silva.local', senhaHash: 'x', perfilId: 'p-cadastro', ativo: true, administradorGeral: false, obraIds: ['obra-1'], fornecedorId: null, foto: null, apagarFoto: false, trocaSenhaObrigatoria: false, bloqueado: false, tentativasFalhas: 0, bloqueioAte: null, sessaoVersao: 0 },
+      ],
+    }
+    const abertura = criarUnidade(comCadastro, 'u-cadastro', 'obra-1', entrada({ bloco: 'A', valoresCampos: [{ campoId: 'vaga', valor: '' }] }), relogio, true)
+    expect(abertura.ok).toBe(true)
+    if (!abertura.ok || !abertura.id) return
+    expect(criarUnidade(abertura.base, 'u-cadastro', 'obra-1', entrada({ bloco: 'B', numero: '202' }), relogio).ok).toBe(false)
+    expect(criarUnidade(abertura.base, 'u-rafael', 'obra-1', entrada({ bloco: 'B', numero: '202' }), relogio).ok).toBe(true)
+    const editada = atualizarUnidade(abertura.base, 'u-cadastro', abertura.id, entrada({
+      bloco: 'A', andar: '2', caracteristicas: '3 quartos', area: '52', valoresCampos: [{ campoId: 'vaga', valor: '1' }],
+    }), relogio)
+    expect(editada.ok).toBe(true)
+    if (!editada.ok) return
+    expect(editada.base.alteracoesUnidade.map((item) => item.campo)).toEqual(['Andar', 'Características', 'Área (m²)', 'Vaga'])
+    expect(editada.base.alteracoesUnidade[0]).toMatchObject({ autorNome: 'Lia Campos', quando: '2026-11-30T02:10:00.000Z' })
+    expect(editada.base.alteracoesUnidade.find((item) => item.campo === 'Área (m²)')).toMatchObject({ antes: '48,00', depois: '52,00' })
   })
 })

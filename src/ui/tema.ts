@@ -27,6 +27,7 @@ export const tema = {
   fundo: '#F2F2F2',
   primaria: '#1A1A1A',
   primariaPress: '#000000',
+  cabecalho: '#5B2A86',
   sobrePrimaria: '#FFFFFF',
   sobrePrimariaSuave: '#D4D4D4',
   perigoBorda: '#E2C4BE',

@@ -38,7 +38,7 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={44} variante={varianteDoFundo(tema.primaria)} />
+            <Marca lugar="cabecalho" altura={44} variante={varianteDoFundo(tema.cabecalho)} />
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -345,7 +345,7 @@ export function SemPermissao({ texto = 'Seu perfil não acessa esta tela.' }: { 
 const estilos = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: tema.fundo },
   centro: { alignItems: 'center', justifyContent: 'center' },
-  barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 16 },
+  barra: { backgroundColor: tema.cabecalho, paddingHorizontal: 20, paddingBottom: 16 },
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },

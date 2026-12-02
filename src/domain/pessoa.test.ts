@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarUsuario, atualizarUsuario, type EntradaUsuario } from '@/domain/operacoes'
-import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, nomeExibicaoPessoa, rascunhoVazio, validarPessoa } from '@/domain/pessoa'
+import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, formatarCnpj, formatarCpf, formatarTelefone, nomeExibicaoPessoa, rascunhoVazio, telefoneValido, validarPessoa } from '@/domain/pessoa'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados, type PapelPessoa, type Pessoa } from '@/domain/tipos'
 
@@ -181,5 +181,33 @@ describe('vínculo do usuário com o parceiro', () => {
     expect(aceito.ok).toBe(true)
     if (!aceito.ok) return
     expect(aceito.base.pessoas.find((item) => item.id === 'parceiro-2')?.usuarioId).toBe('u-novo')
+  })
+})
+
+describe('máscaras de CPF, CNPJ e telefone', () => {
+  it('preenche ponto e traço do CPF enquanto digita', () => {
+    expect(formatarCpf('3905')).toBe('390.5')
+    expect(formatarCpf('390533447')).toBe('390.533.447')
+    expect(formatarCpf('39053344705')).toBe('390.533.447-05')
+    expect(formatarCpf('390.533.447-05999')).toBe('390.533.447-05')
+  })
+  it('formata o CNPJ', () => {
+    expect(formatarCnpj('11222333000181')).toBe('11.222.333/0001-81')
+  })
+  it('formata celular e fixo com DDD', () => {
+    expect(formatarTelefone('11')).toBe('(11')
+    expect(formatarTelefone('1198765')).toBe('(11) 9876-5')
+    expect(formatarTelefone('1132345678')).toBe('(11) 3234-5678')
+    expect(formatarTelefone('11987654321')).toBe('(11) 98765-4321')
+  })
+  it('valida o telefone e aceita o campo vazio', () => {
+    expect(telefoneValido('(11) 98765-4321')).toBe(true)
+    expect(telefoneValido('(11) 3234-5678')).toBe(true)
+    expect(telefoneValido('(11) 38765-4321')).toBe(false)
+    expect(telefoneValido('12345')).toBe(false)
+    const vazio = validarPessoa({ ...rascunhoVazio(), nome: 'Ana', cpf: '390.533.447-05', contato: '' })
+    expect(vazio.ok).toBe(true)
+    const ruim = validarPessoa({ ...rascunhoVazio(), nome: 'Ana', cpf: '390.533.447-05', contato: '123' })
+    expect(ruim.ok).toBe(false)
   })
 })

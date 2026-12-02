@@ -6,6 +6,9 @@ import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {
   camposDoCadastro,
+  formatarCnpj,
+  formatarCpf,
+  formatarTelefone,
   nomeExibicaoPessoa,
   papeisExigemVinculo,
   pessoaParaRascunho,
@@ -28,7 +31,7 @@ const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
   nomeFantasia: 'Nome fantasia',
   cnpj: 'CNPJ',
   inscricao: 'Inscrição, se houver',
-  contato: 'Contato',
+  contato: 'Telefone',
   pix: 'Pix',
   banco: 'Banco',
   agencia: 'Agência',
@@ -36,6 +39,13 @@ const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
   servicosOuMateriais: 'Serviços ou materiais',
   emiteNf: 'Emite nota fiscal',
   usuarioId: 'Usuário do app',
+}
+
+function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
+  if (campo === 'cpf') return formatarCpf(texto)
+  if (campo === 'cnpj') return formatarCnpj(texto)
+  if (campo === 'contato') return formatarTelefone(texto)
+  return texto
 }
 
 export function ListaPessoas() {
@@ -167,7 +177,8 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
             key={campo.id}
             rotulo={ROTULO_CAMPO[campo.id]}
             valor={typeof valor === 'string' ? valor : ''}
-            onChange={(texto) => definir(campo.id, texto)}
+            onChange={(texto) => definir(campo.id, aplicarMascara(campo.id, texto))}
+            teclado={campo.id === 'cpf' || campo.id === 'cnpj' ? 'number-pad' : campo.id === 'contato' ? 'phone-pad' : undefined}
             erro={formulario.erros[campo.id]}
             editavel={podeLancar}
             multilinha={campo.id === 'servicosOuMateriais'}
@@ -176,6 +187,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
           />
         )
       })}
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {podeLancar ? (
         <Botao
           rotulo={formulario.salvando ? 'Salvando…' : 'Salvar parceiro'}

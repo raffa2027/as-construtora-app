@@ -68,6 +68,42 @@ export function soDigitos(valor: string): string {
   return valor.replace(/\D/g, '')
 }
 
+/** 000.000.000-00, preenchido enquanto digita. */
+export function formatarCpf(valor: string): string {
+  const d = soDigitos(valor).slice(0, 11)
+  if (d.length <= 3) return d
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+}
+
+/** 00.000.000/0000-00, preenchido enquanto digita. */
+export function formatarCnpj(valor: string): string {
+  const d = soDigitos(valor).slice(0, 14)
+  if (d.length <= 2) return d
+  if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`
+  if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`
+  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
+}
+
+/** Celular (11 dígitos): (11) 91234-5678. Fixo (10 dígitos): (11) 1234-5678. */
+export function formatarTelefone(valor: string): string {
+  const d = soDigitos(valor).slice(0, 11)
+  if (d.length === 0) return ''
+  if (d.length <= 2) return `(${d}`
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+}
+
+export function telefoneValido(valor: string): boolean {
+  const d = soDigitos(valor)
+  if (d.length !== 10 && d.length !== 11) return false
+  if (d[0] === '0' || d[1] === '0') return false
+  return d.length === 10 || d[2] === '9'
+}
+
 export function cpfValido(valor: string): boolean {
   const d = soDigitos(valor)
   if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false
@@ -143,10 +179,10 @@ export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
     papeis: pessoa.papeis,
     tipoPessoa: pessoa.tipoPessoa,
     nome: pessoa.nome,
-    cpf: pessoa.cpf,
+    cpf: formatarCpf(pessoa.cpf),
     razaoSocial: pessoa.razaoSocial,
     nomeFantasia: pessoa.nomeFantasia,
-    cnpj: pessoa.cnpj,
+    cnpj: formatarCnpj(pessoa.cnpj),
     inscricao: pessoa.inscricao,
     contato: pessoa.contato,
     pix: pessoa.pix,
@@ -191,6 +227,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
     if (!rascunho.cnpj.trim()) erros.cnpj = 'Informe o CNPJ.'
     else if (!cnpjValido(rascunho.cnpj)) erros.cnpj = 'CNPJ inválido.'
   }
+  if (rascunho.contato.trim() && !telefoneValido(rascunho.contato)) erros.contato = 'Telefone inválido. Use DDD e 8 ou 9 dígitos.'
   if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um parceiro.'
 
   if (Object.keys(erros).length > 0) return { ok: false, erros }
@@ -207,7 +244,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       nomeFantasia: pf ? '' : rascunho.nomeFantasia.trim(),
       cnpj: pf ? '' : soDigitos(rascunho.cnpj),
       inscricao: pf ? '' : rascunho.inscricao.trim(),
-      contato: rascunho.contato.trim(),
+      contato: formatarTelefone(rascunho.contato),
       pix: rascunho.pix.trim(),
       banco: rascunho.banco.trim(),
       agencia: rascunho.agencia.trim(),

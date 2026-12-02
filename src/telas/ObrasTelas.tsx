@@ -207,6 +207,9 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       {engenheiro ? <Text style={{ color: tema.tinta }}>Engenheiro: {nomeExibicaoPessoa(engenheiro)}</Text> : null}
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
       {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar ficha" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}
+      {pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId: obra.id }) ? (
+        <Botao rotulo="Documentos da obra" variante="secundario" testID="documentos-da-obra" onPress={() => router.push(`/documentos?ambito=OBRA&obraId=${obra.id}`)} />
+      ) : null}
       {verUnidades ? (
         <>
           <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Unidades</Text>

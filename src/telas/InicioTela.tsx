@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { categoriasVisiveis } from '@/domain/permissoes'
+import { categoriasVisiveis, pode } from '@/domain/permissoes'
 import type { CategoriaInicio } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { Cartao, Tela } from '@/ui/componentes'
@@ -22,6 +22,7 @@ export function InicioTela() {
   if (!usuario || !perfil || !base) return null
   const grade = categoriasVisiveis(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento)
   const colunas = width >= 800
+  const verPerfis = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'ver')
 
   function abrir(categoria: CategoriaInicio) {
     const rota = categoria.disponivel ? ROTAS[categoria.id] : `/modulos/${categoria.id}`
@@ -51,6 +52,17 @@ export function InicioTela() {
             />
           </View>
         ))}
+        {verPerfis ? (
+          <View style={{ width: colunas ? '48%' : '100%' }}>
+            <Cartao
+              titulo="Perfis"
+              detalhe="O que cada perfil pode ver, lançar, aprovar e excluir."
+              extra="Abrir"
+              onPress={() => router.push('/usuarios/perfis')}
+              testID="categoria-perfis"
+            />
+          </View>
+        ) : null}
       </View>
     </Tela>
   )

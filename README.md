@@ -31,7 +31,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon
 ```
 
 5. Organização Expo `andrade-silva-construtora`. O projeto ainda não precisa ser publicado. `app.json` já traz `owner` `andrade-silva-construtora` e slug `as-obras`.
-6. Trocar a senha inicial do Rafael em Usuários antes do uso no canteiro. O e-mail `rafael@andrade-silva.local` é um espaço reservado: o e-mail real não está na spec.
+6. Trocar a senha inicial do Rafael em Usuários antes do uso no canteiro. O e-mail `email@email.com` é um espaço reservado: o e-mail real não está na spec.
 
 Sem o `.env`, o app abre do mesmo jeito. Tudo fica no aparelho. Quando as variáveis existirem, logo e fotos passam a ser enviadas ao Storage e continuam em cache para abrir sem rede.
 
@@ -52,7 +52,7 @@ npm run web
 
 ### Acesso inicial
 
-O login de demonstração do administrador master é `rafael@andrade-silva.local`. A senha provisória fica só no seed local e a troca é obrigatória no primeiro acesso. O administrador não vê senhas gravadas. Recuperação por e-mail existe e nasce desligada. A verificação em duas etapas da conta master está preparada e desligada.
+O login de demonstração do administrador master é `email@email.com`. A senha provisória fica só no seed local e a troca é obrigatória no primeiro acesso. O administrador não vê senhas gravadas. Recuperação por e-mail existe e nasce desligada. A verificação em duas etapas da conta master está preparada e desligada.
 
 O perfil Administrativo-financeiro existe. A pessoa do financeiro ainda não foi cadastrada. Engenheiro e encarregado também são perfis, sem usuário até o master criar.
 

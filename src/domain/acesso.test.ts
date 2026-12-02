@@ -19,18 +19,18 @@ describe('acesso', () => {
   it('trava por 15 minutos após 5 senhas erradas e registra o login', () => {
     let dados = base()
     for (let i = 0; i < 4; i += 1) {
-      const falha = tentarLogin(dados, 'rafael@andrade-silva.local', sha256('errada-12'), { ...relogio, agora: '2026-11-29T12:00:00.000Z' })
+      const falha = tentarLogin(dados, 'email@email.com', sha256('errada-12'), { ...relogio, agora: '2026-11-29T12:00:00.000Z' })
       expect(falha.ok).toBe(false)
       dados = falha.base
     }
-    const quinta = tentarLogin(dados, 'rafael@andrade-silva.local', sha256('errada-12'), relogio)
+    const quinta = tentarLogin(dados, 'email@email.com', sha256('errada-12'), relogio)
     expect(quinta.ok).toBe(false)
     if (quinta.ok) return
     expect(quinta.erro).toMatch(/15 minutos/)
     expect(quinta.base.usuarios[0]?.bloqueioAte).toBe('2026-11-29T12:15:00.000Z')
-    const durante = tentarLogin(quinta.base, 'rafael@andrade-silva.local', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:10:00.000Z' })
+    const durante = tentarLogin(quinta.base, 'email@email.com', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:10:00.000Z' })
     expect(durante.ok).toBe(false)
-    const depois = tentarLogin(quinta.base, 'rafael@andrade-silva.local', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:16:00.000Z' })
+    const depois = tentarLogin(quinta.base, 'email@email.com', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:16:00.000Z' })
     expect(depois.ok).toBe(true)
     if (depois.ok) expect(depois.base.eventosAcesso.some((item) => item.tipo === 'login')).toBe(true)
   })
@@ -57,9 +57,9 @@ describe('acesso', () => {
 
   it('recuperação por e-mail nasce desligada e, ligada, expira em 1 hora', () => {
     const dados = base()
-    expect(solicitarRecuperacaoEmail(dados, 'rafael@andrade-silva.local', relogio).ok).toBe(false)
+    expect(solicitarRecuperacaoEmail(dados, 'email@email.com', relogio).ok).toBe(false)
     const ligada = { ...dados, configuracao: { ...dados.configuracao, recuperacaoEmailLigada: true } }
-    const pedida = solicitarRecuperacaoEmail(ligada, 'rafael@andrade-silva.local', relogio)
+    const pedida = solicitarRecuperacaoEmail(ligada, 'email@email.com', relogio)
     expect(pedida.ok).toBe(true)
     if (!pedida.ok) return
     expect(pedida.recuperacao.expiraEm).toBe('2026-11-29T13:00:00.000Z')
@@ -75,7 +75,7 @@ describe('acesso', () => {
     expect(bloquearUsuario(dados, 'usuario-rafael', 'usuario-rafael', true, relogio).ok).toBe(false)
     const ligado = { ...dados, configuracao: { ...dados.configuracao, doisFatoresMasterAtivo: true } }
     expect(doisFatoresExigido(ligado.usuarios[0]!, ligado)).toBe(true)
-    const login = tentarLogin(ligado, 'rafael@andrade-silva.local', sha256('senha-ok-1'), relogio)
+    const login = tentarLogin(ligado, 'email@email.com', sha256('senha-ok-1'), relogio)
     expect(login.ok).toBe(false)
   })
 

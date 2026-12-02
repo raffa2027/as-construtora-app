@@ -4,8 +4,8 @@ import { logoVazia, type BaseDados, type CodigoPerfilSistema, type Perfil } from
 
 export const ACESSO_INICIAL = {
   nome: 'Rafael Andrade',
-  email: 'rafael@andrade-silva.local',
-  senha: 'demo-as-2026',
+  email: 'email@email.com',
+  senha: '12345678',
 }
 
 const PERFIS: { id: string; codigo: CodigoPerfilSistema; nome: string }[] = [

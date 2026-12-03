@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { erroAoSairDaData, erroDaDataDigitada, mascararData, mascararValor } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -174,6 +175,30 @@ export function Campo({
       {erro || (preso && tentouSair && erroAoSair) ? <Text style={estilos.erro}>{erro ?? erroAoSair}</Text> : null}
     </View>
   )
+}
+
+type PropsCampo = ComponentProps<typeof Campo>
+
+/** Campo de data dd/mm/aaaa. Toda data do app usa este campo. */
+export function CampoData({ valor, onChange, erro, dica, ...resto }: Omit<PropsCampo, 'teclado' | 'travarFoco' | 'erroAoSair' | 'multilinha' | 'senha'>) {
+  const problema = erroAoSairDaData(valor)
+  return (
+    <Campo
+      {...resto}
+      valor={valor}
+      onChange={(texto) => onChange(mascararData(texto))}
+      erro={erro ?? erroDaDataDigitada(valor)}
+      travarFoco={Boolean(problema)}
+      erroAoSair={problema}
+      dica={dica ?? 'dia/mês/ano, por exemplo 25/12/2026'}
+      teclado="number-pad"
+    />
+  )
+}
+
+/** Campo de valor em reais: digita só números e os dois últimos viram centavos. Todo valor em R$ usa este campo. */
+export function CampoValor({ onChange, ...resto }: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
+  return <Campo {...resto} onChange={(texto) => onChange(mascararValor(texto))} teclado="number-pad" />
 }
 
 export function Seletor({

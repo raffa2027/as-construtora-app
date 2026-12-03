@@ -9,6 +9,16 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 - Nunca use `--force` nem `--no-verify`. Nunca commite `.env`.
 - A skill `enviar-projeto` (`.claude/skills/enviar-projeto/SKILL.md`) executa esse fluxo.
 
+## Campos com máscara (regra do projeto)
+
+Todo campo de formulário destes tipos deve ter máscara, sem exceção:
+
+- **Data:** use `CampoData` (`src/ui/componentes.tsx`). Formato dd/mm/aaaa, avisa data impossível e segura o foco até corrigir.
+- **Valor em reais:** use `CampoValor`. Só números, os dois últimos viram centavos.
+- **CPF, CNPJ e telefone:** use `formatarCpf`, `formatarCnpj` e `formatarTelefone` (`src/domain/pessoa.ts`) no `onChange` do campo, com teclado numérico.
+
+Nunca use `Campo` puro para esses dados. Ao criar uma tela nova, confira se algum campo cai nessas categorias.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

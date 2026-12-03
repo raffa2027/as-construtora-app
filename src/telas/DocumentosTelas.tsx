@@ -19,7 +19,7 @@ import {
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { AmbitoDocumento, ArquivoRevisao, EscopoRevogacao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -136,7 +136,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
       ) : null}
       <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setTipoId} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
       <Campo rotulo="Título" valor={titulo} onChange={setTitulo} erro={formulario.erros.titulo} testID="documento-titulo" />
-      {tipo?.temValidade ? <Campo rotulo="Validade" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Obrigatória neste tipo. dia/mês/ano" teclado="numeric" /> : null}
+      {tipo?.temValidade ? <CampoData rotulo="Validade" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Obrigatória neste tipo. dia/mês/ano" /> : null}
       <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar arquivo'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
       {formulario.erros.arquivo ? <Text style={{ color: tema.perigo }}>{formulario.erros.arquivo}</Text> : null}
       <Botao
@@ -194,7 +194,7 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
       {podeIncluir ? (
         <>
           <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Nova revisão</Text>
-          {tipo?.temValidade ? <Campo rotulo="Validade da nova revisão" valor={validade} onChange={setValidade} dica="dia/mês/ano" teclado="numeric" /> : null}
+          {tipo?.temValidade ? <CampoData rotulo="Validade da nova revisão" valor={validade} onChange={setValidade} /> : null}
           <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar nova revisão'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
           <Botao
             rotulo={formulario.salvando ? 'Salvando…' : 'Publicar revisão'}

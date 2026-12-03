@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { interpretarData, mascararData } from '@/domain/datas'
+import { erroDaDataDigitada, interpretarData, mascararData } from '@/domain/datas'
 
 describe('máscara de data', () => {
   it('coloca as barras enquanto digita', () => {
@@ -11,5 +11,17 @@ describe('máscara de data', () => {
   it('o resultado é aceito pelo interpretador de datas', () => {
     expect(interpretarData(mascararData('25122026'))).toBe('2026-12-25')
     expect(interpretarData(mascararData('31022026'))).toBe('invalida')
+  })
+})
+
+describe('aviso imediato de data', () => {
+  it('avisa dia, mês e data inexistente', () => {
+    expect(erroDaDataDigitada('15/00/2023')).toBe('Mês inválido.')
+    expect(erroDaDataDigitada('00/05/2023')).toBe('Dia inválido.')
+    expect(erroDaDataDigitada('32/')).toBe('Dia inválido.')
+    expect(erroDaDataDigitada('31/02/2026')).toBe('Essa data não existe.')
+    expect(erroDaDataDigitada('25/12/2026')).toBeUndefined()
+    expect(erroDaDataDigitada('2')).toBeUndefined()
+    expect(erroDaDataDigitada('')).toBeUndefined()
   })
 })

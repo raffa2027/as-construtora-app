@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { formatarDataIso, formatarMoeda, formatarNumero, mascararData } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, mascararData, erroDaDataDigitada } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
@@ -119,9 +119,9 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
           dica="Obra concluída e empreendimento finalizado não se marcam por aqui."
         />
       )}
-      <Campo rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', mascararData(valor))} erro={formulario.erros.inicio} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
-      <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', mascararData(valor))} erro={formulario.erros.previsaoTermino} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
-      <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', mascararData(valor))} erro={formulario.erros.dataInicioVendas} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
+      <Campo rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', mascararData(valor))} erro={formulario.erros.inicio ?? erroDaDataDigitada(entrada.inicio)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
+      <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', mascararData(valor))} erro={formulario.erros.previsaoTermino ?? erroDaDataDigitada(entrada.previsaoTermino)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
+      <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', mascararData(valor))} erro={formulario.erros.dataInicioVendas ?? erroDaDataDigitada(entrada.dataInicioVendas)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
       <Campo rotulo="Capital investido (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Serve ao retorno na etapa de fechamento." teclado="decimal-pad" />
       <Seletor

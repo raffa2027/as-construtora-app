@@ -62,3 +62,15 @@ export function mascararData(texto: string): string {
   if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`
 }
+
+/** Aviso imediato enquanto digita: dia 00 ou acima de 31, mês 00 ou acima de 12, ou data que não existe. */
+export function erroDaDataDigitada(texto: string): string | undefined {
+  const t = texto.trim()
+  if (!t) return undefined
+  const dia = t.length >= 2 ? Number(t.slice(0, 2)) : null
+  const mes = t.length >= 5 ? Number(t.slice(3, 5)) : null
+  if (dia !== null && (dia < 1 || dia > 31)) return 'Dia inválido.'
+  if (mes !== null && (mes < 1 || mes > 12)) return 'Mês inválido.'
+  if (t.length === 10 && interpretarData(t) === 'invalida') return 'Essa data não existe.'
+  return undefined
+}

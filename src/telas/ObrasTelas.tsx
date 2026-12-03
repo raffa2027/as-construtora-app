@@ -10,7 +10,7 @@ import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { Botao, Campo, CampoData, CampoValor, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -123,7 +123,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       <CampoData rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', valor)} erro={formulario.erros.inicio} />
       <CampoData rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', valor)} erro={formulario.erros.previsaoTermino} />
       <CampoData rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', valor)} erro={formulario.erros.dataInicioVendas} />
-      <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
+      <CampoDecimal rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." />
       <CampoValor rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Valor planejado para a obra. O investimento real virá dos lançamentos." />
       <Seletor
         rotulo="Engenheiro"
@@ -271,7 +271,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
       <Campo rotulo="Número do apartamento" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
       <Campo rotulo="Características" valor={entrada.caracteristicas} onChange={(valor) => setEntrada((atual) => ({ ...atual, caracteristicas: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
-      <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
+      <CampoDecimal rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} editavel={podeLancar} />
       <CampoValor rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} editavel={podeLancar} />
       <CampoData rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} editavel={podeLancar} />
       {obra.campos.length > 0 ? <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text> : null}
@@ -475,7 +475,7 @@ function SecaoUnidades({
             <Campo rotulo="Bloco" valor={linha.bloco} onChange={(valor) => alterar(indice, 'bloco', valor)} dica="Opcional." editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
             <Campo rotulo="Andar" valor={linha.andar} onChange={(valor) => alterar(indice, 'andar', valor)} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
             <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
-            <Campo rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} teclado="decimal-pad" editavel={podeLancar} testID={`unidade-area-${indice}`} />
+            <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
             <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
             {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
               <Campo

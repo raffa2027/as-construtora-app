@@ -196,6 +196,11 @@ export function CampoData({ valor, onChange, erro, dica, ...resto }: Omit<PropsC
   )
 }
 
+/** Campo numérico com duas casas, como área em m². Digita só números e os dois últimos viram decimais (0,00). */
+export function CampoDecimal(props: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
+  return <CampoValor {...props} />
+}
+
 /** Campo de valor em reais: digita só números e os dois últimos viram centavos. Todo valor em R$ usa este campo. */
 export function CampoValor({ onChange, ...resto }: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
   return <Campo {...resto} onChange={(texto) => onChange(mascararValor(texto))} teclado="number-pad" />

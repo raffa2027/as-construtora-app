@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { marcarVigente, rotuloRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
+import { marcarVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
 import { entradaEstruturaVazia, estruturaVazia } from '@/domain/estrutura'
 import { permissoesPadrao } from '@/domain/permissoes'
@@ -197,5 +197,17 @@ describe('documento por unidade', () => {
     const comum = criarDocumento(baseComVistoria(), 'u-rafael', { ambito: 'OBRA', obraId: 'obra-1', tipoDocumentoId: 'projeto', titulo: 'Projeto', validade: '', arquivo, unidadeId: 'ap-101' }, relogio)
     expect(comum.ok).toBe(true)
     if (comum.ok) expect(comum.base.documentos[0]?.unidadeId).toBeNull()
+  })
+})
+
+describe('situação da validade', () => {
+  it('classifica vencido, a avisar e em dia', () => {
+    expect(situacaoValidade(null, 30, '2026-12-02').situacao).toBe('sem')
+    expect(situacaoValidade('2026-12-01', 30, '2026-12-02')).toEqual({ situacao: 'vencido', dias: 1 })
+    expect(situacaoValidade('2026-12-20', 30, '2026-12-02')).toEqual({ situacao: 'avisar', dias: 18 })
+    expect(situacaoValidade('2027-06-01', 30, '2026-12-02').situacao).toBe('ok')
+    expect(situacaoValidade('2026-12-20', null, '2026-12-02').situacao).toBe('ok')
+    expect(textoSituacaoValidade(situacaoValidade('2026-12-01', 30, '2026-12-02'))).toBe('VENCIDO há 1 dia')
+    expect(textoSituacaoValidade(situacaoValidade('2026-12-02', 30, '2026-12-02'))).toBe('vence hoje')
   })
 })

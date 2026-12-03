@@ -5,7 +5,7 @@ import { Alert, Platform, Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataHora, formatarDataIso } from '@/domain/datas'
 import { rotuloUnidade } from '@/domain/unidades'
-import { revisaoVigente, rotuloRevisao } from '@/domain/documentos'
+import { revisaoVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import {
   criarDocumento,
   criarRevogacao,
@@ -112,6 +112,61 @@ export function ListaDocumentos() {
         )
       })}
     </Tela>
+  )
+}
+
+function hojeIso(): string {
+  const agora = new Date()
+  const dois = (n: number) => String(n).padStart(2, '0')
+  return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`
+}
+
+/** Todos os documentos de uma obra, agrupados por tipo. Fica dentro da ficha da obra. */
+export function DocumentosDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const verTipo = (tipoDocumentoId: string) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId, tipoDocumentoId })
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId })) return null
+  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'lancar', { obraId })
+  const documentos = base.documentos.filter((documento) => documento.ambito === 'OBRA' && documento.obraId === obraId && verTipo(documento.tipoDocumentoId))
+  const totalUnidades = base.unidades.filter((unidade) => unidade.obraId === obraId).length
+  const hoje = hojeIso()
+  const tipos = base.tiposDocumento
+    .filter((tipo) => documentos.some((documento) => documento.tipoDocumentoId === tipo.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <>
+      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Documentos da obra</Text>
+      {podeIncluir ? <Botao rotulo="Incluir documento" testID="incluir-documento-obra" onPress={() => router.push(`/documentos/novo?ambito=OBRA&obraId=${obraId}`)} /> : null}
+      {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
+      {tipos.map((tipo) => {
+        const doTipo = documentos
+          .filter((documento) => documento.tipoDocumentoId === tipo.id)
+          .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
+        return (
+          <View key={tipo.id} style={{ gap: 8 }}>
+            <Text style={{ color: tema.tinta, fontWeight: '700' }}>
+              {tipo.porUnidade ? `${tipo.nome} (${doTipo.length} de ${totalUnidades} ${totalUnidades === 1 ? 'apartamento' : 'apartamentos'})` : `${tipo.nome} (${doTipo.length})`}
+            </Text>
+            {doTipo.map((documento) => {
+              const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
+              const unidadeDoc = documento.unidadeId ? base.unidades.find((item) => item.id === documento.unidadeId) : undefined
+              const situacao = textoSituacaoValidade(situacaoValidade(documento.validade, tipo.antecedenciaDias, hoje))
+              return (
+                <Cartao
+                  key={documento.id}
+                  titulo={documento.titulo}
+                  detalhe={[unidadeDoc ? rotuloUnidade(unidadeDoc) : '', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', situacao].filter(Boolean).join(' · ')}
+                  extra="Abrir"
+                  onPress={() => router.push(`/documentos/${documento.id}`)}
+                />
+              )
+            })}
+          </View>
+        )
+      })}
+    </>
   )
 }
 

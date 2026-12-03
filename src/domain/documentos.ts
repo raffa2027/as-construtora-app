@@ -35,3 +35,26 @@ export function validarAntecedencia(temValidade: boolean, texto: string): { ok: 
   if (!/^\d+$/.test(t)) return { ok: false, erro: 'Informe a antecedência do aviso em dias.' }
   return { ok: true, dias: Number(t) }
 }
+
+export type SituacaoValidade =
+  | { situacao: 'sem' }
+  | { situacao: 'ok'; dias: number }
+  | { situacao: 'avisar'; dias: number }
+  | { situacao: 'vencido'; dias: number }
+
+/** Compara a validade (aaaa-mm-dd) com hoje. "avisar" vale quando faltam até a antecedência do tipo, em dias. */
+export function situacaoValidade(validade: string | null, antecedenciaDias: number | null, hoje: string): SituacaoValidade {
+  if (!validade) return { situacao: 'sem' }
+  const dia = 24 * 60 * 60 * 1000
+  const dias = Math.round((Date.parse(`${validade.slice(0, 10)}T00:00:00Z`) - Date.parse(`${hoje.slice(0, 10)}T00:00:00Z`)) / dia)
+  if (Number.isNaN(dias)) return { situacao: 'sem' }
+  if (dias < 0) return { situacao: 'vencido', dias: -dias }
+  if (antecedenciaDias !== null && dias <= antecedenciaDias) return { situacao: 'avisar', dias }
+  return { situacao: 'ok', dias }
+}
+
+export function textoSituacaoValidade(situacao: SituacaoValidade): string {
+  if (situacao.situacao === 'vencido') return `VENCIDO há ${situacao.dias} ${situacao.dias === 1 ? 'dia' : 'dias'}`
+  if (situacao.situacao === 'avisar') return situacao.dias === 0 ? 'vence hoje' : `vence em ${situacao.dias} ${situacao.dias === 1 ? 'dia' : 'dias'}`
+  return ''
+}

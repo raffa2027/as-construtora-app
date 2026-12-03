@@ -4,6 +4,7 @@ import { Text } from '@/ui/texto'
 import { categoriasVisiveis, pode } from '@/domain/permissoes'
 import type { CategoriaInicio } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
+import { ObrasEmAndamento } from '@/telas/AndamentoTelas'
 import { Cartao, Tela } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 
@@ -40,6 +41,7 @@ export function InicioTela() {
         </Pressable>
       }
     >
+      {pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver') ? <ObrasEmAndamento /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {grade.map((categoria) => (
           <View key={categoria.id} style={{ width: colunas ? '48%' : '100%' }}>

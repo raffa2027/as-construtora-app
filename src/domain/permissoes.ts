@@ -207,8 +207,8 @@ export const CATEGORIAS: CategoriaInicio[] = [
   },
   {
     id: 'obras',
-    titulo: 'Obras',
-    descricao: 'Ficha da obra, status e unidades.',
+    titulo: 'Cadastro de obras',
+    descricao: 'Cadastrar e editar obras, ficha, status e unidades.',
     requisitos: [{ modulo: 'obras', acao: 'ver' }],
     etapa: 1,
     disponivel: true,

@@ -13,7 +13,6 @@ import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
-import { DocumentosDaObra } from '@/telas/DocumentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 
 function textoDoErro(resultado: { erro: string; erros?: Record<string, string> }, indice: number): string {
@@ -278,7 +277,6 @@ export function DetalheObra({ obraId }: { obraId: string }) {
           ))}
         </>
       ) : null}
-      <DocumentosDaObra obraId={obra.id} />
     </Tela>
   )
 }

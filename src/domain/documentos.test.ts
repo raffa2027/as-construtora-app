@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { alertasDeDocumentos, ordenarEmAndamento, textoAlertas } from '@/domain/andamento'
 import { marcarVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
 import { entradaEstruturaVazia, estruturaVazia } from '@/domain/estrutura'
@@ -209,5 +210,29 @@ describe('situação da validade', () => {
     expect(situacaoValidade('2026-12-20', null, '2026-12-02').situacao).toBe('ok')
     expect(textoSituacaoValidade(situacaoValidade('2026-12-01', 30, '2026-12-02'))).toBe('VENCIDO há 1 dia')
     expect(textoSituacaoValidade(situacaoValidade('2026-12-02', 30, '2026-12-02'))).toBe('vence hoje')
+  })
+})
+
+describe('obras em andamento', () => {
+  it('lista só as não encerradas, paralisadas primeiro, e conta os alertas de documento', () => {
+    const base = dados()
+    const obra = base.obras[0]!
+    const lista = ordenarEmAndamento([
+      { ...obra, id: 'a', nome: 'Beta', status: 'EM EXECUÇÃO' },
+      { ...obra, id: 'b', nome: 'Alfa', status: 'OBRA CONCLUÍDA' },
+      { ...obra, id: 'c', nome: 'Gama', status: 'PARALISADA' },
+      { ...obra, id: 'd', nome: 'Delta', status: 'EM PLANEJAMENTO' },
+    ])
+    expect(lista.map((item) => item.id)).toEqual(['c', 'a', 'd'])
+    const comDocs = {
+      ...base,
+      documentos: [
+        { id: 'd1', ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: 'licenca', titulo: 'Licença', validade: '2026-11-01', unidadeId: null },
+        { id: 'd2', ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: 'licenca', titulo: 'Licença 2', validade: '2026-12-20', unidadeId: null },
+        { id: 'd3', ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: 'projeto', titulo: 'Projeto', validade: null, unidadeId: null },
+      ],
+    }
+    expect(alertasDeDocumentos(comDocs, 'obra-1', '2026-12-02')).toEqual({ vencidos: 1, avisar: 1 })
+    expect(textoAlertas({ vencidos: 1, avisar: 1 })).toBe('1 documento vencido · 1 vence em breve')
   })
 })

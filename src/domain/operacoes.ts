@@ -292,7 +292,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
   const previsao = dataOpcional(entrada.previsaoTermino, 'Previsão de término', erros, 'previsaoTermino')
   const vendas = dataOpcional(entrada.dataInicioVendas, 'Início de vendas', erros, 'dataInicioVendas')
   const area = numeroOpcional(entrada.areaTotal, erros, 'areaTotal', 'Área total inválida.', 0.01)
-  const capital = numeroOpcional(entrada.capitalInvestido, erros, 'capitalInvestido', 'Capital investido inválido.', 0)
+  const capital = numeroOpcional(entrada.capitalInvestido, erros, 'capitalInvestido', 'Capital previsto inválido.', 0)
   if (entrada.engenheiroId) {
     const engenheiro = base.pessoas.find((pessoa) => pessoa.id === entrada.engenheiroId)
     if (!engenheiro || !engenheiro.papeis.includes('ENGENHEIRO')) erros.engenheiroId = 'Escolha um engenheiro do cadastro único.'

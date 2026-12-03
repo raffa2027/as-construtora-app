@@ -123,7 +123,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', mascararData(valor))} erro={formulario.erros.previsaoTermino ?? erroDaDataDigitada(entrada.previsaoTermino)} travarFoco={Boolean(erroAoSairDaData(entrada.previsaoTermino))} erroAoSair={erroAoSairDaData(entrada.previsaoTermino)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', mascararData(valor))} erro={formulario.erros.dataInicioVendas ?? erroDaDataDigitada(entrada.dataInicioVendas)} travarFoco={Boolean(erroAoSairDaData(entrada.dataInicioVendas))} erroAoSair={erroAoSairDaData(entrada.dataInicioVendas)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
-      <Campo rotulo="Capital investido (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Serve ao retorno na etapa de fechamento." teclado="decimal-pad" />
+      <Campo rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Valor planejado para a obra. O investimento real virá dos lançamentos." teclado="decimal-pad" />
       <Seletor
         rotulo="Engenheiro"
         valor={entrada.engenheiroId}
@@ -203,7 +203,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       {unidades.some((unidade) => unidade.area !== null) ? (
         <Text style={{ color: tema.apagado, fontSize: 14 }}>Soma das áreas informadas nas unidades: {formatarNumero(soma)} m²</Text>
       ) : null}
-      {obra.capitalInvestido !== null ? <Text style={{ color: tema.tinta }}>Capital investido: {formatarMoeda(obra.capitalInvestido)}</Text> : null}
+      {obra.capitalInvestido !== null ? <Text style={{ color: tema.tinta }}>Capital previsto: {formatarMoeda(obra.capitalInvestido)}</Text> : null}
       {engenheiro ? <Text style={{ color: tema.tinta }}>Engenheiro: {nomeExibicaoPessoa(engenheiro)}</Text> : null}
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
       {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar ficha" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}

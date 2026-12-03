@@ -2,7 +2,8 @@ import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValida
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
-import { decidirRemocao, unidadeTemVenda } from '@/domain/unidades'
+import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda } from '@/domain/unidades'
+import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
@@ -275,6 +276,7 @@ export type EntradaObra = {
   engenheiroId: string | null
   observacoes: string
   campos: { id?: string; nome: string }[]
+  estrutura: EntradaEstrutura
   equipeIds: string[]
 }
 
@@ -297,6 +299,8 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
     const engenheiro = base.pessoas.find((pessoa) => pessoa.id === entrada.engenheiroId)
     if (!engenheiro || !engenheiro.papeis.includes('ENGENHEIRO')) erros.engenheiroId = 'Escolha um engenheiro do cadastro único.'
   }
+  const estruturaLida = lerEstrutura(entrada.estrutura)
+  if (!estruturaLida.ok) erros.estrutura = estruturaLida.erro
   const nomesCampo = new Set<string>()
   const campos: { id: string; nome: string }[] = []
   entrada.campos.forEach((campo, indice) => {
@@ -333,6 +337,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       observacoes: entrada.observacoes.trim(),
       dataPesosDefinidos: atual?.dataPesosDefinidos ?? null,
       campos,
+      estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },
   }
 }
@@ -391,7 +396,21 @@ export type EntradaUnidade = {
 
 function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _relogio: Relogio, ignorarId?: string, outrasLinhas: Pick<EntradaUnidade, 'bloco' | 'numero'>[] = []): { erros: Record<string, string>; unidade: Omit<Unidade, 'id' | 'obraId'> | null } {
   const erros: Record<string, string> = {}
+  const estrutura = base.obras.find((obra) => obra.id === obraId)?.estrutura
+  const anterior = ignorarId ? base.unidades.find((unidade) => unidade.id === ignorarId) : undefined
+  const andarOficial = textoOficial(opcoesDeAndar(estrutura), entrada.andar)
+  const andarAntigo = Boolean(anterior && anterior.andar.trim() && anterior.andar.trim() === entrada.andar.trim())
   if (!entrada.andar.trim()) erros.andar = 'Informe o andar.'
+  else if (!andarOficial && !andarAntigo) erros.andar = 'Escolha o andar da lista. Para um andar novo, cadastre-o na estrutura do prédio.'
+  const blocosDaObra = opcoesDeBloco(estrutura)
+  const blocoOficial = textoOficial(blocosDaObra, entrada.bloco)
+  const blocoAntigo = Boolean(anterior && anterior.bloco.trim() && anterior.bloco.trim() === entrada.bloco.trim())
+  if (blocosDaObra.length > 0) {
+    if (!entrada.bloco.trim()) erros.bloco = 'Escolha o bloco.'
+    else if (!blocoOficial && !blocoAntigo) erros.bloco = 'Escolha o bloco da lista. Para um bloco novo, cadastre-o na estrutura do prédio.'
+  } else if (entrada.bloco.trim() && !blocoAntigo) {
+    erros.bloco = 'Esta obra não tem blocos. Cadastre-os na estrutura do prédio.'
+  }
   if (!entrada.numero.trim()) erros.numero = 'Informe o número do apartamento.'
   const area = numeroOpcional(entrada.area, erros, 'area', 'Área inválida.', 0.01)
   const valor = numeroOpcional(entrada.valorPedido, erros, 'valorPedido', 'Valor pedido inválido.', 0)
@@ -401,18 +420,19 @@ function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _r
     campoId: campo.id,
     valor: entrada.valoresCampos.find((item) => item.campoId === campo.id)?.valor.trim() ?? '',
   }))
-  const chave = `${entrada.bloco.trim().toLocaleLowerCase('pt-BR')}|${entrada.numero.trim().toLocaleLowerCase('pt-BR')}`
+  const blocoFinal = blocoOficial ?? entrada.bloco.trim()
+  const chave = chaveBlocoNumero(blocoFinal, entrada.numero)
   const duplicada = entrada.numero.trim() && (
     base.unidades.some((unidade) => {
       if (unidade.obraId !== obraId || unidade.id === ignorarId) return false
-      return `${(unidade.bloco ?? '').trim().toLocaleLowerCase('pt-BR')}|${unidade.numero.trim().toLocaleLowerCase('pt-BR')}` === chave
+      return chaveBlocoNumero(unidade.bloco ?? '', unidade.numero) === chave
     })
-    || outrasLinhas.some((linha) => linha.numero.trim() && `${linha.bloco.trim().toLocaleLowerCase('pt-BR')}|${linha.numero.trim().toLocaleLowerCase('pt-BR')}` === chave)
+    || outrasLinhas.some((linha) => linha.numero.trim() && chaveBlocoNumero(textoOficial(blocosDaObra, linha.bloco) ?? linha.bloco, linha.numero) === chave)
   )
   if (duplicada) erros.numero = 'Já existe outra unidade com este bloco e número nesta obra.'
   if (Object.keys(erros).length || area === undefined || valor === undefined || data === undefined) return { erros, unidade: null }
-  const bloco = entrada.bloco.trim()
-  const andar = entrada.andar.trim()
+  const bloco = blocoOficial ?? entrada.bloco.trim()
+  const andar = andarOficial ?? entrada.andar.trim()
   const caracteristicas = entrada.caracteristicas.trim()
   return {
     erros,

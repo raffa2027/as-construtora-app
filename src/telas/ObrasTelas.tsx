@@ -5,14 +5,60 @@ import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, removerUnidade, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
+import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
+
+function textoDoErro(resultado: { erro: string; erros?: Record<string, string> }, indice: number): string {
+  const detalhe = resultado.erros ? Object.values(resultado.erros).join(' ') : ''
+  return detalhe ? `Unidade ${indice + 1}: ${detalhe}` : resultado.erro
+}
+
+function listaDeOpcoes(opcoes: string[]): { valor: string; rotulo: string }[] {
+  return opcoes.map((opcao) => ({ valor: opcao, rotulo: opcao }))
+}
+
+function SecaoEstrutura({ estrutura, onChange, erro, editavel }: { estrutura: EntradaEstrutura; onChange: (estrutura: EntradaEstrutura) => void; erro?: string; editavel: boolean }) {
+  const andares = opcoesDeAndar(estruturaDaEntrada(estrutura))
+  function trocar(lista: 'blocos' | 'andaresExtras', indice: number, valor: string) {
+    onChange({ ...estrutura, [lista]: estrutura[lista].map((item, i) => (i === indice ? valor : item)) })
+  }
+  function tirar(lista: 'blocos' | 'andaresExtras', indice: number) {
+    onChange({ ...estrutura, [lista]: estrutura[lista].filter((_, i) => i !== indice) })
+  }
+  const soNumeros = (texto: string) => texto.replace(/\D/g, '')
+  return (
+    <>
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Estrutura do prédio</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>Daqui saem as listas de bloco e de andar das unidades. Ninguém digita andar nem bloco: escolhe na lista.</Text>
+      {estrutura.blocos.map((bloco, indice) => (
+        <View key={`bloco-${indice}`} style={{ gap: 8 }}>
+          <Campo rotulo={`Bloco ${indice + 1}`} valor={bloco} onChange={(valor) => trocar('blocos', indice, valor)} editavel={editavel} testID={`estrutura-bloco-${indice}`} />
+          {editavel ? <Botao rotulo="Excluir bloco" variante="secundario" onPress={() => tirar('blocos', indice)} /> : null}
+        </View>
+      ))}
+      {editavel ? <Botao rotulo="+ Incluir bloco" variante="secundario" testID="incluir-bloco" onPress={() => onChange({ ...estrutura, blocos: [...estrutura.blocos, ''] })} /> : null}
+      <Campo rotulo="Subsolos" valor={estrutura.subsolos} onChange={(valor) => onChange({ ...estrutura, subsolos: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Quantos andares abaixo do térreo. Zero se não tem." testID="estrutura-subsolos" />
+      <Campo rotulo="Andares acima do térreo" valor={estrutura.andares} onChange={(valor) => onChange({ ...estrutura, andares: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Sem contar o térreo nem a cobertura." testID="estrutura-andares" />
+      <Interruptor rotulo="Tem cobertura" valor={estrutura.cobertura} onChange={(valor) => onChange({ ...estrutura, cobertura: valor })} desabilitado={!editavel} />
+      {estrutura.andaresExtras.map((extra, indice) => (
+        <View key={`extra-${indice}`} style={{ gap: 8 }}>
+          <Campo rotulo={`Andar extra ${indice + 1}`} valor={extra} onChange={(valor) => trocar('andaresExtras', indice, valor)} editavel={editavel} dica="Por exemplo Mezanino ou Pilotis." testID={`estrutura-extra-${indice}`} />
+          {editavel ? <Botao rotulo="Excluir andar extra" variante="secundario" onPress={() => tirar('andaresExtras', indice)} /> : null}
+        </View>
+      ))}
+      {editavel ? <Botao rotulo="+ Incluir andar extra" variante="secundario" testID="incluir-andar-extra" onPress={() => onChange({ ...estrutura, andaresExtras: [...estrutura.andaresExtras, ''] })} /> : null}
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>{`Andares na lista (${andares.length}): ${andares.join(', ')}.`}</Text>
+      {erro ? <Text style={{ color: tema.perigo }}>{erro}</Text> : null}
+    </>
+  )
+}
 
 function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra {
   return {
@@ -29,6 +75,7 @@ function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra
     engenheiroId: obra?.engenheiroId ?? null,
     observacoes: obra?.observacoes ?? '',
     campos: obra?.campos.map((campo) => ({ ...campo })) ?? [],
+    estrutura: entradaDaEstrutura(obra?.estrutura),
     equipeIds: obra ? usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obra.id)).map((item) => item.id) : [],
   }
 }
@@ -163,6 +210,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
           )
         })}
       </View>
+      <SecaoEstrutura estrutura={entrada.estrutura} onChange={(estrutura) => atualizar('estrutura', estrutura)} erro={formulario.erros.estrutura} editavel />
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>O campo entra em todas as unidades desta obra.</Text>
       {entrada.campos.map((campo, indice) => (
@@ -267,8 +315,10 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       </Text>
       <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível. Se houver erro, corrija o cadastro. A unidade só pode ser excluída enquanto não tiver venda." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Campo rotulo="Bloco" valor={entrada.bloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor }))} dica="Opcional." editavel={podeLancar} testID="unidade-bloco" />
-      <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
+      {opcoesDeBloco(obra.estrutura).length > 0 || entrada.bloco ? (
+        <Seletor rotulo="Bloco" valor={entrada.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(opcoesDeBloco(obra.estrutura), entrada.bloco))} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor ?? '' }))} erro={formulario.erros.bloco} editavel={podeLancar} testID="unidade-bloco" />
+      ) : null}
+      <Seletor rotulo="Andar" valor={entrada.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(opcoesDeAndar(obra.estrutura), entrada.andar))} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor ?? '' }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" dica="Para um andar que não está na lista, cadastre-o na estrutura do prédio, na obra." />
       <Campo rotulo="Número do apartamento" valor={entrada.numero} onChange={(valor) => setEntrada((atual) => ({ ...atual, numero: valor }))} erro={formulario.erros.numero} editavel={podeLancar} testID="unidade-numero" />
       <Campo rotulo="Características" valor={entrada.caracteristicas} onChange={(valor) => setEntrada((atual) => ({ ...atual, caracteristicas: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
       <CampoDecimal rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} editavel={podeLancar} />
@@ -361,6 +411,9 @@ function SecaoUnidades({
   const [aviso, setAviso] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<number | null>(null)
   const duplicadas = new Set(indicesDuplicados(linhas))
+  const estruturaAtual = estruturaDaEntrada(entrada.estrutura)
+  const blocosLista = opcoesDeBloco(estruturaAtual)
+  const andaresLista = opcoesDeAndar(estruturaAtual)
 
   function alterar(indice: number, campo: keyof Pick<LinhaUnidade, 'bloco' | 'andar' | 'numero' | 'area' | 'caracteristicas'>, valor: string) {
     setLinhas((atual) => atual.map((linha, i) => (i === indice ? { ...linha, [campo]: valor } : linha)))
@@ -404,7 +457,7 @@ function SecaoUnidades({
       ? atualizarUnidade(obra.base, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
       : criarUnidade(obra.base, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
     if (!resultado.ok) {
-      setAviso(resultado.erro)
+      setAviso(textoDoErro(resultado, indice))
       return
     }
     setLinhas((atual) => atual.map((item, i) => (i === indice ? { ...item, id: resultado.id ?? item.id } : item)))
@@ -437,7 +490,7 @@ function SecaoUnidades({
         ? atualizarUnidade(baseAtual, usuarioId, linha.id, paraEntrada(linha, entrada.campos), relogio)
         : criarUnidade(baseAtual, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
       if (!resultado.ok) {
-        setAviso(resultado.erro)
+        setAviso(textoDoErro(resultado, indice))
         await onExecutar({ ok: true, base: baseAtual, id: obra.id }, 'ficar')
         return
       }
@@ -495,8 +548,10 @@ function SecaoUnidades({
           <View key={linha.chave} style={{ gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: repetida ? tema.perigo : tema.borda, padding: 12 }}>
             <Text style={{ color: tema.tinta, fontWeight: '700' }}>{`Unidade ${indice + 1}`}</Text>
             {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
-            <Campo rotulo="Bloco" valor={linha.bloco} onChange={(valor) => alterar(indice, 'bloco', valor)} dica="Opcional." editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
-            <Campo rotulo="Andar" valor={linha.andar} onChange={(valor) => alterar(indice, 'andar', valor)} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
+            {blocosLista.length > 0 || linha.bloco ? (
+              <Seletor rotulo="Bloco" valor={linha.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(blocosLista, linha.bloco))} onChange={(valor) => alterar(indice, 'bloco', valor ?? '')} editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
+            ) : null}
+            <Seletor rotulo="Andar" valor={linha.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(andaresLista, linha.andar))} onChange={(valor) => alterar(indice, 'andar', valor ?? '')} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
             <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
             <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
             <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />

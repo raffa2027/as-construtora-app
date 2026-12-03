@@ -1,3 +1,4 @@
+import { estruturaVazia } from '@/domain/estrutura'
 import { describe, expect, it } from 'vitest'
 import { bloquearUsuario, concluirRecuperacaoEmail, doisFatoresExigido, redefinirSenha, solicitarRecuperacaoEmail, tentarLogin, trocarSenha } from '@/domain/acesso'
 import { podeEncerrarObra } from '@/domain/permissoes'
@@ -90,11 +91,11 @@ describe('acesso', () => {
       obras: [{
         id: 'obra-1', nome: 'Obra', endereco: '', cidade: '', uf: '', status: 'EM EXECUÇÃO' as const, inicio: null,
         previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null,
-        areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
+        areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
       }, {
         id: 'obra-2', nome: 'Outra', endereco: '', cidade: '', uf: '', status: 'EM EXECUÇÃO' as const, inicio: null,
         previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null,
-        areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
+        areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
       }],
     }
     expect(podeEncerrarObra(master, perfilAdmin, comObra, 'obra-2', 'obra_concluida')).toBe(true)

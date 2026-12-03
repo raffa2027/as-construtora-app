@@ -64,7 +64,7 @@ A interface usa a Jost 3.5, sob a SIL Open Font License 1.1. Os arquivos estáti
 
 - Entrar, sair, criar usuário e perfil novo com ver, lançar, aprovar e excluir, sem alterar código.
 - O administrador master não perde o acesso total e é o único que cria outro administrador, marcando as obras dele.
-- Cadastrar obra e unidades. A unidade pode ser excluída enquanto não tiver venda (a venda entra na etapa 5); com venda, só o cadastro é corrigido. **+ Incluir campo** define o campo na obra; ele aparece em todas as unidades.
+- Cadastrar obra e unidades. A unidade pode ser excluída enquanto não tiver venda (a venda entra na etapa 5); com venda, só o cadastro é corrigido. A **Estrutura do prédio** (blocos, subsolos, andares, cobertura e andares extras escritos à mão) gera as listas de escolha de bloco e de andar das unidades, para não haver "Térreo" e "terreo" como valores diferentes. **+ Incluir campo** define o campo na obra; ele aparece em todas as unidades.
 - Cadastro único de parceiros. O campo Parceiro aceita mais de uma opção no mesmo cadastro. Pessoa física ou jurídica; MEI é pessoa jurídica. O login de engenheiro ou encarregado é opcional.
 - Documentos com revisão vigente e histórico. Excluir é lógico: a vigente vai ao histórico com autor, data e motivo.
 - A tela inicial por categoria só mostra o que já existe nesta etapa e o que o perfil pode ver.

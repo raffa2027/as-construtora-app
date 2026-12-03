@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { marcarVigente, rotuloRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
+import { entradaEstruturaVazia, estruturaVazia } from '@/domain/estrutura'
 import { permissoesPadrao } from '@/domain/permissoes'
 import type { BaseDados, RevisaoDocumento } from '@/domain/tipos'
 
@@ -20,7 +21,7 @@ function dados(): BaseDados {
     obras: [{
       id: 'obra-1', nome: 'Obra', endereco: '', cidade: '', uf: '', status: 'EM PLANEJAMENTO', inicio: null,
       previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null,
-      areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
+      areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
     }],
     unidades: [],
     pessoas: [],
@@ -106,6 +107,7 @@ function entradaObra(equipeIds: string[]): EntradaObra {
     engenheiroId: null,
     observacoes: '',
     campos: [],
+    estrutura: entradaEstruturaVazia(),
     equipeIds,
   }
 }

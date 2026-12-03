@@ -1,3 +1,4 @@
+import { semAcento } from '@/domain/estrutura'
 import type { BaseDados, ValorCampo } from '@/domain/tipos'
 
 export type LinhaUnidade = {
@@ -31,7 +32,7 @@ export function criarLinhasEmBranco(quantidade: number, campos: { id: string }[]
 }
 
 export function chaveBlocoNumero(bloco: string, numero: string): string {
-  return `${bloco.trim().toLocaleLowerCase('pt-BR')}|${numero.trim().toLocaleLowerCase('pt-BR')}`
+  return `${semAcento(bloco)}|${semAcento(numero)}`
 }
 
 /** Índices das linhas cujo bloco + número se repetem. Linha sem número não entra. */

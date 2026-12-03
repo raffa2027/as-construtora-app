@@ -1,3 +1,4 @@
+import { estruturaVazia } from '@/domain/estrutura'
 import { describe, expect, it } from 'vitest'
 import { criarDocumento, criarRevogacao, excluirDocumento, relogioReal } from '@/domain/operacoes'
 import { acoesDoModulo, categoriasVisiveis, completarPermissoes, obrasVisiveis, permissoesPadrao, permissoesVazias, pode } from '@/domain/permissoes'
@@ -74,7 +75,7 @@ function cenario(extra?: Partial<BaseDados>): BaseDados {
       id: 'obra-1', nome: 'Residencial Norte', endereco: '', cidade: 'Brasília', uf: 'DF',
       status: 'EM EXECUÇÃO', inicio: null, previsaoTermino: null, dataRealTermino: null,
       dataFinalizacaoEmpreendimento: null, dataInicioVendas: null, areaTotal: null, capitalInvestido: null,
-      engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [],
+      engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
     }],
     ...extra,
   })

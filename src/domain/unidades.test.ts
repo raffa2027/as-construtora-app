@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
+import { entradaEstruturaVazia, lerEstrutura, opcoesDeAndar, semAcento } from '@/domain/estrutura'
 import { criarLinhasEmBranco, decidirRemocao, indicesDuplicados } from '@/domain/unidades'
 import type { EntradaUnidade } from '@/domain/operacoes'
 
 function entrada(parcial: Partial<EntradaUnidade> = {}): EntradaUnidade {
   return {
-    bloco: '',
-    andar: '1',
+    bloco: 'A',
+    andar: '1º andar',
     numero: '101',
     caracteristicas: '2 quartos',
     area: '48',
@@ -32,6 +33,7 @@ function base(): BaseDados {
       id: 'obra-1', nome: 'Obra', endereco: '', cidade: '', uf: '', status: 'EM PLANEJAMENTO', inicio: null,
       previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null,
       areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [{ id: 'vaga', nome: 'Vaga' }],
+      estrutura: { blocos: ['A', 'B'], subsolos: 1, andares: 5, cobertura: true, andaresExtras: ['Mezanino'] },
     }],
     unidades: [],
     pessoas: [],
@@ -71,8 +73,8 @@ describe('unidades na ficha da obra', () => {
     expect(primeira.ok).toBe(true)
     if (!primeira.ok) return
     expect(primeira.base.unidades[0]?.obraId).toBe('obra-1')
-    expect(primeira.base.unidades[0]?.andar).toBe('1')
-    const repetida = criarUnidade(primeira.base, 'u-rafael', 'obra-1', entrada({ bloco: 'A', numero: '101', andar: '2' }), relogio)
+    expect(primeira.base.unidades[0]?.andar).toBe('1º andar')
+    const repetida = criarUnidade(primeira.base, 'u-rafael', 'obra-1', entrada({ bloco: 'A', numero: '101', andar: '2º andar' }), relogio)
     expect(repetida.ok).toBe(false)
     const outroBloco = criarUnidade(primeira.base, 'u-rafael', 'obra-1', entrada({ bloco: 'B', numero: '101' }), relogio)
     expect(outroBloco.ok).toBe(true)
@@ -96,5 +98,58 @@ describe('unidades na ficha da obra', () => {
     expect(decidirRemocao(false).acao).toBe('excluir')
     const bloqueada = decidirRemocao(true)
     expect(bloqueada.acao).toBe('bloquear')
+  })
+})
+
+describe('estrutura do prédio e listas de escolha', () => {
+  it('gera a lista de andares com subsolo, térreo, andares, cobertura e extras', () => {
+    const lista = opcoesDeAndar({ blocos: [], subsolos: 2, andares: 3, cobertura: true, andaresExtras: ['Mezanino'] })
+    expect(lista).toEqual(['Subsolo 2', 'Subsolo 1', 'Térreo', '1º andar', '2º andar', '3º andar', 'Cobertura', 'Mezanino'])
+    expect(opcoesDeAndar(undefined)).toEqual(['Térreo'])
+  })
+
+  it('compara sem acento, sem maiúscula e sem espaço sobrando', () => {
+    expect(semAcento('  TÉRREO ')).toBe(semAcento('terreo'))
+  })
+
+  it('grava o texto oficial mesmo que a pessoa escreva sem acento', () => {
+    const gravada = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ andar: 'terreo', bloco: 'a' }), relogioReal())
+    expect(gravada.ok).toBe(true)
+    if (!gravada.ok) return
+    expect(gravada.base.unidades[0]?.andar).toBe('Térreo')
+    expect(gravada.base.unidades[0]?.bloco).toBe('A')
+  })
+
+  it('recusa andar e bloco fora da lista, e bloco ausente quando a obra tem blocos', () => {
+    const andarRuim = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ andar: '9º andar' }), relogioReal())
+    expect(andarRuim.ok).toBe(false)
+    const blocoRuim = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ bloco: 'Z' }), relogioReal())
+    expect(blocoRuim.ok).toBe(false)
+    const semBloco = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ bloco: '' }), relogioReal())
+    expect(semBloco.ok).toBe(false)
+    if (!semBloco.ok) expect(semBloco.erros?.bloco).toBe('Escolha o bloco.')
+  })
+
+  it('aceita o andar extra cadastrado à mão', () => {
+    const extra = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ andar: 'mezanino' }), relogioReal())
+    expect(extra.ok).toBe(true)
+    if (extra.ok) expect(extra.base.unidades[0]?.andar).toBe('Mezanino')
+  })
+
+  it('considera repetida a unidade que só difere por acento ou caixa', () => {
+    const relogio = relogioReal()
+    const primeira = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ bloco: 'A', numero: '10A' }), relogio)
+    expect(primeira.ok).toBe(true)
+    if (!primeira.ok) return
+    const repetida = criarUnidade(primeira.base, 'u-rafael', 'obra-1', entrada({ bloco: 'a', numero: '10a' }), relogio)
+    expect(repetida.ok).toBe(false)
+  })
+
+  it('valida os números e os nomes repetidos da estrutura', () => {
+    expect(lerEstrutura({ ...entradaEstruturaVazia(), andares: '12' }).ok).toBe(true)
+    expect(lerEstrutura({ ...entradaEstruturaVazia(), andares: 'doze' }).ok).toBe(false)
+    expect(lerEstrutura({ ...entradaEstruturaVazia(), blocos: ['A', 'a'] }).ok).toBe(false)
+    expect(lerEstrutura({ ...entradaEstruturaVazia(), andaresExtras: ['Terreo'] }).ok).toBe(false)
+    expect(lerEstrutura({ ...entradaEstruturaVazia(), subsolos: '11' }).ok).toBe(false)
   })
 })

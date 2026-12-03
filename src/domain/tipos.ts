@@ -105,6 +105,16 @@ export type Obra = {
   observacoes: string
   dataPesosDefinidos: string | null
   campos: DefinicaoCampo[]
+  estrutura: EstruturaObra
+}
+
+/** Blocos e andares da obra. Dela saem as listas de escolha do bloco e do andar nas unidades. */
+export type EstruturaObra = {
+  blocos: string[]
+  subsolos: number
+  andares: number
+  cobertura: boolean
+  andaresExtras: string[]
 }
 
 export type DefinicaoCampo = {

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { criarBaseInicial } from '@/dados/seed'
+import { estruturaVazia } from '@/domain/estrutura'
 import { completarPermissoes } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
 
@@ -43,7 +44,7 @@ export async function carregarBase(): Promise<BaseDados> {
       bloqueioAte: usuario.bloqueioAte ?? null,
       sessaoVersao: usuario.sessaoVersao ?? 0,
     })),
-    obras: (lido.obras ?? []).map((obra) => ({ ...obra, campos: obra.campos ?? [] })),
+    obras: (lido.obras ?? []).map((obra) => ({ ...obra, campos: obra.campos ?? [], estrutura: { ...estruturaVazia(), ...obra.estrutura } })),
     unidades: (lido.unidades ?? []).map((unidade) => ({
       ...unidade,
       bloco: unidade.bloco ?? '',

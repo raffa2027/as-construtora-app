@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -13,7 +13,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
-import { Text, TextInput } from '@/ui/texto'
+import { Text, TextInput, type InstanciaCampo } from '@/ui/texto'
 
 const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> & { activeThumbColor?: string; activeTrackColor?: string }>
 
@@ -125,11 +125,17 @@ export function Campo({
   testID,
   editavel = true,
   semMaiusculas,
+  travarFoco,
+  erroAoSair,
 }: {
   rotulo: string
   valor: string
   onChange: (valor: string) => void
   erro?: string
+  /** Enquanto verdadeiro, o campo recupera o foco se a pessoa tentar sair dele (Tab ou toque fora). */
+  travarFoco?: boolean
+  /** Aviso mostrado depois da primeira tentativa de sair com o campo ainda inválido. */
+  erroAoSair?: string
   senha?: boolean
   multilinha?: boolean
   teclado?: KeyboardTypeOptions
@@ -138,10 +144,19 @@ export function Campo({
   editavel?: boolean
   semMaiusculas?: boolean
 }) {
+  const entrada = useRef<InstanciaCampo>(null)
+  const [tentouSair, setTentouSair] = useState(false)
+  const preso = Boolean(travarFoco)
   return (
     <View style={estilos.campo}>
       <Text style={estilos.rotulo}>{rotulo}</Text>
       <TextInput
+        ref={entrada}
+        onBlur={() => {
+          if (!preso) return
+          setTentouSair(true)
+          setTimeout(() => entrada.current?.focus(), 0)
+        }}
         accessibilityLabel={rotulo}
         testID={testID}
         value={valor}
@@ -156,7 +171,7 @@ export function Campo({
         style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura]}
       />
       {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
-      {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+      {erro || (preso && tentouSair && erroAoSair) ? <Text style={estilos.erro}>{erro ?? erroAoSair}</Text> : null}
     </View>
   )
 }

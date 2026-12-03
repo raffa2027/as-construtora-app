@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react'
 import { StyleSheet, Text as TextoNativo, TextInput as CampoNativo, type TextInputProps, type TextProps } from 'react-native'
 import { faceJost, fontes } from '@/ui/tema'
 
@@ -15,6 +16,8 @@ export function Text({ style, ...resto }: TextProps) {
   return <TextoNativo {...resto} style={comJost(style)} />
 }
 
-export function TextInput({ style, ...resto }: TextInputProps) {
-  return <CampoNativo {...resto} style={comJost(style)} />
+export type InstanciaCampo = ComponentRef<typeof CampoNativo>
+
+export function TextInput({ style, ref, ...resto }: TextInputProps & { ref?: Ref<InstanciaCampo> }) {
+  return <CampoNativo {...resto} ref={ref} style={comJost(style)} />
 }

@@ -74,3 +74,10 @@ export function erroDaDataDigitada(texto: string): string | undefined {
   if (t.length === 10 && interpretarData(t) === 'invalida') return 'Essa data não existe.'
   return undefined
 }
+
+/** Problema que impede de sair do campo: erro imediato ou data ainda incompleta. Vazio é permitido. */
+export function erroAoSairDaData(texto: string): string | undefined {
+  const t = texto.trim()
+  if (!t) return undefined
+  return erroDaDataDigitada(t) ?? (t.length < 10 ? 'Complete a data: dia/mês/ano.' : undefined)
+}

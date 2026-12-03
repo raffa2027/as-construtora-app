@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { erroDaDataDigitada, interpretarData, mascararData } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, interpretarData, mascararData } from '@/domain/datas'
 
 describe('máscara de data', () => {
   it('coloca as barras enquanto digita', () => {
@@ -23,5 +23,14 @@ describe('aviso imediato de data', () => {
     expect(erroDaDataDigitada('25/12/2026')).toBeUndefined()
     expect(erroDaDataDigitada('2')).toBeUndefined()
     expect(erroDaDataDigitada('')).toBeUndefined()
+  })
+})
+
+describe('saída do campo de data', () => {
+  it('só deixa sair com a data vazia ou completa e válida', () => {
+    expect(erroAoSairDaData('')).toBeUndefined()
+    expect(erroAoSairDaData('25/12/2026')).toBeUndefined()
+    expect(erroAoSairDaData('25/1')).toBe('Complete a data: dia/mês/ano.')
+    expect(erroAoSairDaData('15/00/2023')).toBe('Mês inválido.')
   })
 })

@@ -468,7 +468,7 @@ function SecaoUnidades({
       {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
       {podeLancar && linhas.some((linha) => !linha.id) ? (
         <Botao
-          rotulo={`Remover as ${linhas.filter((linha) => !linha.id).length} linhas ainda não salvas`}
+          rotulo={`Excluir as ${linhas.filter((linha) => !linha.id).length} linhas não salvas`}
           variante="secundario"
           testID="limpar-linhas-nao-salvas"
           onPress={() => setLinhas((atual) => atual.filter((linha) => linha.id))}
@@ -495,7 +495,7 @@ function SecaoUnidades({
               />
             ))}
             {podeLancar && !linha.id ? (
-              <Botao rotulo="Remover esta linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
+              <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
             ) : null}
             {podeLancar ? (
               <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />

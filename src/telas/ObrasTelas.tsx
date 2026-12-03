@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, mascararData } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
@@ -119,9 +119,9 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
           dica="Obra concluída e empreendimento finalizado não se marcam por aqui."
         />
       )}
-      <Campo rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', valor)} erro={formulario.erros.inicio} dica="dia/mês/ano" teclado="numeric" />
-      <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', valor)} erro={formulario.erros.previsaoTermino} dica="dia/mês/ano" teclado="numeric" />
-      <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', valor)} erro={formulario.erros.dataInicioVendas} dica="dia/mês/ano" teclado="numeric" />
+      <Campo rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', mascararData(valor))} erro={formulario.erros.inicio} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
+      <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', mascararData(valor))} erro={formulario.erros.previsaoTermino} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
+      <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', mascararData(valor))} erro={formulario.erros.dataInicioVendas} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
       <Campo rotulo="Capital investido (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Serve ao retorno na etapa de fechamento." teclado="decimal-pad" />
       <Seletor
@@ -267,7 +267,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Campo rotulo="Características" valor={entrada.caracteristicas} onChange={(valor) => setEntrada((atual) => ({ ...atual, caracteristicas: valor }))} dica="Ex.: 2 quartos" editavel={podeLancar} />
       <Campo rotulo="Área (m²)" valor={entrada.area} onChange={(valor) => setEntrada((atual) => ({ ...atual, area: valor }))} erro={formulario.erros.area} teclado="decimal-pad" editavel={podeLancar} />
       <Campo rotulo="Valor pedido (R$)" valor={entrada.valorPedido} onChange={(valor) => setEntrada((atual) => ({ ...atual, valorPedido: valor }))} erro={formulario.erros.valorPedido} teclado="decimal-pad" editavel={podeLancar} />
-      <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano" teclado="numeric" editavel={podeLancar} />
+      <Campo rotulo="Data de disponibilidade" valor={entrada.dataDisponibilidade} onChange={(valor) => setEntrada((atual) => ({ ...atual, dataDisponibilidade: valor }))} erro={formulario.erros.dataDisponibilidade} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" editavel={podeLancar} />
       {obra.campos.length > 0 ? <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text> : null}
       {obra.campos.map((campo) => (
         <Campo

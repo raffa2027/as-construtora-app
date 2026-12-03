@@ -54,3 +54,11 @@ export function formatarMoeda(n: number | null | undefined): string {
 export function compararPt(a: string, b: string): number {
   return a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })
 }
+
+/** Máscara dd/mm/aaaa, preenchida enquanto a pessoa digita só os números. */
+export function mascararData(texto: string): string {
+  const d = texto.replace(/\D/g, '').slice(0, 8)
+  if (d.length <= 2) return d
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`
+}

@@ -259,7 +259,11 @@ export function TiposDocumento() {
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')) return <SemPermissao />
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar')
-  const tipos = [...base.tiposDocumento].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const ambitoDaLista = (editando ? base.tiposDocumento.find((item) => item.id === editando)?.ambito : undefined) ?? entrada.ambito
+  const nomeAmbito = ambitoDaLista === 'EMPRESA' ? 'empresa' : 'obra'
+  const tipos = base.tiposDocumento
+    .filter((tipo) => tipo.ambito === ambitoDaLista)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   return (
     <Tela titulo="Tipos de documento" subtitulo="A antecedência do aviso substitui um prazo fixo.">
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
@@ -280,7 +284,8 @@ export function TiposDocumento() {
       ) : (
         <Faixa texto="No padrão, o financeiro vê os tipos e o administrador cria." />
       )}
-      {tipos.length === 0 ? <Vazio titulo="Nenhum tipo" texto="Crie o tipo antes de incluir o documento." /> : null}
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>{`Tipos já cadastrados para ${nomeAmbito}`}</Text>
+      {tipos.length === 0 ? <Vazio titulo={`Nenhum tipo de ${nomeAmbito}`} texto="Crie o tipo antes de incluir o documento." /> : null}
       {tipos.map((tipo) => (
         <Cartao
           key={tipo.id}

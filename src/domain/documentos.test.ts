@@ -132,3 +132,19 @@ describe('equipe da obra', () => {
     expect(retirada.base.usuarios.find((item) => item.id === 'u-eng')?.obraIds).toEqual(['obra-1'])
   })
 })
+
+describe('datas da obra', () => {
+  it('não salva a obra com data impossível, ao criar nem ao editar', () => {
+    for (const campo of ['inicio', 'previsaoTermino', 'dataInicioVendas'] as const) {
+      for (const ruim of ['15/00/2023', '00/05/2023', '31/02/2026', '15/13/2023']) {
+        const recusada = criarObra(dados(), 'u-rafael', { ...entradaObra([]), [campo]: ruim }, relogio)
+        expect(recusada.ok, `${campo} ${ruim}`).toBe(false)
+      }
+    }
+    const criada = criarObra(dados(), 'u-rafael', { ...entradaObra([]), inicio: '15/05/2023', previsaoTermino: '20/12/2026' }, relogio)
+    expect(criada.ok).toBe(true)
+    if (!criada.ok || !criada.id) return
+    const editada = atualizarObra(criada.base, 'u-rafael', criada.id, { ...entradaObra([]), inicio: '15/00/2023' })
+    expect(editada.ok).toBe(false)
+  })
+})

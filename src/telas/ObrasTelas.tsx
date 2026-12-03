@@ -74,6 +74,7 @@ export function ListaObras() {
 
 export function FormularioObra({ obraId }: { obraId?: string }) {
   const formulario = useFormulario()
+  const router = useRouter()
   const { base, usuario, perfil } = formulario
   const obra = base?.obras.find((item) => item.id === obraId)
   const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra, base?.usuarios ?? []))
@@ -131,8 +132,13 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         opcoes={engenheiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeExibicaoPessoa(pessoa) }))}
         onChange={(valor) => atualizar('engenheiroId', valor)}
         erro={formulario.erros.engenheiroId}
-        dica="O engenheiro vem do cadastro único."
+        dica={engenheiros.length === 0
+          ? 'Nenhum engenheiro no cadastro. Cadastre o parceiro marcando "Engenheiro" e volte aqui.'
+          : `${engenheiros.length} ${engenheiros.length === 1 ? 'engenheiro cadastrado' : 'engenheiros cadastrados'}. Toque para escolher e vincular à obra.`}
       />
+      {engenheiros.length === 0 ? (
+        <Botao rotulo="Cadastrar engenheiro" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} testID="cadastrar-engenheiro" />
+      ) : null}
       <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Equipe da obra</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>É o mesmo vínculo de Obras em que atua, na ficha do usuário.</Text>

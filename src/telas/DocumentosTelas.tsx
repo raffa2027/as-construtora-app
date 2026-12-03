@@ -38,6 +38,12 @@ async function escolherArquivo(): Promise<ArquivoRevisao | null> {
   }
 }
 
+function textoTamanho(bytes: number | null): string {
+  if (bytes === null) return ''
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+}
+
 function abrirArquivo(arquivo: ArquivoRevisao) {
   if (Platform.OS === 'web' && arquivo.conteudoBase64 && typeof document !== 'undefined') {
     const link = document.createElement('a')
@@ -109,6 +115,7 @@ export function ListaDocumentos() {
 
 export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoInicial: string; obraIdInicial: string }) {
   const formulario = useFormulario()
+  const router = useRouter()
   const { base, usuario, perfil } = formulario
   const [ambito, setAmbito] = useState<AmbitoDocumento>(ambitoInicial === 'EMPRESA' ? 'EMPRESA' : 'OBRA')
   const [obraId, setObraId] = useState<string | null>(obraIdInicial || null)
@@ -135,9 +142,18 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
         <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} erro={formulario.erros.obraId} />
       ) : null}
       <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setTipoId} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
+      {tipos.length === 0 ? <Botao rotulo="Cadastrar tipo de documento" variante="secundario" testID="abrir-tipos" onPress={() => router.push('/documentos/tipos')} /> : null}
       <Campo rotulo="Título" valor={titulo} onChange={setTitulo} erro={formulario.erros.titulo} testID="documento-titulo" />
       {tipo?.temValidade ? <CampoData rotulo="Validade" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Obrigatória neste tipo. dia/mês/ano" /> : null}
-      <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar arquivo'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Arquivo do documento</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>Anexe o PDF, a foto ou outro arquivo. Ele vira a revisão 01 do documento.</Text>
+      {arquivo ? (
+        <Faixa texto={`${arquivo.nomeArquivo}${arquivo.tamanho !== null ? ` · ${textoTamanho(arquivo.tamanho)}` : ''}`} />
+      ) : null}
+      {arquivo && !arquivo.conteudoBase64 ? (
+        <Faixa tom="alerta" texto="Arquivo grande: nesta versão ele fica só registrado e não poderá ser aberto depois. Use um arquivo de até 1 MB, ou aguarde o armazenamento em nuvem." />
+      ) : null}
+      <Botao rotulo={arquivo ? 'Trocar arquivo' : 'Escolher arquivo (PDF ou outro)'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
       {formulario.erros.arquivo ? <Text style={{ color: tema.perigo }}>{formulario.erros.arquivo}</Text> : null}
       <Botao
         rotulo={formulario.salvando ? 'Salvando…' : 'Salvar documento'}

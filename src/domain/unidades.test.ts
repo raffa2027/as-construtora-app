@@ -78,19 +78,23 @@ describe('unidades na ficha da obra', () => {
     expect(outroBloco.ok).toBe(true)
   })
 
-  it('não remove nem desativa unidade, e incluir outra continua permitido', () => {
+  it('exclui a unidade enquanto não houver venda e bloqueia quando houver', () => {
     const relogio = relogioReal()
     const criada = criarUnidade(base(), 'u-rafael', 'obra-1', entrada(), relogio)
     expect(criada.ok).toBe(true)
     if (!criada.ok || !criada.id) return
-    const recusa = removerUnidade(criada.base, 'u-rafael', criada.id)
-    expect(recusa.ok).toBe(false)
-    if (recusa.ok) return
-    expect(recusa.erro).toBe('Unidade não pode ser removida nem desativada. Corrija o cadastro se houver erro.')
-    expect(decidirRemocao().acao).toBe('bloquear')
-    expect(criada.base.unidades).toHaveLength(1)
     const outra = criarUnidade(criada.base, 'u-rafael', 'obra-1', entrada({ bloco: 'B', numero: '202' }), relogio)
     expect(outra.ok).toBe(true)
-    if (outra.ok) expect(outra.base.unidades).toHaveLength(2)
+    if (!outra.ok) return
+    expect(outra.base.unidades).toHaveLength(2)
+    const excluida = removerUnidade(outra.base, 'u-rafael', criada.id)
+    expect(excluida.ok).toBe(true)
+    if (!excluida.ok) return
+    expect(excluida.base.unidades).toHaveLength(1)
+    expect(excluida.base.unidades[0]?.numero).toBe('202')
+    expect(removerUnidade(excluida.base, 'u-rafael', 'nao-existe').ok).toBe(false)
+    expect(decidirRemocao(false).acao).toBe('excluir')
+    const bloqueada = decidirRemocao(true)
+    expect(bloqueada.acao).toBe('bloquear')
   })
 })

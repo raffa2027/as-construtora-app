@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
-import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
+import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, removerUnidade, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
@@ -265,7 +265,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>
         {`Bloco ${entrada.bloco || '—'} · Andar ${entrada.andar || '—'} · Apartamento ${entrada.numero || '—'}`}
       </Text>
-      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível. Se houver erro, corrija o cadastro: a unidade não é removida nem desativada." />
+      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível. Se houver erro, corrija o cadastro. A unidade só pode ser excluída enquanto não tiver venda." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Campo rotulo="Bloco" valor={entrada.bloco} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor }))} dica="Opcional." editavel={podeLancar} testID="unidade-bloco" />
       <Campo rotulo="Andar" valor={entrada.andar} onChange={(valor) => setEntrada((atual) => ({ ...atual, andar: valor }))} erro={formulario.erros.andar} editavel={podeLancar} testID="unidade-andar" />
@@ -359,6 +359,7 @@ function SecaoUnidades({
   const [quantidade, setQuantidade] = useState('')
   const [linhas, setLinhas] = useState<LinhaUnidade[]>(() => linhasDasUnidades(unidades.filter((item) => item.obraId === obraIdInicial)))
   const [aviso, setAviso] = useState<string | null>(null)
+  const [confirmando, setConfirmando] = useState<number | null>(null)
   const duplicadas = new Set(indicesDuplicados(linhas))
 
   function alterar(indice: number, campo: keyof Pick<LinhaUnidade, 'bloco' | 'andar' | 'numero' | 'area' | 'caracteristicas'>, valor: string) {
@@ -411,6 +412,20 @@ function SecaoUnidades({
     await onExecutar(resultado, 'ficar')
   }
 
+  async function excluirLinhaSalva(indice: number) {
+    const linha = linhas[indice]
+    setConfirmando(null)
+    if (!linha?.id) return
+    const resultado = removerUnidade(base, usuarioId, linha.id)
+    if (!resultado.ok) {
+      setAviso(resultado.erro)
+      return
+    }
+    setAviso(null)
+    setLinhas((atual) => atual.filter((_, i) => i !== indice))
+    await onExecutar(resultado, 'ficar')
+  }
+
   async function salvarObra() {
     const obra = await garantirObra()
     if (!obra) return
@@ -441,7 +456,7 @@ function SecaoUnidades({
   return (
     <>
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade sempre pertence a esta obra e não é removida nem desativada. Se houver erro, corrija o cadastro. O número do apartamento não é gerado.</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
       {podeLancar ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}>
@@ -494,6 +509,17 @@ function SecaoUnidades({
                 onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
               />
             ))}
+            {podeLancar && linha.id ? (
+              confirmando === indice ? (
+                <View style={{ gap: 8 }}>
+                  <Faixa tom="alerta" texto={`Excluir a unidade ${linha.numero || indice + 1}? Isso não pode ser desfeito.`} />
+                  <Botao rotulo="Sim, excluir" variante="perigo" testID={`confirmar-exclusao-${indice}`} onPress={() => void excluirLinhaSalva(indice)} />
+                  <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmando(null)} />
+                </View>
+              ) : (
+                <Botao rotulo="Excluir linha" variante="perigo" testID={`excluir-linha-salva-${indice}`} onPress={() => setConfirmando(indice)} />
+              )
+            ) : null}
             {podeLancar && !linha.id ? (
               <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
             ) : null}

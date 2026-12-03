@@ -1,4 +1,4 @@
-import type { ValorCampo } from '@/domain/tipos'
+import type { BaseDados, ValorCampo } from '@/domain/tipos'
 
 export type LinhaUnidade = {
   chave: string
@@ -51,10 +51,17 @@ export function indicesDuplicados(linhas: Pick<LinhaUnidade, 'bloco' | 'numero'>
   return [...ruins]
 }
 
-/** Unidade nunca é removida nem desativada. O cadastro só é corrigido. */
-export function decidirRemocao(): { acao: 'bloquear'; motivo: string } {
-  return {
-    acao: 'bloquear',
-    motivo: 'Unidade não pode ser removida nem desativada. Corrija o cadastro se houver erro.',
+/**
+ * A unidade pode ser excluída enquanto não tiver venda. A venda entra na etapa 5:
+ * até lá nenhuma unidade tem venda, então esta função devolve falso. Ao criar o cadastro de vendas, consulte-o aqui.
+ */
+export function unidadeTemVenda(_base: BaseDados, _unidadeId: string): boolean {
+  return false
+}
+
+export function decidirRemocao(temVenda: boolean): { acao: 'bloquear'; motivo: string } | { acao: 'excluir' } {
+  if (temVenda) {
+    return { acao: 'bloquear', motivo: 'Unidade com venda não pode ser excluída. Corrija o cadastro se houver erro.' }
   }
+  return { acao: 'excluir' }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { erroAoSairDaData, erroDaDataDigitada, interpretarData, mascararData } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, interpretarData, interpretarNumero, mascararData, mascararValor } from '@/domain/datas'
 
 describe('máscara de data', () => {
   it('coloca as barras enquanto digita', () => {
@@ -32,5 +32,19 @@ describe('saída do campo de data', () => {
     expect(erroAoSairDaData('25/12/2026')).toBeUndefined()
     expect(erroAoSairDaData('25/1')).toBe('Complete a data: dia/mês/ano.')
     expect(erroAoSairDaData('15/00/2023')).toBe('Mês inválido.')
+  })
+})
+
+describe('máscara de valor', () => {
+  it('os dois últimos dígitos viram centavos e os milhares ganham ponto', () => {
+    expect(mascararValor('')).toBe('')
+    expect(mascararValor('5')).toBe('0,05')
+    expect(mascararValor('0,05')).toBe('0,05')
+    expect(mascararValor('12345')).toBe('123,45')
+    expect(mascararValor('1.234.567,89')).toBe('1.234.567,89')
+    expect(mascararValor('0,00')).toBe('')
+  })
+  it('o resultado é entendido pelo interpretador de números', () => {
+    expect(interpretarNumero(mascararValor('123456789'))).toBe(1234567.89)
   })
 })

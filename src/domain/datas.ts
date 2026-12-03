@@ -81,3 +81,12 @@ export function erroAoSairDaData(texto: string): string | undefined {
   if (!t) return undefined
   return erroDaDataDigitada(t) ?? (t.length < 10 ? 'Complete a data: dia/mês/ano.' : undefined)
 }
+
+/** Máscara de valor em reais: só os números entram e os dois últimos viram centavos. 12345 vira 123,45. */
+export function mascararValor(texto: string): string {
+  const d = texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 14)
+  if (!d) return ''
+  const cheio = d.padStart(3, '0')
+  const inteiro = cheio.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${inteiro},${cheio.slice(-2)}`
+}

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { formatarDataIso, formatarMoeda, formatarNumero, mascararData, erroAoSairDaData, erroDaDataDigitada } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, mascararData, mascararValor, erroAoSairDaData, erroDaDataDigitada } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
@@ -123,7 +123,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       <Campo rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', mascararData(valor))} erro={formulario.erros.previsaoTermino ?? erroDaDataDigitada(entrada.previsaoTermino)} travarFoco={Boolean(erroAoSairDaData(entrada.previsaoTermino))} erroAoSair={erroAoSairDaData(entrada.previsaoTermino)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', mascararData(valor))} erro={formulario.erros.dataInicioVendas ?? erroDaDataDigitada(entrada.dataInicioVendas)} travarFoco={Boolean(erroAoSairDaData(entrada.dataInicioVendas))} erroAoSair={erroAoSairDaData(entrada.dataInicioVendas)} dica="dia/mês/ano, por exemplo 25/12/2026" teclado="number-pad" />
       <Campo rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." teclado="decimal-pad" />
-      <Campo rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Valor planejado para a obra. O investimento real virá dos lançamentos." teclado="decimal-pad" />
+      <Campo rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', mascararValor(valor))} erro={formulario.erros.capitalInvestido} dica="Opcional. Valor planejado para a obra. O investimento real virá dos lançamentos." teclado="number-pad" />
       <Seletor
         rotulo="Engenheiro"
         valor={entrada.engenheiroId}

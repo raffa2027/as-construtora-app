@@ -66,3 +66,8 @@ export function decidirRemocao(temVenda: boolean): { acao: 'bloquear'; motivo: s
   }
   return { acao: 'excluir' }
 }
+
+/** Texto curto da unidade para listas e seletores. Ex.: "Apto 101 · Bloco A · 1º andar". */
+export function rotuloUnidade(unidade: { numero: string; bloco?: string; andar?: string }): string {
+  return [`Apto ${unidade.numero || 'sem número'}`, unidade.bloco ? `Bloco ${unidade.bloco}` : '', unidade.andar ?? ''].filter(Boolean).join(' · ')
+}

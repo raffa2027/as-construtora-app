@@ -180,6 +180,8 @@ export type TipoDocumento = {
   temValidade: boolean
   antecedenciaDias: number | null
   ativo: boolean
+  /** Um documento por unidade (apartamento) da obra, como a vistoria da Caixa. Só vale para o âmbito Obra. */
+  porUnidade: boolean
 }
 
 export type Documento = {
@@ -189,6 +191,8 @@ export type Documento = {
   tipoDocumentoId: string
   titulo: string
   validade: string | null
+  /** Preenchido só nos documentos de tipos por unidade. */
+  unidadeId: string | null
 }
 
 export type RevisaoDocumento = {

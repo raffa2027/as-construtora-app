@@ -26,8 +26,8 @@ function dados(): BaseDados {
     unidades: [],
     pessoas: [],
     tiposDocumento: [
-      { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, ativo: true },
-      { id: 'projeto', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, ativo: true },
+      { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, ativo: true, porUnidade: false },
+      { id: 'projeto', ambito: 'OBRA', nome: 'Projeto', temValidade: false, antecedenciaDias: null, ativo: true, porUnidade: false },
     ],
     documentos: [],
     revisoes: [],
@@ -148,5 +148,54 @@ describe('datas da obra', () => {
     if (!criada.ok || !criada.id) return
     const editada = atualizarObra(criada.base, 'u-rafael', criada.id, { ...entradaObra([]), inicio: '15/00/2023' })
     expect(editada.ok).toBe(false)
+  })
+})
+
+describe('documento por unidade', () => {
+  function baseComVistoria(): BaseDados {
+    const base = dados()
+    return {
+      ...base,
+      obras: [...base.obras, { ...base.obras[0]!, id: 'obra-2', nome: 'Outra obra' }],
+      unidades: [
+        { id: 'ap-101', obraId: 'obra-1', bloco: 'A', andar: '1º andar', numero: '101', caracteristicas: '', area: null, valorPedido: null, dataDisponibilidade: null, valoresCampos: [], andarOuBloco: 'A · 1º andar', tipologia: '' },
+        { id: 'ap-201', obraId: 'obra-2', bloco: '', andar: 'Térreo', numero: '201', caracteristicas: '', area: null, valorPedido: null, dataDisponibilidade: null, valoresCampos: [], andarOuBloco: 'Térreo', tipologia: '' },
+      ],
+      tiposDocumento: [...base.tiposDocumento, { id: 'vistoria', ambito: 'OBRA', nome: 'Vistoria da Caixa', temValidade: true, antecedenciaDias: 30, ativo: true, porUnidade: true }],
+    }
+  }
+  const entrada = { ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: 'vistoria', titulo: 'Vistoria da Caixa – Apto 101', validade: '31/12/2030', arquivo }
+
+  it('exige a unidade e que ela seja da obra escolhida', () => {
+    const sem = criarDocumento(baseComVistoria(), 'u-rafael', { ...entrada, unidadeId: null }, relogio)
+    expect(sem.ok).toBe(false)
+    const deOutraObra = criarDocumento(baseComVistoria(), 'u-rafael', { ...entrada, unidadeId: 'ap-201' }, relogio)
+    expect(deOutraObra.ok).toBe(false)
+  })
+
+  it('grava a unidade e mantém a unidade nas revisões novas', () => {
+    const criado = criarDocumento(baseComVistoria(), 'u-rafael', { ...entrada, unidadeId: 'ap-101' }, relogio)
+    expect(criado.ok).toBe(true)
+    if (!criado.ok || !criado.id) return
+    expect(criado.base.documentos[0]?.unidadeId).toBe('ap-101')
+    const revisao = novaRevisao(criado.base, 'u-rafael', criado.id, { validade: '31/12/2031', arquivo }, relogio)
+    expect(revisao.ok).toBe(true)
+    if (!revisao.ok) return
+    expect(revisao.base.documentos[0]?.unidadeId).toBe('ap-101')
+    expect(revisao.base.revisoes.filter((item) => item.documentoId === criado.id)).toHaveLength(2)
+  })
+
+  it('recusa um segundo documento do mesmo tipo para a mesma unidade', () => {
+    const criado = criarDocumento(baseComVistoria(), 'u-rafael', { ...entrada, unidadeId: 'ap-101' }, relogio)
+    expect(criado.ok).toBe(true)
+    if (!criado.ok) return
+    const repetido = criarDocumento(criado.base, 'u-rafael', { ...entrada, unidadeId: 'ap-101', titulo: 'Outra vistoria' }, relogio)
+    expect(repetido.ok).toBe(false)
+  })
+
+  it('documento de tipo comum não guarda unidade', () => {
+    const comum = criarDocumento(baseComVistoria(), 'u-rafael', { ambito: 'OBRA', obraId: 'obra-1', tipoDocumentoId: 'projeto', titulo: 'Projeto', validade: '', arquivo, unidadeId: 'ap-101' }, relogio)
+    expect(comum.ok).toBe(true)
+    if (comum.ok) expect(comum.base.documentos[0]?.unidadeId).toBeNull()
   })
 })

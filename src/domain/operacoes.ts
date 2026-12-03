@@ -2,7 +2,7 @@ import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValida
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
-import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda } from '@/domain/unidades'
+import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
 import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
 import { senhaAceita } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
@@ -600,6 +600,7 @@ export type EntradaTipoDocumento = {
   temValidade: boolean
   antecedencia: string
   ativo: boolean
+  porUnidade: boolean
 }
 
 export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: string | null, entrada: EntradaTipoDocumento, relogio: Relogio): Resultado {
@@ -612,6 +613,11 @@ export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: st
   if (!antecedencia.ok) erros.antecedencia = antecedencia.erro
   if (Object.keys(erros).length || !antecedencia.ok) return { ok: false, erro: 'Revise o tipo.', erros }
   const id = existente?.id ?? relogio.novoId()
+  const porUnidade = entrada.ambito === 'OBRA' && entrada.porUnidade
+  if (existente && existente.porUnidade !== porUnidade && base.documentos.some((documento) => documento.tipoDocumentoId === id)) {
+    const erro = 'Este tipo já tem documentos. Não dá para mudar entre "por unidade" e "geral".'
+    return { ok: false, erro, erros: { porUnidade: erro } }
+  }
   const tipo = {
     id,
     nome: entrada.nome.trim(),
@@ -619,6 +625,7 @@ export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: st
     temValidade: entrada.temValidade,
     antecedenciaDias: antecedencia.dias,
     ativo: entrada.ativo,
+    porUnidade,
   }
   const tipos = existente
     ? base.tiposDocumento.map((item) => (item.id === id ? tipo : item))
@@ -633,6 +640,7 @@ export type EntradaDocumento = {
   titulo: string
   validade: string
   arquivo: ArquivoRevisao
+  unidadeId?: string | null
 }
 
 export function criarDocumento(base: BaseDados, autorId: string, entrada: EntradaDocumento, relogio: Relogio): Resultado {
@@ -644,7 +652,7 @@ export function criarDocumento(base: BaseDados, autorId: string, entrada: Entrad
 export function novaRevisao(base: BaseDados, autorId: string, documentoId: string, entrada: Pick<EntradaDocumento, 'validade' | 'arquivo'>, relogio: Relogio): Resultado {
   const documento = base.documentos.find((item) => item.id === documentoId)
   if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
-  const preparado = prepararDocumento(base, autorId, documentoId, { ...entrada, ambito: documento.ambito, obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId, titulo: documento.titulo }, relogio)
+  const preparado = prepararDocumento(base, autorId, documentoId, { ...entrada, ambito: documento.ambito, obraId: documento.obraId, unidadeId: documento.unidadeId, tipoDocumentoId: documento.tipoDocumentoId, titulo: documento.titulo }, relogio)
   if (!preparado.ok) return preparado
   return { ok: true, id: documentoId, base: preparado.base }
 }
@@ -664,6 +672,17 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
   if (!pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'lancar', contexto)) {
     return { ok: false, erro: SEM_PERMISSAO }
   }
+  let unidadeId: string | null = null
+  if (tipo.porUnidade) {
+    const unidade = base.unidades.find((item) => item.id === entrada.unidadeId && item.obraId === entrada.obraId)
+    if (!unidade) return { ok: false, erro: 'Escolha a unidade da obra.', erros: { unidadeId: 'Escolha a unidade da obra.' } }
+    const repetido = base.documentos.some((item) => item.id !== documentoId && item.tipoDocumentoId === tipo.id && item.obraId === entrada.obraId && item.unidadeId === unidade.id)
+    if (repetido) {
+      const erro = `Já existe ${tipo.nome} para ${rotuloUnidade(unidade)}. Abra o documento e anexe uma nova revisão.`
+      return { ok: false, erro, erros: { unidadeId: erro } }
+    }
+    unidadeId = unidade.id
+  }
   if (!entrada.titulo.trim()) return { ok: false, erro: 'Informe o título.', erros: { titulo: 'Informe o título.' } }
   if (!entrada.arquivo.nomeArquivo.trim()) return { ok: false, erro: 'Anexe o arquivo da revisão.', erros: { arquivo: 'Anexe o arquivo da revisão.' } }
   const validade = validarValidade(tipo, entrada.validade)
@@ -671,7 +690,7 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
   const id = documentoId ?? relogio.novoId()
   const documentos = documentoId
     ? base.documentos.map((item) => (item.id === id ? { ...item, titulo: entrada.titulo.trim(), validade: validade.validade } : item))
-    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade }]
+    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade }]
   const doDocumento = base.revisoes.filter((revisao) => revisao.documentoId === id)
   const nova = {
     id: relogio.novoId(),

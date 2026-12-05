@@ -18,7 +18,9 @@ describe('menu lateral', () => {
   it('o engenheiro não vê usuários, perfis nem documentos da empresa', () => {
     const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
     const ids = itensDoMenu(base, engenheiro, perfil('engenheiro')).map((item) => item.id)
-    expect(ids).toContain('documentos-obras')
+    expect(ids).toContain('obras')
+    // Documentos das obras é o cadastro de tipos; o engenheiro vê os documentos dentro de cada obra.
+    expect(ids).not.toContain('documentos-obras')
     expect(ids).not.toContain('usuarios')
     expect(ids).not.toContain('perfis')
     expect(ids).not.toContain('documentos-empresa')

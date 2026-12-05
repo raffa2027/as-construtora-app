@@ -1,5 +1,5 @@
-import { DocumentosDasObras } from '@/telas/DocumentosTelas'
+import { TiposDocumento } from '@/telas/DocumentosTelas'
 
 export default function Pagina() {
-  return <DocumentosDasObras />
+  return <TiposDocumento ambito="OBRA" />
 }

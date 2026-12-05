@@ -23,12 +23,15 @@ export function Tela({
   subtitulo,
   voltar = true,
   acao,
+  fixo,
   children,
 }: {
   titulo: string
   subtitulo?: string
   voltar?: boolean
   acao?: ReactNode
+  /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
+  fixo?: ReactNode
   children: ReactNode
 }) {
   const router = useRouter()
@@ -62,6 +65,7 @@ export function Tela({
         <Text style={estilos.titulo}>{titulo}</Text>
         {subtitulo ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
+      {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <View style={estilos.miolo}>{children}</View>
       </ScrollView>
@@ -128,6 +132,7 @@ export function Campo({
   semMaiusculas,
   travarFoco,
   erroAoSair,
+  compacto,
 }: {
   rotulo: string
   valor: string
@@ -144,13 +149,15 @@ export function Campo({
   testID?: string
   editavel?: boolean
   semMaiusculas?: boolean
+  /** Uma linha só: rótulo à esquerda e campo estreito à direita. */
+  compacto?: boolean
 }) {
   const entrada = useRef<InstanciaCampo>(null)
   const [tentouSair, setTentouSair] = useState(false)
   const preso = Boolean(travarFoco)
   return (
-    <View style={estilos.campo}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
+    <View style={compacto ? estilos.campoCompacto : estilos.campo}>
+      <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
       <TextInput
         ref={entrada}
         onBlur={() => {
@@ -169,10 +176,10 @@ export function Campo({
         autoCapitalize={senha || semMaiusculas ? 'none' : 'sentences'}
         autoCorrect={!senha && !semMaiusculas}
         placeholderTextColor={tema.apagado}
-        style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura]}
+        style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto]}
       />
       {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
-      {erro || (preso && tentouSair && erroAoSair) ? <Text style={estilos.erro}>{erro ?? erroAoSair}</Text> : null}
+      {erro || (preso && tentouSair && erroAoSair) ? <Text style={[estilos.erro, compacto && estilos.erroCompacto]}>{erro ?? erroAoSair}</Text> : null}
     </View>
   )
 }
@@ -396,6 +403,7 @@ const estilos = StyleSheet.create({
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 26 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 15, marginTop: 4 },
+  fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
   botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   botaoPrimario: { backgroundColor: tema.primaria },
@@ -409,6 +417,10 @@ const estilos = StyleSheet.create({
   pressionado: { opacity: 0.82 },
   desabilitado: { opacity: 0.45 },
   campo: { gap: 6 },
+  campoCompacto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
+  rotuloCompacto: { flex: 1 },
+  inputCompacto: { width: 96, minHeight: 40, paddingVertical: 6, textAlign: 'right' },
+  erroCompacto: { width: '100%', textAlign: 'right' },
   rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   input: {
     backgroundColor: tema.branco,

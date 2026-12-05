@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarNumero, interpretarNumero } from '@/domain/datas'
 import {
   confirmarPesos,
@@ -15,7 +15,6 @@ import {
   situacaoEtapa,
   somaDosPesos,
   sugerirPesos,
-  textoSomaDosPesos,
   type EntradaEtapa,
 } from '@/domain/etapas'
 import { opcoesComValorAtual, opcoesDeBloco } from '@/domain/estrutura'
@@ -24,9 +23,9 @@ import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Etapa, Modulo, Acao } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoDecimal, Cartao, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoDecimal, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Text } from '@/ui/texto'
-import { tema } from '@/ui/tema'
+import { tema, tipografia } from '@/ui/tema'
 
 function useObraDoCronograma(obraId: string) {
   const formulario = useFormulario()
@@ -59,7 +58,6 @@ function textoPeso(peso: number | null): string {
 function detalheDaEtapa(etapa: Etapa, responsavel: string | undefined): string {
   return [
     etapa.bloco ? `Bloco ${etapa.bloco.replace(/^bloco\s+/i, '')}` : '',
-    etapa.peso === null ? 'Sem peso' : `Peso ${formatarNumero(etapa.peso)}%`,
     etapa.inicio ? `início ${formatarDataIso(etapa.inicio)}` : '',
     etapa.previsaoTermino ? `previsão ${formatarDataIso(etapa.previsaoTermino)}` : '',
     etapa.dataConclusao ? `concluída em ${formatarDataIso(etapa.dataConclusao)}` : '',
@@ -108,8 +106,19 @@ export function Cronograma({ obraId }: { obraId: string }) {
     if (resultado.ok) setPesos(null)
   }
 
+  const total = pesos ? somaDigitada : somaGravada
+  const acumulados = etapas.map((_, indice) => somaDosPesos(etapas.slice(0, indice + 1).map((etapa) => {
+    if (!pesos) return etapa.peso
+    const valor = interpretarNumero(pesos[etapa.id] ?? '')
+    return valor === 'invalido' ? null : valor
+  })))
+
   return (
-    <Tela titulo="Cronograma e etapas" subtitulo={obra.nome}>
+    <Tela
+      titulo="Cronograma e etapas"
+      subtitulo={obra.nome}
+      fixo={etapas.length ? <BarraDeTotal soma={total} situacao={pesos ? 'Editando' : dados.confirmado ? 'Pesos confirmados' : 'A confirmar'} /> : undefined}
+    >
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {etapas.length === 0 ? (
         <>
@@ -124,56 +133,63 @@ export function Cronograma({ obraId }: { obraId: string }) {
       ) : (
         <>
           {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'}.`} /> : null}
-          <Faixa texto={dados.confirmado ? 'Pesos confirmados: somam 100%.' : `${textoSomaDosPesos(somaGravada)} Os pesos ainda não foram confirmados.`} />
           {pesos ? (
             <>
-              {etapas.map((etapa) => (
-                <CampoDecimal
-                  key={etapa.id}
-                  rotulo={`${etapa.ordem}. ${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''} (%)`}
-                  valor={pesos[etapa.id] ?? ''}
-                  onChange={(valor) => setPesos((atual) => ({ ...atual, [etapa.id]: valor }))}
-                  erro={formulario.erros[etapa.id]}
-                />
-              ))}
-              <Faixa tom={somaDigitada === 100 ? 'info' : 'alerta'} texto={textoSomaDosPesos(somaDigitada)} />
-              {Object.keys(sugerirPesos(etapas)).length ? (
-                <>
-                  <Botao rotulo="Preencher pesos sugeridos" variante="secundario" onPress={sugerir} />
-                  <Text style={{ color: tema.apagado, fontSize: 13 }}>Pesos de exemplo, só para validar. Ajuste antes de confirmar. Etapas fora do modelo ficam como estão.</Text>
-                </>
-              ) : null}
-              <Botao rotulo="Dividir igualmente" variante="secundario" onPress={dividir} />
+              <View style={estilos.lista}>
+                {etapas.map((etapa, indice) => (
+                  <View key={etapa.id} style={[estilos.linhaPeso, indice > 0 && estilos.separador]}>
+                    <CampoDecimal
+                      compacto
+                      rotulo={`${etapa.ordem}. ${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''} (%)`}
+                      valor={pesos[etapa.id] ?? ''}
+                      onChange={(valor) => setPesos((atual) => ({ ...atual, [etapa.id]: valor }))}
+                      erro={formulario.erros[etapa.id]}
+                    />
+                    <Text style={estilos.acumulado}>acumulado {formatarNumero(acumulados[indice]!)}%</Text>
+                  </View>
+                ))}
+              </View>
               <Botao rotulo="Salvar pesos" onPress={() => void gravarPesos()} desabilitado={formulario.salvando} />
+              {Object.keys(sugerirPesos(etapas)).length ? <Botao rotulo="Preencher pesos sugeridos (exemplo)" variante="secundario" onPress={sugerir} /> : null}
+              <Botao rotulo="Dividir igualmente" variante="secundario" onPress={dividir} />
               <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPesos(null)} />
             </>
           ) : (
             <>
-              {etapas.map((etapa, indice) => {
-                const responsavel = base.usuarios.find((item) => item.id === etapa.responsavelId)?.nome
-                return (
-                  <View key={etapa.id} style={{ gap: 4 }}>
-                    <Cartao
-                      titulo={`${etapa.ordem}. ${etapa.nome}`}
-                      detalhe={detalheDaEtapa(etapa, responsavel)}
-                      extra={ROTULO_SITUACAO_ETAPA[situacaoEtapa(etapa, hoje)]}
-                      onPress={dados.podeLancar ? () => router.push(`/andamento/${obraId}/etapas/${etapa.id}`) : undefined}
-                    />
-                    {dados.podeLancar ? (
-                      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-                        <Botao rotulo="Subir" variante="fantasma" desabilitado={indice === 0} onPress={() => void formulario.executar(moverEtapa(base, usuario.id, etapa.id, -1), 'ficar')} />
-                        <Botao rotulo="Descer" variante="fantasma" desabilitado={indice === etapas.length - 1} onPress={() => void formulario.executar(moverEtapa(base, usuario.id, etapa.id, 1), 'ficar')} />
-                      </View>
-                    ) : null}
-                  </View>
-                )
-              })}
-              {dados.podeMudarLista ? (
-                <>
-                  <Botao rotulo="Criar etapa" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} />
-                  <Botao rotulo="Ajustar pesos" variante="secundario" onPress={abrirPesos} />
-                </>
-              ) : null}
+              {dados.podeMudarLista ? <Botao rotulo="Ajustar pesos" onPress={abrirPesos} /> : null}
+              <View style={estilos.lista}>
+                {etapas.map((etapa, indice) => {
+                  const responsavel = base.usuarios.find((item) => item.id === etapa.responsavelId)?.nome
+                  const detalhe = [ROTULO_SITUACAO_ETAPA[situacaoEtapa(etapa, hoje)], detalheDaEtapa(etapa, responsavel)].filter(Boolean).join(' · ')
+                  return (
+                    <View key={etapa.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Alterar ${etapa.nome}`}
+                        disabled={!dados.podeLancar}
+                        onPress={() => router.push(`/andamento/${obraId}/etapas/${etapa.id}`)}
+                        style={estilos.corpo}
+                      >
+                        <View style={estilos.textos}>
+                          <Text style={estilos.nome}>{etapa.ordem}. {etapa.nome}</Text>
+                          <Text style={estilos.detalhe}>{detalhe}</Text>
+                        </View>
+                        <View style={estilos.numeros}>
+                          <Text style={estilos.peso}>{etapa.peso === null ? '—' : `${formatarNumero(etapa.peso)}%`}</Text>
+                          <Text style={estilos.detalhe}>acum. {formatarNumero(acumulados[indice]!)}%</Text>
+                        </View>
+                      </Pressable>
+                      {dados.podeLancar ? (
+                        <View>
+                          <Seta rotulo={`Subir ${etapa.nome}`} simbolo="▲" desabilitado={indice === 0} onPress={() => void formulario.executar(moverEtapa(base, usuario.id, etapa.id, -1), 'ficar')} />
+                          <Seta rotulo={`Descer ${etapa.nome}`} simbolo="▼" desabilitado={indice === etapas.length - 1} onPress={() => void formulario.executar(moverEtapa(base, usuario.id, etapa.id, 1), 'ficar')} />
+                        </View>
+                      ) : null}
+                    </View>
+                  )
+                })}
+              </View>
+              {dados.podeMudarLista ? <Botao rotulo="Criar etapa" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} /> : null}
               {dados.podeConfirmar && !dados.confirmado ? (
                 <Botao rotulo="Confirmar pesos" variante="secundario" desabilitado={somaGravada !== 100} onPress={() => void formulario.executar(confirmarPesos(base, usuario.id, obraId, relogioReal()), 'ficar')} />
               ) : null}
@@ -183,6 +199,32 @@ export function Cronograma({ obraId }: { obraId: string }) {
       )}
       {!dados.podeLancar ? <Text style={{ color: tema.apagado, fontSize: 13 }}>Seu perfil consulta o cronograma, sem alterar.</Text> : null}
     </Tela>
+  )
+}
+
+/** Total dos pesos, sempre à vista. */
+function BarraDeTotal({ soma, situacao }: { soma: number; situacao: string }) {
+  const diferenca = Math.round((100 - soma) * 100) / 100
+  const falta = diferenca > 0 ? `faltam ${formatarNumero(diferenca)}%` : diferenca < 0 ? `passou ${formatarNumero(-diferenca)}%` : 'fechou 100%'
+  const cor = diferenca < 0 ? tema.perigo : tema.tinta
+  return (
+    <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
+      <View style={estilos.totalLinha}>
+        <Text style={[estilos.total, { color: cor }]}>Total {formatarNumero(soma)}%</Text>
+        <Text style={[estilos.detalhe, { color: cor }]}>{falta} · {situacao}</Text>
+      </View>
+      <View style={estilos.trilho}>
+        <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, soma))}%`, backgroundColor: diferenca < 0 ? tema.perigo : tema.primaria }]} />
+      </View>
+    </View>
+  )
+}
+
+function Seta({ rotulo, simbolo, desabilitado, onPress }: { rotulo: string; simbolo: string; desabilitado: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} disabled={desabilitado} onPress={onPress} hitSlop={4} style={[estilos.seta, desabilitado && estilos.setaDesligada]}>
+      <Text style={estilos.setaTexto}>{simbolo}</Text>
+    </Pressable>
   )
 }
 
@@ -252,3 +294,24 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
     </Tela>
   )
 }
+
+const estilos = StyleSheet.create({
+  lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 6, paddingVertical: 4 },
+  linhaPeso: { paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
+  corpo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  textos: { flex: 1 },
+  numeros: { alignItems: 'flex-end' },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  peso: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  acumulado: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'right' },
+  seta: { paddingHorizontal: 10, paddingVertical: 4 },
+  setaDesligada: { opacity: 0.25 },
+  setaTexto: { color: tema.primaria, fontSize: 12 },
+  totalLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  total: { ...tipografia.titulo, fontSize: 20 },
+  trilho: { height: 6, borderRadius: 3, backgroundColor: tema.suave, overflow: 'hidden' },
+  preenchido: { height: 6 },
+})

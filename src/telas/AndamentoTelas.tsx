@@ -3,17 +3,13 @@ import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso } from '@/domain/datas'
-import { obrasVisiveis } from '@/domain/permissoes'
+import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { DocumentosDaObra } from '@/telas/DocumentosTelas'
+import { hojeLocal } from '@/telas/hoje'
 import { Cartao, Faixa, Selo, Tela } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
-
-export function hojeLocal(): string {
-  const agora = new Date()
-  const dois = (n: number) => String(n).padStart(2, '0')
-  return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`
-}
 
 /** Lista das obras em andamento. Usada na tela inicial. */
 export function ObrasEmAndamento() {
@@ -54,6 +50,12 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
   if (!obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   const unidades = base.unidades.filter((item) => item.obraId === obra.id).length
   const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hojeLocal()))
+  const etapas = etapasDaObra(base, obra.id)
+  const atrasadas = etapas.filter((etapa) => situacaoEtapa(etapa, hojeLocal()) === 'atrasada').length
+  const verEtapas = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'etapas', 'ver')
+  const resumoEtapas = etapas.length
+    ? [`${etapas.length} ${etapas.length === 1 ? 'etapa' : 'etapas'}`, atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''].filter(Boolean).join(' · ')
+    : 'Etapas da obra, pesos, prazos e responsáveis.'
   return (
     <Tela titulo={obra.nome} subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}>
       <Selo texto={obra.status} />
@@ -67,7 +69,10 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       />
       <DocumentosDaObra obraId={obra.id} />
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Andamento da obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>O que o engenheiro e a equipe lançam no canteiro. Estas seções entram nas próximas etapas.</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>O que o engenheiro e a equipe lançam no canteiro. As seções marcadas como em breve entram nas próximas etapas.</Text>
+      {verEtapas ? (
+        <Cartao titulo="Cronograma e etapas" detalhe={resumoEtapas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/cronograma`)} testID="abrir-cronograma" />
+      ) : null}
       {SECOES_EM_BREVE.map((secao) => (
         <Cartao key={secao.id} titulo={secao.titulo} detalhe={`${secao.descricao} Etapa ${secao.etapa}.`} extra="Em breve" />
       ))}

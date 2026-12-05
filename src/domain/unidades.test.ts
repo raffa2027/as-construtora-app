@@ -36,6 +36,7 @@ function base(): BaseDados {
       estrutura: { blocos: ['A', 'B'], subsolos: 1, andares: 5, cobertura: true, andaresExtras: ['Mezanino'] },
     }],
     unidades: [],
+    etapas: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

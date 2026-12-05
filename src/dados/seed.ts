@@ -52,6 +52,7 @@ export function criarBaseInicial(): BaseDados {
     ],
     obras: [],
     unidades: [],
+    etapas: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

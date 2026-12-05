@@ -308,12 +308,28 @@ export function logoVazia(): LogoEmpresa {
   }
 }
 
+export type Etapa = {
+  id: string
+  obraId: string
+  nome: string
+  /** Bloco da etapa. Vazio vale para a obra inteira. */
+  bloco: string
+  ordem: number
+  /** Percentual da obra, de 0 a 100. Nulo enquanto não definido. */
+  peso: number | null
+  inicio: string | null
+  previsaoTermino: string | null
+  dataConclusao: string | null
+  responsavelId: string | null
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
   perfis: Perfil[]
   obras: Obra[]
   unidades: Unidade[]
+  etapas: Etapa[]
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]
   documentos: Documento[]

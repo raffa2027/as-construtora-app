@@ -16,6 +16,7 @@ import {
   ROTULO_SITUACAO_SEMANA,
   salvarAvanco,
   semanasAbertas,
+  semanasParaConsulta,
   situacaoDaSemana,
   somarDias,
 } from '@/domain/avanco'
@@ -64,7 +65,10 @@ export function AvancoSemanal({ obraId }: { obraId: string }) {
       obraId={obraId}
       etapas={etapas}
       semana={semana}
-      aoTrocarSemana={setSemana}
+      aoTrocarSemana={(nova) => {
+        formulario.setErro(null)
+        setSemana(nova)
+      }}
       podeLancar={permite('lancar')}
       hoje={hoje}
     />
@@ -92,13 +96,17 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const [verConcluidas, setVerConcluidas] = useState(false)
   const [salvo, setSalvo] = useState(false)
 
-  const total = avancoTotal(etapas, percentuais)
+  const semanas = semanasParaConsulta(base, obraId, hoje)
+  const posicao = semanas.indexOf(semana)
+  const semanaAtual = inicioDaSemana(hoje)
+  const aberta = semanasAbertas(base, obraId, hoje).includes(semana)
+  const editavel = podeLancar && aberta
+  const total = !aberta && gravado ? gravado.total : avancoTotal(etapas, percentuais)
   const fim = somarDias(semana, 6)
-  const previsto = avancoPrevisto(etapas, hoje < fim ? hoje : fim)
+  const previsto = !aberta && gravado ? gravado.previsto : avancoPrevisto(etapas, hoje < fim ? hoje : fim)
   const diminuiu = etapasQueDiminuiram(anteriores, percentuais).length > 0
   const concluidas = etapas.filter((etapa) => anteriores[etapa.id] === 100 && percentuais[etapa.id] === 100)
   const abertas = etapas.filter((etapa) => !concluidas.includes(etapa))
-  const semanas = semanasAbertas(base, obraId, hoje)
   const situacao = situacaoDaSemana(base, obra, hoje)
   const somaPesos = etapas.reduce((soma, etapa) => soma + Math.round((etapa.peso ?? 0) * 100), 0) / 100
 
@@ -118,7 +126,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
       titulo="Avanço semanal"
       subtitulo={obra.nome}
       fixo={<Resumo total={total} previsto={previsto} />}
-      rodape={podeLancar ? (
+      rodape={editavel ? (
         <>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           {salvo ? <Faixa texto="Avanço salvo." /> : null}
@@ -126,21 +134,29 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
         </>
       ) : undefined}
     >
-      <Text style={estilos.semana}>Semana {textoSemana(semana)}{semana === inicioDaSemana(hoje) && situacao ? ` · ${ROTULO_SITUACAO_SEMANA[situacao]}` : ''}</Text>
-      {semanas.length > 1 && podeLancar ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[...semanas].reverse().map((item) => (
-            <View key={item} style={{ flex: 1 }}>
-              <Botao rotulo={item === inicioDaSemana(hoje) ? 'Esta semana' : 'Semana passada'} variante={item === semana ? 'primario' : 'secundario'} onPress={() => aoTrocarSemana(item)} />
-            </View>
-          ))}
+      <View style={estilos.navegacao}>
+        <Passo rotulo="Semana anterior" texto="‹" desligado={posicao <= 0} onPress={() => aoTrocarSemana(semanas[posicao - 1]!)} />
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={estilos.semana}>Semana {textoSemana(semana)}</Text>
+          <Text style={estilos.detalhe}>
+            {semana === semanaAtual
+              ? ['Esta semana', situacao ? ROTULO_SITUACAO_SEMANA[situacao] : ''].filter(Boolean).join(' · ')
+              : gravado ? 'Lançada' : 'Sem lançamento'}
+          </Text>
         </View>
+        <Passo rotulo="Semana seguinte" texto="›" desligado={posicao < 0 || posicao >= semanas.length - 1} onPress={() => aoTrocarSemana(semanas[posicao + 1]!)} />
+      </View>
+      {!aberta ? (
+        <>
+          <Faixa texto={gravado ? 'Semana encerrada, só para consulta.' : 'Semana encerrada sem lançamento. Os valores são os que valiam na época.'} />
+          <Botao rotulo="Voltar para esta semana" variante="secundario" onPress={() => aoTrocarSemana(semanaAtual)} />
+        </>
       ) : null}
       {somaPesos !== 100 ? <Faixa tom="alerta" texto={`Os pesos somam ${formatarNumero(somaPesos)}%. O total da obra só fica correto com 100%, ajustados no cronograma.`} /> : null}
 
       <View style={estilos.lista}>
         {abertas.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={podeLancar} onChange={(valor) => mudar(etapa.id, valor)} />
+          <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
         ))}
         {abertas.length === 0 ? <Text style={[estilos.detalhe, { padding: 12 }]}>Todas as etapas estão concluídas.</Text> : null}
       </View>
@@ -151,7 +167,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
           {verConcluidas ? (
             <View style={estilos.lista}>
               {concluidas.map((etapa, indice) => (
-                <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={podeLancar} onChange={(valor) => mudar(etapa.id, valor)} />
+                <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
               ))}
             </View>
           ) : null}
@@ -159,9 +175,9 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
       ) : null}
 
       {diminuiu ? (
-        <Campo rotulo="Por que o percentual diminuiu?" valor={justificativa} onChange={setJustificativa} erro={formulario.erros.justificativa} multilinha editavel={podeLancar} />
+        <Campo rotulo="Por que o percentual diminuiu?" valor={justificativa} onChange={setJustificativa} erro={formulario.erros.justificativa} multilinha editavel={editavel} />
       ) : null}
-      {podeLancar ? <Campo rotulo="Observação da semana (opcional)" valor={observacao} onChange={setObservacao} multilinha /> : null}
+      {editavel ? <Campo rotulo="Observação da semana (opcional)" valor={observacao} onChange={setObservacao} multilinha /> : null}
 
       <LembreteDoAvanco base={base} obraId={obraId} formulario={formulario} />
 
@@ -170,6 +186,8 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
       {historico.map((item) => (
         <Cartao
           key={item.id}
+          onPress={() => aoTrocarSemana(item.semana)}
+          extra="Ver semana"
           titulo={`${textoSemana(item.semana)} · ${formatarNumero(item.total)}%`}
           detalhe={[
             item.previsto === null ? '' : `Previsto ${formatarNumero(item.previsto)}%`,
@@ -315,6 +333,7 @@ function LembreteDoAvanco({ base, obraId, formulario }: { base: BaseDados; obraI
 
 const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 18, marginTop: 8 },
+  navegacao: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   semana: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 20 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },

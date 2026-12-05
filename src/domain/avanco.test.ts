@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
-import { avancoPrevisto, inicioDaSemana, lancamentosDaObra, percentuaisIniciais, salvarAvanco, semanasAbertas, situacaoDaSemana, type EntradaAvanco } from '@/domain/avanco'
+import { avancoPrevisto, inicioDaSemana, lancamentosDaObra, percentuaisIniciais, salvarAvanco, semanasAbertas, semanasParaConsulta, situacaoDaSemana, type EntradaAvanco } from '@/domain/avanco'
 import { estruturaVazia } from '@/domain/estrutura'
 import { relogioReal } from '@/domain/operacoes'
 import type { BaseDados, Etapa } from '@/domain/tipos'
@@ -75,6 +75,19 @@ describe('avanço semanal', () => {
     const { base } = cenario()
     const concluida = { ...base, etapas: base.etapas.map((item) => (item.id === 'a' ? { ...item, dataConclusao: '2026-12-02' } : item)) }
     expect(percentuaisIniciais(concluida, 'obra-1', SEMANA)).toEqual({ a: 100, b: 0 })
+  })
+
+  it('depois de lançar esta semana, a anterior continua visível e pode ser completada', () => {
+    const { base, admin } = cenario()
+    const atual = salvarAvanco(base, admin, 'obra-1', entrada({ a: 50 }), SEXTA, relogio)
+    if (!atual.ok) throw new Error(atual.erro)
+    const anterior = '2026-11-23'
+    expect(semanasParaConsulta(atual.base, 'obra-1', SEXTA)).toEqual([anterior, SEMANA])
+    expect(semanasAbertas(atual.base, 'obra-1', SEXTA)).toEqual([SEMANA, anterior])
+    expect(salvarAvanco(atual.base, admin, 'obra-1', entrada({ a: 80 }, { semana: anterior }), SEXTA, relogio).ok).toBe(false)
+    const completada = salvarAvanco(atual.base, admin, 'obra-1', entrada({ a: 30 }, { semana: anterior }), SEXTA, relogio)
+    if (!completada.ok) throw new Error(completada.erro)
+    expect(lancamentosDaObra(completada.base, 'obra-1')).toHaveLength(2)
   })
 
   it('a pendência aparece depois da sexta e some com o lançamento', () => {

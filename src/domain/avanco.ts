@@ -89,12 +89,24 @@ export const ROTULO_SITUACAO_SEMANA: Record<SituacaoSemana, string> = {
   pendente: 'Avanço pendente',
 }
 
-/** Semanas que aceitam lançamento: a atual e a anterior, se ela ficou sem lançar e nada veio depois. */
+/** Semanas que aceitam lançamento: a atual e a anterior, se ela ficou sem lançar ou foi lançada com atraso. */
 export function semanasAbertas(base: BaseDados, obraId: string, hoje: string): string[] {
   const atual = inicioDaSemana(hoje)
   const anterior = somarDias(atual, -7)
-  const temDepois = lancamentosDaObra(base, obraId).some((item) => item.semana >= anterior)
-  return temDepois ? [atual] : [atual, anterior]
+  const gravado = lancamentosDaObra(base, obraId).find((item) => item.semana === anterior)
+  return !gravado || gravado.comAtraso ? [atual, anterior] : [atual]
+}
+
+/** Semanas que dá para consultar: da primeira com lançamento (ou da anterior) até a atual. */
+export function semanasParaConsulta(base: BaseDados, obraId: string, hoje: string): string[] {
+  const atual = inicioDaSemana(hoje)
+  let semana = somarDias(atual, -7)
+  for (const item of lancamentosDaObra(base, obraId)) {
+    if (item.semana < semana) semana = item.semana
+  }
+  const lista: string[] = []
+  for (; semana <= atual; semana = somarDias(semana, 7)) lista.push(semana)
+  return lista
 }
 
 export type EntradaAvanco = {
@@ -132,6 +144,13 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
     return { ok: false, erro, erros: { justificativa: erro } }
   }
 
+  // Ao completar uma semana que ficou para trás, o que já foi lançado depois continua sendo o limite.
+  const seguinte = lancamentosDaObra(base, obraId).filter((item) => item.semana > entrada.semana).at(-1)
+  if (seguinte) {
+    const acima = etapas.find((etapa) => percentuais[etapa.id]! > (seguinte.percentuais[etapa.id] ?? 100))
+    if (acima) return { ok: false, erro: `${acima.nome}: a semana seguinte já foi lançada com ${seguinte.percentuais[acima.id]}%. Informe um valor até esse.` }
+  }
+
   const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)
   const fimDaSemana = somarDias(entrada.semana, 6)
   const referencia = hoje < fimDaSemana ? hoje : fimDaSemana
@@ -159,7 +178,7 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
       avancos: [...base.avancos.filter((item) => item.id !== lancamento.id), lancamento],
       // O cronograma acompanha: 100% conclui a etapa, menos que isso reabre.
       etapas: base.etapas.map((etapa) => {
-        if (etapa.obraId !== obraId) return etapa
+        if (etapa.obraId !== obraId || seguinte) return etapa
         const completa = percentuais[etapa.id] === 100
         if (completa && !etapa.dataConclusao) return { ...etapa, dataConclusao: referencia }
         if (!completa && etapa.dataConclusao) return { ...etapa, dataConclusao: null }

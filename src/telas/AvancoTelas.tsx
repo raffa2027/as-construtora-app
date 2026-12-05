@@ -13,6 +13,7 @@ import {
   NOMES_DIA,
   percentuaisAnteriores,
   percentuaisIniciais,
+  prazoDaEtapa,
   ROTULO_SITUACAO_SEMANA,
   salvarAvanco,
   semanasAbertas,
@@ -156,7 +157,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
       <View style={estilos.lista}>
         {abertas.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
+          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
         ))}
         {abertas.length === 0 ? <Text style={[estilos.detalhe, { padding: 12 }]}>Todas as etapas estão concluídas.</Text> : null}
       </View>
@@ -167,7 +168,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
           {verConcluidas ? (
             <View style={estilos.lista}>
               {concluidas.map((etapa, indice) => (
-                <LinhaEtapa key={etapa.id} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
+                <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
               ))}
             </View>
           ) : null}
@@ -227,22 +228,30 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
   )
 }
 
-function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, onChange }: {
+function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange }: {
   etapa: Etapa
   valor: number
   anterior: number
   editavel: boolean
   primeira: boolean
+  hoje: string
   onChange: (valor: number) => void
 }) {
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
+  const prazo = prazoDaEtapa(etapa.previsaoTermino, valor === 100, hoje)
   return (
     <View style={[estilos.linha, !primeira && estilos.separador]}>
       <View style={estilos.cabeca}>
-        <Text style={estilos.nome}>{nome}</Text>
-        <Text style={[estilos.detalhe, valor !== anterior && { color: valor < anterior ? tema.perigo : tema.primaria }]}>
-          {valor === anterior ? `anterior ${anterior}%` : `${anterior}% → ${valor}%`}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.nome}>{nome}</Text>
+          <Text style={[estilos.detalhe, valor !== anterior && { color: valor < anterior ? tema.perigo : tema.primaria }]}>
+            {valor === anterior ? `anterior ${anterior}%` : `${anterior}% → ${valor}%`}
+          </Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[estilos.prazo, prazo.atrasada && { color: tema.perigo }]}>{prazo.texto}</Text>
+          {prazo.data ? <Text style={estilos.detalhe}>previsão {formatarDataIso(prazo.data)}</Text> : null}
+        </View>
       </View>
       <Barra valor={valor} />
       {editavel ? (
@@ -340,7 +349,8 @@ const estilos = StyleSheet.create({
   lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
   linha: { padding: 12, gap: 8 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
-  cabeca: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  prazo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
   controles: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   passo: { minWidth: 48, height: 44, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },

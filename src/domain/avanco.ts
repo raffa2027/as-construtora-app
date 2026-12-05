@@ -67,6 +67,19 @@ export function avancoPrevisto(etapas: Pick<Etapa, 'peso' | 'inicio' | 'previsao
   }))
 }
 
+export type PrazoDaEtapa = { texto: string; data: string | null; atrasada: boolean }
+
+/** Quantos dias faltam (ou passaram) para a previsão de término da etapa. */
+export function prazoDaEtapa(previsaoTermino: string | null, concluida: boolean, hoje: string): PrazoDaEtapa {
+  if (concluida) return { texto: 'Concluída', data: previsaoTermino, atrasada: false }
+  if (!previsaoTermino) return { texto: 'Sem previsão', data: null, atrasada: false }
+  const dias = Math.round((Date.parse(previsaoTermino) - Date.parse(hoje)) / 86_400_000)
+  const quantos = `${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'dia' : 'dias'}`
+  if (dias < 0) return { texto: `Atrasada ${quantos}`, data: previsaoTermino, atrasada: true }
+  if (dias === 0) return { texto: 'Termina hoje', data: previsaoTermino, atrasada: false }
+  return { texto: `${Math.abs(dias) === 1 ? 'Falta' : 'Faltam'} ${quantos}`, data: previsaoTermino, atrasada: false }
+}
+
 export type SituacaoSemana = 'lancado' | 'aguardando' | 'hoje' | 'pendente'
 
 /** Só obra em execução e com etapas cobra lançamento. */

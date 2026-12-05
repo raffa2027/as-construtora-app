@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
-import { avancoPrevisto, inicioDaSemana, lancamentosDaObra, percentuaisIniciais, salvarAvanco, semanasAbertas, semanasParaConsulta, situacaoDaSemana, type EntradaAvanco } from '@/domain/avanco'
+import { avancoPrevisto, inicioDaSemana, lancamentosDaObra, percentuaisIniciais, prazoDaEtapa, salvarAvanco, semanasAbertas, semanasParaConsulta, situacaoDaSemana, type EntradaAvanco } from '@/domain/avanco'
 import { estruturaVazia } from '@/domain/estrutura'
 import { relogioReal } from '@/domain/operacoes'
 import type { BaseDados, Etapa } from '@/domain/tipos'
@@ -88,6 +88,14 @@ describe('avanço semanal', () => {
     const completada = salvarAvanco(atual.base, admin, 'obra-1', entrada({ a: 30 }, { semana: anterior }), SEXTA, relogio)
     if (!completada.ok) throw new Error(completada.erro)
     expect(lancamentosDaObra(completada.base, 'obra-1')).toHaveLength(2)
+  })
+
+  it('diz quantos dias faltam ou passaram da previsão da etapa', () => {
+    expect(prazoDaEtapa('2026-12-16', false, SEXTA).texto).toBe('Faltam 12 dias')
+    expect(prazoDaEtapa('2026-12-05', false, SEXTA).texto).toBe('Falta 1 dia')
+    expect(prazoDaEtapa('2026-12-01', false, SEXTA)).toMatchObject({ texto: 'Atrasada 3 dias', atrasada: true })
+    expect(prazoDaEtapa(null, false, SEXTA).texto).toBe('Sem previsão')
+    expect(prazoDaEtapa('2026-12-01', true, SEXTA).atrasada).toBe(false)
   })
 
   it('a pendência aparece depois da sexta e some com o lançamento', () => {

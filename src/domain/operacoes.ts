@@ -123,6 +123,31 @@ function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: st
   return { erros, email }
 }
 
+const SEM_PERMISSAO_ATIVAR = 'Seu perfil não pode ativar ou inativar usuários.'
+
+function podeAtivarUsuarios(base: BaseDados, autor: { usuario: Usuario; perfil: Perfil }): boolean {
+  return pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'aprovar')
+}
+
+/** Por que o autor não pode mudar o Ativo deste usuário. Nulo quando pode. */
+export function bloqueioDeAtivacao(base: BaseDados, autorId: string, alvoId: string): string | null {
+  const autor = ator(base, autorId)
+  const alvo = base.usuarios.find((item) => item.id === alvoId)
+  if (!autor || !alvo) return SEM_PERMISSAO_ATIVAR
+  if (alvo.administradorGeral) return 'O administrador geral não pode ser desativado.'
+  if (!podeAtivarUsuarios(base, autor)) return SEM_PERMISSAO_ATIVAR
+  if (autorId === alvoId) return 'Ninguém ativa ou inativa o próprio acesso.'
+  const alvoAdmin = base.perfis.find((perfil) => perfil.id === alvo.perfilId)?.codigo === 'admin'
+  if (alvoAdmin && !autor.usuario.administradorGeral) return 'Só o administrador geral ativa ou inativa outro administrador.'
+  return null
+}
+
+export function definirAtivo(base: BaseDados, autorId: string, usuarioId: string, ativo: boolean): Resultado {
+  const bloqueio = bloqueioDeAtivacao(base, autorId, usuarioId)
+  if (bloqueio) return { ok: false, erro: bloqueio }
+  return { ok: true, id: usuarioId, base: { ...base, usuarios: base.usuarios.map((item) => (item.id === usuarioId ? { ...item, ativo } : item)) } }
+}
+
 export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaUsuario, senhaHash: string, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
   if (!autor || !pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) {
@@ -132,6 +157,7 @@ export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaU
   if (perfilAlvo?.codigo === 'admin' && !autor.usuario.administradorGeral) {
     return { ok: false, erro: 'Só o administrador master cria outro administrador.' }
   }
+  if (!entrada.ativo && !podeAtivarUsuarios(base, autor)) return { ok: false, erro: SEM_PERMISSAO_ATIVAR }
   const { erros, email } = validarUsuario(base, entrada)
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
   const id = relogio.novoId()
@@ -178,6 +204,10 @@ export function atualizarUsuario(
   const editandoASi = autorId === usuarioId
   const podeGerir = pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
   if (!podeGerir && !editandoASi) return { ok: false, erro: SEM_PERMISSAO }
+  if (entrada.ativo !== atual.ativo) {
+    const bloqueio = bloqueioDeAtivacao(base, autorId, usuarioId)
+    if (bloqueio) return { ok: false, erro: bloqueio }
+  }
   if (editandoASi && !podeGerir) {
     if (entrada.perfilId !== atual.perfilId || entrada.ativo !== atual.ativo || entrada.obraIds.join() !== atual.obraIds.join()) {
       return { ok: false, erro: 'Você só pode alterar o próprio nome, e-mail e senha.' }
@@ -186,7 +216,6 @@ export function atualizarUsuario(
   const { erros, email } = validarUsuario(base, { ...entrada, senha: entrada.senha }, usuarioId)
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
   if (atual.administradorGeral) {
-    if (!entrada.ativo) return { ok: false, erro: 'O administrador geral não pode ser desativado.' }
     if (entrada.perfilId !== atual.perfilId) return { ok: false, erro: 'O administrador geral permanece no perfil de acesso total.' }
   }
   const usuario: Usuario = {

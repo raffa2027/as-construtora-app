@@ -15,7 +15,7 @@ import {
   type EntradaEtapa,
 } from '@/domain/etapas'
 import { estruturaVazia } from '@/domain/estrutura'
-import { relogioReal } from '@/domain/operacoes'
+import { definirAtivo, relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados } from '@/domain/tipos'
 
@@ -135,6 +135,21 @@ describe('etapas da obra', () => {
     const vinculada: BaseDados = { ...base, pessoas: [pessoa], obras: base.obras.map((obra) => ({ ...obra, engenheiroId: 'p-eng' })) }
     expect(obrasVisiveis(base, usuario, perfil)).toHaveLength(0)
     expect(obrasVisiveis(vinculada, usuario, perfil)).toHaveLength(1)
+  })
+
+  it('só ativa ou inativa usuário quem tem a permissão no perfil', () => {
+    const { base, admin } = baseComObra()
+    const perfil = base.perfis.find((item) => item.codigo === 'engenheiro')!
+    const modelo = { ...base.usuarios[0]!, perfilId: perfil.id, administradorGeral: false, ativo: true, bloqueado: false, obraIds: [] }
+    const comDois: BaseDados = { ...base, usuarios: [...base.usuarios, { ...modelo, id: 'u-a' }, { ...modelo, id: 'u-b' }] }
+    expect(definirAtivo(comDois, 'u-a', 'u-b', false).ok).toBe(false)
+    const liberado: BaseDados = {
+      ...comDois,
+      perfis: comDois.perfis.map((item) => (item.id === perfil.id ? { ...item, permissoes: { ...item.permissoes, usuarios: { ver: true, lancar: false, aprovar: true, excluir: false } } } : item)),
+    }
+    expect(definirAtivo(liberado, 'u-a', 'u-b', false).ok).toBe(true)
+    expect(definirAtivo(liberado, 'u-a', 'u-a', false).ok).toBe(false)
+    expect(definirAtivo(liberado, 'u-a', admin, false).ok).toBe(false)
   })
 
   it('aponta etapa atrasada e concluída com atraso', () => {

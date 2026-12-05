@@ -6,6 +6,8 @@ import { bloquearUsuario, encerrarSessoes, redefinirSenha } from '@/domain/acess
 import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
 import {
   atualizarPerfil,
+  bloqueioDeAtivacao,
+  definirAtivo,
   atualizarUsuario,
   criarPerfil,
   criarUsuario,
@@ -83,7 +85,18 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   if (usuarioId && !editado) return <Tela titulo="Usuário"><Faixa tom="erro" texto="Usuário não encontrado." /></Tela>
   const podeGerir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
   const editandoASi = usuarioId === usuario.id
-  if (!podeGerir && !editandoASi) return <SemPermissao />
+  const bloqueioAtivo = editado ? bloqueioDeAtivacao(base, usuario.id, editado.id) : null
+  const podeAtivar = editado ? !bloqueioAtivo : pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'aprovar')
+  if (!podeGerir && !editandoASi) {
+    if (!editado || !podeAtivar) return <SemPermissao />
+    return (
+      <Tela titulo={editado.nome} subtitulo={base.perfis.find((item) => item.id === editado.perfilId)?.nome}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        <Faixa texto="Seu perfil só ativa ou inativa este usuário." />
+        <Interruptor rotulo="Ativo" valor={editado.ativo} onChange={(valor) => void formulario.executar(definirAtivo(base, usuario.id, editado.id, valor), 'ficar')} />
+      </Tela>
+    )
+  }
   if (!usuarioId && !podeGerir) return <SemPermissao />
   const geral = Boolean(editado?.administradorGeral)
   const podeFoto = editado ? podeAlterarFoto(usuario, perfil, base, editado.id) : podeGerir
@@ -156,7 +169,8 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
         <>
           <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.filter((item) => usuario.administradorGeral || item.codigo !== 'admin').map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} dica={base.perfis.find((item) => item.id === perfilId)?.codigo === 'admin' ? 'Este administrador só vê e mexe nas obras marcadas abaixo.' : undefined} />
           {perfilId ? <Botao rotulo="Ver o que este perfil permite" variante="secundario" testID="ver-permissoes-perfil" onPress={() => router.push(`/usuarios/perfis/${perfilId}`)} /> : null}
-          <Interruptor rotulo="Ativo" valor={ativo} onChange={setAtivo} desabilitado={!podeGerir} />
+          <Interruptor rotulo="Ativo" valor={ativo} onChange={setAtivo} desabilitado={!podeAtivar} />
+          {!podeAtivar ? <Text style={{ color: tema.apagado, fontSize: 13 }}>{bloqueioAtivo ?? 'Seu perfil não pode ativar ou inativar usuários.'}</Text> : null}
           <Text style={{ color: tema.tinta, fontWeight: '700' }}>Obras em que atua</Text>
           <Text style={{ color: tema.apagado, fontSize: 13 }}>Quem não é administrador geral só vê estas obras.</Text>
           {base.obras.length === 0 ? <Faixa texto="Ainda não há obra cadastrada." /> : null}

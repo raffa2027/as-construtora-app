@@ -400,9 +400,10 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   empreendimento_finalizado: 'Botão Empreendimento finalizado',
 }
 
-/** Nome da ação em um módulo. Em etapas, aprovar é confirmar os pesos. */
+/** Nome da ação em um módulo. Em etapas, aprovar é confirmar os pesos; em usuários, ativar e inativar. */
 export function rotuloAcao(modulo: Modulo, acao: Acao): string {
   if (modulo === 'etapas' && acao === 'aprovar') return 'Confirmar pesos'
+  if (modulo === 'usuarios' && acao === 'aprovar') return 'Ativar e inativar'
   return ROTULO_ACAO[acao]
 }
 

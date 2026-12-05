@@ -55,6 +55,7 @@ export async function carregarBase(): Promise<BaseDados> {
       valoresCampos: unidade.valoresCampos ?? [],
     })),
     etapas: (lido.etapas ?? []).map((etapa) => ({ ...etapa, bloco: etapa.bloco ?? '' })),
+    avancos: lido.avancos ?? [],
     tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
     documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),

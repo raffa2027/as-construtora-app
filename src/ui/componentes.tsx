@@ -4,7 +4,9 @@ import { erroAoSairDaData, erroDaDataDigitada, mascararData, mascararValor } fro
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,6 +26,7 @@ export function Tela({
   voltar = true,
   acao,
   fixo,
+  rodape,
   children,
 }: {
   titulo: string
@@ -32,13 +35,15 @@ export function Tela({
   acao?: ReactNode
   /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
   fixo?: ReactNode
+  /** Fica parado no pé da tela, como o botão de salvar. */
+  rodape?: ReactNode
   children: ReactNode
 }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { usuario } = useSessao()
   return (
-    <View style={estilos.fundo}>
+    <KeyboardAvoidingView style={estilos.fundo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
@@ -66,10 +71,11 @@ export function Tela({
         {subtitulo ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
       {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
         <View style={estilos.miolo}>{children}</View>
       </ScrollView>
-    </View>
+      {rodape ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
+    </KeyboardAvoidingView>
   )
 }
 
@@ -404,6 +410,7 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 26 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 15, marginTop: 4 },
   fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
+  rodape: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: tema.borda },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
   botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   botaoPrimario: { backgroundColor: tema.primaria },

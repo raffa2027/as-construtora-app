@@ -37,6 +37,7 @@ function base(): BaseDados {
     }],
     unidades: [],
     etapas: [],
+    avancos: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

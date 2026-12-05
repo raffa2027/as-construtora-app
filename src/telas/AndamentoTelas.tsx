@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Text } from '@/ui/texto'
+import { avancoTotal, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
-import { formatarDataIso } from '@/domain/datas'
+import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
@@ -30,11 +31,18 @@ export function ObrasEmAndamento() {
       ) : null}
       {obras.map((obra) => {
         const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hoje))
+        const verAvanco = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avanco', 'ver')
+        const ultimo = verAvanco ? lancamentosDaObra(base, obra.id)[0] : undefined
+        const semana = verAvanco ? situacaoDaSemana(base, obra, hoje) : null
+        const avanco = [
+          ultimo ? `${formatarNumero(avancoTotal(etapasDaObra(base, obra.id), ultimo.percentuais))}% executado` : '',
+          semana && semana !== 'aguardando' ? ROTULO_SITUACAO_SEMANA[semana] : '',
+        ]
         return (
           <Cartao
             key={obra.id}
             titulo={obra.nome}
-            detalhe={[obra.status, obra.cidade, obra.previsaoTermino ? `previsão ${formatarDataIso(obra.previsaoTermino)}` : '', alertas].filter(Boolean).join(' · ')}
+            detalhe={[...avanco, obra.status, obra.cidade, obra.previsaoTermino ? `previsão ${formatarDataIso(obra.previsaoTermino)}` : '', alertas].filter(Boolean).join(' · ')}
             extra="Abrir"
             onPress={() => router.push(`/andamento/${obra.id}`)}
             testID={`obra-andamento-${obra.id}`}
@@ -60,6 +68,13 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
   const resumoEtapas = etapas.length
     ? [`${etapas.length} ${etapas.length === 1 ? 'etapa' : 'etapas'}`, atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''].filter(Boolean).join(' · ')
     : 'Etapas da obra, pesos, prazos e responsáveis.'
+  const verAvanco = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avanco', 'ver')
+  const ultimo = lancamentosDaObra(base, obra.id)[0]
+  const semana = situacaoDaSemana(base, obra, hojeLocal())
+  const resumoAvanco = [
+    ultimo ? `${formatarNumero(avancoTotal(etapas, ultimo.percentuais))}% executado` : 'Percentual executado por etapa.',
+    semana ? ROTULO_SITUACAO_SEMANA[semana] : '',
+  ].filter(Boolean).join(' · ')
   return (
     <Tela titulo={obra.nome} subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}>
       <Selo texto={obra.status} />
@@ -74,6 +89,9 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       <DocumentosDaObra obraId={obra.id} />
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Andamento da obra</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>O que o engenheiro e a equipe lançam no canteiro. As seções marcadas como em breve entram nas próximas etapas.</Text>
+      {verAvanco ? (
+        <Cartao titulo="Avanço semanal" detalhe={resumoAvanco} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
+      ) : null}
       {verEtapas ? (
         <Cartao titulo="Cronograma e etapas" detalhe={resumoEtapas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/cronograma`)} testID="abrir-cronograma" />
       ) : null}

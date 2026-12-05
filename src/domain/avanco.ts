@@ -1,0 +1,178 @@
+import { etapasDaObra, somaDosPesos } from '@/domain/etapas'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
+import type { Resultado } from '@/domain/operacoes'
+import type { BaseDados, Etapa, LancamentoAvanco, Obra, Relogio } from '@/domain/tipos'
+
+/** 1 = segunda … 7 = domingo. */
+export const DIA_PADRAO_AVANCO = 5
+
+export const NOMES_DIA = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
+
+export function somarDias(data: string, dias: number): string {
+  const valor = new Date(`${data}T00:00:00Z`)
+  valor.setUTCDate(valor.getUTCDate() + dias)
+  return valor.toISOString().slice(0, 10)
+}
+
+/** Segunda-feira da semana da data. */
+export function inicioDaSemana(data: string): string {
+  const diaDaSemana = new Date(`${data}T00:00:00Z`).getUTCDay()
+  return somarDias(data, -((diaDaSemana + 6) % 7))
+}
+
+export function diaDoAvanco(obra: Pick<Obra, 'diaAvanco'>): number {
+  return obra.diaAvanco ?? DIA_PADRAO_AVANCO
+}
+
+export function lancamentosDaObra(base: BaseDados, obraId: string): LancamentoAvanco[] {
+  return base.avancos.filter((item) => item.obraId === obraId).sort((a, b) => b.semana.localeCompare(a.semana))
+}
+
+/** Percentual de cada etapa antes da semana informada: vale o último lançamento anterior. */
+export function percentuaisAnteriores(base: BaseDados, obraId: string, semana: string): Record<string, number> {
+  const anterior = lancamentosDaObra(base, obraId).find((item) => item.semana < semana)
+  return Object.fromEntries(etapasDaObra(base, obraId).map((etapa) => {
+    const lancado = anterior?.percentuais[etapa.id]
+    // Sem lançamento, a etapa marcada como concluída no cronograma antes desta semana conta como 100%.
+    const concluida = etapa.dataConclusao !== null && etapa.dataConclusao < semana
+    return [etapa.id, lancado ?? (concluida ? 100 : 0)]
+  }))
+}
+
+/** Valores com que a tela da semana abre: o que já foi gravado nela, ou o anterior mais o que o cronograma concluiu. */
+export function percentuaisIniciais(base: BaseDados, obraId: string, semana: string): Record<string, number> {
+  const anteriores = percentuaisAnteriores(base, obraId, semana)
+  const gravado = base.avancos.find((item) => item.obraId === obraId && item.semana === semana)
+  if (gravado) return { ...anteriores, ...gravado.percentuais }
+  const fim = somarDias(semana, 6)
+  const concluidas = etapasDaObra(base, obraId).filter((etapa) => etapa.dataConclusao !== null && etapa.dataConclusao <= fim)
+  return { ...anteriores, ...Object.fromEntries(concluidas.map((etapa) => [etapa.id, 100])) }
+}
+
+/** Percentual da obra: cada etapa entra com o seu peso. */
+export function avancoTotal(etapas: Pick<Etapa, 'id' | 'peso'>[], percentuais: Record<string, number>): number {
+  return somaDosPesos(etapas.map((etapa) => ((etapa.peso ?? 0) * (percentuais[etapa.id] ?? 0)) / 100))
+}
+
+/** Quanto deveria estar pronto na data, em linha reta entre início e previsão. Nulo se faltar previsão. */
+export function avancoPrevisto(etapas: Pick<Etapa, 'peso' | 'inicio' | 'previsaoTermino'>[], data: string): number | null {
+  const comPeso = etapas.filter((etapa) => (etapa.peso ?? 0) > 0)
+  if (!comPeso.length || comPeso.some((etapa) => !etapa.previsaoTermino)) return null
+  const dias = (de: string, ate: string) => (Date.parse(ate) - Date.parse(de)) / 86_400_000
+  return somaDosPesos(comPeso.map((etapa) => {
+    const fim = etapa.previsaoTermino!
+    if (data >= fim) return etapa.peso
+    if (!etapa.inicio || data <= etapa.inicio) return 0
+    return (etapa.peso! * dias(etapa.inicio, data)) / dias(etapa.inicio, fim)
+  }))
+}
+
+export type SituacaoSemana = 'lancado' | 'aguardando' | 'hoje' | 'pendente'
+
+/** Só obra em execução e com etapas cobra lançamento. */
+export function situacaoDaSemana(base: BaseDados, obra: Obra, hoje: string): SituacaoSemana | null {
+  if (obra.status !== 'EM EXECUÇÃO' || !etapasDaObra(base, obra.id).length) return null
+  const semana = inicioDaSemana(hoje)
+  const lancamentos = lancamentosDaObra(base, obra.id)
+  if (lancamentos.some((item) => item.semana === semana)) return 'lancado'
+  const anterior = somarDias(semana, -7)
+  const pulouAnterior = lancamentos.length > 0 && !lancamentos.some((item) => item.semana >= anterior)
+  const prazo = somarDias(semana, diaDoAvanco(obra) - 1)
+  if (hoje > prazo || pulouAnterior) return 'pendente'
+  return hoje === prazo ? 'hoje' : 'aguardando'
+}
+
+export const ROTULO_SITUACAO_SEMANA: Record<SituacaoSemana, string> = {
+  lancado: 'Avanço lançado',
+  aguardando: 'Avanço a lançar',
+  hoje: 'Lançar avanço hoje',
+  pendente: 'Avanço pendente',
+}
+
+/** Semanas que aceitam lançamento: a atual e a anterior, se ela ficou sem lançar e nada veio depois. */
+export function semanasAbertas(base: BaseDados, obraId: string, hoje: string): string[] {
+  const atual = inicioDaSemana(hoje)
+  const anterior = somarDias(atual, -7)
+  const temDepois = lancamentosDaObra(base, obraId).some((item) => item.semana >= anterior)
+  return temDepois ? [atual] : [atual, anterior]
+}
+
+export type EntradaAvanco = {
+  semana: string
+  percentuais: Record<string, number>
+  observacao: string
+  justificativa: string
+}
+
+export function etapasQueDiminuiram(anteriores: Record<string, number>, novos: Record<string, number>): string[] {
+  return Object.keys(novos).filter((id) => (novos[id] ?? 0) < (anteriores[id] ?? 0))
+}
+
+export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, entrada: EntradaAvanco, hoje: string, relogio: Relogio): Resultado {
+  const usuario = base.usuarios.find((item) => item.id === autorId)
+  const perfil = usuario && base.perfis.find((item) => item.id === usuario.perfilId)
+  if (!usuario || !perfil || !pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avanco', 'lancar')) {
+    return { ok: false, erro: 'Seu perfil não pode lançar o avanço.' }
+  }
+  if (!obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
+  const etapas = etapasDaObra(base, obraId)
+  if (!etapas.length) return { ok: false, erro: 'Cadastre as etapas no cronograma antes de lançar o avanço.' }
+  if (!semanasAbertas(base, obraId, hoje).includes(entrada.semana)) return { ok: false, erro: 'Esta semana não aceita mais lançamento.' }
+
+  const anteriores = percentuaisAnteriores(base, obraId, entrada.semana)
+  const percentuais: Record<string, number> = {}
+  for (const etapa of etapas) {
+    const valor = entrada.percentuais[etapa.id] ?? anteriores[etapa.id] ?? 0
+    if (!Number.isInteger(valor) || valor < 0 || valor > 100) return { ok: false, erro: `${etapa.nome}: informe de 0 a 100.` }
+    percentuais[etapa.id] = valor
+  }
+  const justificativa = entrada.justificativa.trim()
+  if (etapasQueDiminuiram(anteriores, percentuais).length && !justificativa) {
+    const erro = 'Explique por que o percentual diminuiu.'
+    return { ok: false, erro, erros: { justificativa: erro } }
+  }
+
+  const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)
+  const fimDaSemana = somarDias(entrada.semana, 6)
+  const referencia = hoje < fimDaSemana ? hoje : fimDaSemana
+  const agora = relogio.agora()
+  const lancamento: LancamentoAvanco = {
+    id: existente?.id ?? relogio.novoId(),
+    obraId,
+    semana: entrada.semana,
+    percentuais,
+    total: avancoTotal(etapas, percentuais),
+    previsto: avancoPrevisto(etapas, referencia),
+    observacao: entrada.observacao.trim(),
+    justificativa,
+    autorId,
+    autorNome: usuario.nome,
+    criadoEm: existente?.criadoEm ?? agora,
+    atualizadoEm: agora,
+    comAtraso: existente?.comAtraso ?? hoje > fimDaSemana,
+  }
+  return {
+    ok: true,
+    id: lancamento.id,
+    base: {
+      ...base,
+      avancos: [...base.avancos.filter((item) => item.id !== lancamento.id), lancamento],
+      // O cronograma acompanha: 100% conclui a etapa, menos que isso reabre.
+      etapas: base.etapas.map((etapa) => {
+        if (etapa.obraId !== obraId) return etapa
+        const completa = percentuais[etapa.id] === 100
+        if (completa && !etapa.dataConclusao) return { ...etapa, dataConclusao: referencia }
+        if (!completa && etapa.dataConclusao) return { ...etapa, dataConclusao: null }
+        return etapa
+      }),
+    },
+  }
+}
+
+export function definirDiaDoAvanco(base: BaseDados, autorId: string, obraId: string, dia: number): Resultado {
+  if (!base.usuarios.find((item) => item.id === autorId)?.administradorGeral) {
+    return { ok: false, erro: 'Só o administrador geral muda o dia do avanço.' }
+  }
+  if (!Number.isInteger(dia) || dia < 1 || dia > 7) return { ok: false, erro: 'Escolha um dia da semana.' }
+  return { ok: true, base: { ...base, obras: base.obras.map((obra) => (obra.id === obraId ? { ...obra, diaAvanco: dia } : obra)) } }
+}

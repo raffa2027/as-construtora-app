@@ -96,6 +96,7 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     obras: [],
     unidades: [],
     etapas: [],
+    avancos: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

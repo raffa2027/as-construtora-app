@@ -39,7 +39,6 @@ export function textoAlertas(alertas: { vencidos: number; avisar: number }): str
 
 /** Seções do andamento que ainda vão ser construídas. Aparecem como "em breve" dentro da obra. */
 export const SECOES_EM_BREVE: { id: string; titulo: string; descricao: string; etapa: number }[] = [
-  { id: 'avanco', titulo: 'Avanço da obra', descricao: 'Percentual executado por etapa, lançado pelo engenheiro.', etapa: 2 },
   { id: 'diario', titulo: 'Diário de obra', descricao: 'Registro diário do canteiro, com fotos.', etapa: 2 },
   { id: 'orcamento', titulo: 'Orçamento', descricao: 'Orçamento previsto da obra.', etapa: 2 },
   { id: 'compras', titulo: 'Compras e estoque', descricao: 'Cotações, pedidos, notas e estoque da obra.', etapa: 3 },

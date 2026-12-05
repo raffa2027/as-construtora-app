@@ -104,6 +104,8 @@ export type Obra = {
   engenheiroId: string | null
   observacoes: string
   dataPesosDefinidos: string | null
+  /** Dia esperado do avanço: 1 = segunda … 7 = domingo. Sem valor, sexta. */
+  diaAvanco?: number
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
 }
@@ -323,6 +325,24 @@ export type Etapa = {
   responsavelId: string | null
 }
 
+export type LancamentoAvanco = {
+  id: string
+  obraId: string
+  /** Segunda-feira da semana, em aaaa-mm-dd. Há um lançamento por semana. */
+  semana: string
+  /** Percentual executado acumulado de cada etapa, de 0 a 100. */
+  percentuais: Record<string, number>
+  total: number
+  previsto: number | null
+  observacao: string
+  justificativa: string
+  autorId: string
+  autorNome: string
+  criadoEm: string
+  atualizadoEm: string
+  comAtraso: boolean
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -330,6 +350,7 @@ export type BaseDados = {
   obras: Obra[]
   unidades: Unidade[]
   etapas: Etapa[]
+  avancos: LancamentoAvanco[]
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]
   documentos: Documento[]

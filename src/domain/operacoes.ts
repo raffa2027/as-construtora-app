@@ -365,6 +365,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       engenheiroId: entrada.engenheiroId,
       observacoes: entrada.observacoes.trim(),
       dataPesosDefinidos: atual?.dataPesosDefinidos ?? null,
+      diaAvanco: atual?.diaAvanco,
       campos,
       estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },

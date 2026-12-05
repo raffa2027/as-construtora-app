@@ -45,6 +45,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     obras: [],
     unidades: [],
     etapas: [],
+    avancos: [],
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

@@ -142,6 +142,7 @@ function baseComParceiro(): BaseDados {
     obras: [],
     unidades: [],
     etapas: [],
+    avancos: [],
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],
     tiposDocumento: [],
     documentos: [],

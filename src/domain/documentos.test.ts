@@ -26,6 +26,7 @@ function dados(): BaseDados {
     }],
     unidades: [],
     etapas: [],
+    avancos: [],
     pessoas: [],
     tiposDocumento: [
       { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, ativo: true, porUnidade: false },

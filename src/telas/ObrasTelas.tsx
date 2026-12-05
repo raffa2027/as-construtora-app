@@ -244,7 +244,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
   const verUnidades = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
   const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
   return (
-    <Tela titulo={obra.nome} subtitulo={obra.status}>
+    <Tela titulo="Dados da obra" subtitulo={obra.nome}>
       <Selo texto={obra.status} />
       <Text style={{ color: tema.tinta, fontSize: 15, lineHeight: 22 }}>
         {[obra.endereco, obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço não informado'}
@@ -260,7 +260,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       {obra.capitalInvestido !== null ? <Text style={{ color: tema.tinta }}>Capital previsto: {formatarMoeda(obra.capitalInvestido)}</Text> : null}
       {engenheiro ? <Text style={{ color: tema.tinta }}>Engenheiro: {nomeExibicaoPessoa(engenheiro)}</Text> : null}
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
-      {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar ficha" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}
+      {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}
       {verUnidades ? (
         <>
           <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Unidades</Text>

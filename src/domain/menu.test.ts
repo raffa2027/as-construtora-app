@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { itensDoMenu } from '@/domain/menu'
+import { itensDoMenu, itensDoMenuDaObra } from '@/domain/menu'
 
 const base = criarBaseInicial()
 const admin = base.usuarios.find((usuario) => usuario.administradorGeral)!
@@ -22,6 +22,12 @@ describe('menu lateral', () => {
     expect(ids).not.toContain('usuarios')
     expect(ids).not.toContain('perfis')
     expect(ids).not.toContain('documentos-empresa')
+  })
+
+  it('a tela da obra tem o menu na ordem pedida', () => {
+    expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
+      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Orçamento', 'Compras e estoque', 'Empreitadas e contratos', 'Valores e pagamentos',
+    ])
   })
 
   it('sem obras nem documentos não há alertas', () => {

@@ -51,7 +51,7 @@ function base(): BaseDados {
   }
 }
 
-describe('unidades na ficha da obra', () => {
+describe('unidades nos dados da obra', () => {
   it('a quantidade abre linhas em branco, sem numerar o apartamento', () => {
     const linhas = criarLinhasEmBranco(3, [{ id: 'vaga' }])
     expect(linhas).toHaveLength(3)

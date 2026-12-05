@@ -124,6 +124,20 @@ export function DocumentosDasObras() {
   )
 }
 
+export function PaginaDocumentosDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useSessao()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Documentos da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId })) return <SemPermissao />
+  return (
+    <Tela titulo="Documentos da obra" subtitulo={obra.nome}>
+      <DocumentosDaObra obraId={obraId} semTitulo />
+      <AtalhosDeDocumentos />
+    </Tela>
+  )
+}
+
 function hojeIso(): string {
   const agora = new Date()
   const dois = (n: number) => String(n).padStart(2, '0')
@@ -131,7 +145,7 @@ function hojeIso(): string {
 }
 
 /** Todos os documentos de uma obra, agrupados por tipo. */
-export function DocumentosDaObra({ obraId }: { obraId: string }) {
+export function DocumentosDaObra({ obraId, semTitulo }: { obraId: string; semTitulo?: boolean }) {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   if (!base || !usuario || !perfil) return null
@@ -146,7 +160,7 @@ export function DocumentosDaObra({ obraId }: { obraId: string }) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   return (
     <>
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Documentos da obra</Text>
+      {semTitulo ? null : <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Documentos da obra</Text>}
       {podeIncluir ? <Botao rotulo="Incluir documento" testID="incluir-documento-obra" onPress={() => router.push(`/documentos/novo?ambito=OBRA&obraId=${obraId}`)} /> : null}
       {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
       {tipos.map((tipo) => {

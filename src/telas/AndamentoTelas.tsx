@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { avancoTotal, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
+import { avancoPrevisto, avancoTotal, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
+import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
-import { DocumentosDaObra } from '@/telas/DocumentosTelas'
 import { hojeLocal } from '@/telas/hoje'
 import { Cartao, Faixa, Selo, Tela } from '@/ui/componentes'
+import { MenuLateral } from '@/ui/menuLateral'
 import { tema } from '@/ui/tema'
 
 /** Lista das obras em andamento. Usada na tela inicial. */
@@ -53,51 +54,58 @@ export function ObrasEmAndamento() {
   )
 }
 
-/** Tela de uma obra em andamento: tudo da obra num lugar só. */
+/** Tela de uma obra em andamento: menu da obra à esquerda e o andamento no centro. */
 export function AndamentoObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  const unidades = base.unidades.filter((item) => item.obraId === obra.id).length
-  const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hojeLocal()))
+  const hoje = hojeLocal()
+  const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hoje))
   const etapas = etapasDaObra(base, obra.id)
-  const atrasadas = etapas.filter((etapa) => situacaoEtapa(etapa, hojeLocal()) === 'atrasada').length
-  const verEtapas = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'etapas', 'ver')
-  const resumoEtapas = etapas.length
-    ? [`${etapas.length} ${etapas.length === 1 ? 'etapa' : 'etapas'}`, atrasadas ? `${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''].filter(Boolean).join(' · ')
-    : 'Etapas da obra, pesos, prazos e responsáveis.'
+  const atrasadas = etapas.filter((etapa) => situacaoEtapa(etapa, hoje) === 'atrasada').length
   const verAvanco = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avanco', 'ver')
   const ultimo = lancamentosDaObra(base, obra.id)[0]
-  const semana = situacaoDaSemana(base, obra, hojeLocal())
+  const executado = ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0
+  const previsto = avancoPrevisto(etapas, hoje)
+  const semana = situacaoDaSemana(base, obra, hoje)
   const resumoAvanco = [
-    ultimo ? `${formatarNumero(avancoTotal(etapas, ultimo.percentuais))}% executado` : 'Percentual executado por etapa.',
+    `${formatarNumero(executado)}% executado`,
+    previsto === null ? '' : `previsto ${formatarNumero(previsto)}%`,
     semana ? ROTULO_SITUACAO_SEMANA[semana] : '',
   ].filter(Boolean).join(' · ')
+  const diario = SECOES_EM_BREVE.find((secao) => secao.id === 'diario')!
   return (
-    <Tela titulo={obra.nome} subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}>
+    <Tela
+      titulo={obra.nome}
+      subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} onAbrir={(item) => router.push(item.rota)} />}
+    >
       <Selo texto={obra.status} />
       {alertas ? <Faixa tom="alerta" texto={alertas} /> : null}
-      <Cartao
-        titulo="Ficha da obra"
-        detalhe={`Dados, estrutura e ${unidades} ${unidades === 1 ? 'unidade' : 'unidades'}.`}
-        extra="Abrir"
-        onPress={() => router.push(`/obras/${obra.id}`)}
-        testID="abrir-ficha-obra"
-      />
-      <DocumentosDaObra obraId={obra.id} />
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Andamento da obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>O que o engenheiro e a equipe lançam no canteiro. As seções marcadas como em breve entram nas próximas etapas.</Text>
+      {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`} /> : null}
+      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Andamento da obra</Text>
       {verAvanco ? (
-        <Cartao titulo="Avanço semanal" detalhe={resumoAvanco} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
+        <>
+          <Cartao titulo="Avanço semanal" detalhe={resumoAvanco} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: tema.suave }}>
+            <View style={{ height: 10, borderRadius: 5, backgroundColor: tema.primaria, width: `${Math.min(100, executado)}%` }} />
+          </View>
+        </>
       ) : null}
-      {verEtapas ? (
-        <Cartao titulo="Cronograma e etapas" detalhe={resumoEtapas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/cronograma`)} testID="abrir-cronograma" />
-      ) : null}
-      {SECOES_EM_BREVE.map((secao) => (
-        <Cartao key={secao.id} titulo={secao.titulo} detalhe={`${secao.descricao} Etapa ${secao.etapa}.`} extra="Em breve" />
-      ))}
+      <Cartao titulo={diario.titulo} detalhe={diario.descricao} extra="Em breve" />
+    </Tela>
+  )
+}
+
+/** Seção da obra que ainda vai ser construída. */
+export function SecaoEmBreve({ obraId, secao }: { obraId: string; secao: string }) {
+  const { base } = useSessao()
+  const dados = SECOES_EM_BREVE.find((item) => item.id === secao)
+  return (
+    <Tela titulo={dados?.titulo ?? 'Em breve'} subtitulo={base?.obras.find((item) => item.id === obraId)?.nome}>
+      <Faixa texto={dados ? `${dados.descricao} Entra na etapa ${dados.etapa}. Por enquanto esta tela não lança dados.` : 'Esta seção ainda vai ser construída.'} />
     </Tela>
   )
 }

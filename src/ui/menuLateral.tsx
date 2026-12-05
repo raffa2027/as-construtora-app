@@ -20,6 +20,13 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   obras: 'M4 21V5l8-2v18M12 9h8v12M2 21h20M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2',
   'documentos-empresa': 'M3 8h18v12H3zM8 8V5h8v3M3 13h18',
   'documentos-obras': 'M3 6h6l2 2h10v11H3zM7 13h10M7 16h6',
+  'dados-obra': 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
+  'documentos-obra': 'M3 6h6l2 2h10v11H3zM7 13h10M7 16h6',
+  cronograma: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h4M11 17h5',
+  orcamento: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
+  compras: 'M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01',
+  empreitadas: 'M6 3h12v18H6zM9 8h6M9 12h6M9 17c1-2 2-2 3 0s2 0 3-1',
+  valores: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
   parceiros: 'M4 5h16v14H4zM9 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16c.5-1.7 1.6-2.5 3-2.5s2.5.8 3 2.5M14 10h4M14 14h4',
   recolher: 'M15 5l-7 7 7 7',
   abrir: 'M9 5l7 7-7 7',
@@ -33,11 +40,11 @@ function Icone({ nome, cor }: { nome: keyof typeof TRACOS; cor: string }) {
   )
 }
 
-export function MenuLateral({ itens, ativo, avisos, onAbrir }: {
+export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
   itens: ItemMenu[]
-  ativo: IconeMenu
+  ativo?: IconeMenu
   /** Quantidade mostrada sobre o item Alertas. */
-  avisos: number
+  avisos?: number
   onAbrir: (item: ItemMenu) => void
 }) {
   const { width } = useWindowDimensions()

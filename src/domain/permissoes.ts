@@ -319,10 +319,18 @@ export function categoriasVisiveis(
   )
 }
 
+/** O usuário atua na obra por estar na equipe ou por ser o parceiro escolhido como engenheiro dela. */
+export function usuarioAtuaNaObra(base: Pick<BaseDados, 'obras' | 'pessoas'>, usuario: Usuario, obraId: string): boolean {
+  if (usuario.obraIds.includes(obraId)) return true
+  const engenheiroId = base.obras.find((obra) => obra.id === obraId)?.engenheiroId
+  if (!engenheiroId) return false
+  return base.pessoas.some((pessoa) => pessoa.id === engenheiroId && pessoa.usuarioId === usuario.id)
+}
+
 export function obrasVisiveis(base: BaseDados, usuario: Usuario, perfil: Perfil): Obra[] {
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')) return []
   if (ehMaster(usuario) || perfil.codigo === 'financeiro') return base.obras
-  return base.obras.filter((obra) => usuario.obraIds.includes(obra.id))
+  return base.obras.filter((obra) => usuarioAtuaNaObra(base, usuario, obra.id))
 }
 
 export function podeEncerrarObra(usuario: Usuario, perfil: Perfil, base: BaseDados, obraId: string, qual: 'obra_concluida' | 'empreendimento_finalizado'): boolean {
@@ -341,7 +349,7 @@ export function podeCriarObra(usuario: Usuario, perfil: Perfil, base: BaseDados)
 export function podeEditarObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): boolean {
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'lancar')) return false
   if (ehMaster(usuario)) return true
-  return usuario.obraIds.includes(obraId)
+  return usuarioAtuaNaObra(base, usuario, obraId)
 }
 
 export function contarAvisosNaoLidos(): number {

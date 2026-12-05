@@ -16,6 +16,7 @@ import {
 } from '@/domain/etapas'
 import { estruturaVazia } from '@/domain/estrutura'
 import { relogioReal } from '@/domain/operacoes'
+import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados } from '@/domain/tipos'
 
 const relogio = relogioReal()
@@ -124,6 +125,16 @@ describe('etapas da obra', () => {
     expect(confirmarPesos(comEngenheiro, 'u-eng', 'obra-1', relogio).ok).toBe(false)
     const liberado: BaseDados = { ...comEngenheiro, overridesPermissao: [{ id: 'o-1', usuarioId: 'u-eng', modulo: 'etapas', acao: 'aprovar', efeito: 'conceder' }] }
     expect(confirmarPesos(liberado, 'u-eng', 'obra-1', relogio).ok).toBe(true)
+  })
+
+  it('o engenheiro escolhido na obra passa a vê-la, mesmo fora da equipe', () => {
+    const { base } = baseComObra()
+    const perfil = base.perfis.find((item) => item.codigo === 'engenheiro')!
+    const usuario = { ...base.usuarios[0]!, id: 'u-eng', perfilId: perfil.id, administradorGeral: false, ativo: true, bloqueado: false, obraIds: [] }
+    const pessoa = { id: 'p-eng', usuarioId: 'u-eng' } as BaseDados['pessoas'][number]
+    const vinculada: BaseDados = { ...base, pessoas: [pessoa], obras: base.obras.map((obra) => ({ ...obra, engenheiroId: 'p-eng' })) }
+    expect(obrasVisiveis(base, usuario, perfil)).toHaveLength(0)
+    expect(obrasVisiveis(vinculada, usuario, perfil)).toHaveLength(1)
   })
 
   it('aponta etapa atrasada e concluída com atraso', () => {

@@ -22,7 +22,11 @@ export function ObrasEmAndamento() {
     <View style={{ gap: 8 }}>
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Obras em andamento</Text>
       {obras.length === 0 ? (
-        <Text style={{ color: tema.apagado }}>Nenhuma obra em andamento. Cadastre uma em Cadastro de obras.</Text>
+        <Text style={{ color: tema.apagado }}>
+          {usuario.administradorGeral
+            ? 'Nenhuma obra em andamento. Cadastre uma em Cadastro de obras.'
+            : 'Nenhuma obra em andamento vinculada a você. O administrador faz o vínculo em Usuários, no campo Obras em que atua.'}
+        </Text>
       ) : null}
       {obras.map((obra) => {
         const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hoje))

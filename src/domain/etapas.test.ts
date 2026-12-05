@@ -11,6 +11,7 @@ import {
   salvarPesos,
   situacaoEtapa,
   somaDosPesos,
+  sugerirPesos,
   type EntradaEtapa,
 } from '@/domain/etapas'
 import { estruturaVazia } from '@/domain/estrutura'
@@ -84,6 +85,15 @@ describe('etapas da obra', () => {
   it('divide 100% sem sobrar centésimo', () => {
     expect(somaDosPesos(dividirIgualmente(3))).toBe(100)
     expect(somaDosPesos(dividirIgualmente(7))).toBe(100)
+  })
+
+  it('os pesos sugeridos do modelo somam 100%, também com etapa repetida em blocos', () => {
+    const etapas = etapasDaObra(comModelo().base, 'obra-1')
+    expect(somaDosPesos(Object.values(sugerirPesos(etapas)))).toBe(100)
+    const comBlocos = [...etapas, { id: 'e-b', nome: 'Estrutura' }, { id: 'e-c', nome: 'estrutura' }, { id: 'e-x', nome: 'Muro' }]
+    const sugestoes = sugerirPesos(comBlocos)
+    expect(somaDosPesos(Object.values(sugestoes))).toBe(100)
+    expect(sugestoes['e-x']).toBeUndefined()
   })
 
   it('só confirma com 100% e a confirmação cai quando a soma muda', () => {

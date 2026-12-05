@@ -14,6 +14,7 @@ import {
   salvarPesos,
   situacaoEtapa,
   somaDosPesos,
+  sugerirPesos,
   textoSomaDosPesos,
   type EntradaEtapa,
 } from '@/domain/etapas'
@@ -95,6 +96,11 @@ export function Cronograma({ obraId }: { obraId: string }) {
     setPesos(Object.fromEntries(etapas.map((etapa, indice) => [etapa.id, formatarNumero(partes[indice]!)])))
   }
 
+  function sugerir() {
+    const sugestoes = sugerirPesos(etapas)
+    setPesos((atual) => ({ ...atual, ...Object.fromEntries(Object.entries(sugestoes).map(([id, peso]) => [id, formatarNumero(peso)])) }))
+  }
+
   async function gravarPesos() {
     if (!pesos) return
     const resultado = salvarPesos(base, usuario.id, obraId, pesos)
@@ -131,6 +137,12 @@ export function Cronograma({ obraId }: { obraId: string }) {
                 />
               ))}
               <Faixa tom={somaDigitada === 100 ? 'info' : 'alerta'} texto={textoSomaDosPesos(somaDigitada)} />
+              {Object.keys(sugerirPesos(etapas)).length ? (
+                <>
+                  <Botao rotulo="Preencher pesos sugeridos" variante="secundario" onPress={sugerir} />
+                  <Text style={{ color: tema.apagado, fontSize: 13 }}>Pesos de exemplo, só para validar. Ajuste antes de confirmar. Etapas fora do modelo ficam como estão.</Text>
+                </>
+              ) : null}
               <Botao rotulo="Dividir igualmente" variante="secundario" onPress={dividir} />
               <Botao rotulo="Salvar pesos" onPress={() => void gravarPesos()} desabilitado={formulario.salvando} />
               <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPesos(null)} />

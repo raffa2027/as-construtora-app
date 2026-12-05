@@ -17,6 +17,37 @@ export const ETAPAS_MODELO: readonly string[] = [
   'Limpeza e entrega',
 ]
 
+/** Pesos de exemplo para o modelo, só para validar o cronograma. Não são referência de orçamento nem de medição. */
+export const PESOS_SUGERIDOS: Record<string, number> = {
+  'Serviços preliminares': 3,
+  'Fundação': 8,
+  'Estrutura': 22,
+  'Alvenaria': 12,
+  'Cobertura': 5,
+  'Instalações': 15,
+  'Revestimentos': 18,
+  'Esquadrias': 8,
+  'Pintura': 6,
+  'Limpeza e entrega': 3,
+}
+
+/**
+ * Peso sugerido por etapa, pelo nome. Etapa repetida em blocos divide o peso entre eles.
+ * Etapa criada pela pessoa, fora do modelo, fica sem sugestão.
+ */
+export function sugerirPesos(etapas: Pick<Etapa, 'id' | 'nome'>[]): Record<string, number> {
+  const sugestoes: Record<string, number> = {}
+  for (const [nome, peso] of Object.entries(PESOS_SUGERIDOS)) {
+    const iguais = etapas.filter((etapa) => semAcento(etapa.nome) === semAcento(nome))
+    const partes = dividirIgualmente(iguais.length).map((parte) => Math.round(parte * peso) / 100)
+    const resto = Math.round((peso - somaDosPesos(partes)) * 100)
+    iguais.forEach((etapa, indice) => {
+      sugestoes[etapa.id] = indice === 0 ? Math.round(partes[indice]! * 100 + resto) / 100 : partes[indice]!
+    })
+  }
+  return sugestoes
+}
+
 export type EntradaEtapa = {
   nome: string
   bloco: string

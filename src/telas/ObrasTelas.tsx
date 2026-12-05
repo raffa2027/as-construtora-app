@@ -9,7 +9,7 @@ import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAn
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
-import { STATUS_EDITAVEIS_ETAPA1, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
+import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
@@ -78,45 +78,6 @@ function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra
     estrutura: entradaDaEstrutura(obra?.estrutura),
     equipeIds: obra ? usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obra.id)).map((item) => item.id) : [],
   }
-}
-
-export function ListaObras() {
-  const { base, usuario, perfil } = useSessao()
-  const router = useRouter()
-  const [status, setStatus] = useState<string>('TODAS')
-  if (!base || !usuario || !perfil) return null
-  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')) {
-    return <SemPermissao />
-  }
-  const visiveis = obrasVisiveis(base, usuario, perfil)
-    .filter((obra) => status === 'TODAS' || obra.status === status)
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  const podeCriar = podeCriarObra(usuario, perfil, base)
-  return (
-    <Tela titulo="Obras" subtitulo="No recorte de quem não é o administrador geral, só aparecem as obras vinculadas ao usuário.">
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {['TODAS', ...STATUS_EMPREENDIMENTO].map((item) => (
-          <View key={item} style={{ flexGrow: 1 }}>
-            <Botao rotulo={item === 'TODAS' ? 'Todas' : item} variante={status === item ? 'primario' : 'secundario'} onPress={() => setStatus(item)} />
-          </View>
-        ))}
-      </View>
-      {podeCriar ? <Botao rotulo="Nova obra" onPress={() => router.push('/obras/nova')} testID="nova-obra" /> : null}
-      {visiveis.length === 0 ? (
-        <Vazio titulo="Nenhuma obra neste filtro" texto="Se você não é o administrador geral, peça para vincularem as obras em que você atua." />
-      ) : (
-        visiveis.map((obra) => (
-          <Cartao
-            key={obra.id}
-            titulo={obra.nome}
-            detalhe={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço ainda não informado'}
-            extra={obra.status}
-            onPress={() => router.push(`/obras/${obra.id}`)}
-          />
-        ))
-      )}
-    </Tela>
-  )
 }
 
 export function FormularioObra({ obraId }: { obraId?: string }) {

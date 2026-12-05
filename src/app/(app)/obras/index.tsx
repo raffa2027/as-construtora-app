@@ -1,4 +1,4 @@
-import { ListaObras } from '@/telas/ObrasTelas'
+import { ListaObras } from '@/telas/ListaObrasTela'
 
 export default function Pagina() {
   return <ListaObras />

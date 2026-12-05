@@ -4,14 +4,15 @@ import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, removerUnidade, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
-import { criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
+import { agruparUnidades, criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Etiqueta, Linha, Lista, STATUS_DA_OBRA } from '@/ui/lista'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -196,45 +197,66 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
 export function DetalheObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
+  const [busca, setBusca] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  const unidades = base.unidades.filter((item) => item.obraId === obra.id).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
+  const unidades = base.unidades.filter((item) => item.obraId === obra.id)
   const soma = unidades.reduce((total, unidade) => total + (unidade.area ?? 0), 0)
   const engenheiro = base.pessoas.find((pessoa) => pessoa.id === obra.engenheiroId)
   const verUnidades = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
   const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
+  const grupos = agruparUnidades(unidades, opcoesDeBloco(obra.estrutura), opcoesDeAndar(obra.estrutura), busca)
+  const dados = [
+    { titulo: 'Endereço', valor: [obra.endereco, obra.cidade, obra.uf].filter(Boolean).join(' · ') },
+    { titulo: 'Engenheiro', valor: engenheiro ? nomeExibicaoPessoa(engenheiro) : '' },
+    { titulo: 'Início', valor: obra.inicio ? formatarDataIso(obra.inicio) : '' },
+    { titulo: 'Previsão de término', valor: obra.previsaoTermino ? formatarDataIso(obra.previsaoTermino) : '' },
+    { titulo: 'Área total', valor: obra.areaTotal !== null ? `${formatarNumero(obra.areaTotal)} m²` : '' },
+    { titulo: 'Soma das áreas das unidades', valor: soma > 0 ? `${formatarNumero(soma)} m²` : '' },
+    { titulo: 'Capital previsto', valor: obra.capitalInvestido !== null ? formatarMoeda(obra.capitalInvestido) : '' },
+  ]
   return (
-    <Tela titulo="Dados da obra" subtitulo={obra.nome}>
-      <Selo texto={obra.status} />
-      <Text style={{ color: tema.tinta, fontSize: 15, lineHeight: 22 }}>
-        {[obra.endereco, obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço não informado'}
-      </Text>
-      <Text style={{ color: tema.apagado, fontSize: 14, lineHeight: 20 }}>
-        {obra.inicio ? `Início ${formatarDataIso(obra.inicio)}` : 'Início não informado'}
-        {obra.previsaoTermino ? ` · previsão ${formatarDataIso(obra.previsaoTermino)}` : ''}
-      </Text>
-      {obra.areaTotal !== null ? <Text style={{ color: tema.tinta }}>Área total: {formatarNumero(obra.areaTotal)} m²</Text> : null}
-      {unidades.some((unidade) => unidade.area !== null) ? (
-        <Text style={{ color: tema.apagado, fontSize: 14 }}>Soma das áreas informadas nas unidades: {formatarNumero(soma)} m²</Text>
-      ) : null}
-      {obra.capitalInvestido !== null ? <Text style={{ color: tema.tinta }}>Capital previsto: {formatarMoeda(obra.capitalInvestido)}</Text> : null}
-      {engenheiro ? <Text style={{ color: tema.tinta }}>Engenheiro: {nomeExibicaoPessoa(engenheiro)}</Text> : null}
+    <Tela
+      titulo="Dados da obra"
+      subtitulo={obra.nome}
+      rodape={podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : undefined}
+    >
+      <Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} />
+      <Lista>
+        {dados.map((item, indice) => (
+          <View key={item.titulo} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderTopColor: tema.borda }}>
+            <Text style={{ color: tema.apagado, fontSize: 13 }}>{item.titulo}</Text>
+            <Text style={{ color: item.valor ? tema.tinta : tema.apagado, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{item.valor || 'Não informado'}</Text>
+          </View>
+        ))}
+      </Lista>
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
-      {podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : null}
       {verUnidades ? (
         <>
-          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Unidades</Text>
-          {lancarUnidade ? <Botao rotulo="Nova unidade" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+            <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Unidades ({unidades.length})</Text>
+            {lancarUnidade ? <Botao rotulo="+ Nova unidade" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
+          </View>
+          {unidades.length > 8 ? <Campo rotulo="Buscar apartamento pelo número" valor={busca} onChange={setBusca} teclado="number-pad" /> : null}
           {unidades.length === 0 ? <Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /> : null}
-          {unidades.map((unidade) => (
-            <Cartao
-              key={unidade.id}
-              titulo={`Apto ${unidade.numero || 'sem número'}`}
-              detalhe={[unidade.bloco ? `Bloco ${unidade.bloco}` : '', unidade.andar ? `Andar ${unidade.andar}` : '', unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : ''].filter(Boolean).join(' · ') || 'Sem complemento'}
-              extra="DISPONÍVEL"
-              onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
-            />
+          {unidades.length > 0 && grupos.length === 0 ? <Vazio titulo="Nenhum apartamento com este número" texto="Apague a busca para ver todos." /> : null}
+          {grupos.map((grupo) => (
+            <View key={grupo.titulo} style={{ gap: 6 }}>
+              <Text style={{ color: tema.apagado, fontSize: 13, fontWeight: '700' }}>{grupo.titulo}</Text>
+              <Lista>
+                {grupo.unidades.map((unidade, indice) => (
+                  <Linha
+                    key={unidade.id}
+                    primeira={indice === 0}
+                    titulo={`Apto ${unidade.numero || 'sem número'}`}
+                    detalhe={[unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : '', unidade.caracteristicas ?? ''].filter(Boolean).join(' · ') || undefined}
+                    direita={<Etiqueta texto="Disponível" tom="bom" />}
+                    onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
+                  />
+                ))}
+              </Lista>
+            </View>
           ))}
         </>
       ) : null}

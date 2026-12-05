@@ -18,11 +18,13 @@ import {
   type EntradaTipoDocumento,
 } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import type { AmbitoDocumento, ArquivoRevisao, EscopoRevogacao } from '@/domain/tipos'
+import type { AmbitoDocumento, ArquivoRevisao, BaseDados, Documento, EscopoRevogacao } from '@/domain/tipos'
 import { arquivoPodeSerAberto, guardarArquivo } from '@/dados/arquivos'
 import { useSessao } from '@/estado/sessao'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { Botao, Campo, CampoData, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
+import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
+import { hojeLocal } from '@/telas/hoje'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -60,35 +62,129 @@ function AtalhosDeDocumentos() {
   )
 }
 
+type FiltroValidade = '' | 'vencido' | 'avisar' | 'ok'
+
+function grupoDaValidade(base: BaseDados, documento: Documento, hoje: string): Exclude<FiltroValidade, ''> {
+  const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
+  const situacao = situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje).situacao
+  return situacao === 'vencido' || situacao === 'avisar' ? situacao : 'ok'
+}
+
+function filtrosDeValidade(base: BaseDados, documentos: Documento[], escolhido: FiltroValidade, hoje: string) {
+  const quantos = (grupo: FiltroValidade) => documentos.filter((documento) => grupoDaValidade(base, documento, hoje) === grupo).length
+  return [
+    { valor: '', nome: 'Todos', quantidade: documentos.length },
+    ...([['vencido', 'Vencidos'], ['avisar', 'Vencem em breve'], ['ok', 'Em dia']] as const)
+      .map(([valor, nome]) => ({ valor: valor as string, nome, quantidade: quantos(valor) }))
+      .filter((opcao) => opcao.quantidade > 0 || opcao.valor === escolhido),
+  ]
+}
+
+function LinhaDocumento({ base, documento, primeira }: { base: BaseDados; documento: Documento; primeira: boolean }) {
+  const router = useRouter()
+  const hoje = hojeLocal()
+  const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
+  const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
+  const unidade = documento.unidadeId ? base.unidades.find((item) => item.id === documento.unidadeId) : undefined
+  const situacao = situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje)
+  const etiqueta = situacao.situacao === 'vencido'
+    ? <Etiqueta texto="Vencido" tom="ruim" />
+    : situacao.situacao === 'avisar'
+      ? <Etiqueta texto="Vence em breve" tom="atencao" />
+      : situacao.situacao === 'ok' ? <Etiqueta texto="Em dia" tom="bom" /> : null
+  return (
+    <Linha
+      primeira={primeira}
+      titulo={documento.titulo}
+      detalhe={[unidade ? rotuloUnidade(unidade) : '', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', textoSituacaoValidade(situacao)].filter(Boolean).join(' · ')}
+      direita={etiqueta}
+      onPress={() => router.push(`/documentos/${documento.id}`)}
+    />
+  )
+}
+
+/** Documentos separados por tipo, cada um numa linha. */
+function DocumentosPorTipo({ base, documentos, totalUnidades }: { base: BaseDados; documentos: Documento[]; totalUnidades: number }) {
+  const tipos = base.tiposDocumento
+    .filter((tipo) => documentos.some((documento) => documento.tipoDocumentoId === tipo.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <>
+      {tipos.map((tipo) => {
+        const doTipo = documentos
+          .filter((documento) => documento.tipoDocumentoId === tipo.id)
+          .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
+        return (
+          <View key={tipo.id} style={{ gap: 6 }}>
+            <Text style={{ color: tema.apagado, fontSize: 13, fontWeight: '700' }}>
+              {tipo.porUnidade ? `${tipo.nome} · ${doTipo.length} de ${totalUnidades} ${totalUnidades === 1 ? 'apartamento' : 'apartamentos'}` : `${tipo.nome} · ${doTipo.length}`}
+            </Text>
+            <Lista>
+              {doTipo.map((documento, indice) => <LinhaDocumento key={documento.id} base={base} documento={documento} primeira={indice === 0} />)}
+            </Lista>
+          </View>
+        )
+      })}
+    </>
+  )
+}
+
 export function DocumentosDaEmpresa() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
+  const [filtro, setFiltro] = useState<FiltroValidade>('')
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver')) return <SemPermissao />
   const documentos = base.documentos
     .filter((documento) => documento.ambito === 'EMPRESA')
     .filter((documento) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver', { tipoDocumentoId: documento.tipoDocumentoId }))
-    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+  const hoje = hojeLocal()
+  const visiveis = documentos.filter((documento) => !filtro || grupoDaValidade(base, documento, hoje) === filtro)
   const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'lancar')
-  const hoje = hojeIso()
   return (
-    <Tela titulo="Documentos da empresa" subtitulo="A consulta mostra a revisão vigente. As anteriores ficam no histórico.">
-      {podeIncluir ? <Botao rotulo="Incluir documento" testID="incluir-documento" onPress={() => router.push('/documentos/novo?ambito=EMPRESA')} /> : null}
+    <Tela
+      titulo="Documentos da empresa"
+      subtitulo="A consulta mostra a revisão vigente."
+      fixo={documentos.length ? <Filtros opcoes={filtrosDeValidade(base, documentos, filtro, hoje)} valor={filtro} onChange={(valor) => setFiltro(valor as FiltroValidade)} /> : undefined}
+      rodape={podeIncluir ? <Botao rotulo="+ Incluir documento" testID="incluir-documento" onPress={() => router.push('/documentos/novo?ambito=EMPRESA')} /> : undefined}
+    >
       {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
-      {documentos.map((documento) => {
-        const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
-        const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
-        const situacao = textoSituacaoValidade(situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje))
-        return (
-          <Cartao
-            key={documento.id}
-            titulo={documento.titulo}
-            detalhe={[tipo?.nome ?? 'Tipo', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', situacao].filter(Boolean).join(' · ')}
-            extra="Abrir"
-            onPress={() => router.push(`/documentos/${documento.id}`)}
-          />
-        )
-      })}
+      {documentos.length > 0 && visiveis.length === 0 ? <Vazio titulo="Nenhum documento neste filtro" texto="Toque em Todos para ver os demais." /> : null}
+      <DocumentosPorTipo base={base} documentos={visiveis} totalUnidades={0} />
+      <AtalhosDeDocumentos />
+    </Tela>
+  )
+}
+
+/** Tela dos documentos de uma obra. Com várias obras, a pessoa escolhe qual ver. */
+function TelaDocumentosDeObra({ titulo, obraId, escolher }: { titulo: string; obraId: string | null; escolher?: (obraId: string | null) => void }) {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  const [filtro, setFiltro] = useState<FiltroValidade>('')
+  if (!base || !usuario || !perfil) return null
+  const obras = [...obrasVisiveis(base, usuario, perfil)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const obra = obras.find((item) => item.id === obraId)
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId })) return <SemPermissao />
+  const documentos = obra
+    ? base.documentos.filter((documento) => documento.ambito === 'OBRA' && documento.obraId === obra.id
+      && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId: obra.id, tipoDocumentoId: documento.tipoDocumentoId }))
+    : []
+  const hoje = hojeLocal()
+  const visiveis = documentos.filter((documento) => !filtro || grupoDaValidade(base, documento, hoje) === filtro)
+  const podeIncluir = Boolean(obra) && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'lancar', { obraId })
+  return (
+    <Tela
+      titulo={titulo}
+      subtitulo={escolher ? 'Escolha a obra para ver os documentos dela.' : obra?.nome}
+      fixo={documentos.length ? <Filtros opcoes={filtrosDeValidade(base, documentos, filtro, hoje)} valor={filtro} onChange={(valor) => setFiltro(valor as FiltroValidade)} /> : undefined}
+      rodape={podeIncluir ? <Botao rotulo="+ Incluir documento" testID="incluir-documento-obra" onPress={() => router.push(`/documentos/novo?ambito=OBRA&obraId=${obraId}`)} /> : undefined}
+    >
+      {obras.length === 0 ? <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." /> : null}
+      {escolher && obras.length ? <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={escolher} /> : null}
+      {!escolher && !obra ? <Faixa tom="erro" texto="Obra não encontrada no seu recorte." /> : null}
+      {obra && documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
+      {documentos.length > 0 && visiveis.length === 0 ? <Vazio titulo="Nenhum documento neste filtro" texto="Toque em Todos para ver os demais." /> : null}
+      <DocumentosPorTipo base={base} documentos={visiveis} totalUnidades={base.unidades.filter((unidade) => unidade.obraId === obraId).length} />
       <AtalhosDeDocumentos />
     </Tela>
   )
@@ -98,89 +194,12 @@ export function DocumentosDasObras() {
   const { base, usuario, perfil } = useSessao()
   const [escolhida, setEscolhida] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
-  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver')) return <SemPermissao />
-  const obras = [...obrasVisiveis(base, usuario, perfil)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  const obraId = escolhida ?? obras[0]?.id ?? null
-  return (
-    <Tela titulo="Documentos das obras" subtitulo="Escolha a obra para ver os documentos dela.">
-      {obras.length === 0 ? (
-        <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." />
-      ) : (
-        <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setEscolhida} />
-      )}
-      {obraId ? <DocumentosDaObra obraId={obraId} /> : null}
-      <AtalhosDeDocumentos />
-    </Tela>
-  )
+  const primeira = [...obrasVisiveis(base, usuario, perfil)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))[0]?.id ?? null
+  return <TelaDocumentosDeObra titulo="Documentos das obras" obraId={escolhida ?? primeira} escolher={setEscolhida} />
 }
 
 export function PaginaDocumentosDaObra({ obraId }: { obraId: string }) {
-  const { base, usuario, perfil } = useSessao()
-  if (!base || !usuario || !perfil) return null
-  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Documentos da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId })) return <SemPermissao />
-  return (
-    <Tela titulo="Documentos da obra" subtitulo={obra.nome}>
-      <DocumentosDaObra obraId={obraId} semTitulo />
-      <AtalhosDeDocumentos />
-    </Tela>
-  )
-}
-
-function hojeIso(): string {
-  const agora = new Date()
-  const dois = (n: number) => String(n).padStart(2, '0')
-  return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`
-}
-
-/** Todos os documentos de uma obra, agrupados por tipo. */
-export function DocumentosDaObra({ obraId, semTitulo }: { obraId: string; semTitulo?: boolean }) {
-  const { base, usuario, perfil } = useSessao()
-  const router = useRouter()
-  if (!base || !usuario || !perfil) return null
-  const verTipo = (tipoDocumentoId: string) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId, tipoDocumentoId })
-  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver', { obraId })) return null
-  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'lancar', { obraId })
-  const documentos = base.documentos.filter((documento) => documento.ambito === 'OBRA' && documento.obraId === obraId && verTipo(documento.tipoDocumentoId))
-  const totalUnidades = base.unidades.filter((unidade) => unidade.obraId === obraId).length
-  const hoje = hojeIso()
-  const tipos = base.tiposDocumento
-    .filter((tipo) => documentos.some((documento) => documento.tipoDocumentoId === tipo.id))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-  return (
-    <>
-      {semTitulo ? null : <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', marginTop: 8 }}>Documentos da obra</Text>}
-      {podeIncluir ? <Botao rotulo="Incluir documento" testID="incluir-documento-obra" onPress={() => router.push(`/documentos/novo?ambito=OBRA&obraId=${obraId}`)} /> : null}
-      {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
-      {tipos.map((tipo) => {
-        const doTipo = documentos
-          .filter((documento) => documento.tipoDocumentoId === tipo.id)
-          .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
-        return (
-          <View key={tipo.id} style={{ gap: 8 }}>
-            <Text style={{ color: tema.tinta, fontWeight: '700' }}>
-              {tipo.porUnidade ? `${tipo.nome} (${doTipo.length} de ${totalUnidades} ${totalUnidades === 1 ? 'apartamento' : 'apartamentos'})` : `${tipo.nome} (${doTipo.length})`}
-            </Text>
-            {doTipo.map((documento) => {
-              const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
-              const unidadeDoc = documento.unidadeId ? base.unidades.find((item) => item.id === documento.unidadeId) : undefined
-              const situacao = textoSituacaoValidade(situacaoValidade(documento.validade, tipo.antecedenciaDias, hoje))
-              return (
-                <Cartao
-                  key={documento.id}
-                  titulo={documento.titulo}
-                  detalhe={[unidadeDoc ? rotuloUnidade(unidadeDoc) : '', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', situacao].filter(Boolean).join(' · ')}
-                  extra="Abrir"
-                  onPress={() => router.push(`/documentos/${documento.id}`)}
-                />
-              )
-            })}
-          </View>
-        )
-      })}
-    </>
-  )
+  return <TelaDocumentosDeObra titulo="Documentos da obra" obraId={obraId} />
 }
 
 export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoInicial: string; obraIdInicial: string }) {

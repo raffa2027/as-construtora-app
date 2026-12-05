@@ -3,7 +3,7 @@ import { criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
 import { entradaEstruturaVazia, lerEstrutura, opcoesDeAndar, semAcento } from '@/domain/estrutura'
-import { criarLinhasEmBranco, decidirRemocao, indicesDuplicados } from '@/domain/unidades'
+import { agruparUnidades, criarLinhasEmBranco, decidirRemocao, indicesDuplicados } from '@/domain/unidades'
 import type { EntradaUnidade } from '@/domain/operacoes'
 
 function entrada(parcial: Partial<EntradaUnidade> = {}): EntradaUnidade {
@@ -153,5 +153,20 @@ describe('estrutura do prédio e listas de escolha', () => {
     expect(lerEstrutura({ ...entradaEstruturaVazia(), blocos: ['A', 'a'] }).ok).toBe(false)
     expect(lerEstrutura({ ...entradaEstruturaVazia(), andaresExtras: ['Terreo'] }).ok).toBe(false)
     expect(lerEstrutura({ ...entradaEstruturaVazia(), subsolos: '11' }).ok).toBe(false)
+  })
+})
+
+describe('lista de unidades', () => {
+  const unidades = [
+    { numero: '201', bloco: '', andar: '2º andar' },
+    { numero: '102', bloco: '', andar: '1º andar' },
+    { numero: '101', bloco: '', andar: '1º andar' },
+  ]
+
+  it('agrupa por andar na ordem do prédio e filtra pelo número', () => {
+    const grupos = agruparUnidades(unidades, [], ['1º andar', '2º andar'], '')
+    expect(grupos.map((grupo) => grupo.titulo)).toEqual(['1º andar', '2º andar'])
+    expect(grupos[0]?.unidades.map((unidade) => unidade.numero)).toEqual(['101', '102'])
+    expect(agruparUnidades(unidades, [], [], '201')).toHaveLength(1)
   })
 })

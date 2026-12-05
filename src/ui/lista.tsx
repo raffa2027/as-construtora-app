@@ -1,0 +1,158 @@
+import type { ReactNode } from 'react'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import type { StatusEmpreendimento } from '@/domain/tipos'
+import { tema, tipografia } from '@/ui/tema'
+import { Text } from '@/ui/texto'
+
+export type Tom = 'info' | 'bom' | 'ruim' | 'atencao' | 'neutro'
+
+const TONS: Record<Tom, { texto: string; fundo: string }> = {
+  info: { texto: tema.info, fundo: tema.infoFundo },
+  bom: { texto: tema.sucesso, fundo: tema.sucessoFundo },
+  ruim: { texto: tema.perigo, fundo: tema.perigoFundo },
+  atencao: { texto: tema.alerta, fundo: tema.alertaFundo },
+  neutro: { texto: tema.tinta, fundo: tema.suave },
+}
+
+export const STATUS_DA_OBRA: Record<StatusEmpreendimento, { nome: string; tom: Tom }> = {
+  'EM PLANEJAMENTO': { nome: 'Planejamento', tom: 'info' },
+  'EM EXECUÇÃO': { nome: 'Execução', tom: 'bom' },
+  PARALISADA: { nome: 'Paralisada', tom: 'ruim' },
+  'OBRA CONCLUÍDA': { nome: 'Concluída', tom: 'atencao' },
+  'EMPREENDIMENTO FINALIZADO': { nome: 'Finalizada', tom: 'neutro' },
+}
+
+export function Etiqueta({ texto, tom = 'neutro' }: { texto: string; tom?: Tom }) {
+  return (
+    <View style={[estilos.etiqueta, { backgroundColor: TONS[tom].fundo }]}>
+      <Text style={[estilos.etiquetaTexto, { color: TONS[tom].texto }]}>{texto}</Text>
+    </View>
+  )
+}
+
+/** Filtros pequenos numa linha que desliza para o lado. */
+export function Filtros({ opcoes, valor, onChange }: {
+  opcoes: { valor: string; nome: string; quantidade: number }[]
+  valor: string
+  onChange: (valor: string) => void
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.filtros}>
+      {opcoes.map((opcao) => {
+        const marcado = opcao.valor === valor
+        return (
+          <Pressable
+            key={opcao.valor}
+            accessibilityRole="button"
+            accessibilityState={{ selected: marcado }}
+            accessibilityLabel={`${opcao.nome}, ${opcao.quantidade}`}
+            onPress={() => onChange(opcao.valor)}
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={[estilos.filtro, marcado && estilos.filtroMarcado]}
+          >
+            <Text style={[estilos.filtroTexto, marcado && { color: tema.sobrePrimaria }]}>{opcao.nome} {opcao.quantidade}</Text>
+          </Pressable>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
+/** Bloco branco que reúne linhas separadas por um fio. */
+export function Lista({ children }: { children: ReactNode }) {
+  return <View style={estilos.lista}>{children}</View>
+}
+
+export function Linha({ titulo, detalhe, direita, primeira, onPress }: {
+  titulo: string
+  detalhe?: string
+  direita?: ReactNode
+  primeira?: boolean
+  onPress?: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={titulo}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [estilos.linha, !primeira && estilos.separador, pressed && { opacity: 0.7 }]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={estilos.linhaTitulo} numberOfLines={2}>{titulo}</Text>
+        {detalhe ? <Text style={estilos.detalhe}>{detalhe}</Text> : null}
+      </View>
+      {direita}
+      {onPress ? <Text style={estilos.seta}>›</Text> : null}
+    </Pressable>
+  )
+}
+
+export function Barra({ valor }: { valor: number }) {
+  return (
+    <View style={estilos.trilho}>
+      <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, valor))}%` }]} />
+    </View>
+  )
+}
+
+export function CartaoObra({ nome, status, local, executado, rodape, avisos, onPress, testID }: {
+  nome: string
+  status: StatusEmpreendimento
+  local: string
+  /** Percentual executado. Nulo quando não há lançamento. */
+  executado: number | null
+  rodape?: string
+  avisos?: { texto: string; tom: Tom }[]
+  onPress: () => void
+  testID?: string
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${nome}, ${STATUS_DA_OBRA[status].nome}`}
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [estilos.cartao, pressed && { opacity: 0.7 }]}
+    >
+      <View style={estilos.cabeca}>
+        <Text style={estilos.nome} numberOfLines={2}>{nome}</Text>
+        <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
+      </View>
+      {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
+      {executado === null ? null : (
+        <View style={estilos.cabeca}>
+          <View style={{ flex: 1 }}><Barra valor={executado} /></View>
+          <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
+        </View>
+      )}
+      {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
+      {avisos?.length ? (
+        <View style={estilos.avisos}>
+          {avisos.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
+        </View>
+      ) : null}
+    </Pressable>
+  )
+}
+
+const estilos = StyleSheet.create({
+  etiqueta: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  etiquetaTexto: { ...tipografia.titulo, fontSize: 12 },
+  filtros: { gap: 8 },
+  filtro: { height: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
+  filtroMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  filtroTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 52 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda },
+  linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  seta: { color: tema.apagado, fontSize: 20 },
+  trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
+  preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 8 },
+  cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, flex: 1 },
+  avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+})

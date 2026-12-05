@@ -71,3 +71,33 @@ export function decidirRemocao(temVenda: boolean): { acao: 'bloquear'; motivo: s
 export function rotuloUnidade(unidade: { numero: string; bloco?: string; andar?: string }): string {
   return [`Apto ${unidade.numero || 'sem número'}`, unidade.bloco ? `Bloco ${unidade.bloco}` : '', unidade.andar ?? ''].filter(Boolean).join(' · ')
 }
+
+export type GrupoDeUnidades<T> = { titulo: string; unidades: T[] }
+
+/** Agrupa por bloco e andar, na ordem das listas da obra. A busca olha o número do apartamento. */
+export function agruparUnidades<T extends { numero: string; bloco?: string; andar?: string }>(
+  unidades: T[],
+  blocos: string[],
+  andares: string[],
+  busca: string,
+): GrupoDeUnidades<T>[] {
+  const termo = busca.trim().toLocaleLowerCase('pt-BR')
+  const posicao = (lista: string[], valor: string) => {
+    const indice = lista.indexOf(valor)
+    return indice < 0 ? lista.length : indice
+  }
+  const ordenadas = unidades
+    .filter((unidade) => !termo || unidade.numero.toLocaleLowerCase('pt-BR').includes(termo))
+    .sort((a, b) =>
+      posicao(blocos, a.bloco ?? '') - posicao(blocos, b.bloco ?? '')
+      || posicao(andares, a.andar ?? '') - posicao(andares, b.andar ?? '')
+      || a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
+  const grupos: GrupoDeUnidades<T>[] = []
+  for (const unidade of ordenadas) {
+    const titulo = [unidade.bloco ? `Bloco ${unidade.bloco.replace(/^bloco\s+/i, '')}` : '', unidade.andar ?? ''].filter(Boolean).join(' · ') || 'Sem andar informado'
+    const ultimo = grupos.at(-1)
+    if (ultimo?.titulo === titulo) ultimo.unidades.push(unidade)
+    else grupos.push({ titulo, unidades: [unidade] })
+  }
+  return grupos
+}

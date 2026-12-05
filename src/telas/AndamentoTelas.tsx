@@ -10,6 +10,7 @@ import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { hojeLocal } from '@/telas/hoje'
 import { Cartao, Faixa, Selo, Tela } from '@/ui/componentes'
+import { CartaoObra, type Tom } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { tema } from '@/ui/tema'
 
@@ -31,20 +32,27 @@ export function ObrasEmAndamento() {
         </Text>
       ) : null}
       {obras.map((obra) => {
-        const alertas = textoAlertas(alertasDeDocumentos(base, obra.id, hoje))
+        const documentos = alertasDeDocumentos(base, obra.id, hoje)
         const verAvanco = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'avanco', 'ver')
+        const etapas = etapasDaObra(base, obra.id)
         const ultimo = verAvanco ? lancamentosDaObra(base, obra.id)[0] : undefined
         const semana = verAvanco ? situacaoDaSemana(base, obra, hoje) : null
-        const avanco = [
-          ultimo ? `${formatarNumero(avancoTotal(etapasDaObra(base, obra.id), ultimo.percentuais))}% executado` : '',
-          semana && semana !== 'aguardando' ? ROTULO_SITUACAO_SEMANA[semana] : '',
-        ]
+        const atrasadas = etapas.filter((etapa) => situacaoEtapa(etapa, hoje) === 'atrasada').length
+        const avisos: { texto: string; tom: Tom }[] = []
+        if (semana === 'pendente') avisos.push({ texto: ROTULO_SITUACAO_SEMANA.pendente, tom: 'ruim' })
+        if (semana === 'hoje') avisos.push({ texto: ROTULO_SITUACAO_SEMANA.hoje, tom: 'atencao' })
+        if (atrasadas) avisos.push({ texto: `${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'}`, tom: 'ruim' })
+        if (documentos.vencidos) avisos.push({ texto: textoAlertas({ vencidos: documentos.vencidos, avisar: 0 }), tom: 'ruim' })
+        if (documentos.avisar) avisos.push({ texto: textoAlertas({ vencidos: 0, avisar: documentos.avisar }), tom: 'atencao' })
         return (
-          <Cartao
+          <CartaoObra
             key={obra.id}
-            titulo={obra.nome}
-            detalhe={[...avanco, obra.status, obra.cidade, obra.previsaoTermino ? `previsão ${formatarDataIso(obra.previsaoTermino)}` : '', alertas].filter(Boolean).join(' · ')}
-            extra="Abrir"
+            nome={obra.nome}
+            status={obra.status}
+            local={[obra.cidade, obra.uf].filter(Boolean).join(' · ')}
+            executado={ultimo ? avancoTotal(etapas, ultimo.percentuais) : null}
+            rodape={obra.previsaoTermino ? `Previsão de término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
+            avisos={avisos}
             onPress={() => router.push(`/andamento/${obra.id}`)}
             testID={`obra-andamento-${obra.id}`}
           />

@@ -48,15 +48,67 @@ function textoTamanho(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
 }
 
+/** Acesso ao cadastro único de tipos, no topo das telas de documentos. */
+function LinkTiposDeDocumento() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')) return null
+  return (
+    <Lista>
+      <Linha primeira titulo="Tipos de documento" detalhe="Cadastro único, usado em todas as obras." onPress={() => router.push('/documentos/tipos')} />
+    </Lista>
+  )
+}
+
+/** Cria um tipo sem sair da inclusão do documento. */
+function NovoTipo({ ambito, formulario, aoCriar }: { ambito: AmbitoDocumento; formulario: ReturnType<typeof useFormulario>; aoCriar: (tipoId: string) => void }) {
+  const vazio = { nome: '', temValidade: false, antecedencia: '', porUnidade: false }
+  const [aberto, setAberto] = useState(false)
+  const [novo, setNovo] = useState(vazio)
+  const { base, usuario, perfil } = formulario
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar')) return null
+  const mudar = (parcial: Partial<typeof vazio>) => setNovo((atual) => ({ ...atual, ...parcial }))
+  function fechar() {
+    setAberto(false)
+    setNovo(vazio)
+    formulario.setErro(null)
+  }
+  if (!aberto) return <Botao rotulo="+ Novo tipo" variante="fantasma" testID="novo-tipo" onPress={() => setAberto(true)} />
+  return (
+    <View style={{ gap: 10, backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12 }}>
+      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>{ambito === 'EMPRESA' ? 'Novo tipo da empresa' : 'Novo tipo para as obras'}</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>{ambito === 'EMPRESA' ? 'Fica disponível nos documentos da empresa.' : 'Fica disponível em todas as obras.'}</Text>
+      <Campo rotulo="Nome do tipo" valor={novo.nome} onChange={(nome) => mudar({ nome })} erro={formulario.erros.nome} />
+      {ambito === 'OBRA' ? <Interruptor rotulo="Um documento por unidade (apartamento)" valor={novo.porUnidade} onChange={(porUnidade) => mudar({ porUnidade })} /> : null}
+      <Interruptor rotulo="Tem validade" valor={novo.temValidade} onChange={(temValidade) => mudar({ temValidade })} />
+      {novo.temValidade ? <Campo rotulo="Antecedência do aviso (dias)" valor={novo.antecedencia} onChange={(antecedencia) => mudar({ antecedencia })} erro={formulario.erros.antecedencia} teclado="number-pad" /> : null}
+      <Botao
+        rotulo="Cadastrar tipo"
+        desabilitado={formulario.salvando}
+        testID="salvar-novo-tipo"
+        onPress={() => {
+          const resultado = salvarTipoDocumento(base, usuario.id, null, { ...novo, ambito, ativo: true }, relogioReal())
+          void formulario.executar(resultado, 'ficar').then(() => {
+            if (!resultado.ok || !resultado.id) return
+            aoCriar(resultado.id)
+            fechar()
+          })
+        }}
+      />
+      <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
+    </View>
+  )
+}
+
 function AtalhosDeDocumentos() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   if (!base || !usuario || !perfil) return null
-  const verTipos = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')
   const podeRevogar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
   return (
     <>
-      {verTipos ? <Botao rotulo="Tipos de documento" variante="secundario" onPress={() => router.push('/documentos/tipos')} /> : null}
       {podeRevogar ? <Botao rotulo="Revogar acesso" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
     </>
   )
@@ -148,6 +200,7 @@ export function DocumentosDaEmpresa() {
       fixo={documentos.length ? <Filtros opcoes={filtrosDeValidade(base, documentos, filtro, hoje)} valor={filtro} onChange={(valor) => setFiltro(valor as FiltroValidade)} /> : undefined}
       rodape={podeIncluir ? <Botao rotulo="+ Incluir documento" testID="incluir-documento" onPress={() => router.push('/documentos/novo?ambito=EMPRESA')} /> : undefined}
     >
+      <LinkTiposDeDocumento />
       {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
       {documentos.length > 0 && visiveis.length === 0 ? <Vazio titulo="Nenhum documento neste filtro" texto="Toque em Todos para ver os demais." /> : null}
       <DocumentosPorTipo base={base} documentos={visiveis} totalUnidades={0} />
@@ -182,6 +235,7 @@ function TelaDocumentosDeObra({ titulo, obraId, escolher }: { titulo: string; ob
       {obras.length === 0 ? <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." /> : null}
       {escolher && obras.length ? <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={escolher} /> : null}
       {!escolher && !obra ? <Faixa tom="erro" texto="Obra não encontrada no seu recorte." /> : null}
+      <LinkTiposDeDocumento />
       {obra && documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
       {documentos.length > 0 && visiveis.length === 0 ? <Vazio titulo="Nenhum documento neste filtro" texto="Toque em Todos para ver os demais." /> : null}
       <DocumentosPorTipo base={base} documentos={visiveis} totalUnidades={base.unidades.filter((unidade) => unidade.obraId === obraId).length} />
@@ -204,7 +258,6 @@ export function PaginaDocumentosDaObra({ obraId }: { obraId: string }) {
 
 export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoInicial: string; obraIdInicial: string }) {
   const formulario = useFormulario()
-  const router = useRouter()
   const { base, usuario, perfil } = formulario
   const [ambito, setAmbito] = useState<AmbitoDocumento>(ambitoInicial === 'EMPRESA' ? 'EMPRESA' : 'OBRA')
   const [obraId, setObraId] = useState<string | null>(obraIdInicial || null)
@@ -233,7 +286,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
         <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => { setObraId(valor); setUnidadeId(null) }} erro={formulario.erros.obraId} />
       ) : null}
       <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => { setTipoId(valor); setUnidadeId(null) }} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
-      {tipos.length === 0 ? <Botao rotulo="Cadastrar tipo de documento" variante="secundario" testID="abrir-tipos" onPress={() => router.push('/documentos/tipos')} /> : null}
+      <NovoTipo key={ambito} ambito={ambito} formulario={formulario} aoCriar={(id) => { setTipoId(id); setUnidadeId(null) }} />
       {tipo?.porUnidade ? (
         <Seletor
           rotulo="Unidade (apartamento)"

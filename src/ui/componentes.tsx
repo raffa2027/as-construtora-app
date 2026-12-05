@@ -27,6 +27,7 @@ export function Tela({
   acao,
   fixo,
   rodape,
+  lateral,
   children,
 }: {
   titulo: string
@@ -37,6 +38,8 @@ export function Tela({
   fixo?: ReactNode
   /** Fica parado no pé da tela, como o botão de salvar. */
   rodape?: ReactNode
+  /** Menu à esquerda do conteúdo. */
+  lateral?: ReactNode
   children: ReactNode
 }) {
   const router = useRouter()
@@ -70,11 +73,16 @@ export function Tela({
         <Text style={estilos.titulo}>{titulo}</Text>
         {subtitulo ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
-      {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
-        <View style={estilos.miolo}>{children}</View>
-      </ScrollView>
-      {rodape ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
+      <View style={estilos.corpo}>
+        {lateral}
+        <View style={estilos.conteudo}>
+          {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
+            <View style={estilos.miolo}>{children}</View>
+          </ScrollView>
+          {rodape ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
+        </View>
+      </View>
     </KeyboardAvoidingView>
   )
 }
@@ -409,6 +417,8 @@ const estilos = StyleSheet.create({
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 26 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 15, marginTop: 4 },
+  corpo: { flex: 1, flexDirection: 'row' },
+  conteudo: { flex: 1 },
   fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
   rodape: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: tema.borda },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },

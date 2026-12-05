@@ -1,0 +1,50 @@
+import { ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
+import { formatarDataIso } from '@/domain/datas'
+import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
+import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
+import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
+
+export type Alerta = { id: string; titulo: string; detalhe: string; rota: string; grave: boolean }
+
+/** O que pede atenção hoje, só no que a pessoa tem permissão de ver. */
+export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perfil, hoje: string): Alerta[] {
+  const permite = (modulo: Modulo, acao: Acao, contexto?: { obraId?: string | null; tipoDocumentoId?: string | null }) =>
+    pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, acao, contexto)
+  const obras = obrasVisiveis(base, usuario, perfil)
+  const alertas: Alerta[] = []
+
+  for (const obra of obras) {
+    if (permite('avanco', 'ver')) {
+      const semana = situacaoDaSemana(base, obra, hoje)
+      if (semana === 'pendente' || semana === 'hoje') {
+        alertas.push({ id: `avanco-${obra.id}`, titulo: ROTULO_SITUACAO_SEMANA[semana], detalhe: obra.nome, rota: `/andamento/${obra.id}/avanco`, grave: semana === 'pendente' })
+      }
+    }
+    if (permite('etapas', 'ver')) {
+      for (const etapa of etapasDaObra(base, obra.id)) {
+        if (situacaoEtapa(etapa, hoje) !== 'atrasada') continue
+        alertas.push({ id: `etapa-${etapa.id}`, titulo: `Etapa atrasada: ${etapa.nome}`, detalhe: `${obra.nome} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: true })
+      }
+    }
+  }
+
+  for (const documento of base.documentos) {
+    const daEmpresa = documento.ambito === 'EMPRESA'
+    const obra = obras.find((item) => item.id === documento.obraId)
+    if (!daEmpresa && !obra) continue
+    if (!permite(daEmpresa ? 'documentos_empresa' : 'documentos_obra', 'ver', { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId })) continue
+    const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
+    const situacao = situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje)
+    if (situacao.situacao !== 'vencido' && situacao.situacao !== 'avisar') continue
+    alertas.push({
+      id: `documento-${documento.id}`,
+      titulo: documento.titulo,
+      detalhe: [obra?.nome ?? 'Empresa', textoSituacaoValidade(situacao)].filter(Boolean).join(' · '),
+      rota: `/documentos/${documento.id}`,
+      grave: situacao.situacao === 'vencido',
+    })
+  }
+
+  return alertas.sort((a, b) => Number(b.grave) - Number(a.grave))
+}

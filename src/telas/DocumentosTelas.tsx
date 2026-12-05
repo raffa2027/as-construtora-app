@@ -56,61 +56,70 @@ function abrirArquivo(arquivo: ArquivoRevisao) {
   Alert.alert('Arquivo', `${arquivo.nomeArquivo} ficou registrado nesta revisão.`)
 }
 
-export function ListaDocumentos() {
+function AtalhosDeDocumentos() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
-  const verEmpresa = Boolean(base && usuario && perfil && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver'))
-  const verObra = Boolean(base && usuario && perfil && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver'))
-  const [ambito, setAmbito] = useState<AmbitoDocumento>(verEmpresa ? 'EMPRESA' : 'OBRA')
-  const [obraId, setObraId] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
-  if (!verEmpresa && !verObra) return <SemPermissao />
-  const obras = obrasVisiveis(base, usuario, perfil)
-  const filtroObra = obraId ?? obras[0]?.id ?? null
-  const documentos = base.documentos
-    .filter((documento) => documento.ambito === ambito)
-    .filter((documento) => ambito === 'EMPRESA' || documento.obraId === filtroObra)
-    .filter((documento) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'ver', { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId }))
-    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
-  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'lancar', ambito === 'OBRA' ? { obraId: filtroObra } : undefined)
   const verTipos = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'ver')
   const podeRevogar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')
   return (
-    <Tela titulo="Documentos" subtitulo="A consulta mostra a revisão vigente. As anteriores ficam no histórico.">
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {verEmpresa ? <View style={{ flex: 1 }}><Botao rotulo="Empresa" variante={ambito === 'EMPRESA' ? 'primario' : 'secundario'} onPress={() => setAmbito('EMPRESA')} /></View> : null}
-        {verObra ? <View style={{ flex: 1 }}><Botao rotulo="Obra" variante={ambito === 'OBRA' ? 'primario' : 'secundario'} onPress={() => setAmbito('OBRA')} /></View> : null}
-      </View>
-      {ambito === 'OBRA' ? (
-        <Seletor rotulo="Obra" valor={filtroObra} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} />
-      ) : (
-        <Faixa texto="Documentos da empresa ficam com administrador geral e financeiro, no padrão." />
-      )}
-      {podeIncluir ? (
-        <Botao
-          rotulo="Incluir documento"
-          testID="incluir-documento"
-          onPress={() => router.push(ambito === 'OBRA' && filtroObra ? `/documentos/novo?ambito=OBRA&obraId=${filtroObra}` : `/documentos/novo?ambito=${ambito}`)}
-        />
-      ) : null}
+    <>
       {verTipos ? <Botao rotulo="Tipos de documento" variante="secundario" onPress={() => router.push('/documentos/tipos')} /> : null}
       {podeRevogar ? <Botao rotulo="Revogar acesso" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
-      {ambito === 'OBRA' && obras.length === 0 ? <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." /> : null}
+    </>
+  )
+}
+
+export function DocumentosDaEmpresa() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver')) return <SemPermissao />
+  const documentos = base.documentos
+    .filter((documento) => documento.ambito === 'EMPRESA')
+    .filter((documento) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver', { tipoDocumentoId: documento.tipoDocumentoId }))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))
+  const podeIncluir = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'lancar')
+  const hoje = hojeIso()
+  return (
+    <Tela titulo="Documentos da empresa" subtitulo="A consulta mostra a revisão vigente. As anteriores ficam no histórico.">
+      {podeIncluir ? <Botao rotulo="Incluir documento" testID="incluir-documento" onPress={() => router.push('/documentos/novo?ambito=EMPRESA')} /> : null}
       {documentos.length === 0 ? <Vazio titulo="Nenhum documento" texto="Inclua o arquivo. A primeira versão vira rev. 01." /> : null}
       {documentos.map((documento) => {
         const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
         const vigente = revisaoVigente(base.revisoes.filter((item) => item.documentoId === documento.id))
-        const unidadeDoc = documento.unidadeId ? base.unidades.find((item) => item.id === documento.unidadeId) : undefined
+        const situacao = textoSituacaoValidade(situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje))
         return (
           <Cartao
             key={documento.id}
             titulo={documento.titulo}
-            detalhe={`${tipo?.nome ?? 'Tipo'}${unidadeDoc ? ` · ${rotuloUnidade(unidadeDoc)}` : ''} · ${vigente ? rotuloRevisao(vigente.numero) : 'sem revisão'}${documento.validade ? ` · validade ${formatarDataIso(documento.validade)}` : ''}`}
+            detalhe={[tipo?.nome ?? 'Tipo', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', situacao].filter(Boolean).join(' · ')}
             extra="Abrir"
             onPress={() => router.push(`/documentos/${documento.id}`)}
           />
         )
       })}
+      <AtalhosDeDocumentos />
+    </Tela>
+  )
+}
+
+export function DocumentosDasObras() {
+  const { base, usuario, perfil } = useSessao()
+  const [escolhida, setEscolhida] = useState<string | null>(null)
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_obra', 'ver')) return <SemPermissao />
+  const obras = [...obrasVisiveis(base, usuario, perfil)].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const obraId = escolhida ?? obras[0]?.id ?? null
+  return (
+    <Tela titulo="Documentos das obras" subtitulo="Escolha a obra para ver os documentos dela.">
+      {obras.length === 0 ? (
+        <Vazio titulo="Nenhuma obra no seu recorte" texto="O administrador vincula as obras em que você atua." />
+      ) : (
+        <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setEscolhida} />
+      )}
+      {obraId ? <DocumentosDaObra obraId={obraId} /> : null}
+      <AtalhosDeDocumentos />
     </Tela>
   )
 }
@@ -121,7 +130,7 @@ function hojeIso(): string {
   return `${agora.getFullYear()}-${dois(agora.getMonth() + 1)}-${dois(agora.getDate())}`
 }
 
-/** Todos os documentos de uma obra, agrupados por tipo. Fica dentro da ficha da obra. */
+/** Todos os documentos de uma obra, agrupados por tipo. */
 export function DocumentosDaObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()

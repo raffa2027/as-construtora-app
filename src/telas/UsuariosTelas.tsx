@@ -162,7 +162,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
           erro={formulario.erros.parceiroId}
           editavel
           testID="usuario-parceiro"
-          dica={base.pessoas.length === 0 ? 'Opcional. Cadastre o parceiro antes, em Cadastros.' : 'Opcional. O login do engenheiro ou encarregado continua opcional e usa o perfil correspondente.'}
+          dica={base.pessoas.length === 0 ? 'Opcional. Cadastre o parceiro antes, em Cadastro de parceiros.' : 'Opcional. O login do engenheiro ou encarregado continua opcional e usa o perfil correspondente.'}
         />
       ) : null}
       {geral ? null : (

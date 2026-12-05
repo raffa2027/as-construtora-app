@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataHora, formatarDataIso } from '@/domain/datas'
 import { rotuloUnidade } from '@/domain/unidades'
@@ -19,41 +19,31 @@ import {
 } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { AmbitoDocumento, ArquivoRevisao, EscopoRevogacao } from '@/domain/tipos'
+import { arquivoPodeSerAberto, guardarArquivo } from '@/dados/arquivos'
 import { useSessao } from '@/estado/sessao'
+import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { Botao, Campo, CampoData, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
 async function escolherArquivo(): Promise<ArquivoRevisao | null> {
-  const resultado = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, base64: true })
+  const resultado = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, base64: Platform.OS === 'web' })
   if (resultado.canceled) return null
   const asset = resultado.assets[0]
   if (!asset) return null
-  const conteudo = asset.base64 && asset.base64.length <= 1_500_000 ? asset.base64 : null
-  return {
+  return guardarArquivo({
     nomeArquivo: asset.name,
     mime: asset.mimeType ?? 'application/octet-stream',
     tamanho: asset.size ?? null,
     uri: asset.uri,
-    conteudoBase64: conteudo,
-  }
+    base64: asset.base64 ?? null,
+  })
 }
 
 function textoTamanho(bytes: number | null): string {
   if (bytes === null) return ''
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
-}
-
-function abrirArquivo(arquivo: ArquivoRevisao) {
-  if (Platform.OS === 'web' && arquivo.conteudoBase64 && typeof document !== 'undefined') {
-    const link = document.createElement('a')
-    link.href = `data:${arquivo.mime};base64,${arquivo.conteudoBase64}`
-    link.download = arquivo.nomeArquivo
-    link.click()
-    return
-  }
-  Alert.alert('Arquivo', `${arquivo.nomeArquivo} ficou registrado nesta revisão.`)
 }
 
 function AtalhosDeDocumentos() {
@@ -246,10 +236,10 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
       {arquivo ? (
         <Faixa texto={`${arquivo.nomeArquivo}${arquivo.tamanho !== null ? ` · ${textoTamanho(arquivo.tamanho)}` : ''}`} />
       ) : null}
-      {arquivo && !arquivo.conteudoBase64 ? (
-        <Faixa tom="alerta" texto="Arquivo grande: nesta versão ele fica só registrado e não poderá ser aberto depois. Use um arquivo de até 1 MB, ou aguarde o armazenamento em nuvem." />
+      {arquivo && !arquivoPodeSerAberto(arquivo) ? (
+        <Faixa tom="alerta" texto="Arquivo grande demais para o navegador: ele fica só registrado. Use até 1 MB aqui, ou anexe pelo celular." />
       ) : null}
-      <Botao rotulo={arquivo ? 'Trocar arquivo' : 'Escolher arquivo (PDF ou outro)'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
+      <Botao rotulo={arquivo ? 'Trocar arquivo' : 'Escolher arquivo (PDF ou outro)'} variante="secundario" testID="anexar-arquivo" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido)).catch(() => formulario.setErro('Não foi possível guardar este arquivo no aparelho.'))} />
       {formulario.erros.arquivo ? <Text style={{ color: tema.perigo }}>{formulario.erros.arquivo}</Text> : null}
       <Botao
         rotulo={formulario.salvando ? 'Salvando…' : 'Salvar documento'}
@@ -278,6 +268,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
 
 export function DetalheDocumento({ documentoId }: { documentoId: string }) {
   const formulario = useFormulario()
+  const router = useRouter()
   const { base, usuario, perfil } = formulario
   const [validade, setValidade] = useState('')
   const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
@@ -304,13 +295,16 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
       {documento.validade ? <Text style={{ color: tema.tinta }}>Validade: {formatarDataIso(documento.validade)}</Text> : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {vigente ? (
-        <Cartao titulo={vigente.nomeArquivo} detalhe={`${formatarDataHora(vigente.criadaEm)} · ${vigente.autorNome}`} extra="Arquivo vigente" onPress={() => abrirArquivo(vigente)} />
+        <>
+          <Cartao titulo={vigente.nomeArquivo} detalhe={`${formatarDataHora(vigente.criadaEm)} · ${vigente.autorNome}`} extra="Arquivo vigente" />
+          <AcoesDoArquivo arquivo={vigente} aoVisualizar={() => router.push(`/documentos/ver/${vigente.id}`)} />
+        </>
       ) : null}
       {podeIncluir ? (
         <>
           <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Nova revisão</Text>
           {tipo?.temValidade ? <CampoData rotulo="Validade da nova revisão" valor={validade} onChange={setValidade} /> : null}
-          <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar nova revisão'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido))} />
+          <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar nova revisão'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido)).catch(() => formulario.setErro('Não foi possível guardar este arquivo no aparelho.'))} />
           <Botao
             rotulo={formulario.salvando ? 'Salvando…' : 'Publicar revisão'}
             desabilitado={formulario.salvando}
@@ -331,7 +325,7 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
       ) : null}
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Histórico</Text>
       {revisoes.map((revisao) => (
-        <Pressable key={revisao.id} onPress={() => abrirArquivo(revisao)}>
+        <Pressable key={revisao.id} accessibilityRole="button" accessibilityLabel={`Visualizar ${rotuloRevisao(revisao.numero)}`} onPress={() => router.push(`/documentos/ver/${revisao.id}`)}>
           <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 }}>
             <Text style={{ color: tema.tinta, fontWeight: '700' }}>{rotuloRevisao(revisao.numero)} · {revisao.nomeArquivo}</Text>
             <Text style={{ color: tema.apagado }}>{formatarDataHora(revisao.criadaEm)} · {revisao.autorNome}{revisao.vigente ? ' · vigente' : ''}{revisao.excluida ? ` · excluída em ${formatarDataHora(revisao.excluidaEm ?? '')} por ${revisao.excluidaPorNome}: ${revisao.motivoExclusao}` : ''}</Text>

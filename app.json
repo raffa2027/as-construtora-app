@@ -48,7 +48,8 @@
           "resizeMode": "contain",
           "imageWidth": 220
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

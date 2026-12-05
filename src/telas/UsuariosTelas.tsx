@@ -18,7 +18,7 @@ import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
-import { GRUPOS_MODULO, ROTULO_ACAO, ROTULO_MODULO } from '@/domain/tipos'
+import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem } from '@/telas/escolherImagem'
 import { Avatar } from '@/ui/marca'
@@ -177,7 +177,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
               {extras.map((extra, indice) => (
                 <Cartao
                   key={`${extra.modulo}-${extra.acao}-${indice}`}
-                  titulo={`${ROTULO_MODULO[extra.modulo]} · ${ROTULO_ACAO[extra.acao]}`}
+                  titulo={`${ROTULO_MODULO[extra.modulo]} · ${rotuloAcao(extra.modulo, extra.acao)}`}
                   detalhe={extra.efeito === 'conceder' ? 'Conceder' : 'Revogar'}
                   extra="Remover"
                   onPress={() => setExtras((atual) => atual.filter((_, i) => i !== indice))}
@@ -189,7 +189,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
                 setExtraModulo(modulo)
                 if (!acoesDoModulo(modulo).includes(extraAcao)) setExtraAcao('ver')
               }} />
-              <Seletor rotulo="Ação" valor={extraAcao} opcoes={acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: ROTULO_ACAO[acao] }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
+              <Seletor rotulo="Ação" valor={extraAcao} opcoes={acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: rotuloAcao(extraModulo, acao) }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
               <Seletor rotulo="Efeito" valor={extraEfeito} opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor ?? 'conceder') as EfeitoOverride)} />
               <Botao rotulo="Incluir regra desta pessoa" variante="secundario" onPress={() => setExtras((atual) => [...atual.filter((item) => !(item.modulo === extraModulo && item.acao === extraAcao)), { modulo: extraModulo, acao: extraAcao, efeito: extraEfeito }])} />
             </>
@@ -265,7 +265,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
     }
     void formulario.executar(atualizarPerfil(base, usuario.id, existente.id, nome, permissoes))
   }
-  const grupos = GRUPOS_MODULO.filter((grupo) => mostrarProximas || grupo.detalhe === 'Etapa 1')
+  const grupos = GRUPOS_MODULO.filter((grupo) => mostrarProximas || grupo.detalhe === 'Etapa 1' || grupo.detalhe === 'Etapa 2')
   return (
     <Tela titulo={existente?.nome ?? 'Novo perfil'} subtitulo="Ver, lançar, aprovar e excluir, por módulo.">
       {bloqueado ? <Faixa texto="O administrador geral permanece com acesso total. Este perfil não pode ser reduzido nem excluído." /> : null}
@@ -286,7 +286,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
                 {acoesDoModulo(modulo).map((acao) => (
                   <View key={acao} style={{ width: '48%' }}>
                     <Interruptor
-                      rotulo={ROTULO_ACAO[acao]}
+                      rotulo={rotuloAcao(modulo, acao)}
                       valor={permissoes[modulo][acao]}
                       desabilitado={bloqueado}
                       onChange={() => alternar(modulo, acao)}

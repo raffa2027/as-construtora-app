@@ -100,6 +100,22 @@ describe('etapas da obra', () => {
     expect(mudou.base.obras[0]?.dataPesosDefinidos).toBeNull()
   })
 
+  it('o engenheiro só confirma os pesos quando recebe a permissão', () => {
+    const { base } = comModelo()
+    const perfil = base.perfis.find((item) => item.codigo === 'engenheiro')!
+    const engenheiro = { ...base.usuarios[0]!, id: 'u-eng', email: 'eng@teste.local', perfilId: perfil.id, administradorGeral: false, ativo: true, bloqueado: false, obraIds: ['obra-1'] }
+    const pesos = Object.fromEntries(etapasDaObra(base, 'obra-1').map((etapa) => [etapa.id, 10]))
+    const comEngenheiro: BaseDados = {
+      ...base,
+      usuarios: [...base.usuarios, engenheiro],
+      obras: base.obras.map((obra) => ({ ...obra, engenheiroId: 'u-eng' })),
+      etapas: base.etapas.map((etapa) => ({ ...etapa, peso: pesos[etapa.id]! })),
+    }
+    expect(confirmarPesos(comEngenheiro, 'u-eng', 'obra-1', relogio).ok).toBe(false)
+    const liberado: BaseDados = { ...comEngenheiro, overridesPermissao: [{ id: 'o-1', usuarioId: 'u-eng', modulo: 'etapas', acao: 'aprovar', efeito: 'conceder' }] }
+    expect(confirmarPesos(liberado, 'u-eng', 'obra-1', relogio).ok).toBe(true)
+  })
+
   it('aponta etapa atrasada e concluída com atraso', () => {
     expect(situacaoEtapa({ inicio: '2026-01-01', previsaoTermino: '2026-02-01', dataConclusao: null }, '2026-03-01')).toBe('atrasada')
     expect(situacaoEtapa({ inicio: null, previsaoTermino: '2026-02-01', dataConclusao: '2026-02-10' }, '2026-03-01')).toBe('concluida-com-atraso')

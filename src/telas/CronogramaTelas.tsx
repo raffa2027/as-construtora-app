@@ -44,6 +44,7 @@ function useObraDoCronograma(obraId: string) {
       confirmado,
       podeVer: permite('etapas', 'ver'),
       podeLancar: permite('etapas', 'lancar'),
+      podeConfirmar: permite('etapas', 'aprovar'),
       podeMudarLista: permite('etapas', 'lancar') && livre,
       podeExcluir: permite('etapas', 'excluir') && livre,
     },
@@ -161,7 +162,7 @@ export function Cronograma({ obraId }: { obraId: string }) {
                   <Botao rotulo="Ajustar pesos" variante="secundario" onPress={abrirPesos} />
                 </>
               ) : null}
-              {usuario.administradorGeral && !dados.confirmado ? (
+              {dados.podeConfirmar && !dados.confirmado ? (
                 <Botao rotulo="Confirmar pesos" variante="secundario" desabilitado={somaGravada !== 100} onPress={() => void formulario.executar(confirmarPesos(base, usuario.id, obraId, relogioReal()), 'ficar')} />
               ) : null}
             </>

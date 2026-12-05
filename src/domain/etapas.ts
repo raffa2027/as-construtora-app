@@ -73,13 +73,15 @@ export const ROTULO_SITUACAO_ETAPA: Record<SituacaoEtapa, string> = {
   'sem-datas': 'Sem datas',
 }
 
+const SEM_PERMISSAO = 'Seu perfil não pode fazer esta ação.'
+
 type Contexto = { ok: true; administrador: boolean; confirmado: boolean } | { ok: false; erro: string }
 
 function contexto(base: BaseDados, autorId: string, obraId: string, acao: Acao): Contexto {
   const usuario = base.usuarios.find((item) => item.id === autorId)
   const perfil = usuario && base.perfis.find((item) => item.id === usuario.perfilId)
   if (!usuario || !perfil || !pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'etapas', acao)) {
-    return { ok: false, erro: 'Seu perfil não pode fazer esta ação.' }
+    return { ok: false, erro: SEM_PERMISSAO }
   }
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return { ok: false, erro: 'Obra não encontrada.' }
@@ -218,9 +220,8 @@ export function salvarPesos(base: BaseDados, autorId: string, obraId: string, pe
 }
 
 export function confirmarPesos(base: BaseDados, autorId: string, obraId: string, relogio: Relogio): Resultado {
-  const atual = contexto(base, autorId, obraId, 'lancar')
-  if (!atual.ok) return atual
-  if (!atual.administrador) return { ok: false, erro: 'Só o administrador geral confirma os pesos.' }
+  const atual = contexto(base, autorId, obraId, 'aprovar')
+  if (!atual.ok) return { ok: false, erro: atual.erro === SEM_PERMISSAO ? 'Seu perfil não pode confirmar os pesos.' : atual.erro }
   const soma = somaDosPesos(etapasDaObra(base, obraId).map((etapa) => etapa.peso))
   if (soma !== 100) return { ok: false, erro: `Os pesos precisam somar 100%. ${textoSomaDosPesos(soma)}` }
   const agora = relogio.agora()

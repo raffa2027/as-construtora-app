@@ -274,40 +274,43 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
 }) {
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
   const prazo = prazoDaEtapa(etapa.previsaoTermino, valor === 100, hoje)
+  const mudou = valor !== anterior
+  const detalhe = [mudou ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazo.texto, prazo.data ? `previsão ${formatarDataIso(prazo.data)}` : ''].filter(Boolean).join(' · ')
   return (
     <View style={[estilos.linha, !primeira && estilos.separador]}>
       <View style={estilos.cabeca}>
         <View style={{ flex: 1 }}>
           <Text style={estilos.nome}>{nome}</Text>
-          <Text style={[estilos.detalhe, valor !== anterior && { color: valor < anterior ? tema.perigo : tema.primaria }]}>
-            {valor === anterior ? `anterior ${anterior}%` : `${anterior}% → ${valor}%`}
-          </Text>
+          <Text style={[estilos.detalhe, mudou && { color: valor < anterior ? tema.perigo : tema.primaria }, prazo.atrasada && !mudou && { color: tema.perigo }]}>{detalhe}</Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[estilos.prazo, prazo.atrasada && { color: tema.perigo }]}>{prazo.texto}</Text>
-          {prazo.data ? <Text style={estilos.detalhe}>previsão {formatarDataIso(prazo.data)}</Text> : null}
-        </View>
+        {editavel ? (
+          <View style={estilos.valorEtapa}>
+            <TextInput
+              accessibilityLabel={`Percentual executado de ${nome}`}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              maxLength={3}
+              value={String(valor)}
+              onChangeText={(texto) => onChange(Number(texto.replace(/\D/g, '')))}
+              style={estilos.entrada}
+            />
+            <Text style={estilos.nome}>%</Text>
+          </View>
+        ) : (
+          <Text style={estilos.nome}>{valor}%</Text>
+        )}
       </View>
-      {editavel ? <BarraAjustavel valor={valor} onChange={onChange} rotulo={`Ajustar ${nome}`} /> : <Barra valor={valor} />}
       {editavel ? (
         <View style={estilos.controles}>
           <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
-          <TextInput
-            accessibilityLabel={`Percentual executado de ${nome}`}
-            keyboardType="number-pad"
-            selectTextOnFocus
-            maxLength={3}
-            value={String(valor)}
-            onChangeText={(texto) => onChange(Number(texto.replace(/\D/g, '')))}
-            style={estilos.entrada}
-          />
-          <Text style={estilos.nome}>%</Text>
+          <View style={{ flex: 1 }}>
+            <BarraAjustavel valor={valor} onChange={onChange} rotulo={`Ajustar ${nome}`} />
+          </View>
           <Passo rotulo={`Aumentar ${nome}`} texto="+" desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
-          <View style={{ flex: 1 }} />
           <Passo rotulo={`Concluir ${nome}`} texto="100%" desligado={valor >= 100} onPress={() => onChange(100)} />
         </View>
       ) : (
-        <Text style={estilos.nome}>{valor}%</Text>
+        <Barra valor={valor} />
       )}
     </View>
   )
@@ -351,15 +354,16 @@ const estilos = StyleSheet.create({
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 20 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
-  linha: { padding: 12, gap: 8 },
+  linha: { paddingVertical: 8, paddingHorizontal: 12, gap: 2 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
-  cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cabeca: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  valorEtapa: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   prazo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
-  controles: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  passo: { minWidth: 48, height: 44, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 18 },
-  entrada: { width: 60, height: 44, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 18, color: tema.tinta },
+  controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  passo: { minWidth: 36, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 16 },
+  entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   areaDoControle: { height: 36, justifyContent: 'center' },
   alca: { position: 'absolute', top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: tema.branco, borderWidth: 3, borderColor: tema.primaria },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },

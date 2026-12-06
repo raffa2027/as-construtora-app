@@ -66,7 +66,7 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={44} variante={varianteDoFundo(tema.primaria)} />
+            <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -464,12 +464,12 @@ export function SemPermissao({ texto = 'Seu perfil não acessa esta tela.' }: { 
 const estilos = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: tema.fundo },
   centro: { alignItems: 'center', justifyContent: 'center' },
-  barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 16 },
-  barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 12 },
+  barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
-  titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 26 },
-  subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 15, marginTop: 4 },
+  titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
+  subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },
   corpo: { flex: 1, flexDirection: 'row' },
   conteudo: { flex: 1 },
   fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },

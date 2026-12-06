@@ -1,4 +1,4 @@
--- Cria o registro do primeiro administrador. Execute UMA vez, depois do 0001.
+-- Cria o registro do primeiro administrador. Execute UMA vez, depois do 0001 e do 0002.
 --
 -- Antes: Supabase > Authentication > Users > Add user > Create new user.
 --   Informe o seu e-mail e uma senha, e marque "Auto Confirm User".

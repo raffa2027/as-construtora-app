@@ -148,6 +148,8 @@ language plpgsql security definer set search_path = '' as $$
 declare
   antigo jsonb := case when tg_op = 'UPDATE' then old.dados else '{}'::jsonb end;
 begin
+  -- Sem login (painel do Supabase ou servidor): quem chega aqui já tem acesso total ao banco.
+  if auth.uid() is null then return new; end if;
   if public.sou_admin() then return new; end if;
   if coalesce(new.dados ->> 'administradorGeral', 'false') <> coalesce(antigo ->> 'administradorGeral', 'false') then
     raise exception 'Só o administrador geral define o administrador geral.';

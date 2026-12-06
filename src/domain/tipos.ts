@@ -208,6 +208,8 @@ export type RevisaoDocumento = {
   tamanho: number | null
   uri: string
   conteudoBase64: string | null
+  /** Caminho do arquivo no Storage da nuvem, quando já foi enviado. */
+  caminhoRemoto?: string | null
   criadaEm: string
   autorId: string
   autorNome: string
@@ -414,6 +416,8 @@ export type ArquivoRevisao = {
   tamanho: number | null
   uri: string
   conteudoBase64: string | null
+  /** Caminho do arquivo no Storage da nuvem, quando já foi enviado. */
+  caminhoRemoto?: string | null
 }
 
 export type Relogio = {

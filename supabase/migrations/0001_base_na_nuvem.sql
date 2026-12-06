@@ -353,6 +353,7 @@ create policy "as_obras_ler" on storage.objects for select to authenticated usin
 create policy "as_obras_criar" on storage.objects for insert to authenticated with check (
   bucket_id = 'as-obras' and public.eu() is not null and (
     (name like 'empresa/%' and public.perfil_permite('configuracao_empresa', 'lancar'))
+    or (name like 'empresa/documentos/%' and public.perfil_permite('documentos_empresa', 'lancar'))
     or (name like 'usuarios/' || public.eu() || '/%')
     or (name like 'obras/%' and public.atua_na_obra((storage.foldername(name))[2]))
   )
@@ -360,6 +361,7 @@ create policy "as_obras_criar" on storage.objects for insert to authenticated wi
 create policy "as_obras_alterar" on storage.objects for update to authenticated using (
   bucket_id = 'as-obras' and public.eu() is not null and (
     (name like 'empresa/%' and public.perfil_permite('configuracao_empresa', 'lancar'))
+    or (name like 'empresa/documentos/%' and public.perfil_permite('documentos_empresa', 'lancar'))
     or (name like 'usuarios/' || public.eu() || '/%')
     or (name like 'obras/%' and public.atua_na_obra((storage.foldername(name))[2]))
   )

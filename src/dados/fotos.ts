@@ -1,6 +1,5 @@
-import { Directory, File, Paths } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
-import { guardarArquivo } from '@/dados/arquivos'
+import { arquivoLocal, garantirArquivoLocal, guardarArquivo } from '@/dados/arquivos'
 import type { EscolhaDeFotos, OrigemDaFoto } from '@/dados/fotosComum'
 import type { ArquivoRevisao } from '@/domain/tipos'
 
@@ -25,7 +24,14 @@ export async function escolherFotos(origem: OrigemDaFoto): Promise<EscolhaDeFoto
   return { fotos }
 }
 
-export function uriDaFoto(foto: ArquivoRevisao): string {
-  if (!foto.uri.startsWith('guardado:')) return foto.uri
-  return new File(new Directory(Paths.document, 'documentos'), foto.uri.slice('guardado:'.length)).uri
+/** Endereço da foto se ela já está neste aparelho; nulo se ainda precisa vir da nuvem. */
+export function uriLocalDaFoto(foto: ArquivoRevisao): string | null {
+  const local = arquivoLocal(foto)
+  if (local) return local.uri
+  return foto.uri && !foto.uri.startsWith('guardado:') ? foto.uri : null
+}
+
+/** Baixa a foto da nuvem para o aparelho e devolve o endereço. */
+export async function baixarFoto(foto: ArquivoRevisao): Promise<string | null> {
+  return (await garantirArquivoLocal(foto))?.uri ?? null
 }

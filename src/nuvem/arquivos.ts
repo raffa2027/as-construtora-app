@@ -1,0 +1,43 @@
+import { lembrarEnviado, lerBytesLocais } from '@/dados/arquivos'
+import { nomeNoStorage } from '@/dados/arquivosComum'
+import type { ArquivoRevisao, BaseDados } from '@/domain/tipos'
+import { enviarBytes } from '@/nuvem/armazenamento'
+
+/** Envia o arquivo ao Storage, se ainda não foi, e devolve a cópia com o caminho da nuvem. Falha com texto claro. */
+async function subir<T extends ArquivoRevisao>(arquivo: T, caminho: string): Promise<T> {
+  if (arquivo.caminhoRemoto) return arquivo
+  const bytes = await lerBytesLocais(arquivo)
+  if (!bytes) return arquivo
+  const erro = await enviarBytes(caminho, bytes, arquivo.mime)
+  if (erro) throw new Error(`Não foi possível enviar o arquivo ${arquivo.nomeArquivo}: ${erro}`)
+  lembrarEnviado(caminho, bytes)
+  return { ...arquivo, caminhoRemoto: caminho, conteudoBase64: null }
+}
+
+/** Antes de gravar os dados, leva para a nuvem as fotos do diário e os arquivos dos documentos que ainda estão só no aparelho. */
+export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
+  let mudou = false
+  const diarios = []
+  for (const diario of base.diarios) {
+    const fotos = []
+    for (const foto of diario.fotos) {
+      const nova = await subir(foto, `obras/${diario.obraId}/diario/${diario.id}/${foto.id}-${nomeNoStorage(foto.nomeArquivo)}`)
+      if (nova !== foto) mudou = true
+      fotos.push(nova)
+    }
+    diarios.push(fotos.some((foto, i) => foto !== diario.fotos[i]) ? { ...diario, fotos } : diario)
+  }
+  const revisoes = []
+  for (const revisao of base.revisoes) {
+    const documento = base.documentos.find((item) => item.id === revisao.documentoId)
+    if (!documento) {
+      revisoes.push(revisao)
+      continue
+    }
+    const pasta = documento.ambito === 'OBRA' && documento.obraId ? `obras/${documento.obraId}/documentos` : 'empresa/documentos'
+    const nova = await subir(revisao, `${pasta}/${revisao.id}-${nomeNoStorage(revisao.nomeArquivo)}`)
+    if (nova !== revisao) mudou = true
+    revisoes.push(nova)
+  }
+  return mudou ? { ...base, diarios, revisoes } : base
+}

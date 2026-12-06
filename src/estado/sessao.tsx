@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import { carregarBase, carregarSessao, carregarCacheNuvem, limparCacheNuvem, salvarBase, salvarCacheNuvem, salvarSessao } from '@/dados/armazenamento'
 import { definirTokenRemoto, sincronizarImagens } from '@/dados/imagensRemotas'
 import { criarBaseInicial } from '@/dados/seed'
+import { enviarArquivosNovos } from '@/nuvem/arquivos'
 import { supabase } from '@/nuvem/cliente'
 import { montarBase } from '@/nuvem/mapeamento'
 import { baixarLinhas, enviarDiferencas, semearNuvem } from '@/nuvem/sincronizacao'
@@ -171,10 +172,11 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const persistir = useCallback(async (nova: BaseDados) => {
     if (supabase && baseRef.current) {
       // Primeiro a nuvem: se falhar, o aparelho não mostra um dado que os outros não vão ver.
-      const erro = await enviarDiferencas(supabase, baseRef.current, nova)
+      const comArquivos = await enviarArquivosNovos(nova)
+      const erro = await enviarDiferencas(supabase, baseRef.current, comArquivos)
       if (erro) throw new Error(erro)
-      await salvarCacheNuvem(nova)
-      guardarBase(nova)
+      await salvarCacheNuvem(comArquivos)
+      guardarBase(comArquivos)
       return
     }
     await salvarBase(nova)

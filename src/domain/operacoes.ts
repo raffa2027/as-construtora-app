@@ -732,6 +732,7 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
     tamanho: entrada.arquivo.tamanho,
     uri: entrada.arquivo.uri,
     conteudoBase64: entrada.arquivo.conteudoBase64,
+    caminhoRemoto: entrada.arquivo.caminhoRemoto ?? null,
     criadaEm: relogio.agora(),
     autorId: atual.usuario.id,
     autorNome: atual.usuario.nome,

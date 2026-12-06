@@ -2,7 +2,8 @@ import { File, Directory, Paths } from 'expo-file-system'
 import * as IntentLauncher from 'expo-intent-launcher'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
-import { nomeSeguro, type ArquivoEscolhido, type Visualizacao } from '@/dados/arquivosComum'
+import { nomeLocalRemoto, nomeSeguro, type ArquivoEscolhido, type Visualizacao } from '@/dados/arquivosComum'
+import { baixarBytes } from '@/nuvem/armazenamento'
 import type { ArquivoRevisao } from '@/domain/tipos'
 
 /** Só o nome é guardado: no iPhone o caminho da pasta do app muda entre atualizações. */
@@ -22,18 +23,53 @@ export async function guardarArquivo(escolhido: ArquivoEscolhido): Promise<Arqui
   return { nomeArquivo: escolhido.nomeArquivo, mime: escolhido.mime, tamanho: escolhido.tamanho, uri: `${PREFIXO}${nome}`, conteudoBase64: null }
 }
 
-export function arquivoPodeSerAberto(arquivo: ArquivoRevisao): boolean {
-  return arquivo.uri.startsWith(PREFIXO) || Boolean(arquivo.conteudoBase64)
+/** Cópia que já está neste aparelho: a que foi guardada aqui ou a baixada da nuvem. */
+export function arquivoLocal(arquivo: ArquivoRevisao): File | null {
+  if (arquivo.uri.startsWith(PREFIXO)) {
+    const guardado = new File(Paths.document, 'documentos', arquivo.uri.slice(PREFIXO.length))
+    if (guardado.exists) return guardado
+  }
+  if (arquivo.caminhoRemoto) {
+    const baixado = new File(Paths.document, 'nuvem', nomeLocalRemoto(arquivo.caminhoRemoto))
+    if (baixado.exists) return baixado
+  }
+  return null
 }
+
+/** Usa a cópia local; se não houver, baixa da nuvem uma vez e guarda no aparelho. */
+export async function garantirArquivoLocal(arquivo: ArquivoRevisao): Promise<File | null> {
+  const local = arquivoLocal(arquivo)
+  if (local) return local
+  if (!arquivo.caminhoRemoto) return null
+  const bytes = await baixarBytes(arquivo.caminhoRemoto)
+  if (!bytes) return null
+  const destino = new File(pasta(Paths.document, 'nuvem'), nomeLocalRemoto(arquivo.caminhoRemoto))
+  if (destino.exists) destino.delete()
+  destino.create()
+  destino.write(bytes)
+  return destino
+}
+
+export function arquivoPodeSerAberto(arquivo: ArquivoRevisao): boolean {
+  return Boolean(arquivoLocal(arquivo) || arquivo.caminhoRemoto || arquivo.conteudoBase64)
+}
+
+/** Conteúdo do arquivo neste aparelho, para enviar à nuvem. */
+export async function lerBytesLocais(arquivo: ArquivoRevisao): Promise<Uint8Array | null> {
+  const local = arquivoLocal(arquivo)
+  return local ? new Uint8Array(await local.arrayBuffer()) : null
+}
+
+/** No celular o arquivo já está guardado em disco; nada a lembrar. */
+export function lembrarEnviado(_caminho: string, _bytes: Uint8Array): void {}
 
 /** Devolve uma cópia com o nome original, que é o nome que a outra pessoa recebe. */
 async function copiaParaUso(arquivo: ArquivoRevisao): Promise<File | null> {
   const destino = new File(pasta(Paths.cache, 'abrir'), nomeSeguro(arquivo.nomeArquivo))
   if (destino.exists) destino.delete()
-  if (arquivo.uri.startsWith(PREFIXO)) {
-    const guardado = new File(Paths.document, 'documentos', arquivo.uri.slice(PREFIXO.length))
-    if (!guardado.exists) return null
-    await guardado.copy(destino)
+  const origem = await garantirArquivoLocal(arquivo)
+  if (origem) {
+    await origem.copy(destino)
     return destino
   }
   if (!arquivo.conteudoBase64) return null

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker'
+import { conteudoLocal, garantirConteudo } from '@/dados/arquivos.web'
 import type { EscolhaDeFotos, OrigemDaFoto } from '@/dados/fotosComum'
 import type { ArquivoRevisao } from '@/domain/tipos'
 
@@ -27,6 +28,15 @@ export async function escolherFotos(_origem: OrigemDaFoto): Promise<EscolhaDeFot
   return { fotos }
 }
 
-export function uriDaFoto(foto: ArquivoRevisao): string {
-  return foto.conteudoBase64 ? `data:${foto.mime};base64,${foto.conteudoBase64}` : foto.uri
+/** Endereço da foto se ela já está neste navegador; nulo se ainda precisa vir da nuvem. */
+export function uriLocalDaFoto(foto: ArquivoRevisao): string | null {
+  const conteudo = conteudoLocal(foto)
+  if (conteudo) return `data:${foto.mime};base64,${conteudo}`
+  return foto.uri || null
+}
+
+/** Baixa a foto da nuvem e devolve o endereço. */
+export async function baixarFoto(foto: ArquivoRevisao): Promise<string | null> {
+  const conteudo = await garantirConteudo(foto)
+  return conteudo ? `data:${foto.mime};base64,${conteudo}` : null
 }

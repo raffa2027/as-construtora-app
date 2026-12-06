@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Image, Pressable, StyleSheet, View } from 'react-native'
-import { escolherFotos, uriDaFoto } from '@/dados/fotos'
+import { escolherFotos } from '@/dados/fotos'
+import { useUriDaFoto } from '@/dados/usarFoto'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
 import { obraEmAndamento } from '@/domain/andamento'
 import { inicioDaSemana, somarDias } from '@/domain/avanco'
@@ -36,6 +37,13 @@ function useDiario(obraId: string) {
   const permite = (acao: 'ver' | 'lancar') => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', acao)
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   return { base, usuario, obra, ver: permite('ver'), lancar: permite('lancar') && Boolean(obra && obraEmAndamento(obra)) }
+}
+
+/** Foto do diário: usa a do aparelho ou baixa da nuvem (quando foi tirada em outro aparelho). */
+function FotoDoDiario({ foto, rotulo }: { foto: FotoDiario; rotulo: string }) {
+  const uri = useUriDaFoto(foto)
+  if (!uri) return <View style={[estilos.foto, { alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fundo }]}><Text style={estilos.detalhe}>Carregando foto…</Text></View>
+  return <Image source={{ uri }} style={estilos.foto} resizeMode="cover" accessibilityLabel={rotulo} />
 }
 
 export function DiarioDaObra({ obraId }: { obraId: string }) {
@@ -231,7 +239,7 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
       {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={estilos.detalhe}>Pelo menos uma foto.</Text>}
       {fotos.map((foto, indice) => (
         <View key={foto.id} style={estilos.bloco}>
-          <Image source={{ uri: uriDaFoto(foto) }} style={estilos.foto} resizeMode="cover" accessibilityLabel={`Foto ${indice + 1}`} />
+          <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} />
           <Campo rotulo={`Legenda da foto ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
           <Botao rotulo="Remover foto" variante="fantasma" onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))} />
         </View>
@@ -307,7 +315,7 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
       ))}
       {diario.fotos.map((foto, indice) => (
         <View key={foto.id} style={{ gap: 4 }}>
-          <Image source={{ uri: uriDaFoto(foto) }} style={estilos.foto} resizeMode="cover" accessibilityLabel={foto.legenda || `Foto ${indice + 1}`} />
+          <FotoDoDiario foto={foto} rotulo={foto.legenda || `Foto ${indice + 1}`} />
           {foto.legenda ? <Text style={estilos.detalhe}>{foto.legenda}</Text> : null}
         </View>
       ))}

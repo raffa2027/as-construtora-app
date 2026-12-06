@@ -24,7 +24,7 @@ import { gerirUsuarioNaNuvem } from '@/nuvem/usuarios'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { escolherImagem } from '@/telas/escolherImagem'
+import { escolherImagem, tirarFotoDePerfil } from '@/telas/escolherImagem'
 import { Avatar } from '@/ui/marca'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
@@ -118,6 +118,16 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       : criarUsuario(base, usuario.id, entrada, hash ?? '', relogioReal())
     void formulario.executar(resultado, editado ? undefined : '/usuarios')
   }
+  function aplicarFoto(escolhida: { nomeArquivo: string; mime: string; base64: string; tamanho: number }) {
+    if (!base || !usuario || !editado) return
+    const validada = validarFoto(escolhida)
+    if (!validada.ok) {
+      setErroFoto(validada.erro)
+      return
+    }
+    setErroFoto(null)
+    void formulario.executar(definirFoto(base, usuario.id, editado.id, validada.imagem, relogioReal()), 'ficar')
+  }
   /** Na nuvem, o acesso (e-mail e senha) é criado e alterado pelo servidor; depois se grava o cadastro. */
   async function salvarNaNuvem(entrada: EntradaUsuario) {
     if (!base || !usuario) return
@@ -164,23 +174,29 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
             <Text style={{ color: tema.apagado }}>A foto é opcional. Sem ela, aparecem as iniciais.</Text>
             {erroFoto ? <Text style={{ color: tema.perigo }}>{erroFoto}</Text> : null}
             {podeFoto ? (
-              <Botao
-                rotulo={editado.foto ? 'Trocar foto' : 'Enviar foto'}
-                variante="secundario"
-                testID="enviar-foto"
-                onPress={() => {
-                  void escolherImagem(['image/png', 'image/jpeg']).then((escolhida) => {
-                    if (!escolhida) return
-                    const validada = validarFoto(escolhida)
-                    if (!validada.ok) {
-                      setErroFoto(validada.erro)
-                      return
-                    }
-                    setErroFoto(null)
-                    void formulario.executar(definirFoto(base, usuario.id, editado.id, validada.imagem, relogioReal()), 'ficar')
-                  })
-                }}
-              />
+              <>
+                <Botao
+                  rotulo="Tirar foto"
+                  variante="secundario"
+                  testID="tirar-foto"
+                  onPress={() => {
+                    void tirarFotoDePerfil().then(({ foto, erro }) => {
+                      if (erro) return setErroFoto(erro)
+                      if (foto) aplicarFoto(foto)
+                    })
+                  }}
+                />
+                <Botao
+                  rotulo={editado.foto ? 'Trocar foto (galeria)' : 'Escolher da galeria'}
+                  variante="secundario"
+                  testID="enviar-foto"
+                  onPress={() => {
+                    void escolherImagem(['image/png', 'image/jpeg']).then((escolhida) => {
+                      if (escolhida) aplicarFoto(escolhida)
+                    })
+                  }}
+                />
+              </>
             ) : null}
             {podeFoto && editado.foto ? (
               <Botao rotulo="Remover foto" variante="perigo" testID="remover-foto" onPress={() => void formulario.executar(definirFoto(base, usuario.id, editado.id, null, relogioReal()), 'ficar')} />

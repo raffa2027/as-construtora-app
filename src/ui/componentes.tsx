@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, mascararData, mascararHora, mascararValor } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
@@ -20,6 +20,10 @@ import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput, type InstanciaCampo } from '@/ui/texto'
 
 const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> & { activeThumbColor?: string; activeTrackColor?: string }>
+
+/** Deixa o campo em foco subir para o topo da área visível, acima do teclado. */
+type InstanciaRolagem = ComponentRef<typeof ScrollView>
+const RolagemDaTela = createContext<RefObject<InstanciaRolagem | null> | null>(null)
 
 export function Tela({
   titulo,
@@ -46,6 +50,7 @@ export function Tela({
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { usuario } = useSessao()
+  const rolagem = useRef<InstanciaRolagem>(null)
   // Com o teclado aberto sobra pouco espaço: some o título grande e o botão do pé, e o teclado fecha ao rolar a tela.
   const [teclado, setTeclado] = useState(false)
   useEffect(() => {
@@ -88,9 +93,11 @@ export function Tela({
         {lateral}
         <View style={estilos.conteudo}>
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 24 : rodape ? 16 : insets.bottom + 32 }}>
+          <RolagemDaTela.Provider value={rolagem}>
+          <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
             <View style={estilos.miolo}>{children}</View>
           </ScrollView>
+          </RolagemDaTela.Provider>
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
         </View>
       </View>
@@ -178,13 +185,23 @@ export function Campo({
   compacto?: boolean
 }) {
   const entrada = useRef<InstanciaCampo>(null)
+  const caixa = useRef<ComponentRef<typeof View>>(null)
+  const rolagem = useContext(RolagemDaTela)
   const [tentouSair, setTentouSair] = useState(false)
   const preso = Boolean(travarFoco)
   return (
-    <View style={compacto ? estilos.campoCompacto : estilos.campo}>
+    <View ref={caixa} style={compacto ? estilos.campoCompacto : estilos.campo}>
       <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
       <TextInput
         ref={entrada}
+        onFocus={() => {
+          // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
+          setTimeout(() => {
+            const interior = rolagem?.current?.getInnerViewRef()
+            if (!interior || !caixa.current) return
+            caixa.current.measureLayout(interior as never, (_x, y) => rolagem?.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => undefined)
+          }, 350)
+        }}
         onBlur={() => {
           if (!preso) return
           setTentouSair(true)

@@ -107,7 +107,10 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const fim = somarDias(semana, 6)
   const previsto = !aberta && gravado ? gravado.previsto : avancoPrevisto(etapas, hoje < fim ? hoje : fim)
   const diminuiu = etapasQueDiminuiram(anteriores, percentuais).length > 0
-  const concluidas = etapas.filter((etapa) => anteriores[etapa.id] === 100 && percentuais[etapa.id] === 100)
+  // Conta como concluída a etapa que já estava em 100% antes desta semana ou que foi salva em 100% nesta.
+  // Quem acabou de chegar a 100% e ainda não salvou continua em "Faltam", para não sumir da tela durante o lançamento.
+  const salvos = { ...anteriores, ...gravado?.percentuais }
+  const concluidas = etapas.filter((etapa) => salvos[etapa.id] === 100 && percentuais[etapa.id] === 100)
   const abertas = etapas.filter((etapa) => !concluidas.includes(etapa))
   const visiveis = filtro === 'todas' ? etapas : filtro === 'concluidas' ? concluidas : abertas
   const situacao = situacaoDaSemana(base, obra, hoje)

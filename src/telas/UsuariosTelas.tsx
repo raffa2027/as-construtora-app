@@ -19,7 +19,8 @@ import {
 import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
-import { nuvemLigada } from '@/nuvem/cliente'
+import { nuvemLigada, supabase } from '@/nuvem/cliente'
+import { gerirUsuarioNaNuvem } from '@/nuvem/usuarios'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
@@ -106,18 +107,51 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   }
   function salvar() {
     if (!base || !usuario) return
-    if (nuvemLigada && (!editado || senha)) {
-      formulario.setErro(!editado
-        ? 'Criar usuário na nuvem depende de uma função do servidor, que é o próximo passo. Por enquanto, crie o acesso no painel do Supabase.'
-        : 'Na nuvem, cada pessoa troca a própria senha. Deixe a senha em branco.')
+    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
+    if (nuvemLigada) {
+      void salvarNaNuvem(entrada)
       return
     }
-    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
     const hash = senha ? sha256(senha) : null
     const resultado = editado
       ? atualizarUsuario(base, usuario.id, editado.id, entrada, hash, relogioReal())
       : criarUsuario(base, usuario.id, entrada, hash ?? '', relogioReal())
     void formulario.executar(resultado, editado ? undefined : '/usuarios')
+  }
+  /** Na nuvem, o acesso (e-mail e senha) é criado e alterado pelo servidor; depois se grava o cadastro. */
+  async function salvarNaNuvem(entrada: EntradaUsuario) {
+    if (!base || !usuario) return
+    formulario.setErro(null)
+    const relogio = relogioReal()
+    if (!editado) {
+      // Valida antes de criar o acesso, para não deixar acesso sem cadastro por um campo errado.
+      const teste = criarUsuario(base, usuario.id, entrada, 'x', relogio)
+      if (!teste.ok) return void formulario.executar(teste)
+      const criado = await gerirUsuarioNaNuvem({ acao: 'criar', email: entrada.email, senha: entrada.senha, perfilId: entrada.perfilId })
+      if (!criado.ok || !criado.id) return formulario.setErro(criado.ok ? 'O servidor não devolveu o acesso criado.' : criado.erro)
+      const novoId = criado.id
+      let primeira = true
+      const resultado = criarUsuario(base, usuario.id, entrada, '', { ...relogio, novoId: () => { if (primeira) { primeira = false; return novoId } return relogio.novoId() } })
+      void formulario.executar(resultado, '/usuarios')
+      return
+    }
+    // Conferir os dados antes de mexer no acesso.
+    const conferido = atualizarUsuario(base, usuario.id, editado.id, { ...entrada, senha: '' }, null, relogio)
+    if (!conferido.ok) return void formulario.executar(conferido)
+    if (entrada.email.trim().toLowerCase() !== editado.email) {
+      const trocado = await gerirUsuarioNaNuvem({ acao: 'email', usuarioId: editado.id, email: entrada.email })
+      if (!trocado.ok) return formulario.setErro(trocado.erro)
+    }
+    if (entrada.senha) {
+      if (editandoASi) {
+        const trocada = await supabase?.auth.updateUser({ password: entrada.senha })
+        if (!trocada || trocada.error) return formulario.setErro('Não foi possível trocar a senha. Use pelo menos 8 caracteres.')
+      } else {
+        const trocada = await gerirUsuarioNaNuvem({ acao: 'senha', usuarioId: editado.id, senha: entrada.senha })
+        if (!trocada.ok) return formulario.setErro(trocada.erro)
+      }
+    }
+    void formulario.executar(conferido)
   }
   return (
     <Tela titulo={editado?.nome ?? 'Novo usuário'}>
@@ -220,12 +254,18 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       {senhaGerada ? <Faixa tom="alerta" texto={`Senha provisória, visível só agora: ${senhaGerada}. Ela não fica gravada em texto.`} /> : null}
       {editado && podeGerir && !editado.administradorGeral ? (
         <View style={{ gap: 8 }}>
-          {nuvemLigada ? null : <Botao rotulo="Redefinir senha" variante="secundario" testID="redefinir-senha" onPress={() => {
+          <Botao rotulo="Redefinir senha" variante="secundario" testID="redefinir-senha" onPress={() => {
             const resultado = redefinirSenha(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() })
             if (!resultado.ok) { formulario.setErro(resultado.erro); return }
-            setSenhaGerada(resultado.senhaProvisoria)
-            void formulario.executar(resultado, 'ficar')
-          }} />}
+            void (async () => {
+              if (nuvemLigada) {
+                const trocada = await gerirUsuarioNaNuvem({ acao: 'senha', usuarioId: editado.id, senha: resultado.senhaProvisoria })
+                if (!trocada.ok) return formulario.setErro(trocada.erro)
+              }
+              setSenhaGerada(resultado.senhaProvisoria)
+              void formulario.executar(resultado, 'ficar')
+            })()
+          }} />
           <Botao rotulo={editado.bloqueado ? 'Desbloquear' : 'Bloquear'} variante="secundario" testID="bloquear-usuario" onPress={() => void formulario.executar(bloquearUsuario(base, usuario.id, editado.id, !editado.bloqueado, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
           <Botao rotulo="Encerrar sessões" variante="secundario" testID="encerrar-sessoes" onPress={() => void formulario.executar(encerrarSessoes(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
         </View>

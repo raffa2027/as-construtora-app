@@ -40,10 +40,11 @@ function useDiario(obraId: string) {
 }
 
 /** Foto do diário: usa a do aparelho ou baixa da nuvem (quando foi tirada em outro aparelho). */
-function FotoDoDiario({ foto, rotulo }: { foto: FotoDiario; rotulo: string }) {
+function FotoDoDiario({ foto, rotulo, miniatura }: { foto: FotoDiario; rotulo: string; miniatura?: boolean }) {
   const uri = useUriDaFoto(foto)
-  if (!uri) return <View style={[estilos.foto, { alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fundo }]}><Text style={estilos.detalhe}>Carregando foto…</Text></View>
-  return <Image source={{ uri }} style={estilos.foto} resizeMode="cover" accessibilityLabel={rotulo} />
+  const medida = miniatura ? estilos.miniatura : estilos.foto
+  if (!uri) return <View style={[medida, { alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fundo }]}><Text style={estilos.detalhe}>Carregando foto…</Text></View>
+  return <Image source={{ uri }} style={medida} resizeMode="cover" accessibilityLabel={rotulo} />
 }
 
 export function DiarioDaObra({ obraId }: { obraId: string }) {
@@ -238,10 +239,14 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
       </View>
       {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={estilos.detalhe}>Pelo menos uma foto.</Text>}
       {fotos.map((foto, indice) => (
-        <View key={foto.id} style={estilos.bloco}>
-          <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} />
-          <Campo rotulo={`Legenda da foto ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
-          <Botao rotulo="Remover foto" variante="fantasma" onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))} />
+        <View key={foto.id} style={[estilos.bloco, { flexDirection: 'row', gap: 10, alignItems: 'flex-start' }]}>
+          <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Campo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remover foto ${indice + 1}`} onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))}>
+              <Text style={[estilos.link, { color: tema.perigo }]}>Remover foto</Text>
+            </Pressable>
+          </View>
         </View>
       ))}
 
@@ -340,5 +345,6 @@ const estilos = StyleSheet.create({
   chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   chipTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   foto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: tema.suave },
+  miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
   remover: { height: 44, width: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 })

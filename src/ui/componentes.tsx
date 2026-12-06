@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router'
-import { useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, mascararData, mascararHora, mascararValor } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -45,9 +46,19 @@ export function Tela({
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { usuario } = useSessao()
+  // Com o teclado aberto sobra pouco espaço: some o título grande e o botão do pé, e o teclado fecha ao rolar a tela.
+  const [teclado, setTeclado] = useState(false)
+  useEffect(() => {
+    const abrir = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setTeclado(true))
+    const fechar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTeclado(false))
+    return () => {
+      abrir.remove()
+      fechar.remove()
+    }
+  }, [])
   return (
     <KeyboardAvoidingView style={estilos.fundo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[estilos.barra, { paddingTop: insets.top + 10 }]}>
+      <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
             <Marca lugar="cabecalho" altura={44} variante={varianteDoFundo(tema.primaria)} />
@@ -70,17 +81,17 @@ export function Tela({
             {acao}
           </View>
         </View>
-        <Text style={estilos.titulo}>{titulo}</Text>
-        {subtitulo ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
+        {teclado ? null : <Text style={estilos.titulo}>{titulo}</Text>}
+        {subtitulo && !teclado ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
       <View style={estilos.corpo}>
         {lateral}
         <View style={estilos.conteudo}>
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
             <View style={estilos.miolo}>{children}</View>
           </ScrollView>
-          {rodape ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
+          {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
         </View>
       </View>
     </KeyboardAvoidingView>

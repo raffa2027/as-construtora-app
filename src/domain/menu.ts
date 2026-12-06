@@ -1,13 +1,13 @@
 import { pode } from '@/domain/permissoes'
 import type { BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
 
 /** Menu lateral da tela inicial, na ordem em que aparece. */
-const ITENS: (ItemMenu & { modulo?: Modulo })[] = [
+const ITENS: (ItemMenu & { modulo?: Modulo; soAdministrador?: boolean })[] = [
   { id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' },
   { id: 'alertas', titulo: 'Alertas', curto: 'Alertas', rota: '/alertas' },
   { id: 'conversas', titulo: 'Conversas', curto: 'Conversas', rota: '/conversas' },
@@ -19,10 +19,12 @@ const ITENS: (ItemMenu & { modulo?: Modulo })[] = [
   { id: 'documentos-obras', titulo: 'Documentos de obras', curto: 'Doc. obras', rota: '/documentos/obras', modulo: 'tipos_documento' },
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', rota: '/cadastros/equipes', modulo: 'equipes' },
+  { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', rota: '/cadastros/modelo-etapas', soAdministrador: true },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
   return ITENS
+    .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => !item.modulo || pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, item.modulo, 'ver'))
     .map(({ id, titulo, curto, rota }) => ({ id, titulo, curto, rota }))
 }

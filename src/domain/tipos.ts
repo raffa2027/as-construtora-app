@@ -338,6 +338,15 @@ export type Etapa = {
   subetapas?: SubEtapa[]
 }
 
+/** Etapa do modelo da empresa. Obra nova puxa estas etapas, com as sub-etapas e o peso sugerido. */
+export type ModeloEtapa = {
+  id: string
+  nome: string
+  ordem: number
+  peso: number | null
+  subetapas: string[]
+}
+
 export type LancamentoAvanco = {
   id: string
   obraId: string
@@ -413,6 +422,8 @@ export type BaseDados = {
   tiposDocumento: TipoDocumento[]
   /** Cadastro das funções (pedreiro, servente…) que o engenheiro escolhe na equipe do diário. */
   funcoesEquipe: FuncaoEquipe[]
+  /** Modelo de etapas da empresa: base do cronograma de toda obra nova. */
+  modeloEtapas: ModeloEtapa[]
   documentos: Documento[]
   revisoes: RevisaoDocumento[]
   revogacoesDocumento: RevogacaoDocumento[]

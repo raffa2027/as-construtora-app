@@ -144,13 +144,17 @@ export function criarEtapasDoModelo(base: BaseDados, autorId: string, obraId: st
   const atual = contexto(base, autorId, obraId, 'lancar')
   if (!atual.ok) return atual
   if (etapasDaObra(base, obraId).length) return { ok: false, erro: 'Esta obra já tem etapas.' }
-  const novas: Etapa[] = ETAPAS_MODELO.map((nome, indice) => ({
+  // Usa o modelo da empresa; sem ele, as etapas fixas do app.
+  const modelo = [...(base.modeloEtapas ?? [])].sort((a, b) => a.ordem - b.ordem)
+  const itens = modelo.length ? modelo : ETAPAS_MODELO.map((nome, indice) => ({ id: '', nome, ordem: indice + 1, peso: null as number | null, subetapas: [] as string[] }))
+  const novas: Etapa[] = itens.map((item, indice) => ({
     id: relogio.novoId(),
     obraId,
-    nome,
+    nome: item.nome,
     bloco: '',
     ordem: indice + 1,
-    peso: null,
+    peso: item.peso,
+    subetapas: item.subetapas.map((nomeSub) => ({ id: relogio.novoId(), nome: nomeSub })),
     inicio: null,
     previsaoTermino: null,
     dataConclusao: null,

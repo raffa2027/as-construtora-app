@@ -54,6 +54,14 @@ export async function semearFuncoes(cliente: SupabaseClient, base: BaseDados): P
   return error ? `Não foi possível preparar funcoes_equipe: ${error.message}` : null
 }
 
+/** Grava o modelo de etapas padrão na nuvem quando ele ainda está vazio (só o administrador faz). */
+export async function semearModeloEtapas(cliente: SupabaseClient, base: BaseDados): Promise<string | null> {
+  const linhas = separarEmLinhas(base).modelo_etapas ?? []
+  if (!linhas.length) return null
+  const { error } = await cliente.from('modelo_etapas').upsert(linhas, { onConflict: 'id', ignoreDuplicates: true })
+  return error ? `Não foi possível preparar modelo_etapas: ${error.message}` : null
+}
+
 /** Primeira entrada do administrador: grava os perfis de sistema e a configuração padrão. */
 export async function semearNuvem(cliente: SupabaseClient, padrao: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(padrao)

@@ -22,6 +22,7 @@ import {
 } from '@/domain/avanco'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { etapasDaObra } from '@/domain/etapas'
+import { percentualDaEtapa, subetapasDaEtapa } from '@/domain/subetapas'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, Etapa } from '@/domain/tipos'
@@ -116,6 +117,16 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
     setPercentuais((atual) => ({ ...atual, [etapaId]: Math.min(100, Math.max(0, valor)) }))
   }
 
+  /** Mexer numa sub-etapa recalcula a etapa, que é a média das sub-etapas. */
+  function mudarSub(etapa: Etapa, subetapaId: string, valor: number) {
+    setSalvo(false)
+    setPercentuais((atual) => {
+      const novo = { ...atual, [subetapaId]: Math.min(100, Math.max(0, valor)) }
+      novo[etapa.id] = percentualDaEtapa(subetapasDaEtapa(etapa), novo)
+      return novo
+    })
+  }
+
   async function salvar() {
     const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa }, hoje, relogioReal())
     await formulario.executar(resultado, 'ficar')
@@ -157,7 +168,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
       <View style={estilos.lista}>
         {abertas.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
+          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} />
         ))}
         {abertas.length === 0 ? <Text style={[estilos.detalhe, { padding: 12 }]}>Todas as etapas estão concluídas.</Text> : null}
       </View>
@@ -168,7 +179,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
           {verConcluidas ? (
             <View style={estilos.lista}>
               {concluidas.map((etapa, indice) => (
-                <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} />
+                <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} />
               ))}
             </View>
           ) : null}
@@ -228,7 +239,49 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
   )
 }
 
-function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange }: {
+/** Campo do percentual, botões − e +, atalhos e barra de uma etapa ou sub-etapa. */
+function ControlesDePercentual({ nome, valor, onChange }: { nome: string; valor: number; onChange: (valor: number) => void }) {
+  return (
+    <View style={estilos.controles}>
+      <Passo rotulo={`Diminuir ${nome}`} texto="−" suave desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
+      {[25, 50, 75, 100].map((atalho) => (
+        <Pressable
+          key={atalho}
+          accessibilityRole="button"
+          accessibilityLabel={atalho === 100 ? `Concluir ${nome}` : `Marcar ${nome} com ${atalho}%`}
+          onPress={() => onChange(atalho)}
+          style={[estilos.atalho, valor === atalho && estilos.atalhoAtivo]}
+        >
+          <Text style={[estilos.atalhoTexto, valor === atalho && { color: tema.tinta }]}>{atalho}</Text>
+        </Pressable>
+      ))}
+      <Passo rotulo={`Aumentar ${nome}`} texto="+" suave desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
+    </View>
+  )
+}
+
+function CampoPercentual({ nome, valor, onChange }: { nome: string; valor: number; onChange: (valor: number) => void }) {
+  return (
+    <View style={estilos.valorEtapa}>
+      <TextInput
+        accessibilityLabel={`Percentual executado de ${nome}`}
+        keyboardType="number-pad"
+        selectTextOnFocus
+        maxLength={3}
+        value={String(valor)}
+        onChangeText={(texto) => onChange(Number(texto.replace(/\D/g, '')))}
+        style={estilos.entrada}
+      />
+      <Text style={estilos.nome}>%</Text>
+    </View>
+  )
+}
+
+function textoDoDetalhe(valor: number, anterior: number, prazoTexto?: string, previsao?: string): string {
+  return [valor !== anterior ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazoTexto ?? '', previsao ? `previsão ${previsao}` : ''].filter(Boolean).join(' · ')
+}
+
+function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub }: {
   etapa: Etapa
   valor: number
   anterior: number
@@ -236,11 +289,15 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   primeira: boolean
   hoje: string
   onChange: (valor: number) => void
+  valores: Record<string, number>
+  anteriores: Record<string, number>
+  onChangeSub: (subetapaId: string, valor: number) => void
 }) {
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
   const prazo = prazoDaEtapa(etapa.previsaoTermino, valor === 100, hoje)
   const mudou = valor !== anterior
-  const detalhe = [mudou ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazo.texto, prazo.data ? `previsão ${formatarDataIso(prazo.data)}` : ''].filter(Boolean).join(' · ')
+  const subetapas = subetapasDaEtapa(etapa)
+  const detalhe = textoDoDetalhe(valor, anterior, prazo.texto, prazo.data ? formatarDataIso(prazo.data) : '')
   return (
     <View style={[estilos.linha, !primeira && estilos.separador]}>
       <View style={estilos.cabeca}>
@@ -248,43 +305,32 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
           <Text style={estilos.nome}>{nome}</Text>
           <Text style={[estilos.detalhe, mudou && { color: valor < anterior ? tema.perigo : tema.primaria }, prazo.atrasada && !mudou && { color: tema.perigo }]}>{detalhe}</Text>
         </View>
-        {editavel ? (
-          <View style={estilos.valorEtapa}>
-            <TextInput
-              accessibilityLabel={`Percentual executado de ${nome}`}
-              keyboardType="number-pad"
-              selectTextOnFocus
-              maxLength={3}
-              value={String(valor)}
-              onChangeText={(texto) => onChange(Number(texto.replace(/\D/g, '')))}
-              style={estilos.entrada}
-            />
-            <Text style={estilos.nome}>%</Text>
-          </View>
-        ) : (
-          <Text style={estilos.nome}>{valor}%</Text>
-        )}
+        {editavel && !subetapas.length ? <CampoPercentual nome={nome} valor={valor} onChange={onChange} /> : <Text style={estilos.nome}>{valor}%</Text>}
       </View>
       <View style={{ marginVertical: 4 }}>
         <Barra valor={valor} />
       </View>
-      {editavel ? (
-        <View style={estilos.controles}>
-          <Passo rotulo={`Diminuir ${nome}`} texto="−" suave desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
-          {[25, 50, 75, 100].map((atalho) => (
-            <Pressable
-              key={atalho}
-              accessibilityRole="button"
-              accessibilityLabel={atalho === 100 ? `Concluir ${nome}` : `Marcar ${nome} com ${atalho}%`}
-              onPress={() => onChange(atalho)}
-              style={[estilos.atalho, valor === atalho && estilos.atalhoAtivo]}
-            >
-              <Text style={[estilos.atalhoTexto, valor === atalho && { color: tema.tinta }]}>{atalho}</Text>
-            </Pressable>
-          ))}
-          <Passo rotulo={`Aumentar ${nome}`} texto="+" suave desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
-        </View>
-      ) : null}
+      {editavel && !subetapas.length ? <ControlesDePercentual nome={nome} valor={valor} onChange={onChange} /> : null}
+      {subetapas.map((sub) => {
+        const valorSub = valores[sub.id] ?? 0
+        const anteriorSub = anteriores[sub.id] ?? 0
+        const nomeSub = `${etapa.nome} › ${sub.nome}`
+        return (
+          <View key={sub.id} style={estilos.subetapa}>
+            <View style={estilos.cabeca}>
+              <View style={{ flex: 1 }}>
+                <Text style={estilos.nomeSub}>{sub.nome}</Text>
+                <Text style={[estilos.detalhe, valorSub !== anteriorSub && { color: valorSub < anteriorSub ? tema.perigo : tema.primaria }]}>{textoDoDetalhe(valorSub, anteriorSub)}</Text>
+              </View>
+              {editavel ? <CampoPercentual nome={nomeSub} valor={valorSub} onChange={(novo) => onChangeSub(sub.id, novo)} /> : <Text style={estilos.nome}>{valorSub}%</Text>}
+            </View>
+            <View style={{ marginVertical: 4 }}>
+              <Barra valor={valorSub} />
+            </View>
+            {editavel ? <ControlesDePercentual nome={nomeSub} valor={valorSub} onChange={(novo) => onChangeSub(sub.id, novo)} /> : null}
+          </View>
+        )
+      })}
     </View>
   )
 }
@@ -339,6 +385,8 @@ const estilos = StyleSheet.create({
   atalhoAtivo: { backgroundColor: tema.borda, borderColor: '#B5B5B5' },
   atalhoTexto: { ...tipografia.titulo, color: CINZA, fontSize: 14 },
   passoSuave: { borderColor: '#8A8A8A', backgroundColor: tema.branco },
+  subetapa: { marginLeft: 12, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: tema.borda, paddingVertical: 4, gap: 2 },
+  nomeSub: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flexShrink: 1 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 24 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },

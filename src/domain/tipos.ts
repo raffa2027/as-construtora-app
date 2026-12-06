@@ -315,6 +315,12 @@ export function logoVazia(): LogoEmpresa {
   }
 }
 
+/** Parte de uma etapa (furar o tubulão, armação, concretagem…). Todas pesam igual dentro da etapa. */
+export type SubEtapa = {
+  id: string
+  nome: string
+}
+
 export type Etapa = {
   id: string
   obraId: string
@@ -328,6 +334,8 @@ export type Etapa = {
   previsaoTermino: string | null
   dataConclusao: string | null
   responsavelId: string | null
+  /** Sub-etapas, em ordem. Com elas, o percentual da etapa é a média das sub-etapas. */
+  subetapas?: SubEtapa[]
 }
 
 export type LancamentoAvanco = {

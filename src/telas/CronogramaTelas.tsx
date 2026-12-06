@@ -17,8 +17,9 @@ import {
   sugerirPesos,
   type EntradaEtapa,
 } from '@/domain/etapas'
-import { opcoesComValorAtual, opcoesDeBloco } from '@/domain/estrutura'
+import { opcoesComValorAtual, opcoesDeBloco, semAcento } from '@/domain/estrutura'
 import { relogioReal } from '@/domain/operacoes'
+import { adicionarSubetapa, adicionarSubetapasSugeridas, removerSubetapa, subetapasDaEtapa, SUBETAPAS_FUNDACAO } from '@/domain/subetapas'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Etapa, Modulo, Acao } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
@@ -58,6 +59,7 @@ function textoPeso(peso: number | null): string {
 function detalheDaEtapa(etapa: Etapa, responsavel: string | undefined): string {
   return [
     etapa.bloco ? `Bloco ${etapa.bloco.replace(/^bloco\s+/i, '')}` : '',
+    subetapasDaEtapa(etapa).length ? `${subetapasDaEtapa(etapa).length} sub-etapas` : '',
     etapa.inicio ? `início ${formatarDataIso(etapa.inicio)}` : '',
     etapa.previsaoTermino ? `previsão ${formatarDataIso(etapa.previsaoTermino)}` : '',
     etapa.dataConclusao ? `concluída em ${formatarDataIso(etapa.dataConclusao)}` : '',
@@ -242,6 +244,8 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
     responsavelId: etapa?.responsavelId ?? null,
   }))
   const [confirmando, setConfirmando] = useState(false)
+  const [novaSub, setNovaSub] = useState('')
+  const [removendoSub, setRemovendoSub] = useState<string | null>(null)
   if (!dados) return null
   const { base, usuario, obra } = dados
   if (!dados.podeLancar || (!etapaId && !dados.podeMudarLista)) return <SemPermissao />
@@ -277,6 +281,51 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
         erro={formulario.erros.responsavelId}
         permitirVazio
       />
+      {etapa ? (
+        <View style={{ gap: 6 }}>
+          <Text style={estilos.nome}>Sub-etapas</Text>
+          <Text style={estilos.detalhe}>
+            {subetapasDaEtapa(etapa).length
+              ? 'O percentual da etapa é a média das sub-etapas, todas com o mesmo peso. Você lança cada uma no avanço semanal.'
+              : 'Sem sub-etapas, o percentual da etapa é lançado direto. Divida a etapa em partes para acompanhar cada uma.'}
+          </Text>
+          {subetapasDaEtapa(etapa).map((item, indice) => (
+            <View key={item.id} style={estilos.linhaSub}>
+              <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+              {removendoSub === item.id ? (
+                <>
+                  <Pressable accessibilityRole="button" onPress={() => { setRemovendoSub(null); void formulario.executar(removerSubetapa(base, usuario.id, etapa.id, item.id), 'ficar') }} style={estilos.subAcao}>
+                    <Text style={[estilos.nome, { color: tema.perigo }]}>Excluir</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setRemovendoSub(null)} style={estilos.subAcao}>
+                    <Text style={estilos.detalhe}>Cancelar</Text>
+                  </Pressable>
+                </>
+              ) : dados.podeExcluir ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a sub-etapa ${item.nome}`} onPress={() => setRemovendoSub(item.id)} style={estilos.subAcao}>
+                  <Text style={[estilos.nome, { color: tema.apagado }]}>✕</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+          <Campo rotulo="Nova sub-etapa" valor={novaSub} onChange={setNovaSub} erro={formulario.erros.subetapa} />
+          <Botao
+            rotulo="Adicionar sub-etapa"
+            variante="secundario"
+            desabilitado={formulario.salvando || !novaSub.trim()}
+            onPress={() => {
+              const resultado = adicionarSubetapa(base, usuario.id, etapa.id, novaSub, relogioReal())
+              if (resultado.ok) setNovaSub('')
+              void formulario.executar(resultado, 'ficar')
+            }}
+          />
+          {!subetapasDaEtapa(etapa).length && semAcento(etapa.nome) === 'fundacao' ? (
+            <Botao rotulo="Usar as sub-etapas sugeridas da fundação" variante="fantasma" onPress={() => void formulario.executar(adicionarSubetapasSugeridas(base, usuario.id, etapa.id, SUBETAPAS_FUNDACAO, relogioReal()), 'ficar')} />
+          ) : null}
+        </View>
+      ) : (
+        <Text style={estilos.detalhe}>Salve a etapa para cadastrar as sub-etapas dela.</Text>
+      )}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Botao rotulo="Salvar etapa" desabilitado={formulario.salvando} onPress={() => void formulario.executar(salvarEtapa(base, usuario.id, obraId, etapaId, entrada, relogioReal()))} />
       {etapa && dados.podeExcluir ? (
@@ -302,6 +351,8 @@ const estilos = StyleSheet.create({
   linhaPeso: { paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
   corpo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   textos: { flex: 1 },
+  linhaSub: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, paddingLeft: 12, paddingVertical: 4 },
+  subAcao: { paddingHorizontal: 12, paddingVertical: 10 },
   numeros: { alignItems: 'flex-end' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },

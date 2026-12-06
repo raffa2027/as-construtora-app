@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
-import { concluirObra, etapasPendentes, reabrirObra } from '@/domain/encerramento'
+import { concluirObra, etapasPendentes, reabrirObra, textoSubetapasPendentes } from '@/domain/encerramento'
 import { etapasDaObra } from '@/domain/etapas'
 import { podeEncerrarObra } from '@/domain/permissoes'
 import { hojeLocal } from '@/telas/hoje'
@@ -84,7 +84,7 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
                     key={item.etapa.id}
                     primeira={indice === 0}
                     titulo={item.etapa.bloco ? `${item.etapa.nome} (${item.etapa.bloco})` : item.etapa.nome}
-                    detalhe={`${Math.round(item.percentual * 100) / 100}% concluída`}
+                    detalhe={`${Math.round(item.percentual * 100) / 100}% concluída${item.subetapas.length ? ` · faltam: ${textoSubetapasPendentes(item)}` : ''}`}
                     onPress={() => router.push(`/andamento/${obraId}/avanco`)}
                   />
                 ))}

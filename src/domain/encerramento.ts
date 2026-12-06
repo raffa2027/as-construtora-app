@@ -3,6 +3,7 @@ import { formatarDataIso } from '@/domain/datas'
 import { etapasDaObra } from '@/domain/etapas'
 import type { Resultado } from '@/domain/operacoes'
 import { podeEncerrarObra } from '@/domain/permissoes'
+import { subetapasDaEtapa } from '@/domain/subetapas'
 import type { BaseDados, Etapa } from '@/domain/tipos'
 
 export const SEM_PERMISSAO_ENCERRAR = 'Seu perfil não pode concluir ou reabrir esta obra.'
@@ -12,18 +13,32 @@ export function percentuaisAtuais(base: BaseDados, obraId: string): Record<strin
   return percentuaisAnteriores(base, obraId, '9999-12-31')
 }
 
-export type EtapaPendente = { etapa: Etapa; percentual: number }
+export type EtapaPendente = { etapa: Etapa; percentual: number; subetapas: { nome: string; percentual: number }[] }
 
 /** Etapas que ainda não estão em 100%. É o que impede a obra de ser concluída. */
 export function etapasPendentes(base: BaseDados, obraId: string): EtapaPendente[] {
   const percentuais = percentuaisAtuais(base, obraId)
   return etapasDaObra(base, obraId)
-    .map((etapa) => ({ etapa, percentual: percentuais[etapa.id] ?? 0 }))
+    .map((etapa) => ({
+      etapa,
+      percentual: percentuais[etapa.id] ?? 0,
+      subetapas: subetapasDaEtapa(etapa)
+        .map((sub) => ({ nome: sub.nome, percentual: percentuais[sub.id] ?? 0 }))
+        .filter((sub) => sub.percentual < 100),
+    }))
     .filter((item) => item.percentual < 100)
 }
 
+/** "Fundação 60% (faltam: Concretagem 0%)". */
+export function textoSubetapasPendentes(item: EtapaPendente): string {
+  return item.subetapas.map((sub) => `${sub.nome} ${sub.percentual}%`).join(', ')
+}
+
 export function textoEtapasPendentes(pendentes: EtapaPendente[]): string {
-  return pendentes.map((item) => `${item.etapa.bloco ? `${item.etapa.nome} (${item.etapa.bloco})` : item.etapa.nome} ${Math.round(item.percentual * 100) / 100}%`).join(', ')
+  return pendentes.map((item) => {
+    const nome = `${item.etapa.bloco ? `${item.etapa.nome} (${item.etapa.bloco})` : item.etapa.nome} ${Math.round(item.percentual * 100) / 100}%`
+    return item.subetapas.length ? `${nome} (faltam: ${textoSubetapasPendentes(item)})` : nome
+  }).join(', ')
 }
 
 /** Conclui a obra: só com todas as etapas em 100%. A data de término é a de hoje. */

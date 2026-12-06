@@ -1,4 +1,5 @@
 import { etapasDaObra, somaDosPesos } from '@/domain/etapas'
+import { percentualDaEtapa, subetapasDaEtapa } from '@/domain/subetapas'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, Etapa, LancamentoAvanco, Obra, Relogio } from '@/domain/tipos'
@@ -31,12 +32,23 @@ export function lancamentosDaObra(base: BaseDados, obraId: string): LancamentoAv
 /** Percentual de cada etapa antes da semana informada: vale o último lançamento anterior. */
 export function percentuaisAnteriores(base: BaseDados, obraId: string, semana: string): Record<string, number> {
   const anterior = lancamentosDaObra(base, obraId).find((item) => item.semana < semana)
-  return Object.fromEntries(etapasDaObra(base, obraId).map((etapa) => {
+  const resultado: Record<string, number> = {}
+  for (const etapa of etapasDaObra(base, obraId)) {
     const lancado = anterior?.percentuais[etapa.id]
     // Sem lançamento, a etapa marcada como concluída no cronograma antes desta semana conta como 100%.
     const concluida = etapa.dataConclusao !== null && etapa.dataConclusao < semana
-    return [etapa.id, lancado ?? (concluida ? 100 : 0)]
-  }))
+    const valorDaEtapa = lancado ?? (concluida ? 100 : 0)
+    const subetapas = subetapasDaEtapa(etapa)
+    if (!subetapas.length) {
+      resultado[etapa.id] = valorDaEtapa
+      continue
+    }
+    // Sub-etapa sem lançamento: se nenhuma da etapa foi lançada ainda, herda o percentual da etapa; se a etapa já tem sub-etapas lançadas, esta é nova e começa em 0.
+    const jaLancada = subetapas.some((sub) => anterior?.percentuais[sub.id] !== undefined)
+    for (const sub of subetapas) resultado[sub.id] = anterior?.percentuais[sub.id] ?? (jaLancada ? 0 : valorDaEtapa)
+    resultado[etapa.id] = percentualDaEtapa(subetapas, resultado)
+  }
+  return resultado
 }
 
 /** Valores com que a tela da semana abre: o que já foi gravado nela, ou o anterior mais o que o cronograma concluiu. */
@@ -46,7 +58,7 @@ export function percentuaisIniciais(base: BaseDados, obraId: string, semana: str
   if (gravado) return { ...anteriores, ...gravado.percentuais }
   const fim = somarDias(semana, 6)
   const concluidas = etapasDaObra(base, obraId).filter((etapa) => etapa.dataConclusao !== null && etapa.dataConclusao <= fim)
-  return { ...anteriores, ...Object.fromEntries(concluidas.map((etapa) => [etapa.id, 100])) }
+  return { ...anteriores, ...Object.fromEntries(concluidas.flatMap((etapa) => [etapa.id, ...subetapasDaEtapa(etapa).map((sub) => sub.id)].map((id) => [id, 100]))) }
 }
 
 /** Percentual da obra: cada etapa entra com o seu peso. */
@@ -147,6 +159,16 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
   const anteriores = percentuaisAnteriores(base, obraId, entrada.semana)
   const percentuais: Record<string, number> = {}
   for (const etapa of etapas) {
+    const subetapas = subetapasDaEtapa(etapa)
+    if (subetapas.length) {
+      for (const sub of subetapas) {
+        const valorSub = entrada.percentuais[sub.id] ?? anteriores[sub.id] ?? 0
+        if (!Number.isInteger(valorSub) || valorSub < 0 || valorSub > 100) return { ok: false, erro: `${etapa.nome} › ${sub.nome}: informe de 0 a 100.` }
+        percentuais[sub.id] = valorSub
+      }
+      percentuais[etapa.id] = percentualDaEtapa(subetapas, percentuais)
+      continue
+    }
     const valor = entrada.percentuais[etapa.id] ?? anteriores[etapa.id] ?? 0
     if (!Number.isInteger(valor) || valor < 0 || valor > 100) return { ok: false, erro: `${etapa.nome}: informe de 0 a 100.` }
     percentuais[etapa.id] = valor
@@ -162,6 +184,10 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
   if (seguinte) {
     const acima = etapas.find((etapa) => percentuais[etapa.id]! > (seguinte.percentuais[etapa.id] ?? 100))
     if (acima) return { ok: false, erro: `${acima.nome}: a semana seguinte já foi lançada com ${seguinte.percentuais[acima.id]}%. Informe um valor até esse.` }
+    for (const etapa of etapas) {
+      const subAcima = subetapasDaEtapa(etapa).find((sub) => percentuais[sub.id]! > (seguinte.percentuais[sub.id] ?? 100))
+      if (subAcima) return { ok: false, erro: `${etapa.nome} › ${subAcima.nome}: a semana seguinte já foi lançada com ${seguinte.percentuais[subAcima.id]}%. Informe um valor até esse.` }
+    }
   }
 
   const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)

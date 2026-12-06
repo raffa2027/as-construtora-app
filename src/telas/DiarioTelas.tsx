@@ -329,7 +329,7 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
         ))}
         {textos.map((item) => (
           <View key={item.titulo} style={estilos.paragrafo}>
-            <Text style={estilos.rotuloDado}>{item.titulo}</Text>
+            <Text style={estilos.tituloParagrafo}>{item.titulo}</Text>
             <Text style={estilos.texto}>{item.texto}</Text>
           </View>
         ))}
@@ -387,8 +387,9 @@ const estilos = StyleSheet.create({
   foto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: tema.suave },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linhaDado: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  rotuloDado: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, width: 72 },
+  rotuloDado: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, width: 64 },
   valorDado: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 20, flex: 1 },
+  tituloParagrafo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   paragrafo: { gap: 4, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 10 },
   fundoFoto: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
   fotoGrande: { width: '100%', height: '78%' },

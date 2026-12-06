@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
       if (!gerencia) return responder({ erro: 'Seu perfil não cria usuários.' }, 403)
       if (!EMAIL.test(email)) return responder({ erro: 'Informe um e-mail válido.' }, 400)
       if (senha.length < 8) return responder({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
-      const { data: perfil } = await admin.from('perfis').select('dados').eq('id', corpo.perfilId ?? '').maybeSingle()
+      const { data: perfil, error: erroPerfil } = await admin.from('perfis').select('dados').eq('id', corpo.perfilId ?? '').maybeSingle()
+      if (erroPerfil) return responder({ erro: `Não foi possível ler os perfis no servidor: ${erroPerfil.message}` }, 500)
       if (!perfil) return responder({ erro: 'Escolha um perfil.' }, 400)
       if (perfil.dados?.codigo === 'admin' && !ehAdmin) return responder({ erro: 'Só o administrador geral cria outro administrador.' }, 403)
       const { data, error } = await admin.auth.admin.createUser({ email, password: senha, email_confirm: true })
@@ -66,7 +67,8 @@ Deno.serve(async (req) => {
     }
 
     const alvoId = corpo.usuarioId ?? ''
-    const { data: alvo } = await admin.from('usuarios_app').select('id, dados').eq('id', alvoId).maybeSingle()
+    const { data: alvo, error: erroAlvo } = await admin.from('usuarios_app').select('id, dados').eq('id', alvoId).maybeSingle()
+    if (erroAlvo) return responder({ erro: `Não foi possível ler o usuário no servidor: ${erroAlvo.message}` }, 500)
     if (!alvo) return responder({ erro: 'Usuário não encontrado.' }, 404)
     const alvoEhAdmin = alvo.dados?.administradorGeral === true
     const ehEle = chamador.id === alvo.id

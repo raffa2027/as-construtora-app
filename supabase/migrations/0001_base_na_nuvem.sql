@@ -321,6 +321,10 @@ grant select, insert, update, delete on
   public.revogacoes_documento, public.configuracao, public.horas_avisos, public.obras, public.unidades,
   public.etapas, public.avancos, public.diarios, public.documentos, public.revisoes_documento
   to authenticated;
+-- A função do servidor (chave secreta) pula as regras de linha, mas precisa da permissão básica.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant execute on all functions in schema public to service_role;
 grant execute on function public.eu(), public.sou_admin(), public.perfil_codigo(),
   public.perfil_permite(text, text), public.atua_na_obra(text) to authenticated;
 

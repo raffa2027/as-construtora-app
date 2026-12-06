@@ -57,7 +57,7 @@ export function Tela({
     }
   }, [])
   return (
-    <KeyboardAvoidingView style={estilos.fundo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={estilos.fundo}>
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
@@ -88,7 +88,7 @@ export function Tela({
         {lateral}
         <View style={estilos.conteudo}>
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} contentContainerStyle={{ paddingBottom: rodape ? 16 : insets.bottom + 32 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 24 : rodape ? 16 : insets.bottom + 32 }}>
             <View style={estilos.miolo}>{children}</View>
           </ScrollView>
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}

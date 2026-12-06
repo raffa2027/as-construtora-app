@@ -292,7 +292,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
 function Passo({ rotulo, texto, desligado, onPress, suave }: { rotulo: string; texto: string; desligado: boolean; onPress: () => void; suave?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={rotulo} disabled={desligado} onPress={onPress} style={[estilos.passo, suave && estilos.passoSuave, desligado && { opacity: 0.3 }]}>
-      <Text style={[estilos.passoTexto, suave && { color: CINZA }]}>{texto}</Text>
+      <Text style={[estilos.passoTexto, suave && { color: '#4A4A4A' }]}>{texto}</Text>
     </Pressable>
   )
 }
@@ -338,7 +338,7 @@ const estilos = StyleSheet.create({
   atalho: { flex: 1, height: 46, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
   atalhoAtivo: { backgroundColor: tema.borda, borderColor: '#B5B5B5' },
   atalhoTexto: { ...tipografia.titulo, color: CINZA, fontSize: 14 },
-  passoSuave: { borderColor: tema.borda, backgroundColor: tema.branco },
+  passoSuave: { borderColor: '#8A8A8A', backgroundColor: tema.branco },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 24 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },

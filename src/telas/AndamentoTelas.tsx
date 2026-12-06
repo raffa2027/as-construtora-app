@@ -101,7 +101,6 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       <Selo texto={obra.status} />
       {alertas ? <Faixa tom="alerta" texto={alertas} /> : null}
       {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`} /> : null}
-      <EncerramentoDaObra obraId={obra.id} />
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Andamento da obra</Text>
       {verAvanco ? (
         <>
@@ -112,6 +111,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
         </>
       ) : null}
       {verDiario ? <Cartao titulo="Diário de obra" detalhe={visitas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
+      <EncerramentoDaObra obraId={obra.id} />
     </Tela>
   )
 }

@@ -414,9 +414,11 @@ export function Cartao({
     <View style={[estilos.cartao, lado ? estilos.cartaoComLado : null]}>
       {lado}
       <View style={estilos.cartaoTexto}>
-        <Text style={estilos.cartaoTitulo}>{titulo}</Text>
+        <View style={estilos.cartaoLinha}>
+          <Text style={[estilos.cartaoTitulo, { flexShrink: 1 }]}>{titulo}</Text>
+          {extra ? <Text style={estilos.cartaoExtra}>{extra} ›</Text> : null}
+        </View>
         {detalhe ? <Text style={estilos.cartaoDetalhe}>{detalhe}</Text> : null}
-        {extra ? <Text style={estilos.cartaoExtra}>{extra}</Text> : null}
       </View>
     </View>
   )
@@ -530,12 +532,13 @@ const estilos = StyleSheet.create({
   faixaTexto: { ...tipografia.texto, color: tema.info, fontSize: 14, lineHeight: 20 },
   faixaTextoAlerta: { color: tema.alerta },
   faixaTextoErro: { color: tema.perigo },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 4 },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
   cartaoComLado: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cartaoTexto: { flex: 1, gap: 4 },
+  cartaoTexto: { flex: 1, gap: 2 },
+  cartaoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   cartaoTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
-  cartaoDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 14, lineHeight: 20 },
-  cartaoExtra: { ...tipografia.titulo, color: tema.primaria, fontSize: 13, marginTop: 4 },
+  cartaoDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  cartaoExtra: { ...tipografia.titulo, color: tema.primaria, fontSize: 13 },
   vazio: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 16, gap: 6 },
   vazioTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   vazioTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14, lineHeight: 20 },

@@ -106,8 +106,8 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       {verAvanco ? (
         <>
           <Cartao titulo="Avanço semanal" detalhe={resumoAvanco} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
-          <View style={{ height: 10, borderRadius: 5, backgroundColor: tema.suave }}>
-            <View style={{ height: 10, borderRadius: 5, backgroundColor: tema.primaria, width: `${Math.min(100, executado)}%` }} />
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: tema.suave }}>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: executado >= 100 ? tema.sucesso : tema.primaria, width: `${Math.min(100, executado)}%` }} />
           </View>
         </>
       ) : null}

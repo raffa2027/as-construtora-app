@@ -83,26 +83,25 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
       <View style={estilos.bloco}>
         <View style={estilos.entre}>
           <Text style={estilos.titulo}>Visitas na semana</Text>
-          <Etiqueta texto={`${visitas.length} de ${meta}`} tom={visitas.length >= meta ? 'bom' : 'info'} />
+          <View style={estilos.entre}>
+            {usuario.administradorGeral ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Alterar meta" hitSlop={10} onPress={() => setAlterandoMeta((atual) => !atual)}>
+                <Text style={estilos.link}>Meta {meta}</Text>
+              </Pressable>
+            ) : <Text style={estilos.detalhe}>Meta {meta}</Text>}
+            <Etiqueta texto={`${visitas.length} de ${meta}`} tom={visitas.length >= meta ? 'bom' : 'info'} />
+          </View>
         </View>
         <View style={estilos.entre}>
           {SIGLAS.map((sigla, indice) => {
             const feita = visitas.includes(somarDias(semana, indice))
             return (
-              <View key={sigla} style={{ alignItems: 'center', gap: 4 }} accessibilityLabel={`${sigla}: ${feita ? 'com visita' : 'sem visita'}`}>
+              <View key={sigla} style={{ alignItems: 'center', gap: 2 }} accessibilityLabel={`${sigla}: ${feita ? 'com visita' : 'sem visita'}`}>
                 <Text style={estilos.detalhe}>{sigla}</Text>
                 <View style={[estilos.ponto, feita && estilos.pontoCheio]} />
               </View>
             )
           })}
-        </View>
-        <View style={estilos.entre}>
-          <Text style={estilos.detalhe}>Meta: {meta} {meta === 1 ? 'visita' : 'visitas'} por semana</Text>
-          {usuario.administradorGeral ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Alterar meta" hitSlop={10} onPress={() => setAlterandoMeta((atual) => !atual)}>
-              <Text style={estilos.link}>Alterar</Text>
-            </Pressable>
-          ) : null}
         </View>
         {alterandoMeta ? (
           <Seletor
@@ -397,7 +396,7 @@ function GradeDeFotos({ fotos }: { fotos: FotoDiario[] }) {
 }
 
 const estilos = StyleSheet.create({
-  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 8, paddingHorizontal: 12, gap: 4 },
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   semana: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, flexShrink: 1 },
@@ -406,7 +405,7 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
-  ponto: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: tema.borda },
+  ponto: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: tema.borda },
   pontoCheio: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },

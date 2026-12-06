@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import {
   avancoPrevisto,
   avancoTotal,
@@ -227,6 +227,42 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
   )
 }
 
+/** Barra que se arrasta com o dedo (de 5 em 5) ou se toca para escolher o ponto. Os botões − e + ajustam de 5 em 5 e o campo aceita o número exato. */
+function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: (valor: number) => void; rotulo: string }) {
+  const [largura, setLargura] = useState(0)
+  const toque = useRef({ inicioX: 0, local: 0, base: 0, moveu: false })
+  const escolher = (pontos: number) => {
+    if (largura <= 0) return
+    onChange(Math.round(Math.min(100, Math.max(0, (pontos / largura) * 100)) / 5) * 5)
+  }
+  const limitado = Math.min(100, Math.max(0, valor))
+  return (
+    <View
+      onLayout={(evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width)}
+      onTouchStart={(evento) => { toque.current = { inicioX: evento.nativeEvent.pageX, local: evento.nativeEvent.locationX, base: limitado, moveu: false } }}
+      onTouchMove={(evento) => {
+        const deslocamento = evento.nativeEvent.pageX - toque.current.inicioX
+        if (!toque.current.moveu && Math.abs(deslocamento) < 6) return
+        toque.current.moveu = true
+        escolher((toque.current.base / 100) * largura + deslocamento)
+      }}
+      onTouchEnd={() => { if (!toque.current.moveu) escolher(toque.current.local) }}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={rotulo}
+      accessibilityValue={{ min: 0, max: 100, now: limitado }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(evento) => onChange(Math.min(100, Math.max(0, limitado + (evento.nativeEvent.actionName === 'increment' ? 5 : -5))))}
+      style={estilos.areaDoControle}
+    >
+      <View pointerEvents="none" style={estilos.trilho}>
+        <View style={[estilos.preenchido, { width: `${limitado}%` }]} />
+      </View>
+      <View pointerEvents="none" style={[estilos.alca, { left: Math.max(0, (limitado / 100) * largura - 14) }]} />
+    </View>
+  )
+}
+
 function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange }: {
   etapa: Etapa
   valor: number
@@ -252,7 +288,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
           {prazo.data ? <Text style={estilos.detalhe}>previsão {formatarDataIso(prazo.data)}</Text> : null}
         </View>
       </View>
-      <Barra valor={valor} />
+      {editavel ? <BarraAjustavel valor={valor} onChange={onChange} rotulo={`Ajustar ${nome}`} /> : <Barra valor={valor} />}
       {editavel ? (
         <View style={estilos.controles}>
           <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
@@ -324,6 +360,8 @@ const estilos = StyleSheet.create({
   passo: { minWidth: 48, height: 44, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 18 },
   entrada: { width: 60, height: 44, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 18, color: tema.tinta },
+  areaDoControle: { height: 36, justifyContent: 'center' },
+  alca: { position: 'absolute', top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: tema.branco, borderWidth: 3, borderColor: tema.primaria },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   marca: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: tema.perigo },

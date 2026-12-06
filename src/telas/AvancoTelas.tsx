@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
-import { useRef, useState } from 'react'
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import {
   avancoPrevisto,
   avancoTotal,
@@ -230,23 +230,38 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
 /** Barra que se arrasta com o dedo (de 5 em 5) ou se toca para escolher o ponto. Os botões − e + ajustam de 5 em 5 e o campo aceita o número exato. */
 function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: (valor: number) => void; rotulo: string }) {
   const [largura, setLargura] = useState(0)
-  const toque = useRef({ inicioX: 0, local: 0, base: 0, moveu: false })
-  const escolher = (pontos: number) => {
-    if (largura <= 0) return
-    onChange(Math.round(Math.min(100, Math.max(0, (pontos / largura) * 100)) / 5) * 5)
-  }
+  const vivo = useRef({ largura: 0, onChange, inicio: 0 })
+  useEffect(() => {
+    vivo.current.largura = largura
+    vivo.current.onChange = onChange
+  })
+  // Os gestos só leem `vivo` quando o dedo se move, nunca durante a renderização.
+  /* eslint-disable react-hooks/refs */
+  const [gesto] = useState(() => {
+    const escolher = (pontos: number) => {
+      const { largura: total, onChange: mudar } = vivo.current
+      if (total <= 0) return
+      mudar(Math.round(Math.min(100, Math.max(0, (pontos / total) * 100)) / 5) * 5)
+    }
+    return PanResponder.create({
+      // Assume o toque assim que o dedo encosta e não solta para a rolagem da tela.
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (evento) => {
+        vivo.current.inicio = evento.nativeEvent.locationX
+        escolher(vivo.current.inicio)
+      },
+      onPanResponderMove: (_evento, estado) => escolher(vivo.current.inicio + estado.dx),
+    })
+  })
+  /* eslint-enable react-hooks/refs */
   const limitado = Math.min(100, Math.max(0, valor))
   return (
     <View
+      {...gesto.panHandlers}
       onLayout={(evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width)}
-      onTouchStart={(evento) => { toque.current = { inicioX: evento.nativeEvent.pageX, local: evento.nativeEvent.locationX, base: limitado, moveu: false } }}
-      onTouchMove={(evento) => {
-        const deslocamento = evento.nativeEvent.pageX - toque.current.inicioX
-        if (!toque.current.moveu && Math.abs(deslocamento) < 6) return
-        toque.current.moveu = true
-        escolher((toque.current.base / 100) * largura + deslocamento)
-      }}
-      onTouchEnd={() => { if (!toque.current.moveu) escolher(toque.current.local) }}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={rotulo}
@@ -364,8 +379,8 @@ const estilos = StyleSheet.create({
   passo: { minWidth: 36, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 16 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
-  areaDoControle: { height: 36, justifyContent: 'center' },
-  alca: { position: 'absolute', top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: tema.branco, borderWidth: 3, borderColor: tema.primaria },
+  areaDoControle: { height: 44, justifyContent: 'center' },
+  alca: { position: 'absolute', top: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: tema.branco, borderWidth: 3, borderColor: tema.primaria },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   marca: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: tema.perigo },

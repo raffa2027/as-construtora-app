@@ -81,6 +81,8 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
   }
   if (codigo === 'engenheiro') {
     conceder(permissoes, 'obras', 'ver', 'lancar')
+    // O engenheiro conclui as obras em que atua; o app só deixa com todas as etapas em 100%.
+    conceder(permissoes, 'obra_concluida', 'ver', 'aprovar')
     conceder(permissoes, 'unidades', 'ver')
     conceder(permissoes, 'documentos_obra', 'ver', 'lancar')
     conceder(permissoes, 'fornecedores', 'ver', 'lancar')

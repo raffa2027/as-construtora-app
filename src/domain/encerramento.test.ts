@@ -97,3 +97,16 @@ describe('reabrir obra', () => {
     expect(reabrirObra(base, admin, 'obra-1', 'Motivo qualquer', SEXTA).ok).toBe(false)
   })
 })
+
+describe('engenheiro', () => {
+  it('o perfil padrão do engenheiro pode concluir a obra em que atua, e não a de outro', () => {
+    const { base, admin } = cenario()
+    const pronta = avanco(base, admin, { a: 100, b: 100 })
+    const perfil = pronta.perfis.find((item) => item.codigo === 'engenheiro')!
+    const engenheiro = { ...pronta.usuarios.find((item) => item.administradorGeral)!, id: 'eng-1', administradorGeral: false, perfilId: perfil.id, obraIds: ['obra-1'] }
+    const comEngenheiro = { ...pronta, usuarios: [...pronta.usuarios, engenheiro] }
+    expect(concluirObra(comEngenheiro, 'eng-1', 'obra-1', SEXTA).ok).toBe(true)
+    const semVinculo = { ...comEngenheiro, usuarios: comEngenheiro.usuarios.map((item) => (item.id === 'eng-1' ? { ...item, obraIds: [] } : item)) }
+    expect(concluirObra(semVinculo, 'eng-1', 'obra-1', SEXTA).ok).toBe(false)
+  })
+})

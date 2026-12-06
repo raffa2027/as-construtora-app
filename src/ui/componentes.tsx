@@ -49,7 +49,7 @@ export function Tela({
 }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { usuario } = useSessao()
+  const { usuario, pendentes, erroDeEnvio, enviarAgora, descartarPendencias } = useSessao()
   const rolagem = useRef<InstanciaRolagem>(null)
   // Com o teclado aberto sobra pouco espaço: some o título grande e o botão do pé, e o teclado fecha ao rolar a tela.
   const [teclado, setTeclado] = useState(false)
@@ -92,6 +92,18 @@ export function Tela({
       <View style={estilos.corpo}>
         {lateral}
         <View style={estilos.conteudo}>
+          {pendentes > 0 ? (
+            <View style={[estilos.fixo, { gap: 6 }]}>
+              <Faixa
+                tom={erroDeEnvio ? 'erro' : 'alerta'}
+                texto={erroDeEnvio
+                  ? `Não foi possível enviar ${pendentes} alteração(ões): ${erroDeEnvio}`
+                  : `Sem conexão com a nuvem: ${pendentes} alteração(ões) aguardando envio. Ficam guardadas neste aparelho.`}
+              />
+              <Botao rotulo="Enviar agora" variante="secundario" onPress={() => void enviarAgora()} />
+              {erroDeEnvio ? <Botao rotulo="Descartar as alterações e atualizar" variante="perigo" onPress={() => void descartarPendencias()} /> : null}
+            </View>
+          ) : null}
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
           <RolagemDaTela.Provider value={rolagem}>
           <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>

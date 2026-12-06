@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useRouter } from 'expo-router'
 import { Pressable } from 'react-native'
 import { alertasDoUsuario } from '@/domain/alertas'
@@ -14,6 +15,7 @@ import { Text } from '@/ui/texto'
 export function InicioTela() {
   const { usuario, perfil, base, sair } = useSessao()
   const router = useRouter()
+  const [avisoSaida, setAvisoSaida] = useState<string | null>(null)
   if (!usuario || !perfil || !base) return null
   const verObras = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')
 
@@ -23,7 +25,7 @@ export function InicioTela() {
       subtitulo={perfil.nome}
       voltar={false}
       acao={
-        <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={() => void sair()}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={() => void sair().then(setAvisoSaida)}>
           <Text style={{ color: tema.sobrePrimaria, fontSize: 16, fontWeight: '700' }}>Sair</Text>
         </Pressable>
       }
@@ -38,6 +40,7 @@ export function InicioTela() {
         />
       }
     >
+      {avisoSaida ? <Faixa tom="alerta" texto={avisoSaida} /> : null}
       {verObras ? <ObrasEmAndamento /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu ao lado." />}
     </Tela>
   )

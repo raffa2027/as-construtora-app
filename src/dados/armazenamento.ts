@@ -2,11 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { criarBaseInicial } from '@/dados/seed'
 import { normalizarBase } from '@/dados/normalizar'
 import type { BaseDados } from '@/domain/tipos'
+import { totalPendencias, type Pendencias } from '@/nuvem/pendencias'
 
 const CHAVE_BASE = 'as-obras.base.v1'
 const CHAVE_SESSAO = 'as-obras.sessao.v1'
 /** Cópia dos dados da nuvem neste aparelho, só para abrir mais rápido e sem sinal. */
 const CHAVE_NUVEM = 'as-obras.base.nuvem.v1'
+const CHAVE_PENDENCIAS = 'as-obras.pendencias.nuvem.v1'
+const CHAVE_ULTIMO_USUARIO = 'as-obras.usuario.nuvem.v1'
 
 export async function carregarBase(): Promise<BaseDados> {
   const bruto = await AsyncStorage.getItem(CHAVE_BASE)
@@ -64,4 +67,31 @@ export async function salvarCacheNuvem(base: BaseDados): Promise<void> {
 
 export async function limparCacheNuvem(): Promise<void> {
   await AsyncStorage.removeItem(CHAVE_NUVEM)
+  await AsyncStorage.removeItem(CHAVE_PENDENCIAS)
+  await AsyncStorage.removeItem(CHAVE_ULTIMO_USUARIO)
+}
+
+/** Alterações feitas sem internet, esperando para subir. Só ids: o conteúdo está no cache dos dados. */
+export async function carregarPendencias(): Promise<Pendencias> {
+  const bruto = await AsyncStorage.getItem(CHAVE_PENDENCIAS)
+  if (!bruto) return {}
+  try {
+    return JSON.parse(bruto) as Pendencias
+  } catch {
+    return {}
+  }
+}
+
+export async function salvarPendencias(pendencias: Pendencias): Promise<void> {
+  if (totalPendencias(pendencias) === 0) await AsyncStorage.removeItem(CHAVE_PENDENCIAS)
+  else await AsyncStorage.setItem(CHAVE_PENDENCIAS, JSON.stringify(pendencias))
+}
+
+/** Quem estava logado, para abrir o app sem internet quando o login precisa ser renovado. */
+export async function carregarUltimoUsuario(): Promise<string | null> {
+  return AsyncStorage.getItem(CHAVE_ULTIMO_USUARIO)
+}
+
+export async function salvarUltimoUsuario(id: string): Promise<void> {
+  await AsyncStorage.setItem(CHAVE_ULTIMO_USUARIO, id)
 }

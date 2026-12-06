@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { diferencas, separarEmLinhas, TABELAS, type Linha, type Linhas } from '@/nuvem/mapeamento'
+import { separarEmLinhas, TABELAS, type Linha, type Linhas } from '@/nuvem/mapeamento'
+import { falhaDeRede, type Pendencias } from '@/nuvem/pendencias'
 import type { BaseDados } from '@/domain/tipos'
 
 const LIMITE = 5000
@@ -15,27 +16,31 @@ export async function baixarLinhas(cliente: SupabaseClient): Promise<{ linhas: L
   return { linhas: Object.fromEntries(respostas.map((resposta) => [resposta.tabela, resposta.data])) }
 }
 
-/** Envia só o que mudou entre as duas bases. Devolve o texto do erro, ou nulo se deu certo. */
-export async function enviarDiferencas(cliente: SupabaseClient, antes: BaseDados, depois: BaseDados): Promise<string | null> {
-  const mudancas = diferencas(antes, depois)
-  const anteriores = separarEmLinhas(antes)
-  for (const [tabela, { gravar, apagar }] of Object.entries(mudancas)) {
+/** Resultado de um envio que não deu certo: o texto e se foi só falta de conexão (então fica na fila). */
+export type FalhaDeEnvio = { erro: string; semConexao: boolean }
+
+/** Envia à nuvem as linhas da fila, lendo o conteúdo atual na base. Nulo se deu certo. */
+export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados, pendencias: Pendencias): Promise<FalhaDeEnvio | null> {
+  const linhas = separarEmLinhas(base)
+  const falha = (tabela: string, verbo: string, mensagem: string): FalhaDeEnvio => ({ erro: `Não foi possível ${verbo} em ${tabela}: ${mensagem}`, semConexao: falhaDeRede(mensagem) })
+  for (const [tabela, { novas, alteradas, apagar }] of Object.entries(pendencias)) {
+    const porId = new Map((linhas[tabela] ?? []).map((linha) => [linha.id, linha]))
+    const gravarNovas = novas.map((id) => porId.get(id)).filter((linha): linha is Linha => Boolean(linha))
+    if (gravarNovas.length) {
+      const { error } = await cliente.from(tabela).upsert(gravarNovas, { onConflict: 'id' })
+      if (error) return falha(tabela, 'gravar', error.message)
+    }
     // Linha que já existia é alterada com UPDATE; o upsert passaria pela regra de CRIAR, que quem só
     // edita o próprio cadastro (ex.: trocar a própria senha) não tem.
-    const existentes = new Set((anteriores[tabela] ?? []).map((linha) => linha.id))
-    const novas = gravar.filter((linha) => !existentes.has(linha.id))
-    const alteradas = gravar.filter((linha) => existentes.has(linha.id))
-    if (novas.length) {
-      const { error } = await cliente.from(tabela).upsert(novas, { onConflict: 'id' })
-      if (error) return `Não foi possível gravar em ${tabela}: ${error.message}`
-    }
-    for (const linha of alteradas) {
-      const { error } = await cliente.from(tabela).update({ dados: linha.dados }).eq('id', linha.id)
-      if (error) return `Não foi possível gravar em ${tabela}: ${error.message}`
+    for (const id of alteradas) {
+      const linha = porId.get(id)
+      if (!linha) continue
+      const { error } = await cliente.from(tabela).update({ dados: linha.dados }).eq('id', id)
+      if (error) return falha(tabela, 'gravar', error.message)
     }
     if (apagar.length) {
       const { error } = await cliente.from(tabela).delete().in('id', apagar)
-      if (error) return `Não foi possível apagar em ${tabela}: ${error.message}`
+      if (error) return falha(tabela, 'apagar', error.message)
     }
   }
   return null

@@ -1,0 +1,66 @@
+import { avisosPadrao } from '@/domain/avisos'
+import { estruturaVazia } from '@/domain/estrutura'
+import { completarPermissoes } from '@/domain/permissoes'
+import { logoVazia, type BaseDados } from '@/domain/tipos'
+
+/** Completa o que falta em dados antigos ou parciais, como os que chegam da nuvem. */
+export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): BaseDados {
+  return {
+    ...lido,
+    logo: {
+      ...logoVazia(),
+      ...lido.logo,
+      horizontal: lido.logo?.horizontal ?? null,
+      quadrada: lido.logo?.quadrada ?? null,
+      horizontalEscura: lido.logo?.horizontalEscura ?? null,
+      quadradaEscura: lido.logo?.quadradaEscura ?? null,
+    },
+    perfis: lido.perfis.map((perfil) => {
+      const permissoes = completarPermissoes(perfil.permissoes)
+      // Na chegada do diário, o encarregado passa a consultá-lo.
+      if (primeiraVezComDiario && perfil.codigo === 'encarregado') permissoes.diario = { ...permissoes.diario, ver: true }
+      return { ...perfil, permissoes }
+    }),
+    usuarios: lido.usuarios.map((usuario) => ({
+      ...usuario,
+      foto: usuario.foto ?? null,
+      apagarFoto: usuario.apagarFoto ?? false,
+      trocaSenhaObrigatoria: usuario.trocaSenhaObrigatoria ?? false,
+      bloqueado: usuario.bloqueado ?? false,
+      tentativasFalhas: usuario.tentativasFalhas ?? 0,
+      bloqueioAte: usuario.bloqueioAte ?? null,
+      sessaoVersao: usuario.sessaoVersao ?? 0,
+    })),
+    obras: (lido.obras ?? []).map((obra) => ({ ...obra, campos: obra.campos ?? [], estrutura: { ...estruturaVazia(), ...obra.estrutura } })),
+    unidades: (lido.unidades ?? []).map((unidade) => ({
+      ...unidade,
+      bloco: unidade.bloco ?? '',
+      andar: unidade.andar ?? unidade.andarOuBloco ?? '',
+      caracteristicas: unidade.caracteristicas ?? unidade.tipologia ?? '',
+      andarOuBloco: unidade.andarOuBloco ?? [unidade.bloco, unidade.andar].filter(Boolean).join(' · '),
+      tipologia: unidade.tipologia ?? unidade.caracteristicas ?? '',
+      valoresCampos: unidade.valoresCampos ?? [],
+    })),
+    etapas: (lido.etapas ?? []).map((etapa) => ({ ...etapa, bloco: etapa.bloco ?? '' })),
+    avancos: lido.avancos ?? [],
+    diarios: lido.diarios ?? [],
+    avisos: {
+      regras: { ...avisosPadrao().regras, ...lido.avisos?.regras },
+      horasPorUsuario: lido.avisos?.horasPorUsuario ?? {},
+    },
+    tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
+    documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
+    pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),
+    revisoes: (lido.revisoes ?? []).map((revisao) => ({
+      ...revisao,
+      excluida: revisao.excluida ?? false,
+      excluidaEm: revisao.excluidaEm ?? null,
+      excluidaPorId: revisao.excluidaPorId ?? null,
+      excluidaPorNome: revisao.excluidaPorNome ?? null,
+      motivoExclusao: revisao.motivoExclusao ?? null,
+    })),
+    eventosAcesso: lido.eventosAcesso ?? [],
+    recuperacoesEmail: lido.recuperacoesEmail ?? [],
+    configuracao: lido.configuracao ?? { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
+  }
+}

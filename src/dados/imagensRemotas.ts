@@ -17,10 +17,17 @@ function sinal(ms: number): AbortSignal {
   return controle.signal
 }
 
+/** Token de quem fez login. Sem login, o Storage não responde. */
+let token: string | null = null
+
+export function definirTokenRemoto(novo: string | null): void {
+  token = novo
+}
+
 function cabecalhos(cfg: Configuracao, mime?: string): Record<string, string> {
   return {
     apikey: cfg.chave,
-    Authorization: `Bearer ${cfg.chave}`,
+    Authorization: `Bearer ${token ?? cfg.chave}`,
     ...(mime ? { 'Content-Type': mime, 'x-upsert': 'true' } : {}),
   }
 }
@@ -105,7 +112,7 @@ async function slot(
 /** A tela lê o cache local. Esta função replica logo e fotos no Storage quando o Supabase está configurado. */
 export async function sincronizarImagens(base: BaseDados): Promise<BaseDados> {
   const cfg = configuracao()
-  if (!cfg) return base
+  if (!cfg || !token) return base
   const agora = new Date().toISOString()
   const horizontal = await slot(cfg, base.logo.horizontal, base.logo.apagarHorizontal, 'empresa/logo-horizontal', 'logo-horizontal', agora)
   const quadrada = await slot(cfg, base.logo.quadrada, base.logo.apagarQuadrada, 'empresa/logo-quadrada', 'logo-quadrada', agora)

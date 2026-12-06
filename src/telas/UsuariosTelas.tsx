@@ -19,6 +19,7 @@ import {
 import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
+import { nuvemLigada } from '@/nuvem/cliente'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
@@ -105,6 +106,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   }
   function salvar() {
     if (!base || !usuario) return
+    if (nuvemLigada && (!editado || senha)) {
+      formulario.setErro(!editado
+        ? 'Criar usuário na nuvem depende de uma função do servidor, que é o próximo passo. Por enquanto, crie o acesso no painel do Supabase.'
+        : 'Na nuvem, cada pessoa troca a própria senha. Deixe a senha em branco.')
+      return
+    }
     const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
     const hash = senha ? sha256(senha) : null
     const resultado = editado
@@ -213,12 +220,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       {senhaGerada ? <Faixa tom="alerta" texto={`Senha provisória, visível só agora: ${senhaGerada}. Ela não fica gravada em texto.`} /> : null}
       {editado && podeGerir && !editado.administradorGeral ? (
         <View style={{ gap: 8 }}>
-          <Botao rotulo="Redefinir senha" variante="secundario" testID="redefinir-senha" onPress={() => {
+          {nuvemLigada ? null : <Botao rotulo="Redefinir senha" variante="secundario" testID="redefinir-senha" onPress={() => {
             const resultado = redefinirSenha(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() })
             if (!resultado.ok) { formulario.setErro(resultado.erro); return }
             setSenhaGerada(resultado.senhaProvisoria)
             void formulario.executar(resultado, 'ficar')
-          }} />
+          }} />}
           <Botao rotulo={editado.bloqueado ? 'Desbloquear' : 'Bloquear'} variante="secundario" testID="bloquear-usuario" onPress={() => void formulario.executar(bloquearUsuario(base, usuario.id, editado.id, !editado.bloqueado, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
           <Botao rotulo="Encerrar sessões" variante="secundario" testID="encerrar-sessoes" onPress={() => void formulario.executar(encerrarSessoes(base, usuario.id, editado.id, { novoId: () => `id-${Date.now()}`, agora: new Date().toISOString() }), 'ficar')} />
         </View>

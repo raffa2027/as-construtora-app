@@ -1,0 +1,100 @@
+import { normalizarBase } from '@/dados/normalizar'
+import { CHAVES_AVISO, logoVazia, type BaseDados, type ChaveAviso, type ConfiguracaoApp, type RegraAviso, type Usuario } from '@/domain/tipos'
+
+export type Linha = { id: string; dados: Record<string, unknown>; auth_id?: string }
+export type Linhas = Record<string, Linha[]>
+
+/** Cada lista da base vira uma tabela do Supabase. */
+const COLECOES = [
+  { tabela: 'perfis', chave: 'perfis' },
+  { tabela: 'usuarios_app', chave: 'usuarios' },
+  { tabela: 'obras', chave: 'obras' },
+  { tabela: 'unidades', chave: 'unidades' },
+  { tabela: 'etapas', chave: 'etapas' },
+  { tabela: 'avancos', chave: 'avancos' },
+  { tabela: 'diarios', chave: 'diarios' },
+  { tabela: 'pessoas', chave: 'pessoas' },
+  { tabela: 'tipos_documento', chave: 'tiposDocumento' },
+  { tabela: 'documentos', chave: 'documentos' },
+  { tabela: 'revisoes_documento', chave: 'revisoes' },
+  { tabela: 'revogacoes_documento', chave: 'revogacoesDocumento' },
+  { tabela: 'overrides_permissao', chave: 'overridesPermissao' },
+] as const
+
+export const TABELAS: string[] = [...COLECOES.map((item) => item.tabela), 'configuracao', 'horas_avisos']
+
+const CONFIG_ID = 'app'
+
+/** O que só vale no aparelho não sobe: senha (quem guarda é o login do Supabase), foto (vai pelo Storage) e contagem de tentativas. */
+function usuarioParaNuvem(usuario: Usuario): Record<string, unknown> {
+  const { senhaHash: _senha, foto: _foto, apagarFoto: _apagar, tentativasFalhas: _tentativas, bloqueioAte: _ate, ...resto } = usuario
+  return resto
+}
+
+export function separarEmLinhas(base: BaseDados): Linhas {
+  const linhas: Linhas = {}
+  for (const { tabela, chave } of COLECOES) {
+    linhas[tabela] = (base[chave] as { id: string }[]).map((item) => ({
+      id: item.id,
+      dados: (chave === 'usuarios' ? usuarioParaNuvem(item as Usuario) : item) as Record<string, unknown>,
+      ...(chave === 'usuarios' ? { auth_id: item.id } : {}),
+    }))
+  }
+  linhas.configuracao = [{ id: CONFIG_ID, dados: { configuracao: base.configuracao, avisos: base.avisos.regras } }]
+  linhas.horas_avisos = Object.entries(base.avisos.horasPorUsuario).map(([id, horas]) => ({ id, dados: horas as Record<string, unknown> }))
+  return linhas
+}
+
+/** Monta a base do aparelho com o que veio da nuvem. Logo e fotos em cache são mantidas. */
+export function montarBase(linhas: Linhas, anterior: BaseDados | null): BaseDados {
+  const doEstado = (tabela: string) => (linhas[tabela] ?? []).map((linha) => linha.dados)
+  const config = (linhas.configuracao ?? []).find((linha) => linha.id === CONFIG_ID)?.dados as { configuracao?: ConfiguracaoApp; avisos?: Record<ChaveAviso, RegraAviso> } | undefined
+  const horas: BaseDados['avisos']['horasPorUsuario'] = {}
+  for (const linha of linhas.horas_avisos ?? []) horas[linha.id] = linha.dados as Partial<Record<ChaveAviso, string>>
+  const bruta = {
+    versao: 1,
+    perfis: doEstado('perfis'),
+    usuarios: doEstado('usuarios_app').map((usuario) => ({
+      senhaHash: '',
+      ...usuario,
+      foto: anterior?.usuarios.find((item) => item.id === usuario.id)?.foto ?? null,
+    })),
+    obras: doEstado('obras'),
+    unidades: doEstado('unidades'),
+    etapas: doEstado('etapas'),
+    avancos: doEstado('avancos'),
+    diarios: doEstado('diarios'),
+    pessoas: doEstado('pessoas'),
+    tiposDocumento: doEstado('tipos_documento'),
+    documentos: doEstado('documentos'),
+    revisoes: doEstado('revisoes_documento'),
+    revogacoesDocumento: doEstado('revogacoes_documento'),
+    overridesPermissao: doEstado('overrides_permissao'),
+    logo: anterior?.logo ?? logoVazia(),
+    eventosAcesso: [],
+    recuperacoesEmail: [],
+    configuracao: config?.configuracao,
+    avisos: { regras: config?.avisos, horasPorUsuario: horas },
+  }
+  return normalizarBase(bruta as unknown as BaseDados)
+}
+
+export type Mudancas = Record<string, { gravar: Linha[]; apagar: string[] }>
+
+/** O que mudou entre duas bases, tabela por tabela. */
+export function diferencas(antes: BaseDados, depois: BaseDados): Mudancas {
+  const a = separarEmLinhas(antes)
+  const d = separarEmLinhas(depois)
+  const mudancas: Mudancas = {}
+  for (const tabela of TABELAS) {
+    const antigas = new Map((a[tabela] ?? []).map((linha) => [linha.id, JSON.stringify(linha.dados)]))
+    const novas = d[tabela] ?? []
+    const gravar = novas.filter((linha) => antigas.get(linha.id) !== JSON.stringify(linha.dados))
+    const presentes = new Set(novas.map((linha) => linha.id))
+    const apagar = [...antigas.keys()].filter((id) => !presentes.has(id))
+    if (gravar.length || apagar.length) mudancas[tabela] = { gravar, apagar }
+  }
+  return mudancas
+}
+
+export { CHAVES_AVISO }

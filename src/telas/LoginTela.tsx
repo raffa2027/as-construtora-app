@@ -5,6 +5,7 @@ import { Text } from '@/ui/texto'
 import { ACESSO_INICIAL, senhaAindaEhInicial } from '@/dados/seed'
 import { situacaoRemota } from '@/dados/sincronizacao'
 import { useSessao } from '@/estado/sessao'
+import { nuvemLigada } from '@/nuvem/cliente'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
 import { Marca } from '@/ui/marca'
 import { tema, varianteDoFundo } from '@/ui/tema'
@@ -18,7 +19,7 @@ export function LoginTela() {
   const [enviando, setEnviando] = useState(false)
   const remoto = situacaoRemota()
   const rafael = base?.usuarios.find((item) => item.administradorGeral)
-  const mostrarAcessoInicial = Boolean(rafael && senhaAindaEhInicial(rafael.senhaHash))
+  const mostrarAcessoInicial = !nuvemLigada && Boolean(rafael && senhaAindaEhInicial(rafael.senhaHash))
 
   useEffect(() => {
     if (pronto && usuario) router.replace('/')

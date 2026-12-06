@@ -24,7 +24,7 @@ export function situacaoRemota(env: { url?: string; chave?: string } = {}): Situ
   if (url.trim() && chave.trim()) {
     return {
       provedor: 'supabase',
-      aviso: 'O Supabase está configurado. Logo e fotos também vão para o Storage e ficam em cache neste aparelho. O restante dos dados continua local até a sincronização da Etapa 2.',
+      aviso: 'Dados na nuvem: o que você lança aparece para as outras pessoas, de acordo com o acesso de cada uma.',
     }
   }
   return {

@@ -1,8 +1,19 @@
 import { useState } from 'react'
 import { trocarSenha } from '@/domain/acesso'
-import { sha256 } from '@/domain/senha'
+import { senhaAceita, sha256 } from '@/domain/senha'
+import { supabase } from '@/nuvem/cliente'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
+
+async function trocarSenhaNaNuvem(atual: string, nova: string, email: string): Promise<string | null> {
+  if (!supabase) return null
+  if (!senhaAceita(nova)) return 'A nova senha precisa ter pelo menos 8 caracteres.'
+  if (nova === atual) return 'Escolha uma senha diferente da atual.'
+  const conferiu = await supabase.auth.signInWithPassword({ email, password: atual })
+  if (conferiu.error) return 'A senha atual não confere.'
+  const { error } = await supabase.auth.updateUser({ password: nova })
+  return error ? 'Não foi possível trocar a senha. Tente de novo.' : null
+}
 
 export function TrocaSenhaTela() {
   const { usuario, base, persistir } = useSessao()
@@ -15,6 +26,21 @@ export function TrocaSenhaTela() {
   async function salvar() {
     if (!base || !usuario) return
     setSalvando(true)
+    if (supabase) {
+      const problema = await trocarSenhaNaNuvem(atual, nova, usuario.email)
+      if (problema) {
+        setSalvando(false)
+        setErro(problema)
+        return
+      }
+      try {
+        await persistir({ ...base, usuarios: base.usuarios.map((item) => (item.id === usuario.id ? { ...item, trocaSenhaObrigatoria: false } : item)) })
+      } catch {
+        setErro('A senha foi trocada, mas não foi possível concluir. Entre de novo.')
+      }
+      setSalvando(false)
+      return
+    }
     const resultado = trocarSenha(base, usuario.id, sha256(atual), nova, {
       novoId: () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `id-${Date.now()}`),
       agora: new Date().toISOString(),

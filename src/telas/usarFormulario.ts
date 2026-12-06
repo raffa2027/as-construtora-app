@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { sincronizarImagens } from '@/dados/imagensRemotas'
 import { useSessao } from '@/estado/sessao'
+import { nuvemLigada } from '@/nuvem/cliente'
 import type { Resultado } from '@/domain/operacoes'
 
 export function useFormulario() {
@@ -26,8 +27,8 @@ export function useFormulario() {
       if (destino) router.replace(destino)
       else if (router.canGoBack()) router.back()
       else router.replace('/')
-    } catch {
-      setErro('Não foi possível gravar neste aparelho.')
+    } catch (falha) {
+      setErro(nuvemLigada && falha instanceof Error && falha.message ? falha.message : 'Não foi possível gravar neste aparelho.')
     } finally {
       setSalvando(false)
     }

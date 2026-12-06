@@ -18,9 +18,19 @@ export async function baixarLinhas(cliente: SupabaseClient): Promise<{ linhas: L
 /** Envia só o que mudou entre as duas bases. Devolve o texto do erro, ou nulo se deu certo. */
 export async function enviarDiferencas(cliente: SupabaseClient, antes: BaseDados, depois: BaseDados): Promise<string | null> {
   const mudancas = diferencas(antes, depois)
+  const anteriores = separarEmLinhas(antes)
   for (const [tabela, { gravar, apagar }] of Object.entries(mudancas)) {
-    if (gravar.length) {
-      const { error } = await cliente.from(tabela).upsert(gravar, { onConflict: 'id' })
+    // Linha que já existia é alterada com UPDATE; o upsert passaria pela regra de CRIAR, que quem só
+    // edita o próprio cadastro (ex.: trocar a própria senha) não tem.
+    const existentes = new Set((anteriores[tabela] ?? []).map((linha) => linha.id))
+    const novas = gravar.filter((linha) => !existentes.has(linha.id))
+    const alteradas = gravar.filter((linha) => existentes.has(linha.id))
+    if (novas.length) {
+      const { error } = await cliente.from(tabela).upsert(novas, { onConflict: 'id' })
+      if (error) return `Não foi possível gravar em ${tabela}: ${error.message}`
+    }
+    for (const linha of alteradas) {
+      const { error } = await cliente.from(tabela).update({ dados: linha.dados }).eq('id', linha.id)
       if (error) return `Não foi possível gravar em ${tabela}: ${error.message}`
     }
     if (apagar.length) {

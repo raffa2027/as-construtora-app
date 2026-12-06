@@ -32,7 +32,8 @@ export async function escolherFotos(_origem: OrigemDaFoto): Promise<EscolhaDeFot
 export function uriLocalDaFoto(foto: ArquivoRevisao): string | null {
   const conteudo = conteudoLocal(foto)
   if (conteudo) return `data:${foto.mime};base64,${conteudo}`
-  return foto.uri || null
+  // 'guardado:…' é um nome de arquivo de outro aparelho: aqui não existe, então a foto vem da nuvem.
+  return /^(data:|blob:|https?:)/.test(foto.uri) ? foto.uri : null
 }
 
 /** Baixa a foto da nuvem e devolve o endereço. */

@@ -9,6 +9,7 @@ import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
+import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
 import { Cartao, Faixa, Selo, Tela } from '@/ui/componentes'
 import { CartaoObra, type Tom } from '@/ui/lista'
@@ -100,6 +101,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       <Selo texto={obra.status} />
       {alertas ? <Faixa tom="alerta" texto={alertas} /> : null}
       {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`} /> : null}
+      <EncerramentoDaObra obraId={obra.id} />
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Andamento da obra</Text>
       {verAvanco ? (
         <>

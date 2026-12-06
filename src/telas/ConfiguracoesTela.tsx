@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { Text } from '@/ui/texto'
+import { criarObrasDeTeste, obrasDeTeste } from '@/domain/dadosDeTeste'
 import { descreverUsoLogo, logoPara, validarLogo } from '@/domain/imagens'
 import { definirLogo, relogioReal } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
@@ -10,6 +11,7 @@ import { Botao, Faixa, SemPermissao, Tela } from '@/ui/componentes'
 import { QuadroLogo } from '@/ui/marca'
 import { tema, varianteDoFundo } from '@/ui/tema'
 import { escolherImagem } from '@/telas/escolherImagem'
+import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 
 type Rascunho = {
@@ -122,6 +124,25 @@ export function ConfiguracoesTela() {
       ) : (
         <Faixa texto="Seu perfil vê a logo, mas não altera. Peça a permissão Lançar em Configurações da empresa." />
       )}
+      {usuario.administradorGeral ? (
+        <View style={{ gap: 8, marginTop: 8 }}>
+          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Dados de teste</Text>
+          <Text style={{ color: tema.apagado, fontSize: 13 }}>
+            Cria duas obras fictícias, com etapas, pesos e avanço: uma com etapas abaixo de 100% (o botão Concluir obra deve recusar) e outra com tudo em 100%. Os engenheiros cadastrados passam a atuar nelas. Os nomes terminam com (teste).
+          </Text>
+          {obrasDeTeste(base) > 0 ? (
+            <Faixa texto="Os dados de teste já foram criados. Procure por (teste) no Cadastro de obras." />
+          ) : (
+            <Botao
+              rotulo="Criar obras de teste"
+              variante="secundario"
+              desabilitado={formulario.salvando}
+              testID="criar-dados-de-teste"
+              onPress={() => void formulario.executar(criarObrasDeTeste(base, usuario.id, hojeLocal(), relogioReal()), 'ficar')}
+            />
+          )}
+        </View>
+      ) : null}
     </Tela>
   )
 }

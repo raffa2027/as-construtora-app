@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { sha256 } from '@/domain/senha'
 import { logoVazia, type BaseDados, type CodigoPerfilSistema, type Perfil } from '@/domain/tipos'
@@ -54,6 +55,8 @@ export function criarBaseInicial(): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

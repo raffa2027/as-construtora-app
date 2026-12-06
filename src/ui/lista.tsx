@@ -32,7 +32,7 @@ export function Etiqueta({ texto, tom = 'neutro' }: { texto: string; tom?: Tom }
 
 /** Filtros pequenos numa linha que desliza para o lado. */
 export function Filtros({ opcoes, valor, onChange }: {
-  opcoes: { valor: string; nome: string; quantidade: number }[]
+  opcoes: { valor: string; nome: string; quantidade?: number }[]
   valor: string
   onChange: (valor: string) => void
 }) {
@@ -45,12 +45,12 @@ export function Filtros({ opcoes, valor, onChange }: {
             key={opcao.valor}
             accessibilityRole="button"
             accessibilityState={{ selected: marcado }}
-            accessibilityLabel={`${opcao.nome}, ${opcao.quantidade}`}
+            accessibilityLabel={[opcao.nome, opcao.quantidade].filter((parte) => parte !== undefined).join(', ')}
             onPress={() => onChange(opcao.valor)}
             hitSlop={{ top: 6, bottom: 6 }}
             style={[estilos.filtro, marcado && estilos.filtroMarcado]}
           >
-            <Text style={[estilos.filtroTexto, marcado && { color: tema.sobrePrimaria }]}>{opcao.nome} {opcao.quantidade}</Text>
+            <Text style={[estilos.filtroTexto, marcado && { color: tema.sobrePrimaria }]}>{[opcao.nome, opcao.quantidade].filter((parte) => parte !== undefined).join(' ')}</Text>
           </Pressable>
         )
       })}

@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { estruturaVazia } from '@/domain/estrutura'
 import { describe, expect, it } from 'vitest'
 import { criarDocumento, criarRevogacao, excluirDocumento, relogioReal } from '@/domain/operacoes'
@@ -46,6 +47,8 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

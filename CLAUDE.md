@@ -15,6 +15,7 @@ Todo campo de formulário destes tipos deve ter máscara, sem exceção:
 
 - **Data:** use `CampoData` (`src/ui/componentes.tsx`). Formato dd/mm/aaaa, avisa data impossível e segura o foco até corrigir.
 - **Valor em reais:** use `CampoValor`. Só números, os dois últimos viram centavos.
+- **Hora:** use `CampoHora`. Formato 00:00.
 - **Área (m²) e outros números com decimais:** use `CampoDecimal`. Sempre no formato 0,00.
 - **CPF, CNPJ e telefone:** use `formatarCpf`, `formatarCnpj` e `formatarTelefone` (`src/domain/pessoa.ts`) no `onChange` do campo, com teclado numérico.
 

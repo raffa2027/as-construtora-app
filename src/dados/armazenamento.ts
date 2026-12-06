@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { criarBaseInicial } from '@/dados/seed'
+import { avisosPadrao } from '@/domain/avisos'
 import { estruturaVazia } from '@/domain/estrutura'
 import { completarPermissoes } from '@/domain/permissoes'
 import { logoVazia, type BaseDados } from '@/domain/tipos'
@@ -33,7 +34,12 @@ export async function carregarBase(): Promise<BaseDados> {
       horizontalEscura: lido.logo?.horizontalEscura ?? null,
       quadradaEscura: lido.logo?.quadradaEscura ?? null,
     },
-    perfis: lido.perfis.map((perfil) => ({ ...perfil, permissoes: completarPermissoes(perfil.permissoes) })),
+    perfis: lido.perfis.map((perfil) => {
+      const permissoes = completarPermissoes(perfil.permissoes)
+      // Na chegada do diário, o encarregado passa a consultá-lo.
+      if (!lido.diarios && perfil.codigo === 'encarregado') permissoes.diario = { ...permissoes.diario, ver: true }
+      return { ...perfil, permissoes }
+    }),
     usuarios: lido.usuarios.map((usuario) => ({
       ...usuario,
       foto: usuario.foto ?? null,
@@ -56,6 +62,11 @@ export async function carregarBase(): Promise<BaseDados> {
     })),
     etapas: (lido.etapas ?? []).map((etapa) => ({ ...etapa, bloco: etapa.bloco ?? '' })),
     avancos: lido.avancos ?? [],
+    diarios: lido.diarios ?? [],
+    avisos: {
+      regras: { ...avisosPadrao().regras, ...lido.avisos?.regras },
+      horasPorUsuario: lido.avisos?.horasPorUsuario ?? {},
+    },
     tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
     documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),

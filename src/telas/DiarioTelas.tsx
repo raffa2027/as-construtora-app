@@ -1,0 +1,336 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { escolherFotos, uriDaFoto } from '@/dados/fotos'
+import type { OrigemDaFoto } from '@/dados/fotosComum'
+import { obraEmAndamento } from '@/domain/andamento'
+import { inicioDaSemana, somarDias } from '@/domain/avanco'
+import { formatarDataIso } from '@/domain/datas'
+import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, metaDeVisitas, ROTULO_CLIMA, salvarDiario, semanasDoDiario } from '@/domain/diario'
+import { etapasDaObra } from '@/domain/etapas'
+import { relogioReal } from '@/domain/operacoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
+import { CLIMAS, type Clima, type DiarioDeObra, type FotoDiario } from '@/domain/tipos'
+import { useSessao } from '@/estado/sessao'
+import { hojeLocal } from '@/telas/hoje'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { tema, tipografia } from '@/ui/tema'
+import { Text } from '@/ui/texto'
+
+const SIGLAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+
+function textoSemana(semana: string): string {
+  return `${formatarDataIso(semana).slice(0, 5)} a ${formatarDataIso(somarDias(semana, 6)).slice(0, 5)}`
+}
+
+function textoDia(data: string): string {
+  const indice = (new Date(`${data}T00:00:00Z`).getUTCDay() + 6) % 7
+  return `${SIGLAS[indice]}, ${formatarDataIso(data)}`
+}
+
+function useDiario(obraId: string) {
+  const { base, usuario, perfil } = useSessao()
+  if (!base || !usuario || !perfil) return null
+  const permite = (acao: 'ver' | 'lancar') => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', acao)
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  return { base, usuario, obra, ver: permite('ver'), lancar: permite('lancar') && Boolean(obra && obraEmAndamento(obra)) }
+}
+
+export function DiarioDaObra({ obraId }: { obraId: string }) {
+  const router = useRouter()
+  const formulario = useFormulario()
+  const contexto = useDiario(obraId)
+  const [alterandoMeta, setAlterandoMeta] = useState(false)
+  if (!contexto) return null
+  const { base, usuario, obra, ver, lancar } = contexto
+  if (!ver) return <SemPermissao />
+  if (!obra) return <Tela titulo="Diário de obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  const hoje = hojeLocal()
+  const ontem = somarDias(hoje, -1)
+  const semana = inicioDaSemana(hoje)
+  const meta = metaDeVisitas(obra)
+  const visitas = diasComVisita(base, obraId, semana)
+  const diarios = diariosDaObra(base, obraId)
+  const deHoje = diarios.find((item) => item.data === hoje)
+  const deOntem = diarios.find((item) => item.data === ontem)
+  const abrirLancamento = (data: string) => router.push(`/andamento/${obraId}/diario/lancar?data=${data}`)
+
+  return (
+    <Tela
+      titulo="Diário de obra"
+      subtitulo={obra.nome}
+      rodape={lancar ? (
+        <>
+          {!deHoje ? <Botao rotulo="+ Diário de hoje" testID="diario-hoje" onPress={() => abrirLancamento(hoje)} />
+            : diarioEditavel(deHoje, hoje) ? <Botao rotulo="Corrigir o diário de hoje" testID="diario-hoje" onPress={() => abrirLancamento(hoje)} /> : null}
+          {!deOntem ? <Botao rotulo="Lançar o de ontem (com atraso)" variante="fantasma" testID="diario-ontem" onPress={() => abrirLancamento(ontem)} /> : null}
+        </>
+      ) : undefined}
+    >
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <View style={estilos.bloco}>
+        <View style={estilos.entre}>
+          <Text style={estilos.titulo}>Visitas na semana</Text>
+          <Etiqueta texto={`${visitas.length} de ${meta}`} tom={visitas.length >= meta ? 'bom' : 'info'} />
+        </View>
+        <View style={estilos.entre}>
+          {SIGLAS.map((sigla, indice) => {
+            const feita = visitas.includes(somarDias(semana, indice))
+            return (
+              <View key={sigla} style={{ alignItems: 'center', gap: 4 }} accessibilityLabel={`${sigla}: ${feita ? 'com visita' : 'sem visita'}`}>
+                <Text style={estilos.detalhe}>{sigla}</Text>
+                <View style={[estilos.ponto, feita && estilos.pontoCheio]} />
+              </View>
+            )
+          })}
+        </View>
+        <View style={estilos.entre}>
+          <Text style={estilos.detalhe}>Meta: {meta} {meta === 1 ? 'visita' : 'visitas'} por semana</Text>
+          {usuario.administradorGeral ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Alterar meta" hitSlop={10} onPress={() => setAlterandoMeta((atual) => !atual)}>
+              <Text style={estilos.link}>Alterar</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {alterandoMeta ? (
+          <Seletor
+            rotulo="Visitas por semana nesta obra"
+            valor={String(meta)}
+            opcoes={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ valor: String(n), rotulo: String(n) }))}
+            onChange={(valor) => {
+              setAlterandoMeta(false)
+              void formulario.executar(definirMetaDeVisitas(base, usuario.id, obraId, Number(valor)), 'ficar')
+            }}
+          />
+        ) : null}
+      </View>
+
+      {diarios.length === 0 ? <Vazio titulo="Nenhum diário ainda" texto="Cada diário preenchido pelo engenheiro, com foto, conta como uma visita." /> : null}
+      {diarios.length ? semanasDoDiario(base, obraId, hoje).map((item) => {
+        const daSemana = diarios.filter((diario) => inicioDaSemana(diario.data) === item)
+        const feitas = diasComVisita(base, obraId, item).length
+        return (
+          <View key={item} style={{ gap: 6 }}>
+            <View style={estilos.entre}>
+              <Text style={estilos.semana}>{item === semana ? 'Esta semana' : textoSemana(item)} · {feitas} de {meta}</Text>
+              {item === semana ? null : <Etiqueta texto={feitas >= meta ? 'Cumprida' : 'Abaixo da meta'} tom={feitas >= meta ? 'bom' : 'ruim'} />}
+            </View>
+            {daSemana.length ? (
+              <Lista>
+                {daSemana.map((diario, indice) => (
+                  <Linha
+                    key={diario.id}
+                    primeira={indice === 0}
+                    titulo={textoDia(diario.data)}
+                    detalhe={[diario.autorNome, `${diario.fotos.length} ${diario.fotos.length === 1 ? 'foto' : 'fotos'}`, diario.visita ? '' : 'não conta como visita'].filter(Boolean).join(' · ')}
+                    direita={diario.comAtraso ? <Etiqueta texto="Atrasado" tom="atencao" /> : undefined}
+                    onPress={() => router.push(`/andamento/${obraId}/diario/${diario.id}`)}
+                  />
+                ))}
+              </Lista>
+            ) : null}
+          </View>
+        )
+      }) : null}
+    </Tela>
+  )
+}
+
+function EscolhaDeClima({ rotulo, valor, onChange, erro }: { rotulo: string; valor: Clima | null; onChange: (clima: Clima) => void; erro?: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <View style={estilos.chips}>
+        {CLIMAS.map((clima) => <Chip key={clima} texto={ROTULO_CLIMA[clima]} rotulo={`${rotulo}: ${ROTULO_CLIMA[clima]}`} marcado={valor === clima} onPress={() => onChange(clima)} />)}
+      </View>
+      {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+    </View>
+  )
+}
+
+function Chip({ texto, rotulo, marcado, onPress }: { texto: string; rotulo?: string; marcado: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo ?? texto} accessibilityState={{ selected: marcado }} onPress={onPress} style={[estilos.chip, marcado && estilos.chipMarcado]}>
+      <Text style={[estilos.chipTexto, marcado && { color: tema.sobrePrimaria }]}>{texto}</Text>
+    </Pressable>
+  )
+}
+
+export function FormularioDiario({ obraId, data }: { obraId: string; data: string }) {
+  const contexto = useDiario(obraId)
+  if (!contexto) return null
+  if (!contexto.ver || !contexto.lancar) return <SemPermissao texto="Seu perfil não preenche o diário desta obra." />
+  const dia = data || hojeLocal()
+  const existente = contexto.base.diarios.find((item) => item.obraId === obraId && item.data === dia)
+  if (existente && !diarioEditavel(existente, hojeLocal())) {
+    return <Tela titulo="Diário de obra"><Faixa texto="Este diário já está fechado, só para consulta." /></Tela>
+  }
+  return <Preenchimento obraId={obraId} data={dia} existente={existente} />
+}
+
+function Preenchimento({ obraId, data, existente }: { obraId: string; data: string; existente?: DiarioDeObra }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const [climaManha, setClimaManha] = useState<Clima | null>(existente?.climaManha ?? null)
+  const [climaTarde, setClimaTarde] = useState<Clima | null>(existente?.climaTarde ?? null)
+  const [equipe, setEquipe] = useState(() => (existente?.equipe ?? []).map((item) => ({ funcao: item.funcao, quantidade: String(item.quantidade) })))
+  const [etapaIds, setEtapaIds] = useState<string[]>(existente?.etapaIds ?? [])
+  const [atividades, setAtividades] = useState(existente?.atividades ?? '')
+  const [ocorrencias, setOcorrencias] = useState(existente?.ocorrencias ?? '')
+  const [fotos, setFotos] = useState<FotoDiario[]>(existente?.fotos ?? [])
+  const [erroFoto, setErroFoto] = useState<string | null>(null)
+  if (!base || !usuario) return null
+  const hoje = hojeLocal()
+  const obra = base.obras.find((item) => item.id === obraId)!
+  const etapas = etapasDaObra(base, obraId).filter((etapa) => !etapa.dataConclusao || etapaIds.includes(etapa.id))
+  const ultimaEquipe = diariosDaObra(base, obraId).find((item) => item.data < data && item.equipe.length)?.equipe
+
+  const mudarEquipe = (indice: number, parcial: Partial<{ funcao: string; quantidade: string }>) =>
+    setEquipe((atual) => atual.map((item, i) => (i === indice ? { ...item, ...parcial } : item)))
+
+  async function incluirFotos(origem: OrigemDaFoto) {
+    setErroFoto(null)
+    try {
+      const escolha = await escolherFotos(origem)
+      setErroFoto(escolha.erro ?? null)
+      const relogio = relogioReal()
+      setFotos((atual) => [...atual, ...escolha.fotos.map((foto) => ({ ...foto, id: relogio.novoId(), legenda: '' }))])
+    } catch {
+      setErroFoto('Não foi possível incluir a foto.')
+    }
+  }
+
+  return (
+    <Tela
+      titulo={existente ? 'Corrigir diário' : 'Novo diário'}
+      subtitulo={`${obra.nome} · ${textoDia(data)}`}
+      rodape={(
+        <>
+          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+          <Botao
+            rotulo="Salvar diário"
+            testID="salvar-diario"
+            desabilitado={formulario.salvando}
+            onPress={() => void formulario.executar(salvarDiario(base, usuario.id, obraId, { data, climaManha, climaTarde, equipe, etapaIds, atividades, ocorrencias, fotos }, hoje, relogioReal()))}
+          />
+        </>
+      )}
+    >
+      {data < hoje && !existente ? <Faixa tom="alerta" texto="Este diário será marcado como lançado com atraso." /> : null}
+      {usuario.administradorGeral ? <Faixa texto="Lançamento do administrador fica registrado, mas não conta como visita do engenheiro." /> : null}
+      <EscolhaDeClima rotulo="Clima pela manhã" valor={climaManha} onChange={setClimaManha} erro={formulario.erros.climaManha} />
+      <EscolhaDeClima rotulo="Clima à tarde" valor={climaTarde} onChange={setClimaTarde} erro={formulario.erros.climaTarde} />
+
+      <Text style={estilos.titulo}>Fotos</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Botao rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} />
+        <Botao rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} />
+      </View>
+      {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={estilos.detalhe}>Pelo menos uma foto.</Text>}
+      {fotos.map((foto, indice) => (
+        <View key={foto.id} style={estilos.bloco}>
+          <Image source={{ uri: uriDaFoto(foto) }} style={estilos.foto} resizeMode="cover" accessibilityLabel={`Foto ${indice + 1}`} />
+          <Campo rotulo={`Legenda da foto ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
+          <Botao rotulo="Remover foto" variante="fantasma" onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))} />
+        </View>
+      ))}
+
+      <Text style={estilos.titulo}>Atividades</Text>
+      {etapas.length ? (
+        <View style={estilos.chips}>
+          {etapas.map((etapa) => (
+            <Chip
+              key={etapa.id}
+              texto={[etapa.nome, etapa.bloco].filter(Boolean).join(' · ')}
+              marcado={etapaIds.includes(etapa.id)}
+              onPress={() => setEtapaIds((atual) => (atual.includes(etapa.id) ? atual.filter((id) => id !== etapa.id) : [...atual, etapa.id]))}
+            />
+          ))}
+        </View>
+      ) : null}
+      <Campo rotulo="O que foi feito no dia" valor={atividades} onChange={setAtividades} multilinha erro={formulario.erros.atividades} testID="diario-atividades" />
+
+      <Text style={estilos.titulo}>Equipe presente</Text>
+      {equipe.map((item, indice) => (
+        <View key={indice} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}><Campo rotulo="Função" valor={item.funcao} onChange={(funcao) => mudarEquipe(indice, { funcao })} /></View>
+          <View style={{ width: 76 }}><Campo rotulo="Qtde" valor={item.quantidade} onChange={(texto) => mudarEquipe(indice, { quantidade: texto.replace(/\D/g, '').slice(0, 3) })} teclado="number-pad" /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.funcao || 'linha da equipe'}`} hitSlop={8} style={estilos.remover} onPress={() => setEquipe((atual) => atual.filter((_, i) => i !== indice))}>
+            <Text style={estilos.erro}>✕</Text>
+          </Pressable>
+        </View>
+      ))}
+      {formulario.erros.equipe ? <Text style={estilos.erro}>{formulario.erros.equipe}</Text> : null}
+      <Botao rotulo="+ Função" variante="fantasma" onPress={() => setEquipe((atual) => [...atual, { funcao: '', quantidade: '' }])} />
+      {!equipe.length && ultimaEquipe ? (
+        <Botao rotulo="Repetir a equipe do último diário" variante="fantasma" onPress={() => setEquipe(ultimaEquipe.map((item) => ({ funcao: item.funcao, quantidade: String(item.quantidade) })))} />
+      ) : null}
+
+      <Campo rotulo="Ocorrências (opcional)" valor={ocorrencias} onChange={setOcorrencias} multilinha dica="Falta de material, atraso, acidente." />
+    </Tela>
+  )
+}
+
+export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: string }) {
+  const router = useRouter()
+  const contexto = useDiario(obraId)
+  if (!contexto) return null
+  const { base, obra, ver, lancar } = contexto
+  if (!ver) return <SemPermissao />
+  const diario = obra ? base.diarios.find((item) => item.id === diarioId && item.obraId === obraId) : undefined
+  if (!obra || !diario) return <Tela titulo="Diário de obra"><Faixa tom="erro" texto="Diário não encontrado." /></Tela>
+  const etapas = etapasDaObra(base, obraId).filter((etapa) => diario.etapaIds.includes(etapa.id))
+  const secoes = [
+    { titulo: 'Clima', texto: `Manhã: ${ROTULO_CLIMA[diario.climaManha]} · Tarde: ${ROTULO_CLIMA[diario.climaTarde]}` },
+    { titulo: 'Etapas trabalhadas', texto: etapas.map((etapa) => etapa.nome).join(', ') },
+    { titulo: 'Atividades', texto: diario.atividades },
+    { titulo: 'Equipe presente', texto: diario.equipe.map((item) => `${item.funcao}: ${item.quantidade}`).join('\n') },
+    { titulo: 'Ocorrências', texto: diario.ocorrencias },
+  ]
+  return (
+    <Tela
+      titulo={textoDia(diario.data)}
+      subtitulo={`${obra.nome} · por ${diario.autorNome}`}
+      rodape={lancar && diarioEditavel(diario, hojeLocal()) ? <Botao rotulo="Corrigir" onPress={() => router.push(`/andamento/${obraId}/diario/lancar?data=${diario.data}`)} /> : undefined}
+    >
+      <View style={estilos.chips}>
+        <Etiqueta texto={diario.visita ? 'Conta como visita' : 'Não conta como visita'} tom={diario.visita ? 'bom' : 'neutro'} />
+        {diario.comAtraso ? <Etiqueta texto="Lançado com atraso" tom="atencao" /> : null}
+      </View>
+      {secoes.filter((secao) => secao.texto).map((secao) => (
+        <View key={secao.titulo} style={estilos.bloco}>
+          <Text style={estilos.detalhe}>{secao.titulo}</Text>
+          <Text style={estilos.texto}>{secao.texto}</Text>
+        </View>
+      ))}
+      {diario.fotos.map((foto, indice) => (
+        <View key={foto.id} style={{ gap: 4 }}>
+          <Image source={{ uri: uriDaFoto(foto) }} style={estilos.foto} resizeMode="cover" accessibilityLabel={foto.legenda || `Foto ${indice + 1}`} />
+          {foto.legenda ? <Text style={estilos.detalhe}>{foto.legenda}</Text> : null}
+        </View>
+      ))}
+    </Tela>
+  )
+}
+
+const estilos = StyleSheet.create({
+  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  semana: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, flexShrink: 1 },
+  rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  texto: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 21 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
+  link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
+  ponto: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: tema.borda },
+  pontoCheio: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
+  chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  chipTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  foto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: tema.suave },
+  remover: { height: 44, width: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+})

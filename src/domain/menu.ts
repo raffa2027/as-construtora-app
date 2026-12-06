@@ -2,7 +2,7 @@ import { pode } from '@/domain/permissoes'
 import type { BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
 export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros'
-  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
+  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
 
@@ -31,6 +31,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'dados-obra', titulo: 'Dados da obra', curto: 'Dados', caminho: (id) => `/obras/${id}`, modulos: ['obras'] },
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
+  { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
   { id: 'orcamento', titulo: 'Orçamento', curto: 'Orçamento', caminho: (id) => `/andamento/${id}/em-breve/orcamento`, modulos: ['orcamento'] },
   { id: 'compras', titulo: 'Compras e estoque', curto: 'Compras', caminho: (id) => `/andamento/${id}/em-breve/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
   { id: 'empreitadas', titulo: 'Empreitadas e contratos', curto: 'Contratos', caminho: (id) => `/andamento/${id}/em-breve/empreitadas`, modulos: ['empreitadas', 'contratos'] },

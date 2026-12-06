@@ -90,3 +90,13 @@ export function mascararValor(texto: string): string {
   const inteiro = cheio.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   return `${inteiro},${cheio.slice(-2)}`
 }
+
+/** Máscara hh:mm: digita só números. */
+export function mascararHora(texto: string): string {
+  const d = texto.replace(/\D/g, '').slice(0, 4)
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d
+}
+
+export function erroDaHora(texto: string): string | undefined {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(texto) ? undefined : 'informe a hora no formato 00:00, até 23:59.'
+}

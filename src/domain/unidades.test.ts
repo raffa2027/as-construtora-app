@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { criarUnidade, removerUnidade, relogioReal } from '@/domain/operacoes'
 import { permissoesPadrao } from '@/domain/permissoes'
@@ -38,6 +39,8 @@ function base(): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

@@ -106,6 +106,8 @@ export type Obra = {
   dataPesosDefinidos: string | null
   /** Dia esperado do avanço: 1 = segunda … 7 = domingo. Sem valor, sexta. */
   diaAvanco?: number
+  /** Visitas do engenheiro esperadas por semana. Sem valor, duas. */
+  metaVisitas?: number
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
 }
@@ -343,6 +345,47 @@ export type LancamentoAvanco = {
   comAtraso: boolean
 }
 
+export const CLIMAS = ['SOL', 'NUBLADO', 'CHUVA'] as const
+export type Clima = (typeof CLIMAS)[number]
+
+export type ItemEquipe = { funcao: string; quantidade: number }
+
+export type FotoDiario = ArquivoRevisao & { id: string; legenda: string }
+
+export type DiarioDeObra = {
+  id: string
+  obraId: string
+  /** Dia a que o diário se refere, em aaaa-mm-dd. Há um por obra por dia. */
+  data: string
+  climaManha: Clima
+  climaTarde: Clima
+  equipe: ItemEquipe[]
+  etapaIds: string[]
+  atividades: string
+  ocorrencias: string
+  fotos: FotoDiario[]
+  autorId: string
+  autorNome: string
+  /** Verdadeiro quando conta como visita do engenheiro. */
+  visita: boolean
+  comAtraso: boolean
+  /** Dia, no aparelho, em que foi lançado. Só nele o diário aceita correção. */
+  lancadoNoDia: string
+  criadoEm: string
+  atualizadoEm: string
+}
+
+export const CHAVES_AVISO = ['nenhumaVisita', 'faltamVisitas', 'abaixoDaMeta', 'avanco'] as const
+export type ChaveAviso = (typeof CHAVES_AVISO)[number]
+
+/** Dia: 1 = segunda … 7 = domingo. Hora em hh:mm. */
+export type RegraAviso = { ligado: boolean; dia: number; hora: string }
+
+export type ConfiguracaoAvisos = {
+  regras: Record<ChaveAviso, RegraAviso>
+  horasPorUsuario: Record<string, Partial<Record<ChaveAviso, string>>>
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -351,6 +394,8 @@ export type BaseDados = {
   unidades: Unidade[]
   etapas: Etapa[]
   avancos: LancamentoAvanco[]
+  diarios: DiarioDeObra[]
+  avisos: ConfiguracaoAvisos
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]
   documentos: Documento[]

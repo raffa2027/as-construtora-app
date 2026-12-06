@@ -1,4 +1,5 @@
 import { ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
+import { pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
 import { formatarDataIso } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
@@ -15,7 +16,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   const alertas: Alerta[] = []
 
   for (const obra of obras) {
-    if (permite('avanco', 'ver')) {
+    if (permite('avanco', 'ver') && regrasDoUsuario(base, usuario.id).avanco.ligado) {
       const semana = situacaoDaSemana(base, obra, hoje)
       if (semana === 'pendente' || semana === 'hoje') {
         alertas.push({ id: `avanco-${obra.id}`, titulo: ROTULO_SITUACAO_SEMANA[semana], detalhe: obra.nome, rota: `/andamento/${obra.id}/avanco`, grave: semana === 'pendente' })
@@ -27,6 +28,10 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
         alertas.push({ id: `etapa-${etapa.id}`, titulo: `Etapa atrasada: ${etapa.nome}`, detalhe: `${obra.nome} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: true })
       }
     }
+  }
+
+  for (const pendencia of pendenciasDeVisita(base, usuario, perfil, hoje)) {
+    alertas.push({ id: `${pendencia.chave}-${pendencia.obra.id}`, titulo: pendencia.titulo, detalhe: pendencia.detalhe, rota: `/andamento/${pendencia.obra.id}/diario`, grave: pendencia.chave !== 'nenhumaVisita' })
   }
 
   for (const documento of base.documentos) {

@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { alertasDeDocumentos, ordenarEmAndamento, textoAlertas } from '@/domain/andamento'
 import { marcarVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade, validarAntecedencia, validarValidade } from '@/domain/documentos'
@@ -27,6 +28,8 @@ function dados(): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [
       { id: 'licenca', ambito: 'OBRA', nome: 'Licença', temValidade: true, antecedenciaDias: 120, ativo: true, porUnidade: false },

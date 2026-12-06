@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
-import { erroAoSairDaData, erroDaDataDigitada, mascararData, mascararValor } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, mascararData, mascararHora, mascararValor } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -225,6 +225,19 @@ export function CampoDecimal(props: Omit<PropsCampo, 'teclado' | 'multilinha' | 
 /** Campo de valor em reais: digita só números e os dois últimos viram centavos. Todo valor em R$ usa este campo. */
 export function CampoValor({ onChange, ...resto }: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
   return <Campo {...resto} onChange={(texto) => onChange(mascararValor(texto))} teclado="number-pad" />
+}
+
+/** Campo de hora hh:mm. Toda hora do app usa este campo. */
+export function CampoHora({ valor, onChange, erro, ...resto }: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
+  return (
+    <Campo
+      {...resto}
+      valor={valor}
+      onChange={(texto) => onChange(mascararHora(texto))}
+      erro={erro ?? (valor.length === 5 ? erroDaHora(valor) : undefined)}
+      teclado="number-pad"
+    />
+  )
 }
 
 export function Seletor({

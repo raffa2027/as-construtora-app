@@ -23,6 +23,7 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   'dados-obra': 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
   'documentos-obra': 'M3 6h6l2 2h10v11H3zM7 13h10M7 16h6',
   cronograma: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M8 14h4M11 17h5',
+  diario: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16M12 9h4M12 13h4',
   orcamento: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   compras: 'M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01',
   empreitadas: 'M6 3h12v18H6zM9 8h6M9 12h6M9 17c1-2 2-2 3 0s2 0 3-1',

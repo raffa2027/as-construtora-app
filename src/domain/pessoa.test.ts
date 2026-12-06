@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { criarUsuario, atualizarUsuario, type EntradaUsuario } from '@/domain/operacoes'
 import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, formatarCnpj, formatarCpf, formatarTelefone, nomeExibicaoPessoa, rascunhoVazio, telefoneValido, validarPessoa } from '@/domain/pessoa'
@@ -143,6 +144,8 @@ function baseComParceiro(): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],
     tiposDocumento: [],
     documentos: [],

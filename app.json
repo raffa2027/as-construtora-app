@@ -49,7 +49,15 @@
           "imageWidth": 220
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O A&S Obras usa suas fotos para anexar ao diário de obra.",
+          "cameraPermission": "O A&S Obras usa a câmera para fotografar a obra no diário.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

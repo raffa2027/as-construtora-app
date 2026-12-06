@@ -102,6 +102,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
   if (codigo === 'encarregado') {
     conceder(permissoes, 'obras', 'ver')
     conceder(permissoes, 'etapas', 'ver')
+    conceder(permissoes, 'diario', 'ver')
     conceder(permissoes, 'nf_compra', 'ver', 'lancar')
     conceder(permissoes, 'recebimento', 'ver', 'lancar')
     conceder(permissoes, 'estoque', 'ver', 'lancar')

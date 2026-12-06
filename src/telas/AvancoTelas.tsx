@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { desligarLembrete, horaDoLembrete, lembreteDisponivel, lembreteLigado, ligarLembrete } from '@/dados/lembrete'
 import {
   avancoPrevisto,
   avancoTotal,
@@ -180,7 +179,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
       ) : null}
       {editavel ? <Campo rotulo="Observação da semana (opcional)" valor={observacao} onChange={setObservacao} multilinha /> : null}
 
-      <LembreteDoAvanco base={base} obraId={obraId} formulario={formulario} />
+      <DiaDoAvancoDaObra base={base} obraId={obraId} formulario={formulario} />
 
       <Text style={estilos.titulo}>Histórico</Text>
       {historico.length === 0 ? <Text style={estilos.detalhe}>Nenhum lançamento ainda.</Text> : null}
@@ -286,36 +285,10 @@ function Passo({ rotulo, texto, desligado, onPress }: { rotulo: string; texto: s
   )
 }
 
-function LembreteDoAvanco({ base, obraId, formulario }: { base: BaseDados; obraId: string; formulario: ReturnType<typeof useFormulario> }) {
+function DiaDoAvancoDaObra({ base, obraId, formulario }: { base: BaseDados; obraId: string; formulario: ReturnType<typeof useFormulario> }) {
+  const router = useRouter()
   const usuario = formulario.usuario!
-  const perfil = formulario.perfil!
   const obra = base.obras.find((item) => item.id === obraId)!
-  const [ligado, setLigado] = useState(false)
-  const [aviso, setAviso] = useState<string | null>(null)
-  useEffect(() => {
-    void lembreteLigado().then(setLigado)
-  }, [])
-  const dias = obrasVisiveis(base, usuario, perfil).filter((item) => item.status === 'EM EXECUÇÃO' || item.id === obraId).map(diaDoAvanco)
-  const assinatura = [...new Set(dias)].sort().join()
-
-  // Se o dia de alguma obra mudar, o lembrete deste aparelho é reagendado.
-  useEffect(() => {
-    if (ligado) void ligarLembrete(assinatura.split(',').map(Number)).catch(() => setAviso('Não foi possível agendar o lembrete.'))
-  }, [ligado, assinatura])
-
-  async function alternar() {
-    setAviso(null)
-    try {
-      if (ligado) {
-        await desligarLembrete()
-        setLigado(false)
-      } else if (await ligarLembrete(dias)) setLigado(true)
-      else setAviso('As notificações estão bloqueadas. Libere nos ajustes do celular.')
-    } catch {
-      setAviso('Não foi possível agendar o lembrete neste aparelho.')
-    }
-  }
-
   return (
     <View style={{ gap: 8 }}>
       <Text style={estilos.titulo}>Dia do avanço</Text>
@@ -330,12 +303,7 @@ function LembreteDoAvanco({ base, obraId, formulario }: { base: BaseDados; obraI
       ) : (
         <Text style={estilos.detalhe}>{NOMES_DIA[diaDoAvanco(obra) - 1]}. O lançamento pode ser feito em outro dia.</Text>
       )}
-      {lembreteDisponivel ? (
-        <Botao rotulo={ligado ? 'Desligar lembrete neste celular' : `Ligar lembrete neste celular (${horaDoLembrete})`} variante="secundario" onPress={() => void alternar()} />
-      ) : (
-        <Text style={estilos.detalhe}>O lembrete funciona no celular, não no navegador.</Text>
-      )}
-      {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
+      <Botao rotulo="Ajustar avisos" variante="fantasma" onPress={() => router.push('/alertas?aba=avisos')} />
     </View>
   )
 }

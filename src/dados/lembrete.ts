@@ -1,49 +1,58 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
+import type { AvisoAgendado } from '@/domain/avisos'
 
 const CHAVE = 'as-obras.lembrete-avanco.v1'
-const HORA = 16
-const CANAL = 'lembrete-avanco'
+const CANAL = 'avisos-da-obra'
 
 export const lembreteDisponivel = true
-export const horaDoLembrete = `${HORA}h`
 
 export async function lembreteLigado(): Promise<boolean> {
   return (await AsyncStorage.getItem(CHAVE)) !== null
 }
 
-/**
- * Agenda no próprio aparelho um aviso semanal para cada dia informado (1 = segunda … 7 = domingo).
- * Devolve falso se a pessoa não permitir notificações.
- */
-export async function ligarLembrete(dias: number[]): Promise<boolean> {
+/** Pede permissão e passa a avisar neste aparelho. Devolve falso se a pessoa não permitir notificações. */
+export async function ligarLembrete(plano: AvisoAgendado[]): Promise<boolean> {
   const Notificacoes = await import('expo-notifications')
   if (Platform.OS === 'android') {
-    await Notificacoes.setNotificationChannelAsync(CANAL, { name: 'Lembrete de avanço', importance: Notificacoes.AndroidImportance.DEFAULT })
+    await Notificacoes.setNotificationChannelAsync(CANAL, { name: 'Avisos da obra', importance: Notificacoes.AndroidImportance.DEFAULT })
   }
   let permissao = await Notificacoes.getPermissionsAsync()
   if (!permissao.granted) permissao = await Notificacoes.requestPermissionsAsync()
   if (!permissao.granted) return false
-  await cancelarAgendados()
+  await AsyncStorage.setItem(CHAVE, (await AsyncStorage.getItem(CHAVE)) ?? '[]')
+  await reagendar(plano)
+  return true
+}
+
+let fila: Promise<void> = Promise.resolve()
+
+/** Troca os avisos agendados pelos do plano. Não faz nada se os avisos estiverem desligados. */
+export function reagendar(plano: AvisoAgendado[]): Promise<void> {
+  // Uma troca de cada vez, para não sobrar aviso antigo agendado.
+  fila = fila.catch(() => undefined).then(() => trocar(plano))
+  return fila
+}
+
+async function trocar(plano: AvisoAgendado[]): Promise<void> {
+  if (!(await lembreteLigado())) return
+  const Notificacoes = await import('expo-notifications')
   Notificacoes.setNotificationHandler({
     handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
   })
+  await cancelarAgendados()
   const ids: string[] = []
-  for (const dia of new Set(dias)) {
+  for (const aviso of plano) {
+    const quando = new Date(`${aviso.data}T${aviso.hora}:00`)
+    if (quando.getTime() <= Date.now()) continue
     ids.push(await Notificacoes.scheduleNotificationAsync({
-      content: { title: 'Avanço da obra', body: 'Hoje é dia de lançar o avanço semanal.' },
-      trigger: {
-        type: Notificacoes.SchedulableTriggerInputTypes.WEEKLY,
-        // No Expo, 1 é domingo.
-        weekday: (dia % 7) + 1,
-        hour: HORA,
-        minute: 0,
-        channelId: CANAL,
-      },
+      content: { title: aviso.titulo, body: aviso.corpo },
+      trigger: { type: Notificacoes.SchedulableTriggerInputTypes.DATE, date: quando, channelId: CANAL },
     }))
+    // Gravado a cada passo: se o app fechar no meio, o próximo agendamento ainda cancela estes.
+    await AsyncStorage.setItem(CHAVE, JSON.stringify(ids))
   }
   await AsyncStorage.setItem(CHAVE, JSON.stringify(ids))
-  return true
 }
 
 async function cancelarAgendados(): Promise<void> {
@@ -53,6 +62,7 @@ async function cancelarAgendados(): Promise<void> {
 }
 
 export async function desligarLembrete(): Promise<void> {
+  await fila.catch(() => undefined)
   await cancelarAgendados()
   await AsyncStorage.removeItem(CHAVE)
 }

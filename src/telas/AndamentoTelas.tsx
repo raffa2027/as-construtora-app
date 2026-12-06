@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { avancoPrevisto, avancoTotal, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
+import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
+import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -44,6 +45,11 @@ export function ObrasEmAndamento() {
         if (atrasadas) avisos.push({ texto: `${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'}`, tom: 'ruim' })
         if (documentos.vencidos) avisos.push({ texto: textoAlertas({ vencidos: documentos.vencidos, avisar: 0 }), tom: 'ruim' })
         if (documentos.avisar) avisos.push({ texto: textoAlertas({ vencidos: 0, avisar: documentos.avisar }), tom: 'atencao' })
+        if (obra.status === 'EM EXECUÇÃO' && pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')) {
+          const feitas = diasComVisita(base, obra.id, inicioDaSemana(hoje)).length
+          const meta = metaDeVisitas(obra)
+          avisos.unshift({ texto: `${feitas} de ${meta} visitas`, tom: feitas >= meta ? 'bom' : 'info' })
+        }
         return (
           <CartaoObra
             key={obra.id}
@@ -83,7 +89,8 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
     previsto === null ? '' : `previsto ${formatarNumero(previsto)}%`,
     semana ? ROTULO_SITUACAO_SEMANA[semana] : '',
   ].filter(Boolean).join(' · ')
-  const diario = SECOES_EM_BREVE.find((secao) => secao.id === 'diario')!
+  const verDiario = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')
+  const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas nesta semana`
   return (
     <Tela
       titulo={obra.nome}
@@ -102,7 +109,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
           </View>
         </>
       ) : null}
-      <Cartao titulo={diario.titulo} detalhe={diario.descricao} extra="Em breve" />
+      {verDiario ? <Cartao titulo="Diário de obra" detalhe={visitas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
     </Tela>
   )
 }

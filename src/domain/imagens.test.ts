@@ -1,3 +1,4 @@
+import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { avisoTamanho, caber, descreverUsoLogo, dimensoesPng, iniciais, logoPara, validarFoto, validarLogo } from '@/domain/imagens'
 import { definirFoto, definirLogo, relogioReal } from '@/domain/operacoes'
@@ -97,6 +98,8 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     unidades: [],
     etapas: [],
     avancos: [],
+    diarios: [],
+    avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],
     documentos: [],

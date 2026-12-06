@@ -5,8 +5,8 @@ export type RespostaGestao = { ok: true; id?: string } | { ok: false; erro: stri
 
 type Pedido =
   | { acao: 'criar'; email: string; senha: string; perfilId: string }
-  | { acao: 'senha'; usuarioId: string; senha: string }
-  | { acao: 'email'; usuarioId: string; email: string }
+  | { acao: 'senha'; usuarioId: string; senha: string; senhaAtual?: string }
+  | { acao: 'email'; usuarioId: string; email: string; senhaAtual?: string }
 
 /** Chama a função do servidor que cria acessos, redefine senha e troca e-mail. */
 export async function gerirUsuarioNaNuvem(pedido: Pedido): Promise<RespostaGestao> {

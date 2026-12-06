@@ -19,7 +19,7 @@ import {
 import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { sha256 } from '@/domain/senha'
-import { nuvemLigada, supabase } from '@/nuvem/cliente'
+import { nuvemLigada } from '@/nuvem/cliente'
 import { gerirUsuarioNaNuvem } from '@/nuvem/usuarios'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
@@ -69,6 +69,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [nome, setNome] = useState(editado?.nome ?? '')
   const [email, setEmail] = useState(editado?.email ?? '')
   const [senha, setSenha] = useState('')
+  const [senhaAtual, setSenhaAtual] = useState('')
   const [perfilId, setPerfilId] = useState(editado?.perfilId ?? base?.perfis.find((item) => item.codigo === 'engenheiro')?.id ?? '')
   const [ativo, setAtivo] = useState(editado?.ativo ?? true)
   const [obraIds, setObraIds] = useState<string[]>(editado?.obraIds ?? [])
@@ -108,8 +109,17 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   function salvar() {
     if (!base || !usuario) return
     const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
+    const trocaDoProprioAcesso = editandoASi && !!editado && (senha.length > 0 || email.trim().toLowerCase() !== editado.email)
+    if (trocaDoProprioAcesso && !senhaAtual) {
+      formulario.setErro('Informe a senha atual para trocar a senha ou o e-mail.')
+      return
+    }
     if (nuvemLigada) {
       void salvarNaNuvem(entrada)
+      return
+    }
+    if (trocaDoProprioAcesso && editado && sha256(senhaAtual) !== editado.senhaHash) {
+      formulario.setErro('A senha atual não confere.')
       return
     }
     const hash = senha ? sha256(senha) : null
@@ -149,17 +159,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
     const conferido = atualizarUsuario(base, usuario.id, editado.id, { ...entrada, senha: '' }, null, relogio)
     if (!conferido.ok) return void formulario.executar(conferido)
     if (entrada.email.trim().toLowerCase() !== editado.email) {
-      const trocado = await gerirUsuarioNaNuvem({ acao: 'email', usuarioId: editado.id, email: entrada.email })
+      const trocado = await gerirUsuarioNaNuvem({ acao: 'email', usuarioId: editado.id, email: entrada.email, senhaAtual })
       if (!trocado.ok) return formulario.setErro(trocado.erro)
     }
     if (entrada.senha) {
-      if (editandoASi) {
-        const trocada = await supabase?.auth.updateUser({ password: entrada.senha })
-        if (!trocada || trocada.error) return formulario.setErro('Não foi possível trocar a senha. Use pelo menos 8 caracteres.')
-      } else {
-        const trocada = await gerirUsuarioNaNuvem({ acao: 'senha', usuarioId: editado.id, senha: entrada.senha })
-        if (!trocada.ok) return formulario.setErro(trocada.erro)
-      }
+      const trocada = await gerirUsuarioNaNuvem({ acao: 'senha', usuarioId: editado.id, senha: entrada.senha, senhaAtual: editandoASi ? senhaAtual : undefined })
+      if (!trocada.ok) return formulario.setErro(trocada.erro)
     }
     void formulario.executar(conferido)
   }
@@ -208,6 +213,9 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       )}
       <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="usuario-nome" />
       <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" testID="usuario-email" />
+      {editandoASi && editado ? (
+        <Campo rotulo="Senha atual" valor={senhaAtual} onChange={setSenhaAtual} senha testID="usuario-senha-atual" dica="Obrigatória para trocar a sua senha ou o seu e-mail." />
+      ) : null}
       <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? 'Deixe em branco para manter a senha. O administrador não vê a senha gravada.' : 'Mínimo de 8 caracteres. A troca é obrigatória no primeiro acesso.'} />
       {podeGerir ? (
         <Seletor

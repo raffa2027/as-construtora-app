@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     const { data: ehAdmin } = await quem.rpc('sou_admin')
     const { data: gerencia } = await quem.rpc('perfil_permite', { p_modulo: 'usuarios', p_acao: 'lancar' })
 
-    const corpo = (await req.json()) as { acao?: string; email?: string; senha?: string; perfilId?: string; usuarioId?: string }
+    const corpo = (await req.json()) as { acao?: string; email?: string; senha?: string; senhaAtual?: string; perfilId?: string; usuarioId?: string }
     const email = (corpo.email ?? '').trim().toLowerCase()
     const senha = corpo.senha ?? ''
 
@@ -73,9 +73,21 @@ Deno.serve(async (req) => {
     const alvoEhAdmin = alvo.dados?.administradorGeral === true
     const ehEle = chamador.id === alvo.id
 
+    // Quem troca a PRÓPRIA senha ou e-mail precisa provar que sabe a senha atual.
+    async function senhaAtualConfere(): Promise<boolean> {
+      if (!corpo.senhaAtual || !chamador?.email) return false
+      const teste = createClient(url, publica, { auth: { persistSession: false, autoRefreshToken: false } })
+      const { error } = await teste.auth.signInWithPassword({ email: chamador.email, password: corpo.senhaAtual })
+      return !error
+    }
+
     if (corpo.acao === 'senha') {
-      if (!gerencia) return responder({ erro: 'Seu perfil não redefine senhas.' }, 403)
-      if (alvoEhAdmin) return responder({ erro: 'A senha do administrador geral só ele mesmo troca.' }, 403)
+      if (ehEle) {
+        if (!(await senhaAtualConfere())) return responder({ erro: 'A senha atual não confere.' }, 403)
+      } else {
+        if (!gerencia) return responder({ erro: 'Seu perfil não redefine senhas.' }, 403)
+        if (alvoEhAdmin) return responder({ erro: 'A senha do administrador geral só ele mesmo troca.' }, 403)
+      }
       if (senha.length < 8) return responder({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
       const { error } = await admin.auth.admin.updateUserById(alvo.id, { password: senha })
       if (error) return responder({ erro: 'Não foi possível trocar a senha.' }, 400)
@@ -85,6 +97,7 @@ Deno.serve(async (req) => {
     if (corpo.acao === 'email') {
       if (!ehEle && !gerencia) return responder({ erro: 'Sem permissão para trocar este e-mail.' }, 403)
       if (alvoEhAdmin && !ehEle) return responder({ erro: 'O e-mail do administrador geral só ele mesmo troca.' }, 403)
+      if (ehEle && !(await senhaAtualConfere())) return responder({ erro: 'A senha atual não confere.' }, 403)
       if (!EMAIL.test(email)) return responder({ erro: 'Informe um e-mail válido.' }, 400)
       const { error } = await admin.auth.admin.updateUserById(alvo.id, { email, email_confirm: true })
       if (error) {

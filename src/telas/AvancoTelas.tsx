@@ -32,6 +32,7 @@ import { tema, tipografia } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
 
 const PASSO = 5
+const CINZA = '#6B6B6B'
 
 function textoSemana(semana: string): string {
   return `${formatarDataIso(semana).slice(0, 5)} a ${formatarDataIso(somarDias(semana, 6)).slice(0, 5)}`
@@ -269,7 +270,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
       </View>
       {editavel ? (
         <View style={estilos.controles}>
-          <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
+          <Passo rotulo={`Diminuir ${nome}`} texto="−" suave desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
           {[25, 50, 75, 100].map((atalho) => (
             <Pressable
               key={atalho}
@@ -278,20 +279,20 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
               onPress={() => onChange(atalho)}
               style={[estilos.atalho, valor === atalho && estilos.atalhoAtivo]}
             >
-              <Text style={[estilos.atalhoTexto, valor === atalho && { color: tema.sobrePrimaria }]}>{atalho}</Text>
+              <Text style={[estilos.atalhoTexto, valor === atalho && { color: tema.tinta }]}>{atalho}</Text>
             </Pressable>
           ))}
-          <Passo rotulo={`Aumentar ${nome}`} texto="+" desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
+          <Passo rotulo={`Aumentar ${nome}`} texto="+" suave desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
         </View>
       ) : null}
     </View>
   )
 }
 
-function Passo({ rotulo, texto, desligado, onPress }: { rotulo: string; texto: string; desligado: boolean; onPress: () => void }) {
+function Passo({ rotulo, texto, desligado, onPress, suave }: { rotulo: string; texto: string; desligado: boolean; onPress: () => void; suave?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} disabled={desligado} onPress={onPress} style={[estilos.passo, desligado && { opacity: 0.3 }]}>
-      <Text style={estilos.passoTexto}>{texto}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} disabled={desligado} onPress={onPress} style={[estilos.passo, suave && estilos.passoSuave, desligado && { opacity: 0.3 }]}>
+      <Text style={[estilos.passoTexto, suave && { color: CINZA }]}>{texto}</Text>
     </Pressable>
   )
 }
@@ -335,8 +336,9 @@ const estilos = StyleSheet.create({
   controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passo: { minWidth: 52, height: 46, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   atalho: { flex: 1, height: 46, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
-  atalhoAtivo: { backgroundColor: tema.primaria, borderColor: tema.primaria },
-  atalhoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  atalhoAtivo: { backgroundColor: tema.borda, borderColor: '#B5B5B5' },
+  atalhoTexto: { ...tipografia.titulo, color: CINZA, fontSize: 14 },
+  passoSuave: { borderColor: tema.borda, backgroundColor: tema.branco },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 24 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },

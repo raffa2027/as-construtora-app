@@ -27,7 +27,7 @@ import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, Etapa } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Tela, useTravarRolagem, Vazio } from '@/ui/componentes'
 import { tema, tipografia } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
 
@@ -230,10 +230,12 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
 /** Barra que se arrasta com o dedo (de 5 em 5) ou se toca para escolher o ponto. Os botões − e + ajustam de 5 em 5 e o campo aceita o número exato. */
 function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: (valor: number) => void; rotulo: string }) {
   const [largura, setLargura] = useState(0)
-  const vivo = useRef({ largura: 0, onChange, inicio: 0 })
+  const travar = useTravarRolagem()
+  const vivo = useRef({ largura: 0, onChange, inicio: 0, travar })
   useEffect(() => {
     vivo.current.largura = largura
     vivo.current.onChange = onChange
+    vivo.current.travar = travar
   })
   // Os gestos só leem `vivo` quando o dedo se move, nunca durante a renderização.
   /* eslint-disable react-hooks/refs */
@@ -250,10 +252,13 @@ function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: 
       onStartShouldSetPanResponderCapture: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (evento) => {
+        vivo.current.travar(true)
         vivo.current.inicio = evento.nativeEvent.locationX
         escolher(vivo.current.inicio)
       },
       onPanResponderMove: (_evento, estado) => escolher(vivo.current.inicio + estado.dx),
+      onPanResponderRelease: () => vivo.current.travar(false),
+      onPanResponderTerminate: () => vivo.current.travar(false),
     })
   })
   /* eslint-enable react-hooks/refs */
@@ -261,6 +266,9 @@ function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: 
   return (
     <View
       {...gesto.panHandlers}
+      onTouchStart={() => travar(true)}
+      onTouchEnd={() => travar(false)}
+      onTouchCancel={() => travar(false)}
       onLayout={(evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width)}
       accessible
       accessibilityRole="adjustable"

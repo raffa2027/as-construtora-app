@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Image, Modal, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { useUriDaFoto } from '@/dados/usarFoto'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
@@ -8,6 +8,7 @@ import { obraEmAndamento } from '@/domain/andamento'
 import { inicioDaSemana, somarDias } from '@/domain/avanco'
 import { formatarDataIso } from '@/domain/datas'
 import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, metaDeVisitas, ROTULO_CLIMA, salvarDiario, semanasDoDiario } from '@/domain/diario'
+import { funcoesAtivas } from '@/domain/equipes'
 import { etapasDaObra } from '@/domain/etapas'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -194,6 +195,7 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
   const hoje = hojeLocal()
   const obra = base.obras.find((item) => item.id === obraId)!
   const etapas = etapasDaObra(base, obraId).filter((etapa) => !etapa.dataConclusao || etapaIds.includes(etapa.id))
+  const opcoesDeFuncao = funcoesAtivas(base).filter((funcao) => !equipe.some((item) => item.funcao === funcao.nome)).map((funcao) => ({ valor: funcao.nome, rotulo: funcao.nome }))
   const ultimaEquipe = diariosDaObra(base, obraId).find((item) => item.data < data && item.equipe.length)?.equipe
 
   const mudarEquipe = (indice: number, parcial: Partial<{ funcao: string; quantidade: string }>) =>
@@ -266,17 +268,43 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
       <Campo rotulo="O que foi feito no dia" valor={atividades} onChange={setAtividades} multilinha erro={formulario.erros.atividades} testID="diario-atividades" />
 
       <Text style={estilos.titulo}>Equipe presente</Text>
-      {equipe.map((item, indice) => (
-        <View key={indice} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-          <View style={{ flex: 1 }}><Campo rotulo="Função" valor={item.funcao} onChange={(funcao) => mudarEquipe(indice, { funcao })} /></View>
-          <View style={{ width: 76 }}><Campo rotulo="Qtde" valor={item.quantidade} onChange={(texto) => mudarEquipe(indice, { quantidade: texto.replace(/\D/g, '').slice(0, 3) })} teclado="number-pad" /></View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.funcao || 'linha da equipe'}`} hitSlop={8} style={estilos.remover} onPress={() => setEquipe((atual) => atual.filter((_, i) => i !== indice))}>
-            <Text style={estilos.erro}>✕</Text>
-          </Pressable>
-        </View>
-      ))}
+      {equipe.map((item, indice) => {
+        const quantidade = Number(item.quantidade) || 0
+        return (
+          <View key={`${item.funcao}-${indice}`} style={estilos.linhaEquipe}>
+            <Text style={[estilos.texto, { flex: 1 }]} numberOfLines={1}>{item.funcao}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Diminuir ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.max(1, quantidade - 1)) })}>
+              <Text style={estilos.passoTexto}>−</Text>
+            </Pressable>
+            <TextInput
+              accessibilityLabel={`Quantidade de ${item.funcao}`}
+              value={item.quantidade}
+              onChangeText={(texto) => mudarEquipe(indice, { quantidade: texto.replace(/\D/g, '').slice(0, 3) })}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              style={estilos.quantidade}
+            />
+            <Pressable accessibilityRole="button" accessibilityLabel={`Aumentar ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.min(999, quantidade + 1)) })}>
+              <Text style={estilos.passoTexto}>+</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.funcao}`} hitSlop={8} style={estilos.removerLinha} onPress={() => setEquipe((atual) => atual.filter((_, i) => i !== indice))}>
+              <Text style={estilos.erro}>✕</Text>
+            </Pressable>
+          </View>
+        )
+      })}
       {formulario.erros.equipe ? <Text style={estilos.erro}>{formulario.erros.equipe}</Text> : null}
-      <Botao rotulo="+ Função" variante="fantasma" onPress={() => setEquipe((atual) => [...atual, { funcao: '', quantidade: '' }])} />
+      {opcoesDeFuncao.length ? (
+        <Seletor
+          rotulo="Adicionar profissional"
+          valor={null}
+          opcoes={opcoesDeFuncao}
+          onChange={(nomeEscolhido) => { if (nomeEscolhido) setEquipe((atual) => [...atual, { funcao: nomeEscolhido, quantidade: '1' }]) }}
+          testID="diario-adicionar-funcao"
+        />
+      ) : (
+        <Text style={estilos.detalhe}>{base.funcoesEquipe.length ? 'Todas as funções cadastradas já estão na equipe.' : 'Nenhuma função cadastrada. Peça ao administrador em Equipes e profissionais.'}</Text>
+      )}
       {!equipe.length && ultimaEquipe ? (
         <Botao rotulo="Repetir a equipe do último diário" variante="fantasma" onPress={() => setEquipe(ultimaEquipe.map((item) => ({ funcao: item.funcao, quantidade: String(item.quantidade) })))} />
       ) : null}
@@ -395,5 +423,10 @@ const estilos = StyleSheet.create({
   fotoGrande: { width: '100%', height: '78%' },
   legendaFoto: { ...tipografia.texto, color: '#FFFFFF', fontSize: 14, textAlign: 'center' },
   miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
+  linhaEquipe: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingLeft: 12, paddingRight: 6 },
+  passo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.suave },
+  passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 20, lineHeight: 22 },
+  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, width: 44, height: 36, textAlign: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 0 },
+  removerLinha: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
   remover: { height: 44, width: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 })

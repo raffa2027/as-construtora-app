@@ -99,6 +99,7 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     etapas: [],
     avancos: [],
     diarios: [],
+    funcoesEquipe: [],
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],

@@ -1,3 +1,4 @@
+import { funcoesPadrao } from '@/domain/equipes'
 import { avisosPadrao } from '@/domain/avisos'
 import { estruturaVazia } from '@/domain/estrutura'
 import { completarPermissoes } from '@/domain/permissoes'
@@ -48,6 +49,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
       regras: { ...avisosPadrao().regras, ...lido.avisos?.regras },
       horasPorUsuario: lido.avisos?.horasPorUsuario ?? {},
     },
+    funcoesEquipe: lido.funcoesEquipe ?? funcoesPadrao(),
     tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
     documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),

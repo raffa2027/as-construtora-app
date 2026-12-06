@@ -8,6 +8,7 @@ export const MODULOS = [
   'documentos_empresa',
   'documentos_obra',
   'tipos_documento',
+  'equipes',
   'fornecedores',
   'dados_bancarios',
   'contratos',
@@ -350,6 +351,8 @@ export type LancamentoAvanco = {
 export const CLIMAS = ['SOL', 'NUBLADO', 'CHUVA'] as const
 export type Clima = (typeof CLIMAS)[number]
 
+export type FuncaoEquipe = { id: string; nome: string; ativa: boolean }
+
 export type ItemEquipe = { funcao: string; quantidade: number }
 
 export type FotoDiario = ArquivoRevisao & { id: string; legenda: string }
@@ -400,6 +403,8 @@ export type BaseDados = {
   avisos: ConfiguracaoAvisos
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]
+  /** Cadastro das funções (pedreiro, servente…) que o engenheiro escolhe na equipe do diário. */
+  funcoesEquipe: FuncaoEquipe[]
   documentos: Documento[]
   revisoes: RevisaoDocumento[]
   revogacoesDocumento: RevogacaoDocumento[]
@@ -437,6 +442,7 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   documentos_empresa: 'Documentos da empresa',
   documentos_obra: 'Documentos da obra',
   tipos_documento: 'Tipos de documento',
+  equipes: 'Equipes e profissionais',
   fornecedores: 'Parceiros',
   dados_bancarios: 'Pix e dados bancários',
   contratos: 'Central de contratos',
@@ -502,7 +508,7 @@ export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[]
   {
     titulo: 'Base',
     detalhe: 'Etapa 1',
-    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'configuracao_empresa', 'obra_concluida', 'empreendimento_finalizado', 'contas_pagar', 'contas_receber', 'avisos'],
+    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'equipes', 'configuracao_empresa', 'obra_concluida', 'empreendimento_finalizado', 'contas_pagar', 'contas_receber', 'avisos'],
   },
   {
     titulo: 'Documentos',

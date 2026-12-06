@@ -41,6 +41,14 @@ export async function enviarDiferencas(cliente: SupabaseClient, antes: BaseDados
   return null
 }
 
+/** Grava as funções padrão da equipe na nuvem quando o cadastro ainda está vazio (só o administrador faz). */
+export async function semearFuncoes(cliente: SupabaseClient, base: BaseDados): Promise<string | null> {
+  const linhas = separarEmLinhas(base).funcoes_equipe ?? []
+  if (!linhas.length) return null
+  const { error } = await cliente.from('funcoes_equipe').upsert(linhas, { onConflict: 'id', ignoreDuplicates: true })
+  return error ? `Não foi possível preparar funcoes_equipe: ${error.message}` : null
+}
+
 /** Primeira entrada do administrador: grava os perfis de sistema e a configuração padrão. */
 export async function semearNuvem(cliente: SupabaseClient, padrao: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(padrao)

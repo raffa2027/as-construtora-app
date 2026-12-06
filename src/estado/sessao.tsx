@@ -1,3 +1,4 @@
+import { funcoesPadrao } from '@/domain/equipes'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppState } from 'react-native'
 import { carregarBase, carregarSessao, carregarCacheNuvem, limparCacheNuvem, salvarBase, salvarCacheNuvem, salvarSessao } from '@/dados/armazenamento'
@@ -6,7 +7,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { enviarArquivosNovos } from '@/nuvem/arquivos'
 import { supabase } from '@/nuvem/cliente'
 import { montarBase } from '@/nuvem/mapeamento'
-import { baixarLinhas, enviarDiferencas, semearNuvem } from '@/nuvem/sincronizacao'
+import { baixarLinhas, enviarDiferencas, semearFuncoes, semearNuvem } from '@/nuvem/sincronizacao'
 import { tentarLogin } from '@/domain/acesso'
 import { sha256 } from '@/domain/senha'
 import type { BaseDados, Perfil, Usuario } from '@/domain/tipos'
@@ -54,6 +55,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     const eu = nova.usuarios.find((item) => item.id === ator?.id)
     if (eu?.administradorGeral && nova.perfis.length === 0) {
       const erro = await semearNuvem(supabase, criarBaseInicial())
+      if (erro) return erro
+      const outra = await baixarLinhas(supabase)
+      if ('erro' in outra) return outra.erro
+      nova = montarBase(outra.linhas, baseRef.current)
+    }
+    if (eu?.administradorGeral && nova.funcoesEquipe.length === 0) {
+      const erro = await semearFuncoes(supabase, { ...nova, funcoesEquipe: funcoesPadrao() })
       if (erro) return erro
       const outra = await baixarLinhas(supabase)
       if ('erro' in outra) return outra.erro

@@ -145,6 +145,7 @@ function baseComParceiro(): BaseDados {
     etapas: [],
     avancos: [],
     diarios: [],
+    funcoesEquipe: [],
     avisos: avisosPadrao(),
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],
     tiposDocumento: [],

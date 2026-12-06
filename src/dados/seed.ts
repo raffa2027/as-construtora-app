@@ -1,3 +1,4 @@
+import { funcoesPadrao } from '@/domain/equipes'
 import { avisosPadrao } from '@/domain/avisos'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { sha256 } from '@/domain/senha'
@@ -59,6 +60,7 @@ export function criarBaseInicial(): BaseDados {
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],
+    funcoesEquipe: funcoesPadrao(),
     documentos: [],
     revisoes: [],
     revogacoesDocumento: [],

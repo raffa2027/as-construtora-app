@@ -221,7 +221,7 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
   const limitar = (numero: number) => Math.min(100, Math.max(0, numero))
   return (
     <View style={estilos.trilho}>
-      <View style={[estilos.preenchido, { width: `${limitar(valor)}%` }]} />
+      <View style={[estilos.preenchido, { width: `${limitar(valor)}%` }, valor >= 100 && { backgroundColor: tema.sucesso }]} />
       {marca === null || marca === undefined ? null : <View style={[estilos.marca, { left: `${limitar(marca)}%` }]} />}
     </View>
   )

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { Image, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { useUriDaFoto } from '@/dados/usarFoto'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
@@ -40,11 +40,11 @@ function useDiario(obraId: string) {
 }
 
 /** Foto do diário: usa a do aparelho ou baixa da nuvem (quando foi tirada em outro aparelho). */
-function FotoDoDiario({ foto, rotulo, miniatura }: { foto: FotoDiario; rotulo: string; miniatura?: boolean }) {
+function FotoDoDiario({ foto, rotulo, miniatura, lado, grande }: { foto: FotoDiario; rotulo: string; miniatura?: boolean; lado?: number; grande?: boolean }) {
   const uri = useUriDaFoto(foto)
-  const medida = miniatura ? estilos.miniatura : estilos.foto
+  const medida = grande ? estilos.fotoGrande : lado ? { width: lado, height: lado, borderRadius: 8, backgroundColor: tema.suave } : miniatura ? estilos.miniatura : estilos.foto
   if (!uri) return <View style={[medida, { alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fundo }]}><Text style={estilos.detalhe}>Carregando foto…</Text></View>
-  return <Image source={{ uri }} style={medida} resizeMode="cover" accessibilityLabel={rotulo} />
+  return <Image source={{ uri }} style={medida} resizeMode={grande ? 'contain' : 'cover'} accessibilityLabel={rotulo} />
 }
 
 export function DiarioDaObra({ obraId }: { obraId: string }) {
@@ -295,36 +295,76 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
   const diario = obra ? base.diarios.find((item) => item.id === diarioId && item.obraId === obraId) : undefined
   if (!obra || !diario) return <Tela titulo="Diário de obra"><Faixa tom="erro" texto="Diário não encontrado." /></Tela>
   const etapas = etapasDaObra(base, obraId).filter((etapa) => diario.etapaIds.includes(etapa.id))
-  const secoes = [
-    { titulo: 'Clima', texto: `Manhã: ${ROTULO_CLIMA[diario.climaManha]} · Tarde: ${ROTULO_CLIMA[diario.climaTarde]}` },
-    { titulo: 'Etapas trabalhadas', texto: etapas.map((etapa) => etapa.nome).join(', ') },
+  const equipe = diario.equipe.map((item) => `${item.funcao} ${item.quantidade}`).join(' · ')
+  const linhas = [
+    { rotulo: 'Clima', valor: `Manhã ${ROTULO_CLIMA[diario.climaManha]} · Tarde ${ROTULO_CLIMA[diario.climaTarde]}` },
+    { rotulo: 'Equipe', valor: equipe },
+    { rotulo: 'Etapas', valor: etapas.map((etapa) => etapa.nome).join(', ') },
+  ].filter((linha) => linha.valor)
+  const textos = [
     { titulo: 'Atividades', texto: diario.atividades },
-    { titulo: 'Equipe presente', texto: diario.equipe.map((item) => `${item.funcao}: ${item.quantidade}`).join('\n') },
     { titulo: 'Ocorrências', texto: diario.ocorrencias },
-  ]
+  ].filter((item) => item.texto)
+  const podeCorrigir = lancar && diarioEditavel(diario, hojeLocal())
   return (
     <Tela
       titulo={textoDia(diario.data)}
       subtitulo={`${obra.nome} · por ${diario.autorNome}`}
-      rodape={lancar && diarioEditavel(diario, hojeLocal()) ? <Botao rotulo="Corrigir" onPress={() => router.push(`/andamento/${obraId}/diario/lancar?data=${diario.data}`)} /> : undefined}
+      acao={podeCorrigir ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Corrigir" testID="corrigir-diario" hitSlop={8} onPress={() => router.push(`/andamento/${obraId}/diario/lancar?data=${diario.data}`)}>
+          <Text style={[estilos.link, { color: tema.sobrePrimaria }]}>Corrigir</Text>
+        </Pressable>
+      ) : undefined}
     >
-      <View style={estilos.chips}>
-        <Etiqueta texto={diario.visita ? 'Conta como visita' : 'Não conta como visita'} tom={diario.visita ? 'bom' : 'neutro'} />
-        {diario.comAtraso ? <Etiqueta texto="Lançado com atraso" tom="atencao" /> : null}
+      <View style={estilos.cartao}>
+        <View style={estilos.chips}>
+          <Etiqueta texto={diario.visita ? 'Conta como visita' : 'Não conta como visita'} tom={diario.visita ? 'bom' : 'neutro'} />
+          {diario.comAtraso ? <Etiqueta texto="Lançado com atraso" tom="atencao" /> : null}
+        </View>
+        {linhas.map((linha) => (
+          <View key={linha.rotulo} style={estilos.linhaDado}>
+            <Text style={estilos.rotuloDado}>{linha.rotulo}</Text>
+            <Text style={estilos.valorDado}>{linha.valor}</Text>
+          </View>
+        ))}
+        {textos.map((item) => (
+          <View key={item.titulo} style={estilos.paragrafo}>
+            <Text style={estilos.rotuloDado}>{item.titulo}</Text>
+            <Text style={estilos.texto}>{item.texto}</Text>
+          </View>
+        ))}
       </View>
-      {secoes.filter((secao) => secao.texto).map((secao) => (
-        <View key={secao.titulo} style={estilos.bloco}>
-          <Text style={estilos.detalhe}>{secao.titulo}</Text>
-          <Text style={estilos.texto}>{secao.texto}</Text>
-        </View>
-      ))}
-      {diario.fotos.map((foto, indice) => (
-        <View key={foto.id} style={{ gap: 4 }}>
-          <FotoDoDiario foto={foto} rotulo={foto.legenda || `Foto ${indice + 1}`} />
-          {foto.legenda ? <Text style={estilos.detalhe}>{foto.legenda}</Text> : null}
-        </View>
-      ))}
+      {diario.fotos.length ? <GradeDeFotos fotos={diario.fotos} /> : null}
     </Tela>
+  )
+}
+
+/** Miniaturas em grade; toque numa foto para vê-la grande, com a legenda. */
+function GradeDeFotos({ fotos }: { fotos: FotoDiario[] }) {
+  const { width } = useWindowDimensions()
+  const [aberta, setAberta] = useState<number | null>(null)
+  const lado = (Math.min(width, 880) - 32 - 16) / 3
+  const atual = aberta !== null ? fotos[aberta] : null
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={estilos.titulo}>Fotos ({fotos.length})</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {fotos.map((foto, indice) => (
+          <Pressable key={foto.id} accessibilityRole="imagebutton" accessibilityLabel={foto.legenda || `Foto ${indice + 1}`} onPress={() => setAberta(indice)}>
+            <View style={{ width: lado, height: lado }}>
+              <FotoDoDiario foto={foto} rotulo={foto.legenda || `Foto ${indice + 1}`} lado={lado} />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <Modal visible={atual !== null} transparent animationType="fade" onRequestClose={() => setAberta(null)}>
+        <Pressable style={estilos.fundoFoto} onPress={() => setAberta(null)} accessibilityLabel="Fechar foto">
+          {atual ? <FotoDoDiario foto={atual} rotulo={atual.legenda || 'Foto'} grande /> : null}
+          {atual?.legenda ? <Text style={estilos.legendaFoto}>{atual.legenda}</Text> : null}
+          <Text style={estilos.legendaFoto}>Toque para fechar</Text>
+        </Pressable>
+      </Modal>
+    </View>
   )
 }
 
@@ -345,6 +385,14 @@ const estilos = StyleSheet.create({
   chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   chipTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   foto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: tema.suave },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  linhaDado: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  rotuloDado: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, width: 72 },
+  valorDado: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 20, flex: 1 },
+  paragrafo: { gap: 4, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 10 },
+  fundoFoto: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
+  fotoGrande: { width: '100%', height: '78%' },
+  legendaFoto: { ...tipografia.texto, color: '#FFFFFF', fontSize: 14, textAlign: 'center' },
   miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
   remover: { height: 44, width: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 })

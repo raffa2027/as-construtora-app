@@ -6,7 +6,7 @@ import { pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { ObrasEmAndamento } from '@/telas/AndamentoTelas'
 import { hojeLocal } from '@/telas/hoje'
-import { Botao, Faixa, Tela } from '@/ui/componentes'
+import { Faixa, Tela } from '@/ui/componentes'
 import { MenuLateral } from '@/ui/menuLateral'
 import { tema } from '@/ui/tema'
 import { Text } from '@/ui/texto'
@@ -39,7 +39,6 @@ export function InicioTela() {
       }
     >
       {verObras ? <ObrasEmAndamento /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu ao lado." />}
-      <Botao rotulo={`Sair da conta de ${usuario.nome.split(' ')[0]}`} variante="secundario" testID="sair-da-conta" onPress={() => void sair()} />
     </Tela>
   )
 }

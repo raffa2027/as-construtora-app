@@ -267,11 +267,18 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
       {editavel ? (
         <View style={estilos.controles}>
           <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
-          <View style={{ flex: 1 }}>
-            <Barra valor={valor} />
-          </View>
+          {[25, 50, 75, 100].map((atalho) => (
+            <Pressable
+              key={atalho}
+              accessibilityRole="button"
+              accessibilityLabel={atalho === 100 ? `Concluir ${nome}` : `Marcar ${nome} com ${atalho}%`}
+              onPress={() => onChange(atalho)}
+              style={[estilos.atalho, valor === atalho && estilos.atalhoAtivo]}
+            >
+              <Text style={[estilos.atalhoTexto, valor === atalho && { color: tema.sobrePrimaria }]}>{atalho}</Text>
+            </Pressable>
+          ))}
           <Passo rotulo={`Aumentar ${nome}`} texto="+" desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
-          <Passo rotulo={`Concluir ${nome}`} texto="100%" desligado={valor >= 100} onPress={() => onChange(100)} />
         </View>
       ) : (
         <Barra valor={valor} />
@@ -326,6 +333,9 @@ const estilos = StyleSheet.create({
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
   controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passo: { minWidth: 36, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  atalho: { flex: 1, height: 36, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
+  atalhoAtivo: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  atalhoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 16 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },

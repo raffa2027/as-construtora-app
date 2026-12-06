@@ -35,8 +35,9 @@ export function TrocaSenhaTela() {
       }
       try {
         await persistir({ ...base, usuarios: base.usuarios.map((item) => (item.id === usuario.id ? { ...item, trocaSenhaObrigatoria: false } : item)) })
-      } catch {
-        setErro('A senha foi trocada, mas não foi possível concluir. Entre de novo.')
+      } catch (e) {
+        const motivo = e instanceof Error && e.message ? ` Motivo: ${e.message}` : ''
+        setErro(`A senha foi trocada, mas não foi possível concluir. Saia, entre de novo com a senha nova e repita a troca.${motivo}`)
       }
       setSalvando(false)
       return

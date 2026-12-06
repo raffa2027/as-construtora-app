@@ -158,17 +158,17 @@ begin
     raise exception 'Sem permissão para criar usuários.';
   end if;
   if not public.perfil_permite('usuarios', 'lancar') and (
-    new.dados -> 'perfilId' is distinct from antigo -> 'perfilId'
-    or new.dados -> 'obraIds' is distinct from antigo -> 'obraIds'
-    or new.dados -> 'fornecedorId' is distinct from antigo -> 'fornecedorId'
-    or new.dados -> 'email' is distinct from antigo -> 'email'
+    coalesce(new.dados -> 'perfilId', 'null'::jsonb) is distinct from coalesce(antigo -> 'perfilId', 'null'::jsonb)
+    or coalesce(new.dados -> 'obraIds', 'null'::jsonb) is distinct from coalesce(antigo -> 'obraIds', 'null'::jsonb)
+    or coalesce(new.dados -> 'fornecedorId', 'null'::jsonb) is distinct from coalesce(antigo -> 'fornecedorId', 'null'::jsonb)
+    or coalesce(new.dados -> 'email', 'null'::jsonb) is distinct from coalesce(antigo -> 'email', 'null'::jsonb)
   ) then
     raise exception 'Sem permissão para alterar perfil, obras ou e-mail.';
   end if;
   if not (public.perfil_permite('usuarios', 'lancar') or public.perfil_permite('usuarios', 'aprovar')) and (
-    new.dados -> 'ativo' is distinct from antigo -> 'ativo'
-    or new.dados -> 'bloqueado' is distinct from antigo -> 'bloqueado'
-    or new.dados -> 'sessaoVersao' is distinct from antigo -> 'sessaoVersao'
+    coalesce(new.dados -> 'ativo', 'null'::jsonb) is distinct from coalesce(antigo -> 'ativo', 'null'::jsonb)
+    or coalesce(new.dados -> 'bloqueado', 'null'::jsonb) is distinct from coalesce(antigo -> 'bloqueado', 'null'::jsonb)
+    or coalesce(new.dados -> 'sessaoVersao', 'null'::jsonb) is distinct from coalesce(antigo -> 'sessaoVersao', 'null'::jsonb)
   ) then
     raise exception 'Sem permissão para ativar, inativar ou bloquear.';
   end if;

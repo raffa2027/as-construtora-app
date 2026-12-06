@@ -11,7 +11,7 @@ describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Configurações', 'Usuários', 'Perfis', 'Cadastro de obras',
-      'Documentos da empresa', 'Documentos das obras', 'Cadastro de parceiros',
+      'Documentos da empresa', 'Documentos de obras', 'Cadastro de parceiros',
     ])
   })
 
@@ -19,7 +19,7 @@ describe('menu lateral', () => {
     const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
     const ids = itensDoMenu(base, engenheiro, perfil('engenheiro')).map((item) => item.id)
     expect(ids).toContain('obras')
-    // Documentos das obras é o cadastro de tipos; o engenheiro vê os documentos dentro de cada obra.
+    // Documentos de obras é o cadastro de tipos; o engenheiro vê os documentos dentro de cada obra.
     expect(ids).not.toContain('documentos-obras')
     expect(ids).not.toContain('usuarios')
     expect(ids).not.toContain('perfis')

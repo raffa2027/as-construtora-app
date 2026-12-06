@@ -432,7 +432,7 @@ export function TiposDocumento({ ambito }: { ambito: AmbitoDocumento }) {
 
   return (
     <Tela
-      titulo={daObra ? 'Documentos das obras' : 'Tipos de documento da empresa'}
+      titulo={daObra ? 'Documentos de obras' : 'Tipos de documento da empresa'}
       subtitulo={daObra ? 'Cadastro dos tipos de documento, usados em todas as obras.' : 'Tipos usados nos documentos da empresa.'}
       rodape={!podeLancar ? undefined : entrada ? (
         <>

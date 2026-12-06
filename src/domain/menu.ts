@@ -16,7 +16,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo })[] = [
   { id: 'perfis', titulo: 'Perfis', curto: 'Perfis', rota: '/usuarios/perfis', modulo: 'usuarios' },
   { id: 'obras', titulo: 'Cadastro de obras', curto: 'Obras', rota: '/obras', modulo: 'obras' },
   { id: 'documentos-empresa', titulo: 'Documentos da empresa', curto: 'Doc. empresa', rota: '/documentos/empresa', modulo: 'documentos_empresa' },
-  { id: 'documentos-obras', titulo: 'Documentos das obras', curto: 'Doc. obras', rota: '/documentos/obras', modulo: 'tipos_documento' },
+  { id: 'documentos-obras', titulo: 'Documentos de obras', curto: 'Doc. obras', rota: '/documentos/obras', modulo: 'tipos_documento' },
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
 ]
 

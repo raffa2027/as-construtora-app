@@ -95,7 +95,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const [percentuais, setPercentuais] = useState<Record<string, number>>(() => percentuaisIniciais(base, obraId, semana))
   const [observacao, setObservacao] = useState(gravado?.observacao ?? '')
   const [justificativa, setJustificativa] = useState(gravado?.justificativa ?? '')
-  const [verConcluidas, setVerConcluidas] = useState(false)
+  const [filtro, setFiltro] = useState<'faltam' | 'concluidas' | 'todas'>('faltam')
   const [salvo, setSalvo] = useState(false)
 
   const semanas = semanasParaConsulta(base, obraId, hoje)
@@ -109,6 +109,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const diminuiu = etapasQueDiminuiram(anteriores, percentuais).length > 0
   const concluidas = etapas.filter((etapa) => anteriores[etapa.id] === 100 && percentuais[etapa.id] === 100)
   const abertas = etapas.filter((etapa) => !concluidas.includes(etapa))
+  const visiveis = filtro === 'todas' ? etapas : filtro === 'concluidas' ? concluidas : abertas
   const situacao = situacaoDaSemana(base, obra, hoje)
   const somaPesos = etapas.reduce((soma, etapa) => soma + Math.round((etapa.peso ?? 0) * 100), 0) / 100
 
@@ -166,25 +167,37 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
       ) : null}
       {somaPesos !== 100 ? <Faixa tom="alerta" texto={`Os pesos somam ${formatarNumero(somaPesos)}%. O total da obra só fica correto com 100%, ajustados no cronograma.`} /> : null}
 
+      <View style={estilos.filtros}>
+        {([
+          ['faltam', `Faltam (${abertas.length})`],
+          ['concluidas', `Concluídas (${concluidas.length})`],
+          ['todas', `Todas (${etapas.length})`],
+        ] as const).map(([chave, rotulo]) => (
+          <Pressable
+            key={chave}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filtro === chave }}
+            onPress={() => setFiltro(chave)}
+            style={[estilos.filtro, filtro === chave && estilos.atalhoAtivo]}
+          >
+            <Text style={[estilos.atalhoTexto, filtro === chave && { color: tema.tinta }]}>{rotulo}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={estilos.detalhe}>
+        {filtro === 'faltam' ? 'Etapas em andamento e as que ainda não começaram.' : filtro === 'concluidas' ? 'Etapas que já chegaram a 100%.' : 'Todas as etapas, na ordem do cronograma.'}
+      </Text>
+
       <View style={estilos.lista}>
-        {abertas.map((etapa, indice) => (
+        {visiveis.map((etapa, indice) => (
           <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} />
         ))}
-        {abertas.length === 0 ? <Text style={[estilos.detalhe, { padding: 12 }]}>Todas as etapas estão concluídas.</Text> : null}
+        {visiveis.length === 0 ? (
+          <Text style={[estilos.detalhe, { padding: 12 }]}>
+            {filtro === 'faltam' ? 'Todas as etapas estão concluídas.' : filtro === 'concluidas' ? 'Nenhuma etapa concluída ainda.' : 'A obra não tem etapas.'}
+          </Text>
+        ) : null}
       </View>
-
-      {concluidas.length ? (
-        <>
-          <Botao rotulo={`${verConcluidas ? 'Ocultar' : 'Mostrar'} concluídas (${concluidas.length})`} variante="fantasma" onPress={() => setVerConcluidas((atual) => !atual)} />
-          {verConcluidas ? (
-            <View style={estilos.lista}>
-              {concluidas.map((etapa, indice) => (
-                <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={100} anterior={100} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} />
-              ))}
-            </View>
-          ) : null}
-        </>
-      ) : null}
 
       {diminuiu ? (
         <Campo rotulo="Por que o percentual diminuiu?" valor={justificativa} onChange={setJustificativa} erro={formulario.erros.justificativa} multilinha editavel={editavel} />
@@ -379,6 +392,8 @@ const estilos = StyleSheet.create({
   valorEtapa: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   prazo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
+  filtros: { flexDirection: 'row', gap: 6 },
+  filtro: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
   controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   passo: { minWidth: 52, height: 46, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   atalho: { flex: 1, height: 46, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },

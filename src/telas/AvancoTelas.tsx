@@ -264,6 +264,9 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
           <Text style={estilos.nome}>{valor}%</Text>
         )}
       </View>
+      <View style={{ marginVertical: 4 }}>
+        <Barra valor={valor} />
+      </View>
       {editavel ? (
         <View style={estilos.controles}>
           <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
@@ -280,9 +283,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
           ))}
           <Passo rotulo={`Aumentar ${nome}`} texto="+" desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
         </View>
-      ) : (
-        <Barra valor={valor} />
-      )}
+      ) : null}
     </View>
   )
 }

@@ -24,12 +24,6 @@ const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> 
 /** Deixa o campo em foco subir para o topo da área visível, acima do teclado. */
 type InstanciaRolagem = ComponentRef<typeof ScrollView>
 const RolagemDaTela = createContext<RefObject<InstanciaRolagem | null> | null>(null)
-const TravaDeRolagem = createContext<((travada: boolean) => void) | null>(null)
-
-/** Controles que se arrastam (barra de percentual) travam a rolagem da tela enquanto o dedo está neles. */
-export function useTravarRolagem(): (travada: boolean) => void {
-  return useContext(TravaDeRolagem) ?? (() => {})
-}
 
 export function Tela({
   titulo,
@@ -57,7 +51,6 @@ export function Tela({
   const insets = useSafeAreaInsets()
   const { usuario, pendentes, erroDeEnvio, enviarAgora, descartarPendencias } = useSessao()
   const rolagem = useRef<InstanciaRolagem>(null)
-  const [rolagemTravada, setRolagemTravada] = useState(false)
   // Com o teclado aberto sobra pouco espaço: some o título grande e o botão do pé, e o teclado fecha ao rolar a tela.
   const [teclado, setTeclado] = useState(false)
   useEffect(() => {
@@ -113,11 +106,9 @@ export function Tela({
           ) : null}
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
           <RolagemDaTela.Provider value={rolagem}>
-          <TravaDeRolagem.Provider value={setRolagemTravada}>
-          <ScrollView ref={rolagem} scrollEnabled={!rolagemTravada} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
+          <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
             <View style={estilos.miolo}>{children}</View>
           </ScrollView>
-          </TravaDeRolagem.Provider>
           </RolagemDaTela.Provider>
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
         </View>

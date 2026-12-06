@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 import {
   avancoPrevisto,
   avancoTotal,
@@ -27,7 +27,7 @@ import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, Etapa } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Tela, useTravarRolagem, Vazio } from '@/ui/componentes'
+import { Botao, Campo, Cartao, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { tema, tipografia } from '@/ui/tema'
 import { Text, TextInput } from '@/ui/texto'
 
@@ -227,65 +227,6 @@ function Barra({ valor, marca }: { valor: number; marca?: number | null }) {
   )
 }
 
-/** Barra que se arrasta com o dedo (de 5 em 5) ou se toca para escolher o ponto. Os botões − e + ajustam de 5 em 5 e o campo aceita o número exato. */
-function BarraAjustavel({ valor, onChange, rotulo }: { valor: number; onChange: (valor: number) => void; rotulo: string }) {
-  const [largura, setLargura] = useState(0)
-  const travar = useTravarRolagem()
-  const vivo = useRef({ largura: 0, onChange, inicio: 0, travar })
-  useEffect(() => {
-    vivo.current.largura = largura
-    vivo.current.onChange = onChange
-    vivo.current.travar = travar
-  })
-  // Os gestos só leem `vivo` quando o dedo se move, nunca durante a renderização.
-  /* eslint-disable react-hooks/refs */
-  const [gesto] = useState(() => {
-    const escolher = (pontos: number) => {
-      const { largura: total, onChange: mudar } = vivo.current
-      if (total <= 0) return
-      mudar(Math.round(Math.min(100, Math.max(0, (pontos / total) * 100)) / 5) * 5)
-    }
-    return PanResponder.create({
-      // Assume o toque assim que o dedo encosta e não solta para a rolagem da tela.
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (evento) => {
-        vivo.current.travar(true)
-        vivo.current.inicio = evento.nativeEvent.locationX
-        escolher(vivo.current.inicio)
-      },
-      onPanResponderMove: (_evento, estado) => escolher(vivo.current.inicio + estado.dx),
-      onPanResponderRelease: () => vivo.current.travar(false),
-      onPanResponderTerminate: () => vivo.current.travar(false),
-    })
-  })
-  /* eslint-enable react-hooks/refs */
-  const limitado = Math.min(100, Math.max(0, valor))
-  return (
-    <View
-      {...gesto.panHandlers}
-      onTouchStart={() => travar(true)}
-      onTouchEnd={() => travar(false)}
-      onTouchCancel={() => travar(false)}
-      onLayout={(evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width)}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={rotulo}
-      accessibilityValue={{ min: 0, max: 100, now: limitado }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(evento) => onChange(Math.min(100, Math.max(0, limitado + (evento.nativeEvent.actionName === 'increment' ? 5 : -5))))}
-      style={estilos.areaDoControle}
-    >
-      <View pointerEvents="none" style={estilos.trilho}>
-        <View style={[estilos.preenchido, { width: `${limitado}%` }]} />
-      </View>
-      <View pointerEvents="none" style={[estilos.alca, { left: Math.max(0, (limitado / 100) * largura - 14) }]} />
-    </View>
-  )
-}
-
 function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange }: {
   etapa: Etapa
   valor: number
@@ -327,7 +268,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
         <View style={estilos.controles}>
           <Passo rotulo={`Diminuir ${nome}`} texto="−" desligado={valor <= 0} onPress={() => onChange(valor - PASSO)} />
           <View style={{ flex: 1 }}>
-            <BarraAjustavel valor={valor} onChange={onChange} rotulo={`Ajustar ${nome}`} />
+            <Barra valor={valor} />
           </View>
           <Passo rotulo={`Aumentar ${nome}`} texto="+" desligado={valor >= 100} onPress={() => onChange(valor + PASSO)} />
           <Passo rotulo={`Concluir ${nome}`} texto="100%" desligado={valor >= 100} onPress={() => onChange(100)} />
@@ -387,8 +328,6 @@ const estilos = StyleSheet.create({
   passo: { minWidth: 36, height: 36, borderRadius: 10, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 16 },
   entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
-  areaDoControle: { height: 44, justifyContent: 'center' },
-  alca: { position: 'absolute', top: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: tema.branco, borderWidth: 3, borderColor: tema.primaria },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   marca: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: tema.perigo },

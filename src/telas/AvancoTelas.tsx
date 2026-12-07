@@ -96,6 +96,8 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const [observacao, setObservacao] = useState(gravado?.observacao ?? '')
   const [justificativa, setJustificativa] = useState(gravado?.justificativa ?? '')
   const [anotacoes, setAnotacoes] = useState<Record<string, string>>(() => gravado?.anotacoes ?? {})
+  // Os campos de anotação ficam fechados; depois de salvar o avanço, voltam a fechar (a anotação segue no histórico da etapa).
+  const [anotacoesAbertas, setAnotacoesAbertas] = useState<Record<string, boolean>>({})
   const [filtro, setFiltro] = useState<'faltam' | 'concluidas' | 'todas'>('faltam')
   const [salvo, setSalvo] = useState(false)
 
@@ -122,6 +124,10 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
     setPercentuais((atual) => ({ ...atual, [etapaId]: Math.min(100, Math.max(0, valor)) }))
   }
 
+  function alternarAnotacao(etapaId: string) {
+    setAnotacoesAbertas((atual) => ({ ...atual, [etapaId]: !atual[etapaId] }))
+  }
+
   function anotar(etapaId: string, texto: string) {
     setSalvo(false)
     setAnotacoes((atual) => ({ ...atual, [etapaId]: texto }))
@@ -141,6 +147,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
     const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa, anotacoes }, hoje, relogioReal())
     await formulario.executar(resultado, 'ficar')
     setSalvo(resultado.ok)
+    if (resultado.ok) setAnotacoesAbertas({})
   }
 
   return (
@@ -199,7 +206,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
       <View style={estilos.lista}>
         {visiveis.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} anotacao={anotacoes[etapa.id] ?? ''} onAnotar={(texto) => anotar(etapa.id, texto)} />
+          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} anotacao={anotacoes[etapa.id] ?? ''} onAnotar={(texto) => anotar(etapa.id, texto)} anotando={Boolean(anotacoesAbertas[etapa.id])} onAlternarAnotacao={() => alternarAnotacao(etapa.id)} />
         ))}
         {visiveis.length === 0 ? (
           <Text style={[estilos.detalhe, { padding: 12 }]}>
@@ -303,7 +310,7 @@ function textoDoDetalhe(valor: number, anterior: number, prazoTexto?: string, pr
   return [valor !== anterior ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazoTexto ?? '', previsao ? `previsão ${previsao}` : ''].filter(Boolean).join(' · ')
 }
 
-function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub, anotacao, onAnotar }: {
+function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub, anotacao, onAnotar, anotando, onAlternarAnotacao }: {
   etapa: Etapa
   valor: number
   anterior: number
@@ -316,6 +323,8 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   onChangeSub: (subetapaId: string, valor: number) => void
   anotacao: string
   onAnotar: (texto: string) => void
+  anotando: boolean
+  onAlternarAnotacao: () => void
 }) {
   const router = useRouter()
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
@@ -323,7 +332,6 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   const mudou = valor !== anterior
   const subetapas = subetapasDaEtapa(etapa)
   const [aberta, setAberta] = useState(false)
-  const [anotando, setAnotando] = useState(() => anotacao.length > 0)
   const prontas = subetapas.filter((sub) => (valores[sub.id] ?? 0) === 100).length
   const inicioDoDetalhe = [subetapas.length ? `${prontas} de ${subetapas.length} sub-etapas` : '', textoDoDetalhe(valor, anterior)].filter(Boolean).join(' · ')
   const fimDoDetalhe = prazo.data ? ` · previsão ${formatarDataIso(prazo.data)}` : ''
@@ -350,7 +358,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
           <Barra valor={valor} />
         </View>
         {editavel || anotacao ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Anotação de ${nome}`} onPress={() => setAnotando((atual) => !atual)} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Anotação de ${nome}`} onPress={onAlternarAnotacao} hitSlop={8}>
             <Text style={estilos.linkPequeno}>{anotacao ? 'Anotação ✓' : 'Anotar'}</Text>
           </Pressable>
         ) : null}
@@ -360,7 +368,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
       </View>
       {anotando ? (
         editavel ? (
-          <Campo rotulo="Anotação desta etapa (opcional)" valor={anotacao} onChange={onAnotar} multilinha dica="O que aconteceu, o motivo de um atraso… Fica no histórico da etapa." />
+          <Campo rotulo="Anotação desta etapa (opcional)" valor={anotacao} onChange={onAnotar} multilinha dica="Toque em Salvar avanço para registrar. A anotação fica no histórico da etapa." />
         ) : (
           <Text style={estilos.detalhe}>Anotação: {anotacao}</Text>
         )

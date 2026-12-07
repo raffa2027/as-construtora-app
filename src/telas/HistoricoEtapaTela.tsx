@@ -32,6 +32,7 @@ export function HistoricoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
   const pontos = historico.pontos.slice(-SEMANAS_NO_GRAFICO)
   const subetapas = subetapasDaEtapa(etapa)
+  const anotacoes = historico.eventos.filter((evento) => evento.anotacao)
 
   return (
     <Tela titulo={nome} subtitulo={`Histórico · ${obra.nome}`}>
@@ -85,7 +86,19 @@ export function HistoricoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
         </>
       ) : null}
 
-      <Text style={estilos.titulo}>O que aconteceu</Text>
+      <Text style={estilos.titulo}>Anotações</Text>
+      {anotacoes.length === 0 ? <Text style={estilos.detalhe}>Nenhuma anotação ainda. Escreva em Anotar, no avanço semanal, e salve o avanço.</Text> : (
+        <View style={estilos.lista}>
+          {anotacoes.map((evento, indice) => (
+            <View key={evento.semana} style={[estilos.evento, indice > 0 && estilos.separador]}>
+              <Text style={estilos.texto}>{evento.anotacao}</Text>
+              <Text style={estilos.detalhe}>Semana {textoSemana(evento.semana)} · {evento.autorNome}, {formatarDataIso(evento.atualizadoEm.slice(0, 10))}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <Text style={estilos.titulo}>Mudanças semana a semana</Text>
       {historico.eventos.length === 0 ? <Text style={estilos.detalhe}>Nada registrado ainda.</Text> : (
         <View style={estilos.lista}>
           {historico.eventos.map((evento, indice) => (
@@ -99,7 +112,6 @@ export function HistoricoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
                 <Text key={sub.nome} style={estilos.texto}>• {sub.nome}: {sub.de}% → {sub.para}%</Text>
               ))}
               {evento.justificativa ? <Text style={[estilos.texto, { color: tema.perigo }]}>Motivo da redução: {evento.justificativa}</Text> : null}
-              {evento.anotacao ? <Text style={estilos.texto}>Anotação: {evento.anotacao}</Text> : null}
             </View>
           ))}
         </View>

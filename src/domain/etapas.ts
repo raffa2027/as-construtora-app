@@ -75,6 +75,13 @@ export function textoSomaDosPesos(soma: number): string {
   return total
 }
 
+/** Trava: os pesos das etapas nunca passam de 100%. Texto do erro, ou nulo se a soma está dentro do limite. */
+export function erroDeExcessoDePesos(soma: number): string | null {
+  if (soma <= 100) return null
+  const excesso = Math.round((soma - 100) * 100) / 100
+  return `Os pesos somam ${formatarNumero(soma)}% e passam de 100%. Reduza ${formatarNumero(excesso)}% para poder gravar.`
+}
+
 /** Divide 100% entre as etapas. A sobra dos centésimos fica nas primeiras. */
 export function dividirIgualmente(quantidade: number): number[] {
   if (quantidade < 1) return []
@@ -202,6 +209,9 @@ export function salvarEtapa(base: BaseDados, autorId: string, obraId: string, et
   if (atual.confirmado && !atual.administrador && (!existente || existente.peso !== peso)) {
     return { ok: false, erro: SO_ADMINISTRADOR }
   }
+  const somaComEsta = somaDosPesos([...lista.filter((item) => item.id !== etapaId).map((item) => item.peso), peso])
+  const excessoDaEtapa = erroDeExcessoDePesos(somaComEsta)
+  if (excessoDaEtapa) return { ok: false, erro: excessoDaEtapa, erros: { peso: excessoDaEtapa } }
 
   const id = existente?.id ?? relogio.novoId()
   const etapa: Etapa = { id, obraId, nome, bloco, ordem: existente?.ordem ?? lista.length + 1, peso, inicio, previsaoTermino, dataConclusao, responsavelId: entrada.responsavelId }
@@ -252,6 +262,8 @@ export function salvarPesos(base: BaseDados, autorId: string, obraId: string, pe
   })
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise os pesos.', erros }
   const mudou = nova.some((etapa) => base.etapas.find((item) => item.id === etapa.id)?.peso !== etapa.peso)
+  const excesso = erroDeExcessoDePesos(somaDosPesos(nova.map((etapa) => etapa.peso)))
+  if (excesso) return { ok: false, erro: excesso }
   if (mudou && atual.confirmado && !atual.administrador) return { ok: false, erro: SO_ADMINISTRADOR }
   return { ok: true, base: trocarEtapas(base, obraId, nova) }
 }

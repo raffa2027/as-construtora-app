@@ -77,4 +77,15 @@ describe('modelo de etapas', () => {
     expect(lista[1]!.peso).toBe(10)
     expect(subetapasDaEtapa(lista[1]!).map((sub) => sub.nome)).toEqual(['Tubulão', 'Armação'])
   })
+
+  it('trava os pesos do modelo em 100%', () => {
+    const { base, admin } = inicio()
+    const [a, b] = modeloOrdenado(base)
+    const primeiro = salvarEtapaDoModelo(base, admin, a!.id, { nome: a!.nome, peso: '60', subetapas: [] }, relogio)
+    if (!primeiro.ok) throw new Error(primeiro.erro)
+    const estourou = salvarEtapaDoModelo(primeiro.base, admin, b!.id, { nome: b!.nome, peso: '45', subetapas: [] }, relogio)
+    expect(estourou.ok ? '' : estourou.erro).toContain('passam de 100%')
+    const cabe = salvarEtapaDoModelo(primeiro.base, admin, b!.id, { nome: b!.nome, peso: '40', subetapas: [] }, relogio)
+    expect(cabe.ok).toBe(true)
+  })
 })

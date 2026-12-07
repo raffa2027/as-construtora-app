@@ -1,5 +1,5 @@
 import { interpretarNumero } from '@/domain/datas'
-import { ETAPAS_MODELO } from '@/domain/etapas'
+import { erroDeExcessoDePesos, ETAPAS_MODELO, somaDosPesos } from '@/domain/etapas'
 import { limparNome, semAcento } from '@/domain/estrutura'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, ModeloEtapa, Relogio } from '@/domain/tipos'
@@ -55,6 +55,8 @@ export function salvarEtapaDoModelo(base: BaseDados, autorId: string, id: string
   }
   if (Object.keys(erros).length || pesoLido === 'invalido') return { ok: false, erro: 'Revise a etapa.', erros }
   const peso = pesoLido === null ? null : Math.round(pesoLido * 100) / 100
+  const excesso = erroDeExcessoDePesos(somaDosPesos([...lista.filter((item) => item.id !== id).map((item) => item.peso), peso]))
+  if (excesso) return { ok: false, erro: excesso, erros: { peso: excesso } }
   const novoId = existente?.id ?? relogio.novoId()
   const item: ModeloEtapa = { id: novoId, nome, ordem: existente?.ordem ?? lista.length + 1, peso, subetapas }
   const nova = existente ? lista.map((atual) => (atual.id === novoId ? item : atual)) : [...lista, item]

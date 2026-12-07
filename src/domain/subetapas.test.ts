@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { inicioDaSemana, percentuaisAnteriores, percentuaisIniciais, salvarAvanco } from '@/domain/avanco'
 import { criarObrasDeTeste } from '@/domain/dadosDeTeste'
 import { concluirObra, etapasPendentes, textoEtapasPendentes } from '@/domain/encerramento'
-import { etapasDaObra, salvarEtapa } from '@/domain/etapas'
+import { etapasDaObra, salvarEtapa, salvarPesos } from '@/domain/etapas'
 import { relogioReal } from '@/domain/operacoes'
 import { adicionarSubetapa, adicionarSubetapasSugeridas, percentualDaEtapa, removerSubetapa, subetapasDaEtapa, SUBETAPAS_FUNDACAO } from '@/domain/subetapas'
 import type { BaseDados } from '@/domain/tipos'
@@ -94,5 +94,12 @@ describe('sub-etapas', () => {
     if (!salvo.ok) throw new Error(salvo.erro)
     const depois = salvo.base.etapas.find((item) => item.id === etapa.id)!
     expect(subetapasDaEtapa(depois).map((sub) => sub.nome)).toEqual(['Fôrma', 'Armação'])
+  })
+
+  it('não deixa os pesos das etapas passarem de 100%', () => {
+    const { base, admin, obraId } = cenario()
+    const etapa = etapasDaObra(base, obraId)[0]!
+    const estourou = salvarPesos(base, admin, obraId, { [etapa.id]: '99' })
+    expect(estourou.ok ? '' : estourou.erro).toContain('passam de 100%')
   })
 })

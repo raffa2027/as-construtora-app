@@ -109,4 +109,17 @@ describe('engenheiro', () => {
     const semVinculo = { ...comEngenheiro, usuarios: comEngenheiro.usuarios.map((item) => (item.id === 'eng-1' ? { ...item, obraIds: [] } : item)) }
     expect(concluirObra(semVinculo, 'eng-1', 'obra-1', SEXTA).ok).toBe(false)
   })
+
+  it('o engenheiro que atua na obra concluída consegue reabri-la', () => {
+    const { base, admin } = cenario()
+    const pronta = avanco(base, admin, { a: 100, b: 100 })
+    const perfil = pronta.perfis.find((item) => item.codigo === 'engenheiro')!
+    const engenheiro = { ...pronta.usuarios.find((item) => item.administradorGeral)!, id: 'eng-2', administradorGeral: false, perfilId: perfil.id, obraIds: ['obra-1'] }
+    const comEngenheiro = { ...pronta, usuarios: [...pronta.usuarios, engenheiro] }
+    const concluida = concluirObra(comEngenheiro, 'eng-2', 'obra-1', SEXTA)
+    if (!concluida.ok) throw new Error(concluida.erro)
+    const reaberta = reabrirObra(concluida.base, 'eng-2', 'obra-1', 'Falta refazer a pintura.', SEXTA)
+    expect(reaberta.ok ? 'ok' : reaberta.erro).toBe('ok')
+    if (reaberta.ok) expect(reaberta.base.obras.find((item) => item.id === 'obra-1')?.status).toBe('EM EXECUÇÃO')
+  })
 })

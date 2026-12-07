@@ -315,7 +315,8 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   const subetapas = subetapasDaEtapa(etapa)
   const [aberta, setAberta] = useState(false)
   const prontas = subetapas.filter((sub) => (valores[sub.id] ?? 0) === 100).length
-  const detalhe = [subetapas.length ? `${prontas} de ${subetapas.length} sub-etapas` : '', textoDoDetalhe(valor, anterior, prazo.texto, prazo.data ? formatarDataIso(prazo.data) : '')].filter(Boolean).join(' · ')
+  const inicioDoDetalhe = [subetapas.length ? `${prontas} de ${subetapas.length} sub-etapas` : '', textoDoDetalhe(valor, anterior)].filter(Boolean).join(' · ')
+  const fimDoDetalhe = prazo.data ? ` · previsão ${formatarDataIso(prazo.data)}` : ''
   return (
     <View style={[estilos.linha, !primeira && estilos.separador]}>
       <Pressable
@@ -328,7 +329,9 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
       >
         <View style={{ flex: 1 }}>
           <Text style={estilos.nome}>{subetapas.length ? `${aberta ? '▾' : '▸'} ` : ''}{nome}</Text>
-          <Text style={[estilos.detalhe, mudou && { color: valor < anterior ? tema.perigo : tema.primaria }, prazo.atrasada && !mudou && { color: tema.perigo }]}>{detalhe}</Text>
+          <Text style={[estilos.detalhe, mudou && { color: valor < anterior ? tema.perigo : tema.primaria }]}>
+            {inicioDoDetalhe} · <Text style={prazo.atrasada ? estilos.atraso : undefined}>{prazo.texto}</Text>{fimDoDetalhe}
+          </Text>
         </View>
         {editavel && !subetapas.length ? <CampoPercentual nome={nome} valor={valor} onChange={onChange} /> : <Text style={estilos.nome}>{valor}%</Text>}
       </Pressable>
@@ -404,6 +407,7 @@ const estilos = StyleSheet.create({
   valorEtapa: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   prazo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
+  atraso: { ...tipografia.titulo, color: tema.perigo, fontSize: 13 },
   filtros: { flexDirection: 'row', gap: 6 },
   filtro: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
   controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },

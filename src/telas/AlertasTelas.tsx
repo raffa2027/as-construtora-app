@@ -53,7 +53,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
           opcoes={[{ valor: 'pendentes', nome: 'Pendentes', quantidade: alertas.length }, { valor: 'avisos', nome: 'Ajustar avisos' }]}
         />
       )}
-      rodape={aba === 'avisos' ? <Botao rotulo="Salvar avisos" testID="salvar-avisos" desabilitado={formulario.salvando} onPress={() => salvar(atuais)} /> : undefined}
+      rodape={aba === 'avisos' ? <Botao rotulo={admin ? 'Salvar avisos' : 'Salvar horário'} testID="salvar-avisos" desabilitado={formulario.salvando} onPress={() => salvar(atuais)} /> : undefined}
     >
       {aba === 'pendentes' ? (
         <>
@@ -77,8 +77,14 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           {salvo ? <Faixa texto="Avisos salvos." /> : null}
           <AvisosNesteAparelho />
-          {admin ? null : <Faixa texto="Você pode ajustar o horário neste aparelho. O dia e o que fica ligado são definidos pelo administrador." />}
-          {CHAVES_AVISO.map((chave) => (
+          {admin ? null : <Faixa texto="Estes avisos são ligados pela empresa. Você ajusta só o horário, neste aparelho." />}
+          {admin ? null : CHAVES_AVISO.filter((chave) => atuais[chave].ligado).map((chave) => (
+            <View key={chave} style={{ backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 }}>
+              <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>{ROTULO_AVISO[chave]}</Text>
+              <CampoHora compacto rotulo="Hora" valor={atuais[chave].hora} onChange={(hora) => mudar(chave, { hora })} erro={formulario.erros[chave]} />
+            </View>
+          ))}
+          {admin ? CHAVES_AVISO.map((chave) => (
             <View key={chave} style={{ backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 }}>
               <Interruptor rotulo={ROTULO_AVISO[chave]} valor={atuais[chave].ligado} desabilitado={!admin} onChange={(ligado) => mudar(chave, { ligado })} />
               {atuais[chave].ligado ? (
@@ -100,8 +106,8 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
                 </>
               ) : null}
             </View>
-          ))}
-          <Botao rotulo="Voltar ao padrão" variante="fantasma" onPress={() => salvar(admin ? avisosPadrao().regras : base.avisos.regras)} />
+          )) : null}
+          {admin ? <Botao rotulo="Voltar ao padrão" variante="fantasma" onPress={() => salvar(avisosPadrao().regras)} /> : null}
         </>
       )}
     </Tela>

@@ -11,7 +11,12 @@ export const ROTULO_AVISO: Record<ChaveAviso, string> = {
   faltamVisitas: 'Faltam visitas para a meta',
   abaixoDaMeta: 'Semana anterior abaixo da meta',
   avanco: 'Avanço semanal',
+  etapaPrazo: 'Etapa perto do prazo',
+  etapaAtrasada: 'Etapa atrasada',
 }
+
+/** Quantos dias antes da previsão de término a etapa entra em "perto do prazo". */
+export const DIAS_AVISO_PRAZO = 3
 
 /** 1 = segunda … 7 = domingo. O dia do avanço vem de cada obra. */
 export function avisosPadrao(): ConfiguracaoAvisos {
@@ -21,6 +26,8 @@ export function avisosPadrao(): ConfiguracaoAvisos {
       faltamVisitas: { ligado: true, dia: 5, hora: '08:00' },
       abaixoDaMeta: { ligado: true, dia: 1, hora: '08:00' },
       avanco: { ligado: true, dia: 5, hora: '16:00' },
+      etapaPrazo: { ligado: true, dia: 1, hora: '08:00' },
+      etapaAtrasada: { ligado: true, dia: 1, hora: '08:00' },
     },
     horasPorUsuario: {},
   }
@@ -29,7 +36,8 @@ export function avisosPadrao(): ConfiguracaoAvisos {
 export function regrasDoUsuario(base: Pick<BaseDados, 'avisos'>, usuarioId: string): Record<ChaveAviso, RegraAviso> {
   const horas = base.avisos.horasPorUsuario[usuarioId] ?? {}
   return Object.fromEntries(CHAVES_AVISO.map((chave) => {
-    const regra = base.avisos.regras[chave]
+    // Dados gravados antes de existirem os avisos de etapa não trazem essas regras: vale o padrão.
+    const regra = base.avisos.regras[chave] ?? avisosPadrao().regras[chave]
     return [chave, { ...regra, hora: horas[chave] ?? regra.hora }]
   })) as Record<ChaveAviso, RegraAviso>
 }
@@ -59,6 +67,12 @@ function obrasCobradas(base: BaseDados, usuario: Usuario, perfil: Perfil, modulo
   return obrasVisiveis(base, usuario, perfil).filter((obra) => obra.status === 'EM EXECUÇÃO')
 }
 
+/** Obras em execução cujas etapas a pessoa pode ver. */
+function obrasComEtapas(base: BaseDados, usuario: Usuario, perfil: Perfil): Obra[] {
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'etapas', 'ver')) return []
+  return obrasVisiveis(base, usuario, perfil).filter((obra) => obra.status === 'EM EXECUÇÃO')
+}
+
 /** A semana anterior só é cobrada de quem já vinha usando o diário. */
 function semanaAnteriorAbaixo(base: BaseDados, obra: Obra, semana: string): boolean {
   const anterior = somarDias(semana, -7)
@@ -66,7 +80,7 @@ function semanaAnteriorAbaixo(base: BaseDados, obra: Obra, semana: string): bool
   return emUso && diasComVisita(base, obra.id, anterior).length < metaDeVisitas(obra)
 }
 
-export type PendenciaDeVisita = { obra: Obra; chave: Exclude<ChaveAviso, 'avanco'>; titulo: string; detalhe: string }
+export type PendenciaDeVisita = { obra: Obra; chave: Exclude<ChaveAviso, 'avanco' | 'etapaPrazo' | 'etapaAtrasada'>; titulo: string; detalhe: string }
 
 /** O que aparece hoje na tela Alertas sobre as visitas. */
 export function pendenciasDeVisita(base: BaseDados, usuario: Usuario, perfil: Perfil, hoje: string): PendenciaDeVisita[] {
@@ -98,6 +112,8 @@ const TEXTO_NOTIFICACAO: Record<ChaveAviso, string> = {
   faltamVisitas: 'Faltam visitas para a meta da semana',
   abaixoDaMeta: 'A semana passada fechou abaixo da meta',
   avanco: 'Dia de lançar o avanço semanal',
+  etapaPrazo: `Etapa perto do prazo (${DIAS_AVISO_PRAZO} dias)`,
+  etapaAtrasada: 'Etapa atrasada',
 }
 
 /** Limite de notificações agendadas que o iPhone aceita é 64. */
@@ -111,16 +127,16 @@ export function planoDeAvisos(base: BaseDados, usuario: Usuario, perfil: Perfil,
   const regras = regrasDoUsuario(base, usuario.id)
   const atual = inicioDaSemana(hoje)
   const juntos = new Map<string, { data: string; hora: string; chave: ChaveAviso; obras: string[] }>()
-  const agendar = (chave: ChaveAviso, semana: string, dia: number, obra: Obra) => {
+  const agendarEm = (chave: ChaveAviso, data: string, rotulo: string) => {
     const regra = regras[chave]
     if (!regra.ligado) return
-    const data = somarDias(semana, dia - 1)
     if (data < hoje || (data === hoje && regra.hora <= horaAtual)) return
     const id = `${data} ${regra.hora} ${chave}`
     const item = juntos.get(id) ?? { data, hora: regra.hora, chave, obras: [] }
-    item.obras.push(obra.nome)
+    if (!item.obras.includes(rotulo)) item.obras.push(rotulo)
     juntos.set(id, item)
   }
+  const agendar = (chave: ChaveAviso, semana: string, dia: number, obra: Obra) => agendarEm(chave, somarDias(semana, dia - 1), obra.nome)
   for (let indice = 0; indice < semanas; indice += 1) {
     const semana = somarDias(atual, 7 * indice)
     for (const obra of obrasCobradas(base, usuario, perfil, 'diario')) {
@@ -138,6 +154,20 @@ export function planoDeAvisos(base: BaseDados, usuario: Usuario, perfil: Perfil,
       if (!etapasDaObra(base, obra.id).length) continue
       if (lancamentosDaObra(base, obra.id).some((item) => item.semana === semana)) continue
       agendar('avanco', semana, diaDoAvanco(obra), obra)
+    }
+  }
+  // Etapas ainda não concluídas: aviso antes do prazo, no dia seguinte a ele e depois toda semana.
+  for (const obra of obrasComEtapas(base, usuario, perfil)) {
+    for (const etapa of etapasDaObra(base, obra.id)) {
+      if (!etapa.previsaoTermino || etapa.dataConclusao) continue
+      const rotulo = `${etapa.nome} (${obra.nome})`
+      agendarEm('etapaPrazo', somarDias(etapa.previsaoTermino, -DIAS_AVISO_PRAZO), rotulo)
+      const primeiro = somarDias(etapa.previsaoTermino, 1)
+      agendarEm('etapaAtrasada', primeiro, rotulo)
+      for (let indice = 0; indice < semanas; indice += 1) {
+        const repeticao = somarDias(somarDias(atual, 7 * indice), regras.etapaAtrasada.dia - 1)
+        if (repeticao > primeiro) agendarEm('etapaAtrasada', repeticao, rotulo)
+      }
     }
   }
   return [...juntos.values()]

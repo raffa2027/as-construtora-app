@@ -85,9 +85,11 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
                 <>
                   {chave === 'avanco' ? (
                     <Text style={{ color: tema.apagado, fontSize: 13 }}>O dia é o definido em cada obra, na tela Avanço semanal.</Text>
+                  ) : chave === 'etapaPrazo' ? (
+                    <Text style={{ color: tema.apagado, fontSize: 13 }}>Avisa 3 dias antes da previsão de término de cada etapa que ainda não foi concluída.</Text>
                   ) : (
                     <Seletor
-                      rotulo="Dia"
+                      rotulo={chave === 'etapaAtrasada' ? 'Repetir toda semana em' : 'Dia'}
                       editavel={admin}
                       valor={String(atuais[chave].dia)}
                       opcoes={NOMES_DIA.map((nome, indice) => ({ valor: String(indice + 1), rotulo: nome }))}

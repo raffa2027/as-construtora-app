@@ -1,5 +1,5 @@
 import { ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
-import { pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
+import { DIAS_AVISO_PRAZO, pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
 import { formatarDataIso } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
@@ -24,8 +24,16 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     }
     if (permite('etapas', 'ver')) {
       for (const etapa of etapasDaObra(base, obra.id)) {
-        if (situacaoEtapa(etapa, hoje) !== 'atrasada') continue
-        alertas.push({ id: `etapa-${etapa.id}`, titulo: `Etapa atrasada: ${etapa.nome}`, detalhe: `${obra.nome} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: true })
+        const situacao = situacaoEtapa(etapa, hoje)
+        if (situacao === 'atrasada' && regrasDoUsuario(base, usuario.id).etapaAtrasada.ligado) {
+          alertas.push({ id: `etapa-${etapa.id}`, titulo: `Etapa atrasada: ${etapa.nome}`, detalhe: `${obra.nome} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: true })
+          continue
+        }
+        if (!etapa.previsaoTermino || etapa.dataConclusao || !regrasDoUsuario(base, usuario.id).etapaPrazo.ligado) continue
+        const dias = Math.round((Date.parse(etapa.previsaoTermino) - Date.parse(hoje)) / 86_400_000)
+        if (dias < 0 || dias > DIAS_AVISO_PRAZO) continue
+        const quando = dias === 0 ? 'termina hoje' : `${dias === 1 ? 'falta' : 'faltam'} ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+        alertas.push({ id: `etapa-prazo-${etapa.id}`, titulo: `Etapa perto do prazo: ${etapa.nome}`, detalhe: `${obra.nome} · ${quando} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: false })
       }
     }
   }

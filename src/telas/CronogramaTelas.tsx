@@ -319,6 +319,7 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
               void formulario.executar(resultado, 'ficar')
             }}
           />
+          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           {!subetapasDaEtapa(etapa).length && semAcento(etapa.nome) === 'fundacao' ? (
             <Botao rotulo="Usar as sub-etapas sugeridas da fundação" variante="fantasma" onPress={() => void formulario.executar(adicionarSubetapasSugeridas(base, usuario.id, etapa.id, SUBETAPAS_FUNDACAO, relogioReal()), 'ficar')} />
           ) : null}
@@ -326,8 +327,21 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
       ) : (
         <Text style={estilos.detalhe}>Salve a etapa para cadastrar as sub-etapas dela.</Text>
       )}
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Botao rotulo="Salvar etapa" desabilitado={formulario.salvando} onPress={() => void formulario.executar(salvarEtapa(base, usuario.id, obraId, etapaId, entrada, relogioReal()))} />
+      {formulario.erro && !etapa ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Botao
+        rotulo="Salvar etapa"
+        desabilitado={formulario.salvando}
+        onPress={() => {
+          const relogio = relogioReal()
+          let resultado = salvarEtapa(base, usuario.id, obraId, etapaId, entrada, relogio)
+          // A sub-etapa digitada e ainda não adicionada também é gravada.
+          if (resultado.ok && etapa && novaSub.trim()) {
+            const comSub = adicionarSubetapa(resultado.base, usuario.id, etapa.id, novaSub, relogio)
+            resultado = comSub.ok ? { ...comSub, id: resultado.id } : comSub
+          }
+          void formulario.executar(resultado)
+        }}
+      />
       {etapa && dados.podeExcluir ? (
         confirmando ? (
           <>

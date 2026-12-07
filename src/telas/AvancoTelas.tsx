@@ -313,21 +313,30 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   const prazo = prazoDaEtapa(etapa.previsaoTermino, valor === 100, hoje)
   const mudou = valor !== anterior
   const subetapas = subetapasDaEtapa(etapa)
-  const detalhe = textoDoDetalhe(valor, anterior, prazo.texto, prazo.data ? formatarDataIso(prazo.data) : '')
+  const [aberta, setAberta] = useState(false)
+  const prontas = subetapas.filter((sub) => (valores[sub.id] ?? 0) === 100).length
+  const detalhe = [subetapas.length ? `${prontas} de ${subetapas.length} sub-etapas` : '', textoDoDetalhe(valor, anterior, prazo.texto, prazo.data ? formatarDataIso(prazo.data) : '')].filter(Boolean).join(' · ')
   return (
     <View style={[estilos.linha, !primeira && estilos.separador]}>
-      <View style={estilos.cabeca}>
+      <Pressable
+        accessibilityRole={subetapas.length ? 'button' : undefined}
+        accessibilityLabel={subetapas.length ? `${aberta ? 'Recolher' : 'Abrir'} as sub-etapas de ${nome}` : undefined}
+        accessibilityState={subetapas.length ? { expanded: aberta } : undefined}
+        disabled={!subetapas.length}
+        onPress={() => setAberta((atual) => !atual)}
+        style={estilos.cabeca}
+      >
         <View style={{ flex: 1 }}>
-          <Text style={estilos.nome}>{nome}</Text>
+          <Text style={estilos.nome}>{subetapas.length ? `${aberta ? '▾' : '▸'} ` : ''}{nome}</Text>
           <Text style={[estilos.detalhe, mudou && { color: valor < anterior ? tema.perigo : tema.primaria }, prazo.atrasada && !mudou && { color: tema.perigo }]}>{detalhe}</Text>
         </View>
         {editavel && !subetapas.length ? <CampoPercentual nome={nome} valor={valor} onChange={onChange} /> : <Text style={estilos.nome}>{valor}%</Text>}
-      </View>
+      </Pressable>
       <View style={{ marginVertical: 4 }}>
         <Barra valor={valor} />
       </View>
       {editavel && !subetapas.length ? <ControlesDePercentual nome={nome} valor={valor} onChange={onChange} /> : null}
-      {subetapas.map((sub) => {
+      {(aberta ? subetapas : []).map((sub) => {
         const valorSub = valores[sub.id] ?? 0
         const anteriorSub = anteriores[sub.id] ?? 0
         const nomeSub = `${etapa.nome} › ${sub.nome}`

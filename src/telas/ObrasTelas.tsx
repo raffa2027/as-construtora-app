@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router'
+import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
@@ -223,6 +224,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       rodape={podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : undefined}
     >
       <Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} />
+      {obra.status === 'OBRA CONCLUÍDA' ? <EncerramentoDaObra obraId={obra.id} /> : null}
       <Lista>
         {dados.map((item, indice) => (
           <View key={item.titulo} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderTopColor: tema.borda }}>

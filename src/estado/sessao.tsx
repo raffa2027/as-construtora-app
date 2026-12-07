@@ -47,6 +47,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const enviandoRef = useRef(false)
   const [pendentes, setPendentes] = useState(0)
   const [erroDeEnvio, setErroDeEnvio] = useState<string | null>(null)
+  // Conta as gravações feitas neste aparelho. Uma leitura da nuvem que começou antes de uma gravação não pode sobrescrever o resultado dela.
+  const gravacoesRef = useRef(0)
 
   // As cópias em ref existem para os ouvintes (volta do app ao primeiro plano) enxergarem o valor atual.
   const guardarBase = useCallback((nova: BaseDados | null) => {
@@ -94,6 +96,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   /** Lê a nuvem e troca a base do aparelho. Devolve o motivo, se não der. */
   const puxar = useCallback(async (): Promise<string | null> => {
     if (!supabase) return null
+    const gravacoesNoInicio = gravacoesRef.current
     // Alterações feitas sem internet sobem antes; enquanto sobrar alguma, não se troca a base do aparelho.
     if (totalPendencias(pendRef.current) > 0) {
       const sobra = await enviarFila()
@@ -126,6 +129,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       nova = montarBase(outra.linhas, baseRef.current)
     }
     const completa = await sincronizarImagens(nova)
+    // Houve gravação durante a leitura: esta leitura ficou velha. A próxima, em até 1 minuto, traz o estado certo.
+    if (gravacoesRef.current !== gravacoesNoInicio) return null
     guardarBase(completa)
     await salvarCacheNuvem(completa)
     return null
@@ -259,7 +264,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return null
   }, [guardarBase, guardarUsuario, enviarFila, guardarPendencias])
 
-  const persistir = useCallback(async (nova: BaseDados) => {
+  const gravar = useCallback(async (nova: BaseDados) => {
     if (supabase && baseRef.current) {
       // Tenta a nuvem primeiro. Se não houver internet, a alteração fica neste aparelho, na fila, e sobe depois.
       // Recusa do servidor (sem permissão, dado inválido) continua sendo erro: nada é gravado.
@@ -284,6 +289,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     await salvarBase(nova)
     guardarBase(nova)
   }, [guardarBase, guardarPendencias])
+
+  const persistir = useCallback(async (nova: BaseDados) => {
+    gravacoesRef.current += 1
+    try {
+      await gravar(nova)
+    } finally {
+      gravacoesRef.current += 1
+    }
+  }, [gravar])
 
   const enviarAgora = useCallback(async () => {
     const sobra = await enviarFila()

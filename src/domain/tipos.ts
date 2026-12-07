@@ -358,6 +358,8 @@ export type LancamentoAvanco = {
   previsto: number | null
   observacao: string
   justificativa: string
+  /** Anotação por etapa nesta semana (o que aconteceu, o motivo de um atraso…), pelo id da etapa. */
+  anotacoes?: Record<string, string>
   autorId: string
   autorNome: string
   criadoEm: string

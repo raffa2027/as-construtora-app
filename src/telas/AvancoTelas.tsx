@@ -95,6 +95,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const [percentuais, setPercentuais] = useState<Record<string, number>>(() => percentuaisIniciais(base, obraId, semana))
   const [observacao, setObservacao] = useState(gravado?.observacao ?? '')
   const [justificativa, setJustificativa] = useState(gravado?.justificativa ?? '')
+  const [anotacoes, setAnotacoes] = useState<Record<string, string>>(() => gravado?.anotacoes ?? {})
   const [filtro, setFiltro] = useState<'faltam' | 'concluidas' | 'todas'>('faltam')
   const [salvo, setSalvo] = useState(false)
 
@@ -121,6 +122,11 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
     setPercentuais((atual) => ({ ...atual, [etapaId]: Math.min(100, Math.max(0, valor)) }))
   }
 
+  function anotar(etapaId: string, texto: string) {
+    setSalvo(false)
+    setAnotacoes((atual) => ({ ...atual, [etapaId]: texto }))
+  }
+
   /** Mexer numa sub-etapa recalcula a etapa, que é a média das sub-etapas. */
   function mudarSub(etapa: Etapa, subetapaId: string, valor: number) {
     setSalvo(false)
@@ -132,7 +138,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   }
 
   async function salvar() {
-    const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa }, hoje, relogioReal())
+    const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa, anotacoes }, hoje, relogioReal())
     await formulario.executar(resultado, 'ficar')
     setSalvo(resultado.ok)
   }
@@ -193,7 +199,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
       <View style={estilos.lista}>
         {visiveis.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} />
+          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} anotacao={anotacoes[etapa.id] ?? ''} onAnotar={(texto) => anotar(etapa.id, texto)} />
         ))}
         {visiveis.length === 0 ? (
           <Text style={[estilos.detalhe, { padding: 12 }]}>
@@ -297,7 +303,7 @@ function textoDoDetalhe(valor: number, anterior: number, prazoTexto?: string, pr
   return [valor !== anterior ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazoTexto ?? '', previsao ? `previsão ${previsao}` : ''].filter(Boolean).join(' · ')
 }
 
-function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub }: {
+function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub, anotacao, onAnotar }: {
   etapa: Etapa
   valor: number
   anterior: number
@@ -308,12 +314,16 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   valores: Record<string, number>
   anteriores: Record<string, number>
   onChangeSub: (subetapaId: string, valor: number) => void
+  anotacao: string
+  onAnotar: (texto: string) => void
 }) {
+  const router = useRouter()
   const nome = `${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`
   const prazo = prazoDaEtapa(etapa.previsaoTermino, valor === 100, hoje)
   const mudou = valor !== anterior
   const subetapas = subetapasDaEtapa(etapa)
   const [aberta, setAberta] = useState(false)
+  const [anotando, setAnotando] = useState(() => anotacao.length > 0)
   const prontas = subetapas.filter((sub) => (valores[sub.id] ?? 0) === 100).length
   const inicioDoDetalhe = [subetapas.length ? `${prontas} de ${subetapas.length} sub-etapas` : '', textoDoDetalhe(valor, anterior)].filter(Boolean).join(' · ')
   const fimDoDetalhe = prazo.data ? ` · previsão ${formatarDataIso(prazo.data)}` : ''
@@ -335,9 +345,26 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
         </View>
         {editavel && !subetapas.length ? <CampoPercentual nome={nome} valor={valor} onChange={onChange} /> : <Text style={estilos.nome}>{valor}%</Text>}
       </Pressable>
-      <View style={{ marginVertical: 4 }}>
-        <Barra valor={valor} />
+      <View style={estilos.linhaDaBarra}>
+        <View style={{ flex: 1 }}>
+          <Barra valor={valor} />
+        </View>
+        {editavel || anotacao ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Anotação de ${nome}`} onPress={() => setAnotando((atual) => !atual)} hitSlop={8}>
+            <Text style={estilos.linkPequeno}>{anotacao ? 'Anotação ✓' : 'Anotar'}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Histórico de ${nome}`} onPress={() => router.push(`/andamento/${etapa.obraId}/historico/${etapa.id}`)} hitSlop={8}>
+          <Text style={estilos.linkPequeno}>Histórico ›</Text>
+        </Pressable>
       </View>
+      {anotando ? (
+        editavel ? (
+          <Campo rotulo="Anotação desta etapa (opcional)" valor={anotacao} onChange={onAnotar} multilinha dica="O que aconteceu, o motivo de um atraso… Fica no histórico da etapa." />
+        ) : (
+          <Text style={estilos.detalhe}>Anotação: {anotacao}</Text>
+        )
+      ) : null}
       {editavel && !subetapas.length ? <ControlesDePercentual nome={nome} valor={valor} onChange={onChange} /> : null}
       {(aberta ? subetapas : []).map((sub) => {
         const valorSub = valores[sub.id] ?? 0
@@ -408,6 +435,8 @@ const estilos = StyleSheet.create({
   prazo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, flexShrink: 1 },
   atraso: { ...tipografia.titulo, color: tema.perigo, fontSize: 13 },
+  linhaDaBarra: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
+  linkPequeno: { ...tipografia.titulo, color: tema.apagado, fontSize: 12 },
   filtros: { flexDirection: 'row', gap: 6 },
   filtro: { flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center' },
   controles: { flexDirection: 'row', alignItems: 'center', gap: 6 },

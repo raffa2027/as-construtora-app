@@ -139,7 +139,10 @@ export type EntradaAvanco = {
   percentuais: Record<string, number>
   observacao: string
   justificativa: string
+  anotacoes?: Record<string, string>
 }
+
+export const LIMITE_ANOTACAO = 500
 
 export function etapasQueDiminuiram(anteriores: Record<string, number>, novos: Record<string, number>): string[] {
   return Object.keys(novos).filter((id) => (novos[id] ?? 0) < (anteriores[id] ?? 0))
@@ -190,6 +193,13 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
     }
   }
 
+  const anotacoes: Record<string, string> = {}
+  for (const etapa of etapas) {
+    const texto = (entrada.anotacoes?.[etapa.id] ?? '').trim()
+    if (texto.length > LIMITE_ANOTACAO) return { ok: false, erro: `${etapa.nome}: a anotação passa de ${LIMITE_ANOTACAO} caracteres.` }
+    if (texto) anotacoes[etapa.id] = texto
+  }
+
   const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)
   const fimDaSemana = somarDias(entrada.semana, 6)
   const referencia = hoje < fimDaSemana ? hoje : fimDaSemana
@@ -203,6 +213,7 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
     previsto: avancoPrevisto(etapas, referencia),
     observacao: entrada.observacao.trim(),
     justificativa,
+    ...(Object.keys(anotacoes).length ? { anotacoes } : {}),
     autorId,
     autorNome: usuario.nome,
     criadoEm: existente?.criadoEm ?? agora,

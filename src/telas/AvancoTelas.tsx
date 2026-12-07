@@ -95,7 +95,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
   const [percentuais, setPercentuais] = useState<Record<string, number>>(() => percentuaisIniciais(base, obraId, semana))
   const [observacao, setObservacao] = useState(gravado?.observacao ?? '')
   const [justificativa, setJustificativa] = useState(gravado?.justificativa ?? '')
-  const [anotacoes, setAnotacoes] = useState<Record<string, string>>(() => gravado?.anotacoes ?? {})
+  const [anotacoes, setAnotacoes] = useState<Record<string, string>>({})
   // Os campos de anotação ficam fechados; depois de salvar o avanço, voltam a fechar (a anotação segue no histórico da etapa).
   const [anotacoesAbertas, setAnotacoesAbertas] = useState<Record<string, boolean>>({})
   const [filtro, setFiltro] = useState<'faltam' | 'concluidas' | 'todas'>('faltam')
@@ -147,7 +147,10 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
     const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa, anotacoes }, hoje, relogioReal())
     await formulario.executar(resultado, 'ficar')
     setSalvo(resultado.ok)
-    if (resultado.ok) setAnotacoesAbertas({})
+    if (resultado.ok) {
+      setAnotacoesAbertas({})
+      setAnotacoes({})
+    }
   }
 
   return (
@@ -206,7 +209,7 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
       <View style={estilos.lista}>
         {visiveis.map((etapa, indice) => (
-          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} anotacao={anotacoes[etapa.id] ?? ''} onAnotar={(texto) => anotar(etapa.id, texto)} anotando={Boolean(anotacoesAbertas[etapa.id])} onAlternarAnotacao={() => alternarAnotacao(etapa.id)} />
+          <LinhaEtapa key={etapa.id} hoje={hoje} primeira={indice === 0} etapa={etapa} valor={percentuais[etapa.id] ?? 0} anterior={anteriores[etapa.id] ?? 0} editavel={editavel} onChange={(valor) => mudar(etapa.id, valor)} valores={percentuais} anteriores={anteriores} onChangeSub={(subId, valor) => mudarSub(etapa, subId, valor)} anotacao={anotacoes[etapa.id] ?? ''} registrada={gravado?.anotacoes?.[etapa.id] ?? ''} onAnotar={(texto) => anotar(etapa.id, texto)} anotando={Boolean(anotacoesAbertas[etapa.id])} onAlternarAnotacao={() => alternarAnotacao(etapa.id)} />
         ))}
         {visiveis.length === 0 ? (
           <Text style={[estilos.detalhe, { padding: 12 }]}>
@@ -310,7 +313,7 @@ function textoDoDetalhe(valor: number, anterior: number, prazoTexto?: string, pr
   return [valor !== anterior ? `${anterior}% → ${valor}%` : `anterior ${anterior}%`, prazoTexto ?? '', previsao ? `previsão ${previsao}` : ''].filter(Boolean).join(' · ')
 }
 
-function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub, anotacao, onAnotar, anotando, onAlternarAnotacao }: {
+function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange, valores, anteriores, onChangeSub, anotacao, registrada, onAnotar, anotando, onAlternarAnotacao }: {
   etapa: Etapa
   valor: number
   anterior: number
@@ -322,6 +325,7 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
   anteriores: Record<string, number>
   onChangeSub: (subetapaId: string, valor: number) => void
   anotacao: string
+  registrada: string
   onAnotar: (texto: string) => void
   anotando: boolean
   onAlternarAnotacao: () => void
@@ -357,9 +361,9 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
         <View style={{ flex: 1 }}>
           <Barra valor={valor} />
         </View>
-        {editavel || anotacao ? (
+        {editavel || registrada ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Anotação de ${nome}`} onPress={onAlternarAnotacao} hitSlop={8}>
-            <Text style={estilos.linkPequeno}>{anotacao ? 'Anotação ✓' : 'Anotar'}</Text>
+            <Text style={estilos.linkPequeno}>{registrada || anotacao ? 'Anotação ✓' : 'Anotar'}</Text>
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel={`Histórico de ${nome}`} onPress={() => router.push(`/andamento/${etapa.obraId}/historico/${etapa.id}`)} hitSlop={8}>
@@ -367,11 +371,12 @@ function LinhaEtapa({ etapa, valor, anterior, editavel, primeira, hoje, onChange
         </Pressable>
       </View>
       {anotando ? (
-        editavel ? (
-          <Campo rotulo="Anotação desta etapa (opcional)" valor={anotacao} onChange={onAnotar} multilinha dica="Toque em Salvar avanço para registrar. A anotação fica no histórico da etapa." />
-        ) : (
-          <Text style={estilos.detalhe}>Anotação: {anotacao}</Text>
-        )
+        <View style={{ gap: 4 }}>
+          {registrada ? <Text style={estilos.detalhe}>Já registrado nesta semana: {registrada}</Text> : null}
+          {editavel ? (
+            <Campo rotulo="Nova anotação desta etapa (opcional)" valor={anotacao} onChange={onAnotar} multilinha semMaiusculas dica="Toque em Salvar avanço para registrar. Depois de salvar, o texto sai daqui e fica no histórico da etapa." />
+          ) : null}
+        </View>
       ) : null}
       {editavel && !subetapas.length ? <ControlesDePercentual nome={nome} valor={valor} onChange={onChange} /> : null}
       {(aberta ? subetapas : []).map((sub) => {

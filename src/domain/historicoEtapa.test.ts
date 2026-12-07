@@ -66,6 +66,22 @@ describe('histórico da etapa', () => {
     expect(ok.base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)!.anotacoes).toEqual({ [etapa.id]: 'Teste' })
   })
 
+  it('acrescenta a nova anotação ao que já foi registrado na semana e põe a primeira letra em maiúscula', () => {
+    const { base, admin, obraId } = cenario()
+    const etapa = etapasDaObra(base, obraId)[0]!
+    const semana = inicioDaSemana(HOJE)
+    const salvar = (anterior: typeof base, texto: string) => {
+      const resultado = salvarAvanco(anterior, admin, obraId, { semana, percentuais: percentuaisIniciais(anterior, obraId, semana), observacao: '', justificativa: '', anotacoes: { [etapa.id]: texto } }, HOJE, relogio)
+      if (!resultado.ok) throw new Error(resultado.erro)
+      return resultado.base
+    }
+    const primeira = salvar(base, 'escavação e aterro')
+    const segunda = salvar(primeira, '')
+    const terceira = salvar(segunda, 'chuva parou o serviço')
+    const gravado = terceira.avancos.find((item) => item.obraId === obraId && item.semana === semana)!
+    expect(gravado.anotacoes?.[etapa.id]).toBe('Escavação e aterro\nChuva parou o serviço')
+  })
+
   it('devolve nulo para etapa que não existe', () => {
     expect(historicoDaEtapa(cenario().base, 'nada')).toBeNull()
   })

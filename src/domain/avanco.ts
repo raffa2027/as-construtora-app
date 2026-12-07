@@ -193,14 +193,17 @@ export function salvarAvanco(base: BaseDados, autorId: string, obraId: string, e
     }
   }
 
+  const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)
+  // A anotação digitada é acrescentada ao que já foi registrado na semana, em outra linha; campo vazio mantém o que existe.
   const anotacoes: Record<string, string> = {}
   for (const etapa of etapas) {
-    const texto = (entrada.anotacoes?.[etapa.id] ?? '').trim()
-    if (texto.length > LIMITE_ANOTACAO) return { ok: false, erro: `${etapa.nome}: a anotação passa de ${LIMITE_ANOTACAO} caracteres.` }
-    if (texto) anotacoes[etapa.id] = texto
+    const bruto = (entrada.anotacoes?.[etapa.id] ?? '').trim()
+    if (bruto.length > LIMITE_ANOTACAO) return { ok: false, erro: `${etapa.nome}: a anotação passa de ${LIMITE_ANOTACAO} caracteres.` }
+    const nova = bruto ? bruto.charAt(0).toLocaleUpperCase('pt-BR') + bruto.slice(1) : ''
+    const antiga = existente?.anotacoes?.[etapa.id] ?? ''
+    const junta = [antiga, nova].filter(Boolean).join('\n')
+    if (junta) anotacoes[etapa.id] = junta
   }
-
-  const existente = base.avancos.find((item) => item.obraId === obraId && item.semana === entrada.semana)
   const fimDaSemana = somarDias(entrada.semana, 6)
   const referencia = hoje < fimDaSemana ? hoje : fimDaSemana
   const agora = relogio.agora()

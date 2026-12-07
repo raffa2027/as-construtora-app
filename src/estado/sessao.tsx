@@ -305,6 +305,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return () => clearInterval(relogio)
   }, [pendentes, enviarAgora])
 
+  // Com o app aberto e sem nada na fila, busca o que mudou na nuvem a cada minuto (ex.: o administrador editou a obra).
+  useEffect(() => {
+    if (pendentes > 0 || !supabase) return undefined
+    const relogio = setInterval(() => {
+      if (AppState.currentState === 'active' && baseRef.current && usuarioIdRef.current) void puxar()
+    }, 60000)
+    return () => clearInterval(relogio)
+  }, [pendentes, puxar])
+
   const atualizar = useCallback(() => puxar(), [puxar])
 
   const valor = useMemo<Sessao>(() => ({

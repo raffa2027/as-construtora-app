@@ -205,6 +205,8 @@ export function salvarEtapa(base: BaseDados, autorId: string, obraId: string, et
 
   const id = existente?.id ?? relogio.novoId()
   const etapa: Etapa = { id, obraId, nome, bloco, ordem: existente?.ordem ?? lista.length + 1, peso, inicio, previsaoTermino, dataConclusao, responsavelId: entrada.responsavelId }
+  // As sub-etapas não vêm do formulário da etapa: quem já tinha continua com elas.
+  if (existente?.subetapas) etapa.subetapas = existente.subetapas
   const nova = existente ? lista.map((item) => (item.id === id ? etapa : item)) : [...lista, etapa]
   return { ok: true, id, base: trocarEtapas(base, obraId, nova) }
 }

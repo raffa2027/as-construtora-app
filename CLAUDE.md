@@ -17,6 +17,7 @@ Todo campo de formulário destes tipos deve ter máscara, sem exceção:
 - **Valor em reais:** use `CampoValor`. Só números, os dois últimos viram centavos.
 - **Hora:** use `CampoHora`. Formato 00:00.
 - **Área (m²) e outros números com decimais:** use `CampoDecimal`. Sempre no formato 0,00.
+- **Quantidade de itens (orçamento, estoque):** use `CampoQuantidade`. Digita do jeito natural (3 fica 3; 3,5 fica 3,5) e, ao sair, completa para 0,00.
 - **CPF, CNPJ e telefone:** use `formatarCpf`, `formatarCnpj` e `formatarTelefone` (`src/domain/pessoa.ts`) no `onChange` do campo, com teclado numérico.
 
 Nunca use `Campo` puro para esses dados. Ao criar uma tela nova, confira se algum campo cai nessas categorias.

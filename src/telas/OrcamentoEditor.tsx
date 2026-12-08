@@ -14,7 +14,7 @@ import type { EmpreitadaOrcamento, ItemOrcamento, ModoComposicao, SituacaoOrcame
 import type { ResultadoDeBusca } from '@/nuvem/sinapi'
 import { BuscaSinapi } from '@/telas/BuscaSinapi'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoDecimal, CampoValor, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoQuantidade, CampoValor, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
 import { Text } from '@/ui/texto'
@@ -131,7 +131,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const [descricao, setDescricao] = useState('')
   const [unidade, setUnidade] = useState('')
   const [tipoCusto, setTipoCusto] = useState<TipoCustoProprio | null>(null)
-  const [quantidade, setQuantidade] = useState('')
+  const [quantidade, setQuantidade] = useState(0)
   const [preco, setPreco] = useState('')
   const [erroProprio, setErroProprio] = useState<string | null>(null)
 
@@ -197,13 +197,13 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (!nome) return setErroProprio('Informe a descrição.')
     if (!unidade.trim()) return setErroProprio('Informe a unidade, por exemplo UN, M2, M3, KG.')
     if (!tipoCusto) return setErroProprio('Escolha o tipo de custo.')
-    if (!(numero(quantidade) > 0)) return setErroProprio('Informe a quantidade.')
+    if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
     if (!(numero(preco) > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade: numero(quantidade), preco: numero(preco), tipoCusto })])
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade, preco: numero(preco), tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
-    setQuantidade('')
+    setQuantidade(0)
     setPreco('')
     setErroProprio(null)
     setPainel(null)
@@ -229,7 +229,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
       indice,
       item,
       editavel,
-      onQuantidade: (texto: string) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: numero(texto) } : outro))),
+      onQuantidade: (valor: number) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: valor } : outro))),
       onPreco: (texto: string) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: numero(texto) } : outro))),
       onModo: () => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? trocarModoDoItem(outro, outro.modo === 'com_mao_de_obra' ? 'sem_mao_de_obra' : 'com_mao_de_obra') : outro))),
       onExcluir: () => trocarItens((itens) => itens.filter((outro) => outro.id !== item.id)),
@@ -317,7 +317,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
             <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
             <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
-            <CampoDecimal rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
+            <CampoQuantidade rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
             <CampoValor rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
             {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
             <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
@@ -390,7 +390,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
   indice: number
   item: ItemOrcamento
   editavel: boolean
-  onQuantidade: (texto: string) => void
+  onQuantidade: (valor: number) => void
   onPreco: (texto: string) => void
   onModo: () => void
   onExcluir: () => void
@@ -419,11 +419,11 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
       {equipamentoFora ? <Text style={estilos.detalhe}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {item.unidade.toLowerCase()}) não está incluso. Lance à parte se for usar.</Text> : null}
       <View style={estilos.linhaCampos}>
         <View style={{ flex: 1, minWidth: 130 }}>
-          <CampoDecimal rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={formatarNumero(item.quantidade)} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
+          <CampoQuantidade rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
         </View>
         <View style={{ flex: 1, minWidth: 130 }}>
           {item.origem === 'proprio' ? (
-            <CampoValor rotulo="Preço unitário (R$)" valor={formatarNumero(item.precoProprio ?? 0)} onChange={onPreco} editavel={editavel} compacto />
+            <CampoValor rotulo="Preço unitário (R$)" valor={item.precoProprio ? formatarNumero(item.precoProprio) : ''} onChange={onPreco} editavel={editavel} compacto />
           ) : (
             <View style={{ gap: 2 }}>
               <Text style={estilos.detalhe}>Preço unitário</Text>

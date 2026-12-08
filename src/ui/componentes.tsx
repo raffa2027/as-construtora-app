@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, mascararData, mascararHora, mascararValor } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -177,6 +177,7 @@ export function Campo({
   travarFoco,
   erroAoSair,
   compacto,
+  aoSair,
 }: {
   rotulo: string
   valor: string
@@ -195,6 +196,8 @@ export function Campo({
   semMaiusculas?: boolean
   /** Uma linha só: rótulo à esquerda e campo estreito à direita. */
   compacto?: boolean
+  /** Chamado quando a pessoa sai do campo. */
+  aoSair?: () => void
 }) {
   const entrada = useRef<InstanciaCampo>(null)
   const caixa = useRef<ComponentRef<typeof View>>(null)
@@ -207,6 +210,8 @@ export function Campo({
       <TextInput
         ref={entrada}
         onFocus={() => {
+          // No computador não há teclado na tela: mexer na rolagem só faz a página pular.
+          if (Platform.OS === 'web') return
           // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
           setTimeout(() => {
             const interior = rolagem?.current?.getInnerViewRef()
@@ -215,6 +220,7 @@ export function Campo({
           }, 350)
         }}
         onBlur={() => {
+          aoSair?.()
           if (!preso) return
           setTentouSair(true)
           setTimeout(() => entrada.current?.focus(), 0)
@@ -260,6 +266,29 @@ export function CampoData({ valor, onChange, erro, dica, ...resto }: Omit<PropsC
 /** Campo numérico com duas casas, como área em m². Digita só números e os dois últimos viram decimais (0,00). */
 export function CampoDecimal(props: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {
   return <CampoValor {...props} />
+}
+
+/**
+ * Campo de quantidade: digita o número do jeito natural (3 fica 3; 3,5 fica 3,5) e, ao sair, completa para 0,00.
+ * Guarda o número, e não o texto, para a mesma quantidade poder aparecer em dois campos ao mesmo tempo.
+ */
+export function CampoQuantidade({ valor, onChange, ...resto }: Omit<PropsCampo, 'valor' | 'onChange' | 'teclado' | 'multilinha' | 'senha' | 'aoSair'> & { valor: number; onChange: (valor: number) => void }) {
+  const [texto, setTexto] = useState(quantidadeParaTexto(valor))
+  // Outro campo ou a tela mudou a quantidade: acompanha. O que a pessoa está digitando, como "3,", é respeitado.
+  if (lerQuantidade(texto) !== valor) setTexto(quantidadeParaTexto(valor))
+  return (
+    <Campo
+      {...resto}
+      valor={texto}
+      onChange={(digitado) => {
+        const mascarado = mascararQuantidade(digitado)
+        setTexto(mascarado)
+        onChange(lerQuantidade(mascarado))
+      }}
+      aoSair={() => setTexto(quantidadeParaTexto(lerQuantidade(texto)))}
+      teclado="decimal-pad"
+    />
+  )
 }
 
 /** Campo de valor em reais: digita só números e os dois últimos viram centavos. Todo valor em R$ usa este campo. */

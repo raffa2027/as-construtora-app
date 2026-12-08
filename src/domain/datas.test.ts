@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { erroAoSairDaData, erroDaDataDigitada, interpretarData, interpretarNumero, mascararData, mascararValor } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, interpretarData, interpretarNumero, lerQuantidade, mascararData, mascararQuantidade, mascararValor, quantidadeParaTexto } from '@/domain/datas'
 
 describe('máscara de data', () => {
   it('coloca as barras enquanto digita', () => {
@@ -46,5 +46,33 @@ describe('máscara de valor', () => {
   })
   it('o resultado é entendido pelo interpretador de números', () => {
     expect(interpretarNumero(mascararValor('123456789'))).toBe(1234567.89)
+  })
+})
+
+describe('quantidade', () => {
+  it('digita do jeito natural: 3 fica 3 e 3,5 fica 3,5', () => {
+    expect(mascararQuantidade('3')).toBe('3')
+    expect(mascararQuantidade('35')).toBe('35')
+    expect(mascararQuantidade('3,5')).toBe('3,5')
+    expect(mascararQuantidade('3.5')).toBe('3,5')
+    expect(mascararQuantidade('3,')).toBe('3,')
+    expect(mascararQuantidade(',5')).toBe('0,5')
+  })
+
+  it('limita a duas casas, tira letras e zeros à esquerda', () => {
+    expect(mascararQuantidade('3,456')).toBe('3,45')
+    expect(mascararQuantidade('a1b2')).toBe('12')
+    expect(mascararQuantidade('007')).toBe('7')
+    expect(mascararQuantidade('1,2,3')).toBe('1,23')
+  })
+
+  it('lê a quantidade, inclusive incompleta, e completa o formato ao sair', () => {
+    expect(lerQuantidade('')).toBe(0)
+    expect(lerQuantidade('3,')).toBe(3)
+    expect(lerQuantidade('3,5')).toBe(3.5)
+    expect(lerQuantidade('12')).toBe(12)
+    expect(quantidadeParaTexto(3)).toBe('3,00')
+    expect(quantidadeParaTexto(3.5)).toBe('3,50')
+    expect(quantidadeParaTexto(0)).toBe('')
   })
 })

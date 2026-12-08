@@ -91,6 +91,29 @@ export function mascararValor(texto: string): string {
   return `${inteiro},${cheio.slice(-2)}`
 }
 
+/**
+ * Máscara de quantidade: digita o número do jeito natural (3 fica 3; 3,5 fica 3,5), com até duas casas.
+ * O ponto vale como vírgula. Ao sair do campo, a quantidade é completada para o formato 0,00.
+ */
+export function mascararQuantidade(texto: string): string {
+  const limpo = texto.replace(/[^\d,.]/g, '').replace(/\./g, ',')
+  const [inteiro = '', ...resto] = limpo.split(',')
+  const sem_zeros = inteiro.replace(/^0+(?=\d)/, '').slice(0, 9)
+  if (resto.length === 0) return sem_zeros
+  return `${sem_zeros || '0'},${resto.join('').slice(0, 2)}`
+}
+
+/** Lê a quantidade digitada. Vazio ou incompleto (como "3,") conta pelo que já dá para entender. */
+export function lerQuantidade(texto: string): number {
+  const lido = interpretarNumero(texto.replace(/,$/, ''))
+  return typeof lido === 'number' ? lido : 0
+}
+
+/** A quantidade no formato 0,00, sem separador de milhar, para o campo continuar editável. */
+export function quantidadeParaTexto(valor: number): string {
+  return valor > 0 ? valor.toFixed(2).replace('.', ',') : ''
+}
+
 /** Máscara hh:mm: digita só números. */
 export function mascararHora(texto: string): string {
   const d = texto.replace(/\D/g, '').slice(0, 4)

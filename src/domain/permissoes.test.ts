@@ -50,6 +50,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     diarios: [],
     funcoesEquipe: [],
     modeloEtapas: [],
+    orcamentos: [],
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],

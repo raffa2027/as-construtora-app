@@ -48,7 +48,7 @@ export function permissoesTotais(): Permissoes {
  * Módulos com fluxo de aprovação. A matriz do perfil só mostra Aprovar nestes.
  * Nas próximas etapas, inclua o módulo aqui quando o botão de aprovar existir.
  */
-export const MODULOS_COM_APROVACAO: readonly Modulo[] = ['usuarios', 'etapas', 'obra_concluida', 'empreendimento_finalizado']
+export const MODULOS_COM_APROVACAO: readonly Modulo[] = ['usuarios', 'etapas', 'orcamento', 'obra_concluida', 'empreendimento_finalizado']
 
 /** Módulos sem exclusão. Unidades nunca saem do cadastro, então a matriz não oferece Excluir. */
 export const MODULOS_SEM_EXCLUSAO: readonly Modulo[] = ['unidades']

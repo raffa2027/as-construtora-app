@@ -224,6 +224,7 @@ export function salvarEtapa(base: BaseDados, autorId: string, obraId: string, et
 export function removerEtapa(base: BaseDados, autorId: string, etapaId: string): Resultado {
   const etapa = base.etapas.find((item) => item.id === etapaId)
   if (!etapa) return { ok: false, erro: 'Etapa não encontrada.' }
+  if (base.orcamentos.some((item) => item.etapaId === etapaId)) return { ok: false, erro: 'Esta etapa tem orçamento e não pode ser excluída. Descarte o orçamento em elaboração, ou mantenha a etapa.' }
   const atual = contexto(base, autorId, etapa.obraId, 'excluir')
   if (!atual.ok) return atual
   if (atual.confirmado && !atual.administrador) return { ok: false, erro: SO_ADMINISTRADOR }

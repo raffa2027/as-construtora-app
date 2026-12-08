@@ -410,6 +410,61 @@ export type ConfiguracaoAvisos = {
   horasPorUsuario: Record<string, Partial<Record<ChaveAviso, string>>>
 }
 
+/** Situação de uma revisão do orçamento de uma etapa. Etapa sem nenhuma revisão está "sem orçamento". */
+export type SituacaoOrcamento = 'em_elaboracao' | 'aguardando' | 'aprovado' | 'devolvido' | 'substituido'
+export type OrigemItemOrcamento = 'insumo' | 'composicao' | 'proprio'
+/** Como a composição da SINAPI entra: só a parte de material (padrão) ou a composição inteira, com a mão de obra. */
+export type ModoComposicao = 'sem_mao_de_obra' | 'com_mao_de_obra'
+export type TipoCustoProprio = 'material' | 'mao_de_obra' | 'equipamento' | 'outros'
+
+/** Como o preço de um item da SINAPI se divide. Fica guardado para trocar o modo sem consultar a tabela de novo. */
+export type PartesDoPreco = { material: number; maoDeObra: number; equipamento: number; outros: number }
+
+export type ItemOrcamento = {
+  id: string
+  origem: OrigemItemOrcamento
+  /** Código na SINAPI. Nulo no item próprio. */
+  codigo: string | null
+  descricao: string
+  unidade: string
+  quantidade: number
+  /** Mês da tabela SINAPI de onde veio o preço (aaaa-mm). O preço fica congelado nele. */
+  mes: string | null
+  modo: ModoComposicao | null
+  /** Preço oficial da SINAPI (composição inteira ou insumo). Nulo no item próprio. */
+  precoSinapi: number | null
+  partes: PartesDoPreco | null
+  /** Preço digitado do item próprio. */
+  precoProprio: number | null
+  /** Só no item próprio: que tipo de custo ele é. */
+  tipoCusto: TipoCustoProprio | null
+}
+
+/** Uma revisão do orçamento de uma etapa. A primeira é a revisão 1; mudar uma aprovada abre a revisão seguinte. */
+export type OrcamentoEtapa = {
+  id: string
+  obraId: string
+  etapaId: string
+  revisao: number
+  situacao: SituacaoOrcamento
+  itens: ItemOrcamento[]
+  /** Valor da empreitada de mão de obra da etapa, digitado pelo engenheiro. */
+  empreitada: number
+  criadoEm: string
+  criadoPorId: string
+  atualizadoEm: string
+  atualizadoPorId: string
+  enviadoEm: string | null
+  enviadoPorId: string | null
+  enviadoPorNome: string | null
+  decididoEm: string | null
+  decididoPorId: string | null
+  decididoPorNome: string | null
+  motivoDevolucao: string | null
+  /** Revisão de que esta partiu, quando é uma revisão de orçamento já aprovado. */
+  baseadoNaRevisao: number | null
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -426,6 +481,8 @@ export type BaseDados = {
   funcoesEquipe: FuncaoEquipe[]
   /** Modelo de etapas da empresa: base do cronograma de toda obra nova. */
   modeloEtapas: ModeloEtapa[]
+  /** Orçamento por etapa: uma linha por revisão. */
+  orcamentos: OrcamentoEtapa[]
   documentos: Documento[]
   revisoes: RevisaoDocumento[]
   revogacoesDocumento: RevogacaoDocumento[]

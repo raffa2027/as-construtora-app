@@ -1,0 +1,263 @@
+import * as DocumentPicker from 'expo-document-picker'
+import { useCallback, useEffect, useState } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
+import { formatarMoeda, formatarNumero } from '@/domain/datas'
+import { conferirReferencia, type Conferencia } from '@/domain/sinapi/conferencia'
+import { ErroDeFormato, lerArquivoSinapi, type Referencia } from '@/domain/sinapi/importacao'
+import { buscarItens, carregarItensDoMes, importarReferencia, listarMeses, mesEmUso, type MesSinapi, type ResultadoDeBusca } from '@/nuvem/sinapi'
+import { nuvemLigada } from '@/nuvem/cliente'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
+import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+type Etapa = 'inicio' | 'lendo' | 'conferir' | 'enviando'
+
+function nomeDoMes(mes: string): string {
+  const [ano, numero] = mes.split('-')
+  return `${numero}/${ano}`
+}
+
+function quando(iso: string): string {
+  const data = new Date(iso)
+  return Number.isNaN(data.getTime()) ? '' : data.toLocaleDateString('pt-BR')
+}
+
+function mensagemDe(falha: unknown): string {
+  return falha instanceof Error ? falha.message : 'Algo deu errado. Tente de novo.'
+}
+
+/** Importação mensal da tabela SINAPI (Goiás, com desoneração). Só o administrador geral, e no computador. */
+export function SinapiTela() {
+  const { usuario } = useFormulario()
+  const [meses, setMeses] = useState<MesSinapi[] | null>(nuvemLigada ? null : [])
+  const [etapa, setEtapa] = useState<Etapa>('inicio')
+  const [erro, setErro] = useState<string | null>(null)
+  const [pronto, setPronto] = useState<string | null>(null)
+  const [referencia, setReferencia] = useState<Referencia | null>(null)
+  const [conferencia, setConferencia] = useState<Conferencia | null>(null)
+  const [andamento, setAndamento] = useState('')
+  const [texto, setTexto] = useState('')
+  const [tipo, setTipo] = useState<'todos' | 'composicao' | 'insumo'>('todos')
+  const [achados, setAchados] = useState<ResultadoDeBusca[] | null>(null)
+  const [buscando, setBuscando] = useState(false)
+
+  const recarregar = useCallback(async () => {
+    try {
+      setMeses(await listarMeses())
+    } catch (falha) {
+      setErro(mensagemDe(falha))
+      setMeses([])
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!nuvemLigada) return
+    let ativo = true
+    listarMeses()
+      .then((lista) => { if (ativo) setMeses(lista) })
+      .catch((falha: unknown) => { if (ativo) { setErro(mensagemDe(falha)); setMeses([]) } })
+    return () => { ativo = false }
+  }, [])
+
+  if (!usuario) return null
+  if (!usuario.administradorGeral) return <SemPermissao />
+  const emUso = meses ? mesEmUso(meses) : null
+  const noComputador = Platform.OS === 'web'
+
+  async function escolherArquivo() {
+    setErro(null)
+    setPronto(null)
+    try {
+      const escolha = await DocumentPicker.getDocumentAsync({
+        type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        copyToCacheDirectory: false,
+        base64: false,
+      })
+      const arquivo = escolha.canceled ? null : escolha.assets[0]?.file
+      if (!arquivo) return
+      setEtapa('lendo')
+      setAndamento('Lendo a planilha. Isso leva alguns segundos.')
+      await new Promise((continuar) => setTimeout(continuar, 50))
+      const lida = lerArquivoSinapi(new Uint8Array(await arquivo.arrayBuffer()))
+      setAndamento('Comparando com o mês que está valendo.')
+      await new Promise((continuar) => setTimeout(continuar, 50))
+      const atual = meses ? mesEmUso(meses) : null
+      const anteriores = atual ? await carregarItensDoMes(atual.mes) : null
+      setReferencia(lida)
+      setConferencia(conferirReferencia(lida, atual && anteriores ? { mes: atual.mes, itens: anteriores } : null))
+      setEtapa('conferir')
+    } catch (falha) {
+      setErro(falha instanceof ErroDeFormato ? `O arquivo mudou de formato e não foi importado. ${falha.message} Me mande esta mensagem para ajustar a leitura.` : mensagemDe(falha))
+      setEtapa('inicio')
+    }
+  }
+
+  async function importar() {
+    if (!referencia) return
+    setEtapa('enviando')
+    setErro(null)
+    try {
+      const jaExiste = Boolean(meses?.some((item) => item.mes === referencia.mes))
+      await importarReferencia(referencia, jaExiste, (enviados, total) => setAndamento(`Enviando para a nuvem: ${enviados} de ${total} itens.`))
+      setPronto(`Tabela de ${nomeDoMes(referencia.mes)} importada e em uso.`)
+      setReferencia(null)
+      setConferencia(null)
+      setEtapa('inicio')
+      await recarregar()
+    } catch (falha) {
+      setErro(`Não foi possível importar. Nada foi trocado: o mês que estava valendo continua valendo. ${mensagemDe(falha)}`)
+      setEtapa('conferir')
+    }
+  }
+
+  function cancelar() {
+    setReferencia(null)
+    setConferencia(null)
+    setErro(null)
+    setEtapa('inicio')
+  }
+
+  async function consultar(novoTexto: string, novoTipo: 'todos' | 'composicao' | 'insumo') {
+    setTexto(novoTexto)
+    setTipo(novoTipo)
+    if (!emUso || novoTexto.trim().length < 3) { setAchados(null); return }
+    setBuscando(true)
+    try {
+      setAchados(await buscarItens(emUso.mes, novoTexto, novoTipo))
+    } catch (falha) {
+      setErro(mensagemDe(falha))
+    } finally {
+      setBuscando(false)
+    }
+  }
+
+  return (
+    <Tela titulo="Tabela SINAPI" subtitulo="Goiás, com desoneração">
+      <View style={{ gap: 14 }}>
+        {!nuvemLigada ? <Faixa tom="alerta" texto="A tabela SINAPI fica na nuvem. Entre com a conta da empresa, com internet." /> : null}
+        {erro ? <Faixa tom="erro" texto={erro} /> : null}
+        {pronto ? <Faixa tom="info" texto={pronto} /> : null}
+
+        <View style={estilos.cartao}>
+          <Text style={estilos.titulo}>Mês em uso</Text>
+          {meses === null ? <Text style={estilos.detalhe}>Carregando…</Text> : emUso ? (
+            <>
+              <Text style={estilos.destaque}>{nomeDoMes(emUso.mes)}</Text>
+              <Text style={estilos.detalhe}>{formatarNumero(emUso.insumos, 0)} insumos e {formatarNumero(emUso.composicoes, 0)} composições · importada em {quando(emUso.importadoEm)}</Text>
+            </>
+          ) : <Text style={estilos.detalhe}>Nenhum mês importado ainda.</Text>}
+          {meses && meses.length > 1 ? <Text style={estilos.detalhe}>Também guardados: {meses.filter((item) => item !== emUso).map((item) => nomeDoMes(item.mes)).join(', ')}</Text> : null}
+        </View>
+
+        {etapa === 'inicio' ? (
+          noComputador ? (
+            <Botao rotulo={emUso ? 'Importar um mês novo' : 'Escolher o arquivo da SINAPI'} onPress={() => void escolherArquivo()} desabilitado={!nuvemLigada} testID="escolher-arquivo-sinapi" />
+          ) : <Faixa texto="Para importar a tabela, abra o aplicativo no computador. Aqui no celular dá para consultar." />
+        ) : null}
+        {noComputador && etapa === 'inicio' ? <Text style={estilos.detalhe}>Escolha o arquivo SINAPI_Referência_AAAA_MM.xlsx baixado da Caixa. É só esse arquivo.</Text> : null}
+
+        {etapa === 'lendo' || etapa === 'enviando' ? <Faixa texto={andamento} /> : null}
+
+        {etapa === 'conferir' && conferencia ? <ConferenciaCartao conferencia={conferencia} /> : null}
+        {etapa === 'conferir' ? (
+          <View style={{ gap: 8 }}>
+            <Botao rotulo={`Importar o mês ${referencia ? nomeDoMes(referencia.mes) : ''}`} onPress={() => void importar()} testID="importar-sinapi" />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={cancelar} />
+          </View>
+        ) : null}
+
+        {emUso && etapa === 'inicio' ? (
+          <View style={{ gap: 8 }}>
+            <Text style={estilos.titulo}>Consultar a tabela</Text>
+            <Campo rotulo="Buscar por palavras" valor={texto} onChange={(valor) => void consultar(valor, tipo)} dica="Mínimo de 3 letras. Palavras em qualquer ordem." />
+            <Filtros
+              opcoes={[{ valor: 'todos', nome: 'Todos' }, { valor: 'composicao', nome: 'Composições' }, { valor: 'insumo', nome: 'Insumos' }]}
+              valor={tipo}
+              onChange={(valor) => void consultar(texto, valor as 'todos' | 'composicao' | 'insumo')}
+            />
+            {buscando ? <Text style={estilos.detalhe}>Buscando…</Text> : null}
+            {achados && achados.length === 0 ? <Text style={estilos.detalhe}>Nada encontrado.</Text> : null}
+            {achados && achados.length > 0 ? (
+              <Lista>
+                {achados.map((item, indice) => (
+                  <Linha
+                    key={`${item.tipo}-${item.codigo}`}
+                    primeira={indice === 0}
+                    titulo={item.descricao}
+                    detalhe={detalheDoItem(item)}
+                    direita={<View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={estilos.preco}>{item.preco === null ? 'sem preço' : formatarMoeda(item.preco)}</Text><Etiqueta texto={item.tipo === 'composicao' ? 'Composição' : 'Insumo'} tom={item.tipo === 'composicao' ? 'info' : 'neutro'} /></View>}
+                  />
+                ))}
+              </Lista>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    </Tela>
+  )
+}
+
+function detalheDoItem(item: ResultadoDeBusca): string {
+  const partes = [`código ${item.codigo}`, item.unidade]
+  if (item.tipo === 'composicao' && item.preco !== null) {
+    partes.push(`material ${formatarMoeda(item.material)}`, `mão de obra ${formatarMoeda(item.maoDeObra)}`)
+    if (item.equipamento > 0) partes.push(`equipamento ${formatarMoeda(item.equipamento)}`)
+  } else if (item.classe) partes.push(item.classe.toLowerCase())
+  return partes.join(' · ')
+}
+
+function ConferenciaCartao({ conferencia }: { conferencia: Conferencia }) {
+  const { insumos, composicoes, insumosAntes, composicoesAntes } = conferencia
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={estilos.cartao}>
+        <Text style={estilos.titulo}>Conferência do arquivo de {nomeDoMes(conferencia.mes)}</Text>
+        <Text style={estilos.detalhe}>
+          Insumos com preço: {formatarNumero(insumos.comPreco, 0)} de {formatarNumero(insumos.total, 0)}{insumosAntes ? ` (antes: ${formatarNumero(insumosAntes.comPreco, 0)})` : ''}
+        </Text>
+        <Text style={estilos.detalhe}>
+          Composições com preço: {formatarNumero(composicoes.comPreco, 0)} de {formatarNumero(composicoes.total, 0)}{composicoesAntes ? ` (antes: ${formatarNumero(composicoesAntes.comPreco, 0)})` : ''}
+        </Text>
+        {conferencia.mesAnterior ? (
+          <Text style={estilos.detalhe}>Comparado com {nomeDoMes(conferencia.mesAnterior)}: {conferencia.novos} itens novos, {conferencia.sumiram} que não aparecem mais, {conferencia.precosQueMudaramMuito} com preço mudado em mais de 30%.</Text>
+        ) : <Text style={estilos.detalhe}>Primeira importação: não há mês anterior para comparar.</Text>}
+        <Text style={estilos.detalhe}>Composições com a divisão material e mão de obra diferente do custo oficial: {conferencia.divergentes}.</Text>
+      </View>
+      {conferencia.avisos.length === 0 ? <Faixa texto="Nada estranho encontrado. Confira os números e importe." /> : conferencia.avisos.map((aviso) => <Faixa key={aviso.texto} tom={aviso.gravidade === 'atencao' ? 'alerta' : 'info'} texto={aviso.texto} />)}
+      {conferencia.maioresVariacoes.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text style={estilos.titulo}>Maiores variações de preço</Text>
+          <Lista>
+            {conferencia.maioresVariacoes.map((item, indice) => (
+              <Linha
+                key={`${item.tipo}-${item.codigo}`}
+                primeira={indice === 0}
+                titulo={item.descricao}
+                detalhe={`${formatarMoeda(item.antes)} → ${formatarMoeda(item.agora)} por ${item.unidade.toLowerCase()}`}
+                direita={<Text style={estilos.preco}>{item.percentual > 0 ? '+' : ''}{formatarNumero(item.percentual, 1)}%</Text>}
+              />
+            ))}
+          </Lista>
+        </View>
+      ) : null}
+      {conferencia.sumiramAmostra.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text style={estilos.titulo}>Itens que não aparecem mais (primeiros {conferencia.sumiramAmostra.length})</Text>
+          <Lista>
+            {conferencia.sumiramAmostra.map((item, indice) => <Linha key={`${item.tipo}-${item.codigo}`} primeira={indice === 0} titulo={item.descricao} detalhe={`código ${item.codigo}`} />)}
+          </Lista>
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+const estilos = StyleSheet.create({
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 4 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 24 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  preco: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+})

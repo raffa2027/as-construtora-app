@@ -12,7 +12,7 @@ describe('menu lateral', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Configurações', 'Usuários', 'Perfis', 'Cadastro de obras',
       'Documentos da empresa', 'Documentos de obras', 'Cadastro de parceiros', 'Equipes e profissionais',
-      'Modelo de etapas',
+      'Modelo de etapas', 'Tabela SINAPI',
     ])
   })
 

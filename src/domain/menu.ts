@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -20,6 +20,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; soAdministrador?: boolean })[] = [
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', rota: '/cadastros/equipes', modulo: 'equipes' },
   { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', rota: '/cadastros/modelo-etapas', soAdministrador: true },
+  { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', rota: '/cadastros/sinapi', soAdministrador: true },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {

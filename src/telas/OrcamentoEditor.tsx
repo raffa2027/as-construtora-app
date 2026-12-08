@@ -123,6 +123,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const [conteudo, setConteudo] = useState<ConteudoOrcamento>(salvo)
   const [oferta, setOferta] = useState<RascunhoOrcamento | null>(editavel && rascunhoValeOferecer(rascunho, salvo) ? rascunho : null)
   const [painel, setPainel] = useState<Painel | null>(null)
+  const [recente, setRecente] = useState<string | null>(null)
   const [atividade, setAtividade] = useState('')
   const [valorEmpreitada, setValorEmpreitada] = useState('')
   const [empreiteiroNovo, setEmpreiteiroNovo] = useState<string | null>(null)
@@ -168,6 +169,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const obra = base.obras.find((item) => item.id === obraId)
   if (!etapa) return null
   const empreiteiros = base.pessoas.filter((pessoa) => pessoa.papeis.includes('EMPREITEIRO')).map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome || pessoa.razaoSocial || pessoa.nomeFantasia }))
+  const itemRecente = recente ? atual.itens.find((item) => item.id === recente) : undefined
   const totais = totaisDoOrcamento(atual)
   const avisos = avisosDoOrcamento(atual)
   const problemas = editavel ? problemasParaEnviar(atual) : []
@@ -186,6 +188,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     const criado = itemDaSinapi(dados, mes, 0, relogio.novoId(), modo)
     if (!criado.ok) return criado.erro
     trocarItens((itens) => [...itens, criado.item])
+    setRecente(criado.item.id)
     return null
   }
 
@@ -219,6 +222,18 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     setEmpreiteiroNovo(null)
     setErroEmpreitada(null)
     setPainel(null)
+  }
+
+  function propsDaLinha(item: ItemOrcamento, indice: number) {
+    return {
+      indice,
+      item,
+      editavel,
+      onQuantidade: (texto: string) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: numero(texto) } : outro))),
+      onPreco: (texto: string) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: numero(texto) } : outro))),
+      onModo: () => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? trocarModoDoItem(outro, outro.modo === 'com_mao_de_obra' ? 'sem_mao_de_obra' : 'com_mao_de_obra') : outro))),
+      onExcluir: () => trocarItens((itens) => itens.filter((outro) => outro.id !== item.id)),
+    }
   }
 
   async function salvar() {
@@ -282,8 +297,18 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
 
         {editavel && painel === 'busca' ? (
           <View style={estilos.painel}>
-            <Text style={estilos.nome}>Buscar na SINAPI</Text>
-            <BuscaSinapi onAdicionar={adicionarDaSinapi} />
+            {itemRecente ? (
+              <>
+                <Text style={estilos.nome}>Item adicionado. Informe a quantidade:</Text>
+                <LinhaDoItem {...propsDaLinha(itemRecente, atual.itens.indexOf(itemRecente))} />
+                <Botao rotulo="Buscar outro item" onPress={() => setRecente(null)} testID="buscar-outro" />
+                <Botao rotulo="Concluir" variante="secundario" onPress={() => { setRecente(null); setPainel(null) }} />
+              </>
+            ) : null}
+            <View style={itemRecente ? { display: 'none' } : { gap: 10 }}>
+              <Text style={estilos.nome}>Buscar na SINAPI</Text>
+              <BuscaSinapi onAdicionar={adicionarDaSinapi} />
+            </View>
           </View>
         ) : null}
         {editavel && painel === 'proprio' ? (
@@ -311,18 +336,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
 
         <Text style={estilos.secao}>Itens ({atual.itens.length})</Text>
         {atual.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
-        {atual.itens.map((item, indice) => (
-          <LinhaDoItem
-            key={item.id}
-            indice={indice}
-            item={item}
-            editavel={editavel}
-            onQuantidade={(texto) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: numero(texto) } : outro)))}
-            onPreco={(texto) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: numero(texto) } : outro)))}
-            onModo={() => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? trocarModoDoItem(outro, outro.modo === 'com_mao_de_obra' ? 'sem_mao_de_obra' : 'com_mao_de_obra') : outro)))}
-            onExcluir={() => trocarItens((itens) => itens.filter((outro) => outro.id !== item.id))}
-          />
-        ))}
+        {atual.itens.map((item, indice) => <LinhaDoItem key={item.id} {...propsDaLinha(item, indice)} />)}
 
         <Text style={estilos.secao}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
         {atual.empreitadas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma empreitada.{editavel ? ' Use o botão Empreitada, no alto. Uma etapa pode ter várias, com empreiteiros diferentes.' : ''}</Text> : null}

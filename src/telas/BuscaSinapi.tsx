@@ -81,7 +81,7 @@ export function BuscaSinapi({ onAdicionar }: { onAdicionar: (dados: ResultadoDeB
     // Adicionado: a lista de resultados some e a busca fica limpa para o próximo item.
     setTexto('')
     setResultado(null)
-    setAviso(`Adicionado: ${item.descricao.slice(0, 60)}. Informe a quantidade na lista abaixo.`)
+    setAviso(null)
   }
 
   return (

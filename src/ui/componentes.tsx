@@ -272,7 +272,7 @@ export function CampoDecimal(props: Omit<PropsCampo, 'teclado' | 'multilinha' | 
  * Campo de quantidade: digita o número do jeito natural (3 fica 3; 3,5 fica 3,5) e, ao sair, completa para 0,00.
  * Guarda o número, e não o texto, para a mesma quantidade poder aparecer em dois campos ao mesmo tempo.
  */
-export function CampoQuantidade({ valor, onChange, ...resto }: Omit<PropsCampo, 'valor' | 'onChange' | 'teclado' | 'multilinha' | 'senha' | 'aoSair'> & { valor: number; onChange: (valor: number) => void }) {
+function CampoNumeroLivre({ valor, onChange, ...resto }: Omit<PropsCampo, 'valor' | 'onChange' | 'teclado' | 'multilinha' | 'senha' | 'aoSair'> & { valor: number; onChange: (valor: number) => void }) {
   const [texto, setTexto] = useState(quantidadeParaTexto(valor))
   // Outro campo ou a tela mudou a quantidade: acompanha. O que a pessoa está digitando, como "3,", é respeitado.
   if (lerQuantidade(texto) !== valor) setTexto(quantidadeParaTexto(valor))
@@ -290,6 +290,12 @@ export function CampoQuantidade({ valor, onChange, ...resto }: Omit<PropsCampo, 
     />
   )
 }
+
+/** Quantidade de itens: digita do jeito natural e, ao sair, completa para 0,00. */
+export const CampoQuantidade = CampoNumeroLivre
+
+/** Valor em reais do orçamento: digita do jeito natural (25 fica 25; 25,5 fica 25,50) e, ao sair, completa para 0,00. */
+export const CampoReaisLivre = CampoNumeroLivre
 
 /** Campo de valor em reais: digita só números e os dois últimos viram centavos. Todo valor em R$ usa este campo. */
 export function CampoValor({ onChange, ...resto }: Omit<PropsCampo, 'teclado' | 'multilinha' | 'senha'>) {

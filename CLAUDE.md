@@ -15,6 +15,7 @@ Todo campo de formulário destes tipos deve ter máscara, sem exceção:
 
 - **Data:** use `CampoData` (`src/ui/componentes.tsx`). Formato dd/mm/aaaa, avisa data impossível e segura o foco até corrigir.
 - **Valor em reais:** use `CampoValor`. Só números, os dois últimos viram centavos.
+  - Exceção: no orçamento, onde o engenheiro digita muitos valores e quantidades, use `CampoReaisLivre`: digita do jeito natural (25 fica 25; 25,5 fica 25,50) e, ao sair, completa para 0,00.
 - **Hora:** use `CampoHora`. Formato 00:00.
 - **Área (m²) e outros números com decimais:** use `CampoDecimal`. Sempre no formato 0,00.
 - **Quantidade de itens (orçamento, estoque):** use `CampoQuantidade`. Digita do jeito natural (3 fica 3; 3,5 fica 3,5) e, ao sair, completa para 0,00.

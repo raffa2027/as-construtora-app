@@ -2,7 +2,7 @@ import { usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
-import { formatarDataIso, formatarMoeda, formatarNumero, interpretarNumero } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import {
   abrirRevisao, avisosDoOrcamento, descartarOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
@@ -14,7 +14,7 @@ import type { EmpreitadaOrcamento, ItemOrcamento, ModoComposicao, SituacaoOrcame
 import type { ResultadoDeBusca } from '@/nuvem/sinapi'
 import { BuscaSinapi } from '@/telas/BuscaSinapi'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoQuantidade, CampoValor, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
 import { Text } from '@/ui/texto'
@@ -70,11 +70,6 @@ function BarraDeFerramentas({ painel, onEscolher }: { painel: Painel | null; onE
   )
 }
 
-function numero(texto: string): number {
-  const lido = interpretarNumero(texto)
-  return typeof lido === 'number' ? lido : 0
-}
-
 function etiquetaDoItem(item: ItemOrcamento): string {
   if (item.origem === 'proprio') return 'Item próprio'
   if (item.origem === 'insumo') return 'Insumo SINAPI'
@@ -125,14 +120,14 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const [painel, setPainel] = useState<Painel | null>(null)
   const [recente, setRecente] = useState<string | null>(null)
   const [atividade, setAtividade] = useState('')
-  const [valorEmpreitada, setValorEmpreitada] = useState('')
+  const [valorEmpreitada, setValorEmpreitada] = useState(0)
   const [empreiteiroNovo, setEmpreiteiroNovo] = useState<string | null>(null)
   const [erroEmpreitada, setErroEmpreitada] = useState<string | null>(null)
   const [descricao, setDescricao] = useState('')
   const [unidade, setUnidade] = useState('')
   const [tipoCusto, setTipoCusto] = useState<TipoCustoProprio | null>(null)
   const [quantidade, setQuantidade] = useState(0)
-  const [preco, setPreco] = useState('')
+  const [preco, setPreco] = useState(0)
   const [erroProprio, setErroProprio] = useState<string | null>(null)
 
   const atual = editavel ? conteudo : salvo
@@ -198,13 +193,13 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (!unidade.trim()) return setErroProprio('Informe a unidade, por exemplo UN, M2, M3, KG.')
     if (!tipoCusto) return setErroProprio('Escolha o tipo de custo.')
     if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
-    if (!(numero(preco) > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade, preco: numero(preco), tipoCusto })])
+    if (!(preco > 0)) return setErroProprio('Informe o preço.')
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade, preco, tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
     setQuantidade(0)
-    setPreco('')
+    setPreco(0)
     setErroProprio(null)
     setPainel(null)
   }
@@ -215,10 +210,10 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
 
   function adicionarEmpreitada() {
     if (!atividade.trim()) return setErroEmpreitada('Informe a atividade, por exemplo "alvenaria do térreo".')
-    if (!(numero(valorEmpreitada) > 0)) return setErroEmpreitada('Informe o valor da empreitada.')
-    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), valor: numero(valorEmpreitada), empreiteiroId: empreiteiroNovo }])
+    if (!(valorEmpreitada > 0)) return setErroEmpreitada('Informe o valor da empreitada.')
+    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), valor: valorEmpreitada, empreiteiroId: empreiteiroNovo }])
     setAtividade('')
-    setValorEmpreitada('')
+    setValorEmpreitada(0)
     setEmpreiteiroNovo(null)
     setErroEmpreitada(null)
     setPainel(null)
@@ -230,7 +225,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
       item,
       editavel,
       onQuantidade: (valor: number) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: valor } : outro))),
-      onPreco: (texto: string) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: numero(texto) } : outro))),
+      onPreco: (valor: number) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: valor } : outro))),
       onModo: () => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? trocarModoDoItem(outro, outro.modo === 'com_mao_de_obra' ? 'sem_mao_de_obra' : 'com_mao_de_obra') : outro))),
       onExcluir: () => trocarItens((itens) => itens.filter((outro) => outro.id !== item.id)),
     }
@@ -318,7 +313,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
             <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
             <CampoQuantidade rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
-            <CampoValor rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
+            <CampoReaisLivre rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
             {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
             <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
           </View>
@@ -327,7 +322,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           <View style={estilos.painel}>
             <Text style={estilos.nome}>Empreitada de mão de obra</Text>
             <Campo rotulo="Atividade" valor={atividade} onChange={setAtividade} dica="O que o empreiteiro vai fazer nesta etapa." />
-            <CampoValor rotulo="Valor da empreitada (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />
+            <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />
             <Seletor rotulo="Empreiteiro (opcional)" valor={empreiteiroNovo} opcoes={empreiteiros} permitirVazio onChange={setEmpreiteiroNovo} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
             {erroEmpreitada ? <Text style={estilos.erro}>{erroEmpreitada}</Text> : null}
             <Botao rotulo="Adicionar empreitada" onPress={adicionarEmpreitada} />
@@ -351,7 +346,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
               ) : null}
             </View>
             <Campo rotulo="Atividade" valor={empreitada.atividade} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, atividade: texto } : outra)))} />
-            <CampoValor rotulo="Valor da empreitada (R$)" valor={empreitada.valor ? formatarNumero(empreitada.valor) : ''} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor: numero(texto) } : outra)))} />
+            <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />
             <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
           </View>
         ))}
@@ -391,7 +386,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
   item: ItemOrcamento
   editavel: boolean
   onQuantidade: (valor: number) => void
-  onPreco: (texto: string) => void
+  onPreco: (valor: number) => void
   onModo: () => void
   onExcluir: () => void
 }) {
@@ -423,7 +418,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
         </View>
         <View style={{ flex: 1, minWidth: 130 }}>
           {item.origem === 'proprio' ? (
-            <CampoValor rotulo="Preço unitário (R$)" valor={item.precoProprio ? formatarNumero(item.precoProprio) : ''} onChange={onPreco} editavel={editavel} compacto />
+            <CampoReaisLivre rotulo="Preço unitário (R$)" valor={item.precoProprio ?? 0} onChange={onPreco} editavel={editavel} compacto />
           ) : (
             <View style={{ gap: 2 }}>
               <Text style={estilos.detalhe}>Preço unitário</Text>

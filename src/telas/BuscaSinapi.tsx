@@ -74,7 +74,14 @@ export function BuscaSinapi({ onAdicionar }: { onAdicionar: (dados: ResultadoDeB
 
   function adicionar(item: ResultadoDeBusca, modo: ModoComposicao) {
     const problema = onAdicionar(item, mes as string, modo)
-    setAviso(problema ?? `Adicionado: ${item.descricao.slice(0, 60)}. Informe a quantidade na lista.`)
+    if (problema) {
+      setAviso(problema)
+      return
+    }
+    // Adicionado: a lista de resultados some e a busca fica limpa para o próximo item.
+    setTexto('')
+    setResultado(null)
+    setAviso(`Adicionado: ${item.descricao.slice(0, 60)}. Informe a quantidade na lista abaixo.`)
   }
 
   return (

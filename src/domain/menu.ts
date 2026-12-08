@@ -1,15 +1,16 @@
 import { pode } from '@/domain/permissoes'
-import type { BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
+import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
 
 /** Menu lateral da tela inicial, na ordem em que aparece. */
-const ITENS: (ItemMenu & { modulo?: Modulo; soAdministrador?: boolean })[] = [
+const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boolean })[] = [
   { id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' },
   { id: 'alertas', titulo: 'Alertas', curto: 'Alertas', rota: '/alertas' },
+  { id: 'aprovacoes', titulo: 'Orçamentos a aprovar', curto: 'Aprovar', rota: '/orcamentos/aprovar', modulo: 'orcamento', acao: 'aprovar' },
   { id: 'conversas', titulo: 'Conversas', curto: 'Conversas', rota: '/conversas' },
   { id: 'configuracoes', titulo: 'Configurações', curto: 'Ajustes', rota: '/configuracoes', modulo: 'configuracao_empresa' },
   { id: 'usuarios', titulo: 'Usuários', curto: 'Usuários', rota: '/usuarios', modulo: 'usuarios' },
@@ -26,7 +27,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; soAdministrador?: boolean })[] = [
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
   return ITENS
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
-    .filter((item) => !item.modulo || pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, item.modulo, 'ver'))
+    .filter((item) => !item.modulo || pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, item.modulo, item.acao ?? 'ver'))
     .map(({ id, titulo, curto, rota }) => ({ id, titulo, curto, rota }))
 }
 

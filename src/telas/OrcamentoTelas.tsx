@@ -5,7 +5,7 @@ import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import {
-  criarComplemento, etapaCompleta, gruposDaEtapa, podeEditarOrcamento, podeVerOrcamento, precoDoItem, resumoDaObra, ROTULO_SITUACAO,
+  criarComplemento, etapaCompleta, gruposDaEtapa, orcamentosParaAprovar, podeEditarOrcamento, podeVerOrcamento, precoDoItem, resumoDaObra, ROTULO_SITUACAO,
   tituloDoOrcamento, totaisDoOrcamento, totalDoItem,
 } from '@/domain/orcamento'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -35,6 +35,7 @@ export function OrcamentoDaObra({ obraId }: { obraId: string }) {
   if (!obra) return <Tela titulo="Orçamento"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerOrcamento(base, usuario.id, obraId)) return <SemPermissao />
   const resumo = resumoDaObra(base, obraId)
+  const aAprovar = orcamentosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
   return (
     <Tela
       titulo="Orçamento"
@@ -47,6 +48,12 @@ export function OrcamentoDaObra({ obraId }: { obraId: string }) {
           <Text style={estilos.detalhe}>Total aprovado · {resumo.etapasOrcadas} de {resumo.etapasTotal} {resumo.etapasTotal === 1 ? 'etapa orçada' : 'etapas orçadas'}</Text>
           {resumo.totalEmAndamento > 0 ? <Text style={estilos.detalhe}>Mais {formatarMoeda(resumo.totalEmAndamento)} em andamento, ainda sem valer.</Text> : null}
         </View>
+        {aAprovar > 0 ? (
+          <>
+            <Faixa tom="info" texto={`${aAprovar} ${aAprovar === 1 ? 'orçamento aguarda' : 'orçamentos aguardam'} a sua aprovação nesta obra.`} />
+            <Botao rotulo="Ver os orçamentos a aprovar" onPress={() => router.push('/orcamentos/aprovar')} testID="ir-aprovar" />
+          </>
+        ) : null}
         {resumo.etapasTotal === 0 ? <Faixa texto="Esta obra ainda não tem etapas. Cadastre as etapas em Cronograma e etapas para orçar." /> : null}
         {resumo.etapas.map((item) => {
           const orcamentos = item.grupos.length

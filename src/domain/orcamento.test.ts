@@ -4,8 +4,10 @@ import { estruturaVazia } from '@/domain/estrutura'
 import {
   abrirRevisao, aguardandoAprovacao, aprovarOrcamentos, avisosDoOrcamento, criarComplemento, descartarOrcamento, etapaCompleta, devolverOrcamento, enviarParaAprovacao,
   itemDaSinapi, itemProprio, orcamentoAberto, orcamentoVigente, precoDoItem, problemasParaEnviar, resumoDaObra, retirarEnvio,
-  salvarOrcamento, situacaoDaEtapa, totaisDoOrcamento, totalDoItem, trocarModoDoItem, type DadosDeItemSinapi,
+  orcamentosDevolvidos, orcamentosParaAprovar, salvarOrcamento, situacaoDaEtapa, totaisDoOrcamento, totalDoItem, trocarModoDoItem, type DadosDeItemSinapi,
 } from '@/domain/orcamento'
+import { alertasDoUsuario } from '@/domain/alertas'
+import { avisosDeOrcamento, avisosNovos } from '@/domain/avisosOrcamento'
 import { removerEtapa } from '@/domain/etapas'
 import type { BaseDados, EmpreitadaOrcamento, Etapa, ItemOrcamento, Relogio } from '@/domain/tipos'
 
@@ -449,5 +451,74 @@ describe('etapa completa', () => {
     const { base, eng } = cenario()
     expect(etapaCompleta(salvo(base, eng, 'e1', [item(cimento, 1)]), 'e1')!.itens).toHaveLength(0)
     expect(etapaCompleta(base, 'nao-existe')).toBeNull()
+  })
+})
+
+describe('fila de aprovação e avisos', () => {
+  function enviadoPeloEngenheiro() {
+    const { base, eng, admin, outro } = cenario()
+    const a = salvo(base, eng, 'e1', [item(cimento, 100)])
+    const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, 'e1', 1)!.id, relogio)
+    if (!e.ok) throw new Error(e.erro)
+    return { base: e.base, eng, admin, outro }
+  }
+  const pessoa = (base: BaseDados, id: string) => ({ usuario: base.usuarios.find((u) => u.id === id)!, perfil: base.perfis.find((p) => p.id === base.usuarios.find((u) => u.id === id)!.perfilId)! })
+
+  it('só quem aprova vê o orçamento na fila', () => {
+    const { base, eng, admin } = enviadoPeloEngenheiro()
+    expect(orcamentosParaAprovar(base, admin)).toHaveLength(1)
+    expect(orcamentosParaAprovar(base, eng)).toHaveLength(0)
+  })
+
+  it('o administrador recebe o alerta de orçamento aguardando, e o engenheiro não', () => {
+    const { base, eng, admin } = enviadoPeloEngenheiro()
+    const doAdmin = pessoa(base, admin)
+    const doEng = pessoa(base, eng)
+    const ids = (alertas: { id: string }[]) => alertas.map((a) => a.id).filter((id) => id.startsWith('orcamento-'))
+    expect(ids(alertasDoUsuario(base, doAdmin.usuario, doAdmin.perfil, '2026-12-08'))).toHaveLength(1)
+    expect(ids(alertasDoUsuario(base, doEng.usuario, doEng.perfil, '2026-12-08'))).toHaveLength(0)
+  })
+
+  it('devolvido vira alerta para o engenheiro da obra, e não para o de outra obra', () => {
+    const { base, eng, admin, outro } = enviadoPeloEngenheiro()
+    const d = devolverOrcamento(base, admin, base.orcamentos[0]!.id, 'Falta a empreitada.', relogio)
+    if (!d.ok) throw new Error(d.erro)
+    expect(orcamentosDevolvidos(d.base, eng)).toHaveLength(1)
+    expect(orcamentosDevolvidos(d.base, outro)).toHaveLength(0)
+    const doEng = pessoa(d.base, eng)
+    const alerta = alertasDoUsuario(d.base, doEng.usuario, doEng.perfil, '2026-12-08').find((a) => a.id.startsWith('orcamento-devolvido'))
+    expect(alerta?.detalhe).toContain('Falta a empreitada.')
+    expect(alerta?.rota).toBe('/andamento/obra-1/orcamento/e1/1')
+    expect(orcamentosParaAprovar(d.base, admin)).toHaveLength(0)
+  })
+
+  it('o alerta some quando o orçamento é aprovado ou o envio é retirado', () => {
+    const { base, eng, admin } = enviadoPeloEngenheiro()
+    const ap = aprovarOrcamentos(base, admin, [base.orcamentos[0]!.id], relogio)
+    if (!ap.ok) throw new Error(ap.erro)
+    expect(orcamentosParaAprovar(ap.base, admin)).toHaveLength(0)
+    const re = retirarEnvio(base, eng, base.orcamentos[0]!.id, relogio)
+    if (!re.ok) throw new Error(re.erro)
+    expect(orcamentosParaAprovar(re.base, admin)).toHaveLength(0)
+  })
+
+  it('só notifica o que é novo, e nada na primeira vez', () => {
+    const { base, admin } = enviadoPeloEngenheiro()
+    const atuais = avisosDeOrcamento(base, admin)
+    expect(atuais).toHaveLength(1)
+    expect(avisosNovos(atuais, null)).toEqual([])
+    expect(avisosNovos(atuais, [])).toHaveLength(1)
+    expect(avisosNovos(atuais, atuais.map((a) => a.chave))).toEqual([])
+  })
+
+  it('um novo envio do mesmo orçamento volta a avisar', () => {
+    const { base, eng, admin } = enviadoPeloEngenheiro()
+    const primeira = avisosDeOrcamento(base, admin)
+    const re = retirarEnvio(base, eng, base.orcamentos[0]!.id, relogio)
+    if (!re.ok) throw new Error(re.erro)
+    const de_novo = enviarParaAprovacao(re.base, eng, re.base.orcamentos[0]!.id, { novoId: relogio.novoId, agora: () => '2026-12-09T11:00:00Z' })
+    if (!de_novo.ok) throw new Error(de_novo.erro)
+    const segunda = avisosDeOrcamento(de_novo.base, admin)
+    expect(avisosNovos(segunda, primeira.map((a) => a.chave))).toHaveLength(1)
   })
 })

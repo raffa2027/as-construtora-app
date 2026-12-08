@@ -66,3 +66,15 @@ export async function desligarLembrete(): Promise<void> {
   await cancelarAgendados()
   await AsyncStorage.removeItem(CHAVE)
 }
+
+/** Mostra uma notificação agora, neste aparelho. Só se a pessoa ligou as notificações e o aparelho permite. */
+export async function avisarAgora(titulo: string, corpo: string): Promise<void> {
+  if (Platform.OS === 'web' || !(await lembreteLigado())) return
+  const Notificacoes = await import('expo-notifications')
+  const permissao = await Notificacoes.getPermissionsAsync()
+  if (!permissao.granted) return
+  Notificacoes.setNotificationHandler({
+    handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
+  })
+  await Notificacoes.scheduleNotificationAsync({ content: { title: titulo, body: corpo }, trigger: null })
+}

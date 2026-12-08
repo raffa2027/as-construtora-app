@@ -1,8 +1,9 @@
 import { ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { DIAS_AVISO_PRAZO, pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
-import { formatarDataIso } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
+import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
@@ -56,6 +57,29 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       detalhe: [obra?.nome ?? 'Empresa', textoSituacaoValidade(situacao)].filter(Boolean).join(' · '),
       rota: `/documentos/${documento.id}`,
       grave: situacao.situacao === 'vencido',
+    })
+  }
+
+  for (const orcamento of orcamentosParaAprovar(base, usuario.id)) {
+    const etapa = base.etapas.find((item) => item.id === orcamento.etapaId)
+    const obra = base.obras.find((item) => item.id === orcamento.obraId)
+    alertas.push({
+      id: `orcamento-aprovar-${orcamento.id}`,
+      titulo: `Orçamento aguardando aprovação: ${etapa?.nome ?? 'etapa'}`,
+      detalhe: [obra?.nome, tituloDoOrcamento(orcamento.numero), orcamento.enviadoPorNome ? `enviado por ${orcamento.enviadoPorNome}` : '', formatarMoeda(totaisDoOrcamento(orcamento).total)].filter(Boolean).join(' · '),
+      rota: '/orcamentos/aprovar',
+      grave: false,
+    })
+  }
+  for (const orcamento of orcamentosDevolvidos(base, usuario.id)) {
+    const etapa = base.etapas.find((item) => item.id === orcamento.etapaId)
+    const obra = base.obras.find((item) => item.id === orcamento.obraId)
+    alertas.push({
+      id: `orcamento-devolvido-${orcamento.id}`,
+      titulo: `Orçamento devolvido: ${etapa?.nome ?? 'etapa'}`,
+      detalhe: [obra?.nome, tituloDoOrcamento(orcamento.numero), orcamento.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+      rota: `/andamento/${orcamento.obraId}/orcamento/${orcamento.etapaId}/${orcamento.numero}`,
+      grave: true,
     })
   }
 

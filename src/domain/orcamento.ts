@@ -316,6 +316,18 @@ export function etapaCompleta(base: BaseDados, etapaId: string, opcoes: { inclui
   }
 }
 
+/** Orçamentos esperando decisão, do mais antigo ao mais novo, só nas obras em que a pessoa pode aprovar. */
+export function orcamentosParaAprovar(base: BaseDados, usuarioId: string): OrcamentoEtapa[] {
+  return aguardandoAprovacao(base).filter((item) => podeAprovarOrcamento(base, usuarioId, item.obraId))
+}
+
+/** Orçamentos devolvidos, nas obras em que a pessoa pode corrigir. */
+export function orcamentosDevolvidos(base: BaseDados, usuarioId: string): OrcamentoEtapa[] {
+  return base.orcamentos
+    .filter((item) => item.situacao === 'devolvido' && podeEditarOrcamento(base, usuarioId, item.obraId))
+    .sort((a, b) => (a.decididoEm ?? '').localeCompare(b.decididoEm ?? ''))
+}
+
 /** Orçamentos esperando decisão, do mais antigo ao mais novo. Alimenta o aviso do administrador. */
 export function aguardandoAprovacao(base: Pick<BaseDados, 'orcamentos'>): OrcamentoEtapa[] {
   return base.orcamentos.filter((item) => item.situacao === 'aguardando').sort((a, b) => (a.enviadoEm ?? '').localeCompare(b.enviadoEm ?? ''))

@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { useSessao } from '@/estado/sessao'
+import { NotificarOrcamentos } from '@/telas/NotificarOrcamentos'
 import { SincronizarAvisos } from '@/telas/SincronizarAvisos'
 import { TrocaSenhaTela } from '@/telas/TrocaSenhaTela'
 import { Carregando, Faixa, Tela } from '@/ui/componentes'
@@ -30,6 +31,7 @@ export default function LayoutApp() {
   return (
     <>
       <SincronizarAvisos />
+      <NotificarOrcamentos />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tema.fundo } }} />
     </>
   )

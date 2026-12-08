@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { erroAoSairDaData, erroDaDataDigitada, interpretarData, interpretarNumero, lerQuantidade, mascararData, mascararQuantidade, mascararValor, quantidadeParaTexto } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, interpretarData, interpretarNumero, lerQuantidade, mascararData, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
 
 describe('máscara de data', () => {
   it('coloca as barras enquanto digita', () => {
@@ -74,5 +74,14 @@ describe('quantidade', () => {
     expect(quantidadeParaTexto(3)).toBe('3,00')
     expect(quantidadeParaTexto(3.5)).toBe('3,50')
     expect(quantidadeParaTexto(0)).toBe('')
+  })
+
+  it('mostra o que falta para chegar a 0,00 enquanto digita', () => {
+    expect(sufixoDaQuantidade('')).toBe('')
+    expect(sufixoDaQuantidade('3')).toBe(',00')
+    expect(sufixoDaQuantidade('35')).toBe(',00')
+    expect(sufixoDaQuantidade('3,')).toBe('00')
+    expect(sufixoDaQuantidade('3,5')).toBe('0')
+    expect(sufixoDaQuantidade('3,50')).toBe('')
   })
 })

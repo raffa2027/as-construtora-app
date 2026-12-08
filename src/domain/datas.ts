@@ -109,6 +109,14 @@ export function lerQuantidade(texto: string): number {
   return typeof lido === 'number' ? lido : 0
 }
 
+/** O que falta para o texto digitado chegar a 0,00: "3" pede ",00", "3," pede "00", "3,5" pede "0". */
+export function sufixoDaQuantidade(texto: string): string {
+  if (!texto) return ''
+  const posicao = texto.indexOf(',')
+  if (posicao < 0) return ',00'
+  return '0'.repeat(Math.max(0, 2 - (texto.length - posicao - 1)))
+}
+
 /** A quantidade no formato 0,00, sem separador de milhar, para o campo continuar editável. */
 export function quantidadeParaTexto(valor: number): string {
   return valor > 0 ? valor.toFixed(2).replace('.', ',') : ''

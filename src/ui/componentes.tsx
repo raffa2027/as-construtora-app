@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
-import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto } from '@/domain/datas'
+import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Avatar, Marca } from '@/ui/marca'
 import {
@@ -178,6 +178,8 @@ export function Campo({
   erroAoSair,
   compacto,
   aoSair,
+  sufixo,
+  selecionarAoFocar,
 }: {
   rotulo: string
   valor: string
@@ -198,46 +200,68 @@ export function Campo({
   compacto?: boolean
   /** Chamado quando a pessoa sai do campo. */
   aoSair?: () => void
+  /** Texto cinza que aparece logo depois do que foi digitado, como ",00". Não é editável. */
+  sufixo?: string
+  /** Ao tocar no campo, seleciona o conteúdo, para o que for digitado substituir. */
+  selecionarAoFocar?: boolean
 }) {
   const entrada = useRef<InstanciaCampo>(null)
   const caixa = useRef<ComponentRef<typeof View>>(null)
   const rolagem = useContext(RolagemDaTela)
   const [tentouSair, setTentouSair] = useState(false)
   const preso = Boolean(travarFoco)
+  const campoDeTexto = (
+    <TextInput
+      ref={entrada}
+      onFocus={() => {
+        // No computador não há teclado na tela: mexer na rolagem só faz a página pular.
+        if (Platform.OS === 'web') return
+        // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
+        setTimeout(() => {
+          const interior = rolagem?.current?.getInnerViewRef()
+          if (!interior || !caixa.current) return
+          caixa.current.measureLayout(interior as never, (_x, y) => rolagem?.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => undefined)
+        }, 350)
+      }}
+      onBlur={() => {
+        aoSair?.()
+        if (!preso) return
+        setTentouSair(true)
+        setTimeout(() => entrada.current?.focus(), 0)
+      }}
+      accessibilityLabel={rotulo}
+      testID={testID}
+      value={valor}
+      editable={editavel}
+      onChangeText={onChange}
+      secureTextEntry={senha}
+      multiline={multilinha}
+      keyboardType={teclado}
+      autoCapitalize={senha || semMaiusculas ? 'none' : 'sentences'}
+      autoCorrect={!senha && !semMaiusculas}
+      placeholderTextColor={tema.apagado}
+      selectTextOnFocus={selecionarAoFocar}
+      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, sufixo !== undefined && compacto && { textAlign: 'left' }]}
+    />
+  )
   return (
     <View ref={caixa} style={compacto ? estilos.campoCompacto : estilos.campo}>
       <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
-      <TextInput
-        ref={entrada}
-        onFocus={() => {
-          // No computador não há teclado na tela: mexer na rolagem só faz a página pular.
-          if (Platform.OS === 'web') return
-          // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
-          setTimeout(() => {
-            const interior = rolagem?.current?.getInnerViewRef()
-            if (!interior || !caixa.current) return
-            caixa.current.measureLayout(interior as never, (_x, y) => rolagem?.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => undefined)
-          }, 350)
-        }}
-        onBlur={() => {
-          aoSair?.()
-          if (!preso) return
-          setTentouSair(true)
-          setTimeout(() => entrada.current?.focus(), 0)
-        }}
-        accessibilityLabel={rotulo}
-        testID={testID}
-        value={valor}
-        editable={editavel}
-        onChangeText={onChange}
-        secureTextEntry={senha}
-        multiline={multilinha}
-        keyboardType={teclado}
-        autoCapitalize={senha || semMaiusculas ? 'none' : 'sentences'}
-        autoCorrect={!senha && !semMaiusculas}
-        placeholderTextColor={tema.apagado}
-        style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto]}
-      />
+      {sufixo === undefined ? (
+        campoDeTexto
+      ) : (
+        <View>
+          {campoDeTexto}
+          {valor ? (
+            <View pointerEvents="none" style={estilos.sufixoCaixa}>
+              <Text style={estilos.sufixoTexto}>
+                <Text style={{ opacity: 0 }}>{valor}</Text>
+                {sufixo}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      )}
       {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
       {erro || (preso && tentouSair && erroAoSair) ? <Text style={[estilos.erro, compacto && estilos.erroCompacto]}>{erro ?? erroAoSair}</Text> : null}
     </View>
@@ -286,6 +310,8 @@ function CampoNumeroLivre({ valor, onChange, ...resto }: Omit<PropsCampo, 'valor
         onChange(lerQuantidade(mascarado))
       }}
       aoSair={() => setTexto(quantidadeParaTexto(lerQuantidade(texto)))}
+      sufixo={sufixoDaQuantidade(texto)}
+      selecionarAoFocar
       teclado="decimal-pad"
     />
   )
@@ -523,6 +549,8 @@ const estilos = StyleSheet.create({
   botaoTextoPerigo: { color: tema.perigo },
   pressionado: { opacity: 0.82 },
   desabilitado: { opacity: 0.45 },
+  sufixoCaixa: { position: 'absolute', left: 13, right: 13, top: 0, bottom: 0, justifyContent: 'center' },
+  sufixoTexto: { fontSize: 16, color: tema.apagado },
   campo: { gap: 6 },
   campoCompacto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
   rotuloCompacto: { flex: 1 },

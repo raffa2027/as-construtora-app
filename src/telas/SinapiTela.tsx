@@ -78,7 +78,7 @@ export function SinapiTela() {
         .then((itens) => { if (ativo) setResultado({ chave: chaveDaBusca, itens }) })
         .catch((falha: unknown) => { if (ativo) setErroBusca(mensagemDe(falha)) })
         .finally(() => { if (ativo) setBuscando(false) })
-    }, 400)
+    }, 250)
     return () => { ativo = false; clearTimeout(espera) }
   }, [mesDaBusca, palavras, tipo, chaveDaBusca])
 

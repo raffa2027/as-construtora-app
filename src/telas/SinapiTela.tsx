@@ -40,8 +40,9 @@ export function SinapiTela() {
   const [andamento, setAndamento] = useState('')
   const [texto, setTexto] = useState('')
   const [tipo, setTipo] = useState<'todos' | 'composicao' | 'insumo'>('todos')
-  const [achados, setAchados] = useState<ResultadoDeBusca[] | null>(null)
+  const [resultado, setResultado] = useState<{ chave: string; itens: ResultadoDeBusca[] } | null>(null)
   const [buscando, setBuscando] = useState(false)
+  const [erroBusca, setErroBusca] = useState<string | null>(null)
 
   const recarregar = useCallback(async () => {
     try {
@@ -61,9 +62,29 @@ export function SinapiTela() {
     return () => { ativo = false }
   }, [])
 
+  const emUso = meses ? mesEmUso(meses) : null
+  const mesDaBusca = emUso?.mes
+  const palavras = texto.trim()
+  const chaveDaBusca = `${mesDaBusca}|${tipo}|${palavras}`
+
+  // Espera a pessoa parar de digitar e descarta resposta velha, para não empilhar consultas.
+  useEffect(() => {
+    if (!mesDaBusca || palavras.length < 3) return
+    let ativo = true
+    const espera = setTimeout(() => {
+      setBuscando(true)
+      setErroBusca(null)
+      buscarItens(mesDaBusca, palavras, tipo)
+        .then((itens) => { if (ativo) setResultado({ chave: chaveDaBusca, itens }) })
+        .catch((falha: unknown) => { if (ativo) setErroBusca(mensagemDe(falha)) })
+        .finally(() => { if (ativo) setBuscando(false) })
+    }, 400)
+    return () => { ativo = false; clearTimeout(espera) }
+  }, [mesDaBusca, palavras, tipo, chaveDaBusca])
+
   if (!usuario) return null
   if (!usuario.administradorGeral) return <SemPermissao />
-  const emUso = meses ? mesEmUso(meses) : null
+  const achados = resultado && resultado.chave === chaveDaBusca ? resultado.itens : null
   const noComputador = Platform.OS === 'web'
 
   async function escolherArquivo() {
@@ -119,20 +140,6 @@ export function SinapiTela() {
     setEtapa('inicio')
   }
 
-  async function consultar(novoTexto: string, novoTipo: 'todos' | 'composicao' | 'insumo') {
-    setTexto(novoTexto)
-    setTipo(novoTipo)
-    if (!emUso || novoTexto.trim().length < 3) { setAchados(null); return }
-    setBuscando(true)
-    try {
-      setAchados(await buscarItens(emUso.mes, novoTexto, novoTipo))
-    } catch (falha) {
-      setErro(mensagemDe(falha))
-    } finally {
-      setBuscando(false)
-    }
-  }
-
   return (
     <Tela titulo="Tabela SINAPI" subtitulo="Goiás, com desoneração">
       <View style={{ gap: 14 }}>
@@ -171,12 +178,13 @@ export function SinapiTela() {
         {emUso && etapa === 'inicio' ? (
           <View style={{ gap: 8 }}>
             <Text style={estilos.titulo}>Consultar a tabela</Text>
-            <Campo rotulo="Buscar por palavras" valor={texto} onChange={(valor) => void consultar(valor, tipo)} dica="Mínimo de 3 letras. Palavras em qualquer ordem." />
+            <Campo rotulo="Buscar por palavras" valor={texto} onChange={setTexto} dica="Mínimo de 3 letras. Palavras em qualquer ordem." />
             <Filtros
               opcoes={[{ valor: 'todos', nome: 'Todos' }, { valor: 'composicao', nome: 'Composições' }, { valor: 'insumo', nome: 'Insumos' }]}
               valor={tipo}
-              onChange={(valor) => void consultar(texto, valor as 'todos' | 'composicao' | 'insumo')}
+              onChange={(valor) => setTipo(valor as 'todos' | 'composicao' | 'insumo')}
             />
+            {erroBusca ? <Faixa tom="erro" texto={`A busca não respondeu: ${erroBusca}`} /> : null}
             {buscando ? <Text style={estilos.detalhe}>Buscando…</Text> : null}
             {achados && achados.length === 0 ? <Text style={estilos.detalhe}>Nada encontrado.</Text> : null}
             {achados && achados.length > 0 ? (

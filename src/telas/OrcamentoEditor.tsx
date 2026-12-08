@@ -38,6 +38,38 @@ const TIPOS_DE_CUSTO: { valor: TipoCustoProprio; rotulo: string }[] = [
   { valor: 'outros', rotulo: 'Outros' },
 ]
 
+type Painel = 'busca' | 'proprio' | 'empreitada'
+
+const FERRAMENTAS: { id: Painel; rotulo: string }[] = [
+  { id: 'busca', rotulo: 'Buscar na SINAPI' },
+  { id: 'proprio', rotulo: 'Item próprio' },
+  { id: 'empreitada', rotulo: 'Empreitada' },
+]
+
+/** Os três caminhos para pôr algo no orçamento. Ficam parados no alto enquanto a lista rola. */
+function BarraDeFerramentas({ painel, onEscolher }: { painel: Painel | null; onEscolher: (painel: Painel) => void }) {
+  return (
+    <View style={estilos.barra}>
+      {FERRAMENTAS.map((item) => {
+        const ativo = painel === item.id
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: ativo }}
+            accessibilityLabel={item.rotulo}
+            testID={`ferramenta-${item.id}`}
+            onPress={() => onEscolher(item.id)}
+            style={({ pressed }) => [estilos.ferramenta, ativo && estilos.ferramentaAtiva, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[estilos.ferramentaTexto, ativo && { color: tema.sobrePrimaria }]}>{item.rotulo}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
 function numero(texto: string): number {
   const lido = interpretarNumero(texto)
   return typeof lido === 'number' ? lido : 0
@@ -90,8 +122,11 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
 
   const [conteudo, setConteudo] = useState<ConteudoOrcamento>(salvo)
   const [oferta, setOferta] = useState<RascunhoOrcamento | null>(editavel && rascunhoValeOferecer(rascunho, salvo) ? rascunho : null)
-  const [buscando, setBuscando] = useState(false)
-  const [proprioAberto, setProprioAberto] = useState(false)
+  const [painel, setPainel] = useState<Painel | null>(null)
+  const [atividade, setAtividade] = useState('')
+  const [valorEmpreitada, setValorEmpreitada] = useState('')
+  const [empreiteiroNovo, setEmpreiteiroNovo] = useState<string | null>(null)
+  const [erroEmpreitada, setErroEmpreitada] = useState<string | null>(null)
   const [descricao, setDescricao] = useState('')
   const [unidade, setUnidade] = useState('')
   const [tipoCusto, setTipoCusto] = useState<TipoCustoProprio | null>(null)
@@ -168,11 +203,22 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     setQuantidade('')
     setPreco('')
     setErroProprio(null)
-    setProprioAberto(false)
+    setPainel(null)
   }
 
   function trocarEmpreitadas(troca: (lista: EmpreitadaOrcamento[]) => EmpreitadaOrcamento[]) {
     setConteudo((anterior) => ({ ...anterior, empreitadas: troca(anterior.empreitadas) }))
+  }
+
+  function adicionarEmpreitada() {
+    if (!atividade.trim()) return setErroEmpreitada('Informe a atividade, por exemplo "alvenaria do térreo".')
+    if (!(numero(valorEmpreitada) > 0)) return setErroEmpreitada('Informe o valor da empreitada.')
+    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), valor: numero(valorEmpreitada), empreiteiroId: empreiteiroNovo }])
+    setAtividade('')
+    setValorEmpreitada('')
+    setEmpreiteiroNovo(null)
+    setErroEmpreitada(null)
+    setPainel(null)
   }
 
   async function salvar() {
@@ -213,7 +259,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   ) : undefined
 
   return (
-    <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape}>
+    <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape} fixo={editavel ? <BarraDeFerramentas painel={painel} onEscolher={(novo) => setPainel((atualPainel) => (atualPainel === novo ? null : novo))} /> : undefined}>
       <View style={{ gap: 14 }}>
         <View style={estilos.linhaHorizontal}>
           <Etiqueta texto={ROTULO_SITUACAO[situacao]} tom={TOM_DA_SITUACAO[situacao]} />
@@ -234,8 +280,37 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           </View>
         ) : null}
 
+        {editavel && painel === 'busca' ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.nome}>Buscar na SINAPI</Text>
+            <BuscaSinapi onAdicionar={adicionarDaSinapi} />
+          </View>
+        ) : null}
+        {editavel && painel === 'proprio' ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.nome}>Item próprio (fora da SINAPI)</Text>
+            <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
+            <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
+            <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
+            <CampoDecimal rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
+            <CampoValor rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
+            {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
+            <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
+          </View>
+        ) : null}
+        {editavel && painel === 'empreitada' ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.nome}>Empreitada de mão de obra</Text>
+            <Campo rotulo="Atividade" valor={atividade} onChange={setAtividade} dica="O que o empreiteiro vai fazer nesta etapa." />
+            <CampoValor rotulo="Valor da empreitada (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />
+            <Seletor rotulo="Empreiteiro (opcional)" valor={empreiteiroNovo} opcoes={empreiteiros} permitirVazio onChange={setEmpreiteiroNovo} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
+            {erroEmpreitada ? <Text style={estilos.erro}>{erroEmpreitada}</Text> : null}
+            <Botao rotulo="Adicionar empreitada" onPress={adicionarEmpreitada} />
+          </View>
+        ) : null}
+
         <Text style={estilos.secao}>Itens ({atual.itens.length})</Text>
-        {atual.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda.{editavel ? ' Busque na SINAPI ou lance um item próprio.' : ''}</Text> : null}
+        {atual.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
         {atual.itens.map((item, indice) => (
           <LinhaDoItem
             key={item.id}
@@ -249,27 +324,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           />
         ))}
 
-        {editavel ? (
-          <View style={{ gap: 10 }}>
-            <Botao rotulo={buscando ? 'Fechar a busca na SINAPI' : 'Buscar na SINAPI'} variante="secundario" onPress={() => setBuscando((aberto) => !aberto)} testID="abrir-busca-sinapi" />
-            {buscando ? <BuscaSinapi onAdicionar={adicionarDaSinapi} /> : null}
-            <Botao rotulo={proprioAberto ? 'Fechar item próprio' : 'Lançar item próprio (fora da SINAPI)'} variante="secundario" onPress={() => setProprioAberto((aberto) => !aberto)} />
-            {proprioAberto ? (
-              <View style={estilos.cartao}>
-                <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
-                <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
-                <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
-                <CampoDecimal rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
-                <CampoValor rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
-                {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
-                <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
         <Text style={estilos.secao}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
-        {atual.empreitadas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma empreitada. Uma etapa pode ter várias, com empreiteiros diferentes.</Text> : null}
+        {atual.empreitadas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma empreitada.{editavel ? ' Use o botão Empreitada, no alto. Uma etapa pode ter várias, com empreiteiros diferentes.' : ''}</Text> : null}
         {atual.empreitadas.map((empreitada, indice) => (
           <View key={empreitada.id} style={estilos.cartao}>
             <View style={estilos.linhaHorizontal}>
@@ -285,7 +341,6 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
           </View>
         ))}
-        {editavel ? <Botao rotulo="Adicionar empreitada" variante="secundario" onPress={() => trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: '', valor: 0, empreiteiroId: null }])} /> : null}
 
         <Text style={estilos.secao}>Totais</Text>
         <View style={estilos.cartao}>
@@ -372,6 +427,11 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
 }
 
 const estilos = StyleSheet.create({
+  barra: { flexDirection: 'row', gap: 8 },
+  ferramenta: { flex: 1, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 8, paddingVertical: 12, alignItems: 'center' },
+  ferramentaAtiva: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  ferramentaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textAlign: 'center' },
+  painel: { backgroundColor: tema.suave, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 4 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },

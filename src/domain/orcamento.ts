@@ -27,6 +27,26 @@ export const SEM_PERMISSAO_APROVAR = 'Só quem aprova orçamentos pode fazer iss
 const SITUACOES_ABERTAS: SituacaoOrcamento[] = ['em_elaboracao', 'aguardando', 'devolvido']
 const SITUACOES_EDITAVEIS: SituacaoOrcamento[] = ['em_elaboracao', 'devolvido']
 
+/** Unidades que o item próprio aceita. Os códigos seguem os da SINAPI (M2, M3, KG…), para tudo ficar escrito do mesmo jeito. */
+export const UNIDADES_DO_ITEM_PROPRIO: { valor: string; rotulo: string }[] = [
+  { valor: 'UN', rotulo: 'Unidade (un)' },
+  { valor: 'M', rotulo: 'Metro (m)' },
+  { valor: 'M2', rotulo: 'Metro quadrado (m²)' },
+  { valor: 'M3', rotulo: 'Metro cúbico (m³)' },
+  { valor: 'KG', rotulo: 'Quilo (kg)' },
+  { valor: 'T', rotulo: 'Tonelada (t)' },
+  { valor: 'L', rotulo: 'Litro (l)' },
+  { valor: 'SC', rotulo: 'Saco (sc)' },
+  { valor: 'CX', rotulo: 'Caixa (cx)' },
+  { valor: 'PC', rotulo: 'Peça (pç)' },
+  { valor: 'CJ', rotulo: 'Conjunto (cj)' },
+  { valor: 'RL', rotulo: 'Rolo (rl)' },
+  { valor: 'H', rotulo: 'Hora (h)' },
+  { valor: 'DIA', rotulo: 'Dia' },
+  { valor: 'MES', rotulo: 'Mês' },
+  { valor: 'VB', rotulo: 'Verba (vb)' },
+]
+
 export type SituacaoDaEtapa = 'sem_orcamento' | 'em_elaboracao' | 'aguardando' | 'aprovado' | 'devolvido'
 
 export const ROTULO_SITUACAO: Record<SituacaoDaEtapa | 'substituido', string> = {
@@ -360,6 +380,7 @@ function erroAoSalvar(base: BaseDados, entrada: EntradaOrcamento): string | null
     if (item.origem === 'proprio') {
       if (item.precoProprio === null || !Number.isFinite(item.precoProprio) || item.precoProprio < 0) return `${nome}: o preço não pode ser negativo.`
       if (!item.tipoCusto) return `${nome}: escolha o tipo de custo.`
+      if (!UNIDADES_DO_ITEM_PROPRIO.some((unidade) => unidade.valor === item.unidade)) return `${nome}: escolha a unidade na lista.`
     } else if (item.precoSinapi === null || !Number.isFinite(item.precoSinapi) || !item.mes) {
       return `${nome}: faltam o preço e o mês da tabela SINAPI.`
     }

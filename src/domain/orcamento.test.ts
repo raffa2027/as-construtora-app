@@ -144,6 +144,15 @@ describe('salvar e enviar', () => {
     expect(tenta([itemProprio({ id: 'p', descricao: 'X', unidade: 'UN', quantidade: 1, preco: -1, tipoCusto: 'material' })]).ok).toBe(false)
   })
 
+  it('o item próprio só aceita unidade da lista', () => {
+    const { base, eng } = cenario()
+    const com = (unidade: string) => salvarOrcamento(base, eng, 'e1', 1, { itens: [itemProprio({ id: `p-${unidade}`, descricao: 'Portão', unidade, quantidade: 1, preco: 10, tipoCusto: 'material' })], empreitadas: [] }, relogio)
+    expect(com('M2').ok).toBe(true)
+    expect(com('KG').ok).toBe(true)
+    expect(com('metros quadrados').ok).toBe(false)
+    expect(com('').ok).toBe(false)
+  })
+
   it('só envia com item, quantidade e preço', () => {
     const { base, eng } = cenario()
     const vazio = salvo(base, eng, 'e1', [])

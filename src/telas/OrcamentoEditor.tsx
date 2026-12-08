@@ -6,7 +6,7 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import {
   abrirRevisao, avisosDoOrcamento, descartarOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
-  podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento,
+  podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento, UNIDADES_DO_ITEM_PROPRIO,
   totalDoItem, trocarModoDoItem,
 } from '@/domain/orcamento'
 import { conteudoIgual, conteudoVazio, rascunhoValeOferecer, type ConteudoOrcamento, type RascunhoOrcamento } from '@/domain/rascunhoOrcamento'
@@ -190,11 +190,11 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   function adicionarProprio() {
     const nome = descricao.trim()
     if (!nome) return setErroProprio('Informe a descrição.')
-    if (!unidade.trim()) return setErroProprio('Informe a unidade, por exemplo UN, M2, M3, KG.')
+    if (!unidade) return setErroProprio('Escolha a unidade na lista.')
     if (!tipoCusto) return setErroProprio('Escolha o tipo de custo.')
     if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
     if (!(preco > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade, preco, tipoCusto })])
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade, quantidade, preco, tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
@@ -311,7 +311,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             <Text style={estilos.nome}>Item próprio (fora da SINAPI)</Text>
             <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
             <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
-            <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
+            <Seletor rotulo="Unidade" valor={unidade || null} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={(valor) => setUnidade(valor ?? '')} />
             <CampoQuantidade rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
             <CampoReaisLivre rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
             {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}

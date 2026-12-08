@@ -2,18 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { estruturaVazia } from '@/domain/estrutura'
 import {
-  abrirRevisao, aguardandoAprovacao, aprovarOrcamentos, avisosDoOrcamento, descartarOrcamento, devolverOrcamento, enviarParaAprovacao,
+  abrirRevisao, aguardandoAprovacao, aprovarOrcamentos, avisosDoOrcamento, criarComplemento, descartarOrcamento, etapaCompleta, devolverOrcamento, enviarParaAprovacao,
   itemDaSinapi, itemProprio, orcamentoAberto, orcamentoVigente, precoDoItem, problemasParaEnviar, resumoDaObra, retirarEnvio,
   salvarOrcamento, situacaoDaEtapa, totaisDoOrcamento, totalDoItem, trocarModoDoItem, type DadosDeItemSinapi,
 } from '@/domain/orcamento'
 import { removerEtapa } from '@/domain/etapas'
-import type { BaseDados, Etapa, ItemOrcamento, Relogio } from '@/domain/tipos'
+import type { BaseDados, EmpreitadaOrcamento, Etapa, ItemOrcamento, Relogio } from '@/domain/tipos'
 
 let contador = 0
 const relogio: Relogio = { novoId: () => `id-${++contador}`, agora: () => `2026-12-0${Math.min(9, 1 + Math.floor(contador / 50))}T10:00:00Z` }
 
 const alvenaria: DadosDeItemSinapi = { tipo: 'composicao', codigo: '103330', descricao: 'ALVENARIA DE VEDAÇÃO', unidade: 'M2', preco: 111.51, material: 56.44, maoDeObra: 54.15, equipamento: 0.5, outros: 0 }
 const cimento: DadosDeItemSinapi = { tipo: 'insumo', codigo: '1379', descricao: 'CIMENTO PORTLAND', unidade: 'KG', preco: 0.8, material: 0.8, maoDeObra: 0, equipamento: 0, outros: 0 }
+const emp = (valor: number, atividade = 'Alvenaria', empreiteiroId: string | null = null): EmpreitadaOrcamento => ({ id: `em-${++contador}`, atividade, valor, empreiteiroId })
 const pedreiro: DadosDeItemSinapi = { tipo: 'insumo', codigo: '88309', descricao: 'PEDREIRO', unidade: 'H', preco: 25, material: 0, maoDeObra: 25, equipamento: 0, outros: 0 }
 
 function item(dados: DadosDeItemSinapi, quantidade: number, modo?: 'sem_mao_de_obra' | 'com_mao_de_obra'): ItemOrcamento {
@@ -40,16 +41,16 @@ function cenario(): { base: BaseDados; admin: string; eng: string; outro: string
   }
 }
 
-function salvo(base: BaseDados, autor: string, etapaId: string, itens: ItemOrcamento[], empreitada = 0): BaseDados {
-  const r = salvarOrcamento(base, autor, etapaId, { itens, empreitada }, relogio)
+function salvo(base: BaseDados, autor: string, etapaId: string, itens: ItemOrcamento[], empreitadas: EmpreitadaOrcamento[] = [], numero = 1): BaseDados {
+  const r = salvarOrcamento(base, autor, etapaId, numero, { itens, empreitadas }, relogio)
   if (!r.ok) throw new Error(r.erro)
   return r.base
 }
-function aprovado(base: BaseDados, eng: string, admin: string, etapaId: string, itens: ItemOrcamento[], empreitada = 0): BaseDados {
-  const a = salvo(base, eng, etapaId, itens, empreitada)
-  const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, etapaId)!.id, relogio)
+function aprovado(base: BaseDados, eng: string, admin: string, etapaId: string, itens: ItemOrcamento[], empreitadas: EmpreitadaOrcamento[] = [], numero = 1): BaseDados {
+  const a = salvo(base, eng, etapaId, itens, empreitadas, numero)
+  const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, etapaId, numero)!.id, relogio)
   if (!e.ok) throw new Error(e.erro)
-  const p = aprovarOrcamentos(e.base, admin, [orcamentoAberto(e.base, etapaId)!.id], relogio)
+  const p = aprovarOrcamentos(e.base, admin, [orcamentoAberto(e.base, etapaId, numero)!.id], relogio)
   if (!p.ok) throw new Error(p.erro)
   return p.base
 }
@@ -82,7 +83,7 @@ describe('preços e totais', () => {
       item(pedreiro, 8), // 200 mão de obra
       itemProprio({ id: 'p', descricao: 'Portão', unidade: 'UN', quantidade: 1, preco: 900, tipoCusto: 'material' }),
     ]
-    const t = totaisDoOrcamento({ itens, empreitada: 3000 })
+    const t = totaisDoOrcamento({ itens, empreitadas: [emp(2000, 'Alvenaria'), emp(1000, 'Reboco')] })
     expect(t.materialSinapi).toBe(644.4)
     expect(t.maoDeObraSinapi).toBe(741.5)
     expect(t.proprios).toBe(900)
@@ -93,9 +94,9 @@ describe('preços e totais', () => {
   })
 
   it('avisa quando há mão de obra da SINAPI e empreitada ao mesmo tempo', () => {
-    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1, 'com_mao_de_obra')], empreitada: 100 })).toHaveLength(1)
-    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1)], empreitada: 100 })).toHaveLength(0)
-    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1, 'com_mao_de_obra')], empreitada: 0 })).toHaveLength(0)
+    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1, 'com_mao_de_obra')], empreitadas: [emp(100)] })).toHaveLength(1)
+    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1)], empreitadas: [emp(100)] })).toHaveLength(0)
+    expect(avisosDoOrcamento({ itens: [item(alvenaria, 1, 'com_mao_de_obra')], empreitadas: [] })).toHaveLength(0)
   })
 
   it('o preço do mês fica congelado no item', () => {
@@ -126,15 +127,17 @@ describe('salvar e enviar', () => {
 
   it('o engenheiro não mexe na etapa de uma obra em que não atua', () => {
     const { base, outro } = cenario()
-    expect(salvarOrcamento(base, outro, 'e1', { itens: [], empreitada: 0 }, relogio).ok).toBe(false)
-    expect(salvarOrcamento(base, outro, 'e3', { itens: [], empreitada: 0 }, relogio).ok).toBe(true)
+    expect(salvarOrcamento(base, outro, 'e1', 1, { itens: [], empreitadas: [] }, relogio).ok).toBe(false)
+    expect(salvarOrcamento(base, outro, 'e3', 1, { itens: [], empreitadas: [] }, relogio).ok).toBe(true)
   })
 
   it('barra dados sem sentido ao salvar', () => {
     const { base, eng } = cenario()
-    const tenta = (itens: ItemOrcamento[], empreitada = 0) => salvarOrcamento(base, eng, 'e1', { itens, empreitada }, relogio)
+    const tenta = (itens: ItemOrcamento[], empreitadas: EmpreitadaOrcamento[] = []) => salvarOrcamento(base, eng, 'e1', 1, { itens, empreitadas }, relogio)
     expect(tenta([item(cimento, -1)]).ok).toBe(false)
-    expect(tenta([], -5).ok).toBe(false)
+    expect(tenta([], [emp(-5)]).ok).toBe(false)
+    expect(tenta([], [emp(100, '  ')]).ok).toBe(false)
+    expect(tenta([], [emp(100, 'Reboco', 'nao-existe')]).ok).toBe(false)
     const repetido = item(cimento, 1)
     expect(tenta([repetido, repetido]).ok).toBe(false)
     expect(tenta([{ ...item(cimento, 1), descricao: '  ' }]).ok).toBe(false)
@@ -163,12 +166,12 @@ describe('salvar e enviar', () => {
     expect(situacaoDaEtapa(e.base, 'e1')).toBe('aguardando')
     expect(e.base.orcamentos[0]!.enviadoPorId).toBe(eng)
     expect(aguardandoAprovacao(e.base)).toHaveLength(1)
-    expect(salvarOrcamento(e.base, eng, 'e1', { itens: [], empreitada: 0 }, relogio).ok).toBe(false)
+    expect(salvarOrcamento(e.base, eng, 'e1', 1, { itens: [], empreitadas: [] }, relogio).ok).toBe(false)
     const r = retirarEnvio(e.base, eng, e.base.orcamentos[0]!.id, relogio)
     if (!r.ok) throw new Error(r.erro)
     expect(situacaoDaEtapa(r.base, 'e1')).toBe('em_elaboracao')
     expect(aguardandoAprovacao(r.base)).toHaveLength(0)
-    expect(salvarOrcamento(r.base, eng, 'e1', { itens: [item(cimento, 3)], empreitada: 0 }, relogio).ok).toBe(true)
+    expect(salvarOrcamento(r.base, eng, 'e1', 1, { itens: [item(cimento, 3)], empreitadas: [] }, relogio).ok).toBe(true)
   })
 
   it('não retira o envio de um orçamento que já foi decidido', () => {
@@ -181,7 +184,7 @@ describe('salvar e enviar', () => {
 describe('aprovação', () => {
   function enviado(base: BaseDados, eng: string, etapaId: string, itens = [item(cimento, 10)]): BaseDados {
     const a = salvo(base, eng, etapaId, itens)
-    const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, etapaId)!.id, relogio)
+    const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, etapaId, 1)!.id, relogio)
     if (!e.ok) throw new Error(e.erro)
     return e.base
   }
@@ -226,7 +229,7 @@ describe('aprovação', () => {
     if (!d.ok) throw new Error(d.erro)
     expect(situacaoDaEtapa(d.base, 'e1')).toBe('devolvido')
     expect(d.base.orcamentos[0]!.motivoDevolucao).toBe('Falta a empreitada.')
-    const corrigido = salvo(d.base, eng, 'e1', [item(cimento, 10)], 2000)
+    const corrigido = salvo(d.base, eng, 'e1', [item(cimento, 10)], [emp(2000)])
     expect(situacaoDaEtapa(corrigido, 'e1')).toBe('em_elaboracao')
     const de_novo = enviarParaAprovacao(corrigido, eng, id, relogio)
     if (!de_novo.ok) throw new Error(de_novo.erro)
@@ -248,52 +251,52 @@ describe('revisão depois de aprovado', () => {
   it('aprovada trava; só se muda abrindo revisão, e a original continua valendo até a nova ser aprovada', () => {
     const { base, eng, admin } = cenario()
     const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
-    expect(salvarOrcamento(ap, eng, 'e1', { itens: [], empreitada: 0 }, relogio).ok).toBe(false)
+    expect(salvarOrcamento(ap, eng, 'e1', 1, { itens: [], empreitadas: [] }, relogio).ok).toBe(false)
     expect(descartarOrcamento(ap, eng, ap.orcamentos[0]!.id).ok).toBe(false)
-    const rev = abrirRevisao(ap, eng, 'e1', relogio)
+    const rev = abrirRevisao(ap, eng, 'e1', 1, relogio)
     if (!rev.ok) throw new Error(rev.erro)
     expect(rev.base.orcamentos).toHaveLength(2)
-    const aberta = orcamentoAberto(rev.base, 'e1')!
+    const aberta = orcamentoAberto(rev.base, 'e1', 1)!
     expect(aberta.revisao).toBe(2)
     expect(aberta.baseadoNaRevisao).toBe(1)
     expect(aberta.itens).toHaveLength(1)
     expect(situacaoDaEtapa(rev.base, 'e1')).toBe('em_elaboracao')
-    expect(resumoDaObra(rev.base, 'obra-1').etapas[0]!.emRevisao).toBe(true)
+    expect(resumoDaObra(rev.base, 'obra-1').etapas[0]!.totalEmAndamento).toBe(80)
     expect(resumoDaObra(rev.base, 'obra-1').totalAprovado).toBe(80)
-    expect(abrirRevisao(rev.base, eng, 'e1', relogio).ok).toBe(false)
+    expect(abrirRevisao(rev.base, eng, 'e1', 1, relogio).ok).toBe(false)
   })
 
   it('aprovada a revisão 2, a 1 vira substituída e fica guardada', () => {
     const { base, eng, admin } = cenario()
     const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
-    const rev = abrirRevisao(ap, eng, 'e1', relogio)
+    const rev = abrirRevisao(ap, eng, 'e1', 1, relogio)
     if (!rev.ok) throw new Error(rev.erro)
     const editado = salvo(rev.base, eng, 'e1', [item(cimento, 200)])
-    const env = enviarParaAprovacao(editado, eng, orcamentoAberto(editado, 'e1')!.id, relogio)
+    const env = enviarParaAprovacao(editado, eng, orcamentoAberto(editado, 'e1', 1)!.id, relogio)
     if (!env.ok) throw new Error(env.erro)
-    const novo = aprovarOrcamentos(env.base, admin, [orcamentoAberto(env.base, 'e1')!.id], relogio)
+    const novo = aprovarOrcamentos(env.base, admin, [orcamentoAberto(env.base, 'e1', 1)!.id], relogio)
     if (!novo.ok) throw new Error(novo.erro)
     expect(novo.base.orcamentos.map((o) => [o.revisao, o.situacao])).toEqual([[1, 'substituido'], [2, 'aprovado']])
-    expect(totalDoItem(orcamentoVigente(novo.base, 'e1')!.itens[0]!)).toBe(160)
+    expect(totalDoItem(orcamentoVigente(novo.base, 'e1', 1)!.itens[0]!)).toBe(160)
     expect(novo.base.orcamentos[0]!.itens[0]!.quantidade).toBe(100)
   })
 
   it('revisão devolvida ou descartada não derruba o orçamento aprovado', () => {
     const { base, eng, admin } = cenario()
     const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
-    const rev = abrirRevisao(ap, eng, 'e1', relogio)
+    const rev = abrirRevisao(ap, eng, 'e1', 1, relogio)
     if (!rev.ok) throw new Error(rev.erro)
-    const descartada = descartarOrcamento(rev.base, eng, orcamentoAberto(rev.base, 'e1')!.id)
+    const descartada = descartarOrcamento(rev.base, eng, orcamentoAberto(rev.base, 'e1', 1)!.id)
     if (!descartada.ok) throw new Error(descartada.erro)
     expect(situacaoDaEtapa(descartada.base, 'e1')).toBe('aprovado')
-    expect(orcamentoVigente(descartada.base, 'e1')).not.toBeNull()
+    expect(orcamentoVigente(descartada.base, 'e1', 1)).not.toBeNull()
   })
 
   it('só abre revisão de orçamento aprovado', () => {
     const { base, eng } = cenario()
-    expect(abrirRevisao(base, eng, 'e1', relogio).ok).toBe(false)
+    expect(abrirRevisao(base, eng, 'e1', 1, relogio).ok).toBe(false)
     const a = salvo(base, eng, 'e1', [item(cimento, 1)])
-    expect(abrirRevisao(a, eng, 'e1', relogio).ok).toBe(false)
+    expect(abrirRevisao(a, eng, 'e1', 1, relogio).ok).toBe(false)
   })
 })
 
@@ -315,5 +318,127 @@ describe('resumo da obra e etapas', () => {
     const a = salvo(base, eng, 'e1', [item(cimento, 10)])
     expect(removerEtapa(a, admin, 'e1').ok).toBe(false)
     expect(removerEtapa(a, admin, 'e2').ok).toBe(true)
+  })
+})
+
+describe('empreitadas', () => {
+  it('uma etapa pode ter várias empreitadas, de empreiteiros diferentes, e o total soma todas', () => {
+    const { base, eng } = cenario()
+    const a = salvo(base, eng, 'e1', [], [emp(1500, 'Alvenaria do térreo'), emp(2500, 'Reboco externo')])
+    const o = a.orcamentos[0]!
+    expect(o.empreitadas).toHaveLength(2)
+    expect(totaisDoOrcamento(o).empreitada).toBe(4000)
+    expect(totaisDoOrcamento(o).total).toBe(4000)
+  })
+
+  it('dá para enviar só com empreitada, mas não com empreitada sem valor', () => {
+    const { base, eng } = cenario()
+    const com = salvo(base, eng, 'e1', [], [emp(1500)])
+    expect(enviarParaAprovacao(com, eng, com.orcamentos[0]!.id, relogio).ok).toBe(true)
+    const zerada = salvo(base, eng, 'e1', [item(cimento, 1)], [emp(0)])
+    expect(enviarParaAprovacao(zerada, eng, zerada.orcamentos[0]!.id, relogio).ok).toBe(false)
+  })
+})
+
+describe('orçamento complementar', () => {
+  it('só complementa etapa que já tem algo aprovado', () => {
+    const { base, eng } = cenario()
+    expect(criarComplemento(base, eng, 'e1', relogio).ok).toBe(false)
+    const rascunho = salvo(base, eng, 'e1', [item(cimento, 1)])
+    expect(criarComplemento(rascunho, eng, 'e1', relogio).ok).toBe(false)
+  })
+
+  it('o complemento nasce vazio, é aprovado à parte e o original continua intacto', () => {
+    const { base, eng, admin } = cenario()
+    const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)]) // 80
+    const c = criarComplemento(ap, eng, 'e1', relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const novo = c.base.orcamentos.find((o) => o.numero === 2)!
+    expect(novo.itens).toHaveLength(0)
+    expect(novo.situacao).toBe('em_elaboracao')
+    expect(situacaoDaEtapa(c.base, 'e1')).toBe('em_elaboracao')
+    // O original segue aprovado enquanto o complemento está em elaboração.
+    expect(orcamentoVigente(c.base, 'e1', 1)!.situacao).toBe('aprovado')
+    expect(resumoDaObra(c.base, 'obra-1').totalAprovado).toBe(80)
+    const pronto = aprovado(c.base, eng, admin, 'e1', [item(pedreiro, 4)], [], 2) // 100
+    const resumo = resumoDaObra(pronto, 'obra-1')
+    expect(resumo.totalAprovado).toBe(180)
+    expect(resumo.etapasOrcadas).toBe(1)
+    expect(pronto.orcamentos.find((o) => o.numero === 1)!.itens).toHaveLength(1)
+    expect(pronto.orcamentos.find((o) => o.numero === 1)!.situacao).toBe('aprovado')
+    expect(situacaoDaEtapa(pronto, 'e1')).toBe('aprovado')
+  })
+
+  it('o administrador aprova só o complemento, sem mexer no original', () => {
+    const { base, eng, admin } = cenario()
+    const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
+    const c = criarComplemento(ap, eng, 'e1', relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const comItens = salvo(c.base, eng, 'e1', [item(pedreiro, 2)], [], 2)
+    const env = enviarParaAprovacao(comItens, eng, orcamentoAberto(comItens, 'e1', 2)!.id, relogio)
+    if (!env.ok) throw new Error(env.erro)
+    expect(aguardandoAprovacao(env.base).map((o) => o.numero)).toEqual([2])
+    expect(situacaoDaEtapa(env.base, 'e1')).toBe('aguardando')
+    const dev = devolverOrcamento(env.base, admin, orcamentoAberto(env.base, 'e1', 2)!.id, 'Falta o servente.', relogio)
+    if (!dev.ok) throw new Error(dev.erro)
+    expect(orcamentoVigente(dev.base, 'e1', 1)!.situacao).toBe('aprovado')
+  })
+
+  it('pode haver mais de um complemento, numerados em sequência', () => {
+    const { base, eng, admin } = cenario()
+    const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
+    const c1 = criarComplemento(ap, eng, 'e1', relogio)
+    if (!c1.ok) throw new Error(c1.erro)
+    const c2 = criarComplemento(c1.base, eng, 'e1', relogio)
+    if (!c2.ok) throw new Error(c2.erro)
+    expect(c2.base.orcamentos.map((o) => o.numero)).toEqual([1, 2, 3])
+  })
+
+  it('corrigir um aprovado é pela revisão, só daquele orçamento', () => {
+    const { base, eng, admin } = cenario()
+    const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
+    const c = criarComplemento(ap, eng, 'e1', relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const dois = aprovado(c.base, eng, admin, 'e1', [item(pedreiro, 4)], [], 2)
+    const rev = abrirRevisao(dois, eng, 'e1', 2, relogio)
+    if (!rev.ok) throw new Error(rev.erro)
+    expect(rev.base.orcamentos.filter((o) => o.numero === 1)).toHaveLength(1)
+    expect(rev.base.orcamentos.filter((o) => o.numero === 2).map((o) => o.revisao)).toEqual([1, 2])
+    expect(orcamentoAberto(rev.base, 'e1', 1)).toBeNull()
+  })
+})
+
+describe('etapa completa', () => {
+  it('junta os itens e os totais do original e dos complementos aprovados', () => {
+    const { base, eng, admin } = cenario()
+    const um = aprovado(base, eng, admin, 'e1', [item(cimento, 100)], [emp(1000, 'Alvenaria')])
+    const c = criarComplemento(um, eng, 'e1', relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const dois = aprovado(c.base, eng, admin, 'e1', [item(pedreiro, 4)], [emp(500, 'Reboco')], 2)
+    const completa = etapaCompleta(dois, 'e1')!
+    expect(completa.orcamentos.map((o) => o.numero)).toEqual([1, 2])
+    expect(completa.itens.map((i) => i.numero)).toEqual([1, 2])
+    expect(completa.empreitadas.map((e) => e.empreitada.atividade)).toEqual(['Alvenaria', 'Reboco'])
+    expect(completa.totais.total).toBe(1680)
+    expect(completa.totais.empreitada).toBe(1500)
+    expect(completa.incluiNaoAprovado).toBe(false)
+  })
+
+  it('o PDF e a visão padrão só trazem o aprovado; o engenheiro pode ver também o que está em elaboração', () => {
+    const { base, eng, admin } = cenario()
+    const um = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
+    const c = criarComplemento(um, eng, 'e1', relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const rascunho = salvo(c.base, eng, 'e1', [item(pedreiro, 4)], [], 2)
+    expect(etapaCompleta(rascunho, 'e1')!.totais.total).toBe(80)
+    const com = etapaCompleta(rascunho, 'e1', { incluirEmAndamento: true })!
+    expect(com.totais.total).toBe(180)
+    expect(com.incluiNaoAprovado).toBe(true)
+  })
+
+  it('etapa sem nada aprovado vem vazia, e etapa inexistente vem nula', () => {
+    const { base, eng } = cenario()
+    expect(etapaCompleta(salvo(base, eng, 'e1', [item(cimento, 1)]), 'e1')!.itens).toHaveLength(0)
+    expect(etapaCompleta(base, 'nao-existe')).toBeNull()
   })
 })

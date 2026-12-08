@@ -440,16 +440,30 @@ export type ItemOrcamento = {
   tipoCusto: TipoCustoProprio | null
 }
 
-/** Uma revisão do orçamento de uma etapa. A primeira é a revisão 1; mudar uma aprovada abre a revisão seguinte. */
+/** Empreitada de mão de obra dentro de um orçamento: uma atividade combinada com um empreiteiro. */
+export type EmpreitadaOrcamento = {
+  id: string
+  atividade: string
+  valor: number
+  /** Empreiteiro do Cadastro de parceiros. Opcional. */
+  empreiteiroId: string | null
+}
+
+/**
+ * Uma revisão de um orçamento de uma etapa. A etapa pode ter vários orçamentos: o 1 é o original e os seguintes são
+ * complementos, que só acrescentam. Cada orçamento tem revisões: mudar um aprovado abre a revisão seguinte.
+ */
 export type OrcamentoEtapa = {
   id: string
   obraId: string
   etapaId: string
+  /** Número do orçamento dentro da etapa: 1 é o original, 2 em diante são complementos. */
+  numero: number
   revisao: number
   situacao: SituacaoOrcamento
   itens: ItemOrcamento[]
-  /** Valor da empreitada de mão de obra da etapa, digitado pelo engenheiro. */
-  empreitada: number
+  /** Empreitadas de mão de obra, digitadas pelo engenheiro. Uma etapa pode ter várias, com empreiteiros diferentes. */
+  empreitadas: EmpreitadaOrcamento[]
   criadoEm: string
   criadoPorId: string
   atualizadoEm: string

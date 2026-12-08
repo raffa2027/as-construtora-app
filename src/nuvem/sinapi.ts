@@ -86,11 +86,17 @@ export async function importarReferencia(referencia: Referencia, substituir: boo
 }
 
 /** Busca por palavras, em qualquer ordem e sem diferença de acento. */
-export async function buscarItens(mes: string, texto: string, tipo: 'todos' | 'insumo' | 'composicao', limite = 30): Promise<ResultadoDeBusca[]> {
+export type ClasseDeInsumo = 'material' | 'mao_de_obra' | 'equipamento'
+
+/** Padrões da coluna "classe" do insumo. O "_" vale por uma letra, para casar "MÃO" com ou sem til. */
+const PADRAO_DA_CLASSE: Record<ClasseDeInsumo, string> = { material: 'material', mao_de_obra: 'm_o de obra', equipamento: 'equipamento%' }
+
+export async function buscarItens(mes: string, texto: string, tipo: 'todos' | 'insumo' | 'composicao', limite = 30, classe: ClasseDeInsumo | null = null): Promise<ResultadoDeBusca[]> {
   const palavras = normalizar(texto).split(' ').filter(Boolean)
   if (palavras.length === 0) return []
   let consulta = cliente().from('sinapi_item').select('tipo, codigo, descricao, unidade, classe, preco, material, mao_de_obra, equipamento, outros, itens_sem_preco').eq('mes', mes)
   if (tipo !== 'todos') consulta = consulta.eq('tipo', tipo)
+  if (classe && tipo === 'insumo') consulta = consulta.ilike('classe', PADRAO_DA_CLASSE[classe])
   for (const palavra of palavras) consulta = consulta.ilike('busca', `%${palavra.replace(/[%_]/g, '')}%`)
   const { data, error } = await consulta.order('descricao').limit(limite)
   if (error) throw new Error(error.message)

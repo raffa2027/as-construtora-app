@@ -1,0 +1,388 @@
+import { usePreventRemove } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarNumero } from '@/domain/datas'
+import { relogioReal } from '@/domain/operacoes'
+import {
+  abrirRevisao, avisosDoOrcamento, descartarOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
+  podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento,
+  totalDoItem, trocarModoDoItem,
+} from '@/domain/orcamento'
+import { conteudoIgual, conteudoVazio, rascunhoValeOferecer, type ConteudoOrcamento, type RascunhoOrcamento } from '@/domain/rascunhoOrcamento'
+import type { EmpreitadaOrcamento, ItemOrcamento, ModoComposicao, SituacaoOrcamento, TipoCustoProprio } from '@/domain/tipos'
+import type { ResultadoDeBusca } from '@/nuvem/sinapi'
+import { BuscaSinapi } from '@/telas/BuscaSinapi'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoDecimal, CampoValor, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Etiqueta, type Tom } from '@/ui/lista'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+const EDITAVEIS: SituacaoOrcamento[] = ['em_elaboracao', 'devolvido']
+export const TOM_DA_SITUACAO: Record<SituacaoOrcamento | 'sem_orcamento', Tom> = {
+  sem_orcamento: 'neutro',
+  em_elaboracao: 'info',
+  aguardando: 'atencao',
+  aprovado: 'bom',
+  devolvido: 'ruim',
+  substituido: 'neutro',
+}
+
+const TIPOS_DE_CUSTO: { valor: TipoCustoProprio; rotulo: string }[] = [
+  { valor: 'material', rotulo: 'Material' },
+  { valor: 'mao_de_obra', rotulo: 'Mão de obra' },
+  { valor: 'equipamento', rotulo: 'Equipamento' },
+  { valor: 'outros', rotulo: 'Outros' },
+]
+
+function numero(texto: string): number {
+  const lido = interpretarNumero(texto)
+  return typeof lido === 'number' ? lido : 0
+}
+
+function etiquetaDoItem(item: ItemOrcamento): string {
+  if (item.origem === 'proprio') return 'Item próprio'
+  if (item.origem === 'insumo') return 'Insumo SINAPI'
+  return item.modo === 'com_mao_de_obra' ? 'SINAPI · com mão de obra' : 'SINAPI · sem mão de obra'
+}
+
+function mesPorExtenso(mes: string | null): string {
+  if (!mes) return ''
+  const [ano, mm] = mes.split('-')
+  return `tabela ${mm}/${ano}`
+}
+
+/** Entrada da tela de montagem: carrega o rascunho guardado neste aparelho e só então abre o editor. */
+export function OrcamentoEditor({ obraId, etapaId, numero: numeroDoOrcamento }: { obraId: string; etapaId: string; numero: number }) {
+  const { base, usuario } = useFormulario()
+  const usuarioId = usuario?.id
+  const [rascunho, setRascunho] = useState<RascunhoOrcamento | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (!usuarioId) return
+    let ativo = true
+    carregarRascunhoOrcamento(usuarioId, etapaId, numeroDoOrcamento)
+      .then((lido) => { if (ativo) setRascunho(lido) })
+      .catch(() => { if (ativo) setRascunho(null) })
+    return () => { ativo = false }
+  }, [usuarioId, etapaId, numeroDoOrcamento])
+
+  if (!base || !usuario) return null
+  const etapa = base.etapas.find((item) => item.id === etapaId && item.obraId === obraId)
+  if (!etapa) return <Tela titulo="Orçamento"><Faixa tom="erro" texto="Etapa não encontrada." /></Tela>
+  if (!podeVerOrcamento(base, usuario.id, obraId)) return <SemPermissao />
+  if (rascunho === undefined) return <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={etapa.nome}><Carregando /></Tela>
+  return <EditorInterno key={`${etapaId}-${numeroDoOrcamento}`} obraId={obraId} etapaId={etapaId} numero={numeroDoOrcamento} rascunho={rascunho} />
+}
+
+function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }: { obraId: string; etapaId: string; numero: number; rascunho: RascunhoOrcamento | null }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const [liberado, setLiberado] = useState(false)
+  const grupo = base ? (gruposDaEtapa(base, etapaId).find((item) => item.numero === numeroDoOrcamento) ?? null) : null
+  const mostrado = grupo?.aberto ?? grupo?.vigente ?? null
+  const podeEditar = Boolean(base && usuario && podeEditarOrcamento(base, usuario.id, obraId))
+  const editavel = podeEditar && (mostrado ? EDITAVEIS.includes(mostrado.situacao) : numeroDoOrcamento === 1 && !grupo)
+  const salvo: ConteudoOrcamento = mostrado ? { itens: mostrado.itens, empreitadas: mostrado.empreitadas } : conteudoVazio()
+
+  const [conteudo, setConteudo] = useState<ConteudoOrcamento>(salvo)
+  const [oferta, setOferta] = useState<RascunhoOrcamento | null>(editavel && rascunhoValeOferecer(rascunho, salvo) ? rascunho : null)
+  const [buscando, setBuscando] = useState(false)
+  const [proprioAberto, setProprioAberto] = useState(false)
+  const [descricao, setDescricao] = useState('')
+  const [unidade, setUnidade] = useState('')
+  const [tipoCusto, setTipoCusto] = useState<TipoCustoProprio | null>(null)
+  const [quantidade, setQuantidade] = useState('')
+  const [preco, setPreco] = useState('')
+  const [erroProprio, setErroProprio] = useState<string | null>(null)
+
+  const atual = editavel ? conteudo : salvo
+  const sujo = editavel && !conteudoIgual(conteudo, salvo)
+  const usuarioId = usuario?.id ?? ''
+
+  const conteudoRef = useRef(conteudo)
+  useEffect(() => {
+    conteudoRef.current = conteudo
+  }, [conteudo])
+
+  // Rascunho automático: guarda neste aparelho o que ainda não foi salvo, e apaga quando não sobra diferença.
+  useEffect(() => {
+    if (!editavel || oferta || !usuarioId) return
+    const espera = setTimeout(() => {
+      if (sujo) void guardarRascunhoOrcamento(usuarioId, etapaId, numeroDoOrcamento, conteudoRef.current, relogio.agora())
+      else void apagarRascunhoOrcamento(usuarioId, etapaId, numeroDoOrcamento)
+    }, 500)
+    return () => clearTimeout(espera)
+  }, [conteudo, sujo, editavel, oferta, usuarioId, etapaId, numeroDoOrcamento])
+
+  // Aviso ao sair com alteração não salva. O rascunho é guardado antes de sair.
+  usePreventRemove(sujo && !liberado, ({ repeat }) => {
+    void confirmar('Alterações não salvas', 'Estas alterações ficam guardadas como rascunho neste aparelho, mas só valem depois de tocar em Salvar. Sair mesmo assim?', 'Sair', 'Continuar editando').then(async (sair) => {
+      if (!sair) return
+      if (usuarioId) await guardarRascunhoOrcamento(usuarioId, etapaId, numeroDoOrcamento, conteudoRef.current, relogio.agora()).catch(() => undefined)
+      setLiberado(true)
+      repeat()
+    })
+  })
+
+  if (!base || !usuario) return null
+  const etapa = base.etapas.find((item) => item.id === etapaId)
+  const obra = base.obras.find((item) => item.id === obraId)
+  if (!etapa) return null
+  const empreiteiros = base.pessoas.filter((pessoa) => pessoa.papeis.includes('EMPREITEIRO')).map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome || pessoa.razaoSocial || pessoa.nomeFantasia }))
+  const totais = totaisDoOrcamento(atual)
+  const avisos = avisosDoOrcamento(atual)
+  const problemas = editavel ? problemasParaEnviar(atual) : []
+
+  function trocarItens(troca: (itens: ItemOrcamento[]) => ItemOrcamento[]) {
+    setConteudo((anterior) => ({ ...anterior, itens: troca(anterior.itens) }))
+  }
+
+  function adicionarDaSinapi(dados: ResultadoDeBusca, mes: string, modo: ModoComposicao): string | null {
+    const repetido = conteudo.itens.findIndex((item) => item.origem === dados.tipo && item.codigo === dados.codigo)
+    if (repetido >= 0) {
+      return dados.tipo === 'composicao'
+        ? `Esta composição já está na linha ${repetido + 1}. Na linha, use o botão para trocar entre com e sem mão de obra.`
+        : `Este insumo já está na linha ${repetido + 1}. Ajuste a quantidade nela.`
+    }
+    const criado = itemDaSinapi(dados, mes, 0, relogio.novoId(), modo)
+    if (!criado.ok) return criado.erro
+    trocarItens((itens) => [...itens, criado.item])
+    return null
+  }
+
+  function adicionarProprio() {
+    const nome = descricao.trim()
+    if (!nome) return setErroProprio('Informe a descrição.')
+    if (!unidade.trim()) return setErroProprio('Informe a unidade, por exemplo UN, M2, M3, KG.')
+    if (!tipoCusto) return setErroProprio('Escolha o tipo de custo.')
+    if (!(numero(quantidade) > 0)) return setErroProprio('Informe a quantidade.')
+    if (!(numero(preco) > 0)) return setErroProprio('Informe o preço.')
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: unidade.trim().toUpperCase(), quantidade: numero(quantidade), preco: numero(preco), tipoCusto })])
+    setDescricao('')
+    setUnidade('')
+    setTipoCusto(null)
+    setQuantidade('')
+    setPreco('')
+    setErroProprio(null)
+    setProprioAberto(false)
+  }
+
+  function trocarEmpreitadas(troca: (lista: EmpreitadaOrcamento[]) => EmpreitadaOrcamento[]) {
+    setConteudo((anterior) => ({ ...anterior, empreitadas: troca(anterior.empreitadas) }))
+  }
+
+  async function salvar() {
+    await formulario.executar(salvarOrcamento(base!, usuario!.id, etapaId, numeroDoOrcamento, conteudo, relogio), 'ficar')
+  }
+
+  async function enviar() {
+    if (!mostrado) return
+    const sim = await confirmar('Enviar para aprovação?', 'Depois de enviado, o orçamento fica travado até o administrador decidir. Você pode retirar o envio enquanto ele não decidiu.', 'Enviar', 'Cancelar')
+    if (sim) await formulario.executar(enviarParaAprovacao(base!, usuario!.id, mostrado.id, relogio), 'ficar')
+  }
+
+  async function retirar() {
+    if (mostrado) await formulario.executar(retirarEnvio(base!, usuario!.id, mostrado.id, relogio), 'ficar')
+  }
+
+  async function revisar() {
+    const sim = await confirmar('Abrir uma revisão?', 'A revisão copia os itens deste orçamento para você corrigir. O aprovado continua valendo até a revisão ser aprovada. Para só acrescentar itens, use um orçamento complementar.', 'Abrir revisão', 'Cancelar')
+    if (sim) await formulario.executar(abrirRevisao(base!, usuario!.id, etapaId, numeroDoOrcamento, relogio), 'ficar')
+  }
+
+  async function descartar() {
+    if (!mostrado) return
+    const sim = await confirmar('Descartar este orçamento?', 'Os itens e as empreitadas dele serão apagados. Isso não pode ser desfeito.', 'Descartar', 'Cancelar')
+    if (!sim) return
+    await apagarRascunhoOrcamento(usuario!.id, etapaId, numeroDoOrcamento).catch(() => undefined)
+    setLiberado(true)
+    await formulario.executar(descartarOrcamento(base!, usuario!.id, mostrado.id))
+  }
+
+  const situacao = mostrado?.situacao ?? 'sem_orcamento'
+  const rodape = editavel ? (
+    <View style={{ gap: 8 }}>
+      {sujo ? <Text style={estilos.detalhe}>Há alterações não salvas. Elas ficam guardadas aqui como rascunho.</Text> : null}
+      <Botao rotulo={sujo ? 'Salvar etapa' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" />
+      {mostrado ? <Botao rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /> : null}
+    </View>
+  ) : undefined
+
+  return (
+    <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape}>
+      <View style={{ gap: 14 }}>
+        <View style={estilos.linhaHorizontal}>
+          <Etiqueta texto={ROTULO_SITUACAO[situacao]} tom={TOM_DA_SITUACAO[situacao]} />
+          {mostrado && mostrado.revisao > 1 ? <Etiqueta texto={`Revisão ${mostrado.revisao}`} tom="neutro" /> : null}
+        </View>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {mostrado?.situacao === 'devolvido' && mostrado.motivoDevolucao ? <Faixa tom="alerta" texto={`Devolvido${mostrado.decididoPorNome ? ` por ${mostrado.decididoPorNome}` : ''}: ${mostrado.motivoDevolucao}`} /> : null}
+        {mostrado?.situacao === 'aguardando' ? <Faixa tom="info" texto={`Enviado${mostrado.enviadoEm ? ` em ${formatarDataIso(mostrado.enviadoEm.slice(0, 10))}` : ''}${mostrado.enviadoPorNome ? ` por ${mostrado.enviadoPorNome}` : ''}. Está travado até o administrador decidir.`} /> : null}
+        {mostrado?.situacao === 'aprovado' ? <Faixa tom="info" texto={`Aprovado${mostrado.decididoEm ? ` em ${formatarDataIso(mostrado.decididoEm.slice(0, 10))}` : ''}${mostrado.decididoPorNome ? ` por ${mostrado.decididoPorNome}` : ''}. Para corrigir, abra uma revisão. Para acrescentar, use um orçamento complementar.`} /> : null}
+        {!mostrado && !editavel ? <Faixa texto="Esta etapa ainda não tem orçamento." /> : null}
+        {oferta ? (
+          <View style={{ gap: 8 }}>
+            <Faixa tom="alerta" texto={`Há um rascunho não salvo, guardado neste aparelho${oferta.guardadoEm ? ` em ${formatarDataIso(oferta.guardadoEm.slice(0, 10))}` : ''}. Quer recuperá-lo?`} />
+            <View style={estilos.linhaHorizontal}>
+              <View style={{ flex: 1 }}><Botao rotulo="Recuperar rascunho" onPress={() => { setConteudo({ itens: oferta.itens, empreitadas: oferta.empreitadas }); setOferta(null) }} /></View>
+              <View style={{ flex: 1 }}><Botao rotulo="Descartar rascunho" variante="secundario" onPress={() => { void apagarRascunhoOrcamento(usuario.id, etapaId, numeroDoOrcamento).catch(() => undefined); setOferta(null) }} /></View>
+            </View>
+          </View>
+        ) : null}
+
+        <Text style={estilos.secao}>Itens ({atual.itens.length})</Text>
+        {atual.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda.{editavel ? ' Busque na SINAPI ou lance um item próprio.' : ''}</Text> : null}
+        {atual.itens.map((item, indice) => (
+          <LinhaDoItem
+            key={item.id}
+            indice={indice}
+            item={item}
+            editavel={editavel}
+            onQuantidade={(texto) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, quantidade: numero(texto) } : outro)))}
+            onPreco={(texto) => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? { ...outro, precoProprio: numero(texto) } : outro)))}
+            onModo={() => trocarItens((itens) => itens.map((outro) => (outro.id === item.id ? trocarModoDoItem(outro, outro.modo === 'com_mao_de_obra' ? 'sem_mao_de_obra' : 'com_mao_de_obra') : outro)))}
+            onExcluir={() => trocarItens((itens) => itens.filter((outro) => outro.id !== item.id))}
+          />
+        ))}
+
+        {editavel ? (
+          <View style={{ gap: 10 }}>
+            <Botao rotulo={buscando ? 'Fechar a busca na SINAPI' : 'Buscar na SINAPI'} variante="secundario" onPress={() => setBuscando((aberto) => !aberto)} testID="abrir-busca-sinapi" />
+            {buscando ? <BuscaSinapi onAdicionar={adicionarDaSinapi} /> : null}
+            <Botao rotulo={proprioAberto ? 'Fechar item próprio' : 'Lançar item próprio (fora da SINAPI)'} variante="secundario" onPress={() => setProprioAberto((aberto) => !aberto)} />
+            {proprioAberto ? (
+              <View style={estilos.cartao}>
+                <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
+                <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
+                <Campo rotulo="Unidade" valor={unidade} onChange={setUnidade} dica="Por exemplo UN, M2, M3, KG." />
+                <CampoDecimal rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
+                <CampoValor rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
+                {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
+                <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <Text style={estilos.secao}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
+        {atual.empreitadas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma empreitada. Uma etapa pode ter várias, com empreiteiros diferentes.</Text> : null}
+        {atual.empreitadas.map((empreitada, indice) => (
+          <View key={empreitada.id} style={estilos.cartao}>
+            <View style={estilos.linhaHorizontal}>
+              <Text style={[estilos.nome, { flex: 1 }]}>Empreitada {indice + 1}</Text>
+              {editavel ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a empreitada ${indice + 1}`} onPress={() => trocarEmpreitadas((lista) => lista.filter((outra) => outra.id !== empreitada.id))} style={estilos.excluir}>
+                  <Text style={estilos.excluirTexto}>Excluir</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Campo rotulo="Atividade" valor={empreitada.atividade} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, atividade: texto } : outra)))} />
+            <CampoValor rotulo="Valor da empreitada (R$)" valor={empreitada.valor ? formatarNumero(empreitada.valor) : ''} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor: numero(texto) } : outra)))} />
+            <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
+          </View>
+        ))}
+        {editavel ? <Botao rotulo="Adicionar empreitada" variante="secundario" onPress={() => trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: '', valor: 0, empreiteiroId: null }])} /> : null}
+
+        <Text style={estilos.secao}>Totais</Text>
+        <View style={estilos.cartao}>
+          <LinhaDeTotal rotulo="Material SINAPI" valor={totais.materialSinapi} />
+          <LinhaDeTotal rotulo="Mão de obra SINAPI" valor={totais.maoDeObraSinapi} />
+          {totais.outrosSinapi !== 0 ? <LinhaDeTotal rotulo="Equipamento e outros da SINAPI" valor={totais.outrosSinapi} /> : null}
+          <LinhaDeTotal rotulo="Empreitadas digitadas" valor={totais.empreitada} />
+          <LinhaDeTotal rotulo="Itens próprios" valor={totais.proprios} />
+          <View style={estilos.separador} />
+          <LinhaDeTotal rotulo="Total do orçamento" valor={totais.total} forte />
+        </View>
+        {avisos.map((aviso) => <Faixa key={aviso} tom="alerta" texto={aviso} />)}
+        {problemas.length > 0 && !sujo ? <Faixa tom="alerta" texto={`Para enviar, falta acertar: ${problemas.join(' ')}`} /> : null}
+
+        {mostrado?.situacao === 'aguardando' && podeEditar ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
+        {mostrado?.situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
+        {editavel && mostrado ? <Botao rotulo="Descartar este orçamento" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
+      </View>
+    </Tela>
+  )
+}
+
+function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number; forte?: boolean }) {
+  return (
+    <View style={estilos.linhaHorizontal}>
+      <Text style={[forte ? estilos.nome : estilos.detalhe, { flex: 1 }]}>{rotulo}</Text>
+      <Text style={forte ? estilos.nome : estilos.valor}>{formatarMoeda(valor)}</Text>
+    </View>
+  )
+}
+
+function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, onExcluir }: {
+  indice: number
+  item: ItemOrcamento
+  editavel: boolean
+  onQuantidade: (texto: string) => void
+  onPreco: (texto: string) => void
+  onModo: () => void
+  onExcluir: () => void
+}) {
+  const semQuantidade = !(item.quantidade > 0)
+  const equipamentoFora = item.origem === 'composicao' && item.modo !== 'com_mao_de_obra' && (item.partes?.equipamento ?? 0) > 0
+  return (
+    <View style={[estilos.cartao, semQuantidade && editavel && { borderColor: tema.alerta }]}>
+      <View style={estilos.linhaHorizontal}>
+        <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.descricao}</Text>
+        {editavel ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Excluir o item ${indice + 1}`} onPress={onExcluir} style={estilos.excluir}>
+            <Text style={estilos.excluirTexto}>Excluir</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[estilos.linhaHorizontal, { flexWrap: 'wrap' }]}>
+        <Etiqueta texto={etiquetaDoItem(item)} tom={item.origem === 'proprio' ? 'atencao' : 'info'} />
+        <Text style={estilos.detalhe}>{[item.codigo ? `código ${item.codigo}` : '', item.unidade, mesPorExtenso(item.mes)].filter(Boolean).join(' · ')}</Text>
+      </View>
+      {item.origem === 'composicao' && editavel ? (
+        <Pressable accessibilityRole="button" onPress={onModo} style={estilos.trocar}>
+          <Text style={estilos.trocarTexto}>{item.modo === 'com_mao_de_obra' ? 'Trocar para sem mão de obra' : 'Trocar para com mão de obra'}</Text>
+        </Pressable>
+      ) : null}
+      {equipamentoFora ? <Text style={estilos.detalhe}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {item.unidade.toLowerCase()}) não está incluso. Lance à parte se for usar.</Text> : null}
+      <View style={estilos.linhaCampos}>
+        <View style={{ flex: 1, minWidth: 130 }}>
+          <CampoDecimal rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={formatarNumero(item.quantidade)} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
+        </View>
+        <View style={{ flex: 1, minWidth: 130 }}>
+          {item.origem === 'proprio' ? (
+            <CampoValor rotulo="Preço unitário (R$)" valor={formatarNumero(item.precoProprio ?? 0)} onChange={onPreco} editavel={editavel} compacto />
+          ) : (
+            <View style={{ gap: 2 }}>
+              <Text style={estilos.detalhe}>Preço unitário</Text>
+              <Text style={estilos.valor}>{formatarMoeda(precoDoItem(item))}</Text>
+            </View>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 110 }}>
+          <Text style={estilos.detalhe}>Total</Text>
+          <Text style={estilos.nome}>{formatarMoeda(totalDoItem(item))}</Text>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+const estilos = StyleSheet.create({
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 4 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
+  erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  linhaHorizontal: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  linhaCampos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 },
+  excluir: { paddingHorizontal: 8, paddingVertical: 6 },
+  excluirTexto: { ...tipografia.titulo, color: tema.perigo, fontSize: 13 },
+  trocar: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6 },
+  trocarTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda, marginVertical: 2 },
+})

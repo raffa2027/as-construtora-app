@@ -10,7 +10,7 @@ import {
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento, avisosNovos } from '@/domain/avisosOrcamento'
 import { removerEtapa } from '@/domain/etapas'
-import { escaparHtml, htmlDaEtapa, htmlDaObra } from '@/domain/relatorioOrcamento'
+import { escaparHtml, htmlDaEtapa, htmlDaObra, textoDaEtapa, textoDaObra } from '@/domain/relatorioOrcamento'
 import type { BaseDados, EmpreitadaOrcamento, Etapa, ItemOrcamento, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -560,5 +560,15 @@ describe('relatório em PDF', () => {
   it('etapa sem orçamento avisa que não há orçamento', () => {
     const { base, obra } = aprovado()
     expect(htmlDaEtapa(base, obra, 'e2', false, '2026-12-08')).toContain('ainda não tem orçamento')
+  })
+
+  it('o texto para WhatsApp traz itens, empreitada e total, sem HTML', () => {
+    const { base, obra } = aprovado()
+    const etapa = textoDaEtapa(base, obra, 'e1', false, '2026-12-08')
+    expect(etapa).toContain('CIMENTO <A&B>')
+    expect(etapa).toContain('Empreitada: Alvenaria')
+    expect(etapa).toContain(`Total da etapa: ${formatarMoeda(5080)}`)
+    expect(textoDaObra(base, obra, '2026-12-08')).toContain(`TOTAL DA OBRA: ${formatarMoeda(5080)}`)
+    expect(textoDaEtapa(base, obra, 'e2', false, '2026-12-08')).toContain('ainda não tem orçamento')
   })
 })

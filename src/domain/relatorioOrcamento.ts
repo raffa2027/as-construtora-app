@@ -95,3 +95,39 @@ export function htmlDaObra(base: BaseDados, obra: Obra, emitidoEm: string): stri
     ${orcadas.length === 0 ? '<p>Nenhuma etapa desta obra tem orçamento aprovado.</p>' : detalhes}`
   return documento(`Orçamento - ${obra.nome}`, corpo)
 }
+
+// ---------------------------------------------------------------- texto para enviar por WhatsApp e outros apps
+
+function linhasDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: boolean): string[] {
+  const completa = etapaCompleta(base, etapaId, { incluirEmAndamento })
+  if (!completa || completa.orcamentos.length === 0) return []
+  const linhas: string[] = []
+  for (const orcamento of completa.orcamentos) {
+    linhas.push(`${tituloDoOrcamento(orcamento.numero)}${orcamento.situacao === 'aprovado' ? '' : ` (${ROTULO_SITUACAO[orcamento.situacao]}, não vale ainda)`}`)
+    orcamento.itens.forEach((item, indice) => {
+      linhas.push(`${indice + 1}. ${item.descricao} — ${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} × ${formatarMoeda(precoDoItem(item))} = ${formatarMoeda(totalDoItem(item))}`)
+    })
+    for (const empreitada of orcamento.empreitadas) {
+      const nome = base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)?.nome
+      linhas.push(`Empreitada: ${empreitada.atividade}${nome ? ` (${nome})` : ''} — ${formatarMoeda(empreitada.valor)}`)
+    }
+    linhas.push(`Subtotal: ${formatarMoeda(totaisDoOrcamento(orcamento).total)}`, '')
+  }
+  linhas.push(`Total da etapa: ${formatarMoeda(completa.totais.total)}`)
+  return linhas
+}
+
+export function textoDaEtapa(base: BaseDados, obra: Obra, etapaId: string, incluirEmAndamento: boolean, emitidoEm: string): string {
+  const etapa = base.etapas.find((item) => item.id === etapaId)
+  const corpo = linhasDaEtapa(base, etapaId, incluirEmAndamento)
+  return [`Orçamento da etapa: ${etapa?.nome ?? ''}`, `${obra.nome} · Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, '', ...(corpo.length ? corpo : ['Esta etapa ainda não tem orçamento.'])].join('\n')
+}
+
+export function textoDaObra(base: BaseDados, obra: Obra, emitidoEm: string): string {
+  const resumo = resumoDaObra(base, obra.id)
+  const orcadas = resumo.etapas.filter((item) => item.grupos.some((grupo) => grupo.vigente))
+  const linhas = [`Orçamento da obra: ${obra.nome}`, `Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, `${resumo.etapasOrcadas} de ${resumo.etapasTotal} etapas orçadas (só o aprovado)`, '']
+  for (const item of orcadas) linhas.push(`== ${item.etapa.nome} ==`, ...linhasDaEtapa(base, item.etapa.id, false), '')
+  linhas.push(`TOTAL DA OBRA: ${formatarMoeda(resumo.totalAprovado)}`)
+  return linhas.join('\n')
+}

@@ -13,6 +13,7 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
   const { base, usuario } = useFormulario()
   const { height } = useWindowDimensions()
   const [comAndamento, setComAndamento] = useState(false)
+  const [gerando, setGerando] = useState(false)
   const [aviso, setAviso] = useState<{ tom: 'info' | 'erro'; texto: string } | null>(null)
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
@@ -34,10 +35,13 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
 
   async function enviarPdf() {
     setAviso(null)
+    setGerando(true)
     try {
       await gerarPdf(html)
     } catch {
       setAviso({ tom: 'erro', texto: 'Não foi possível gerar o PDF neste aparelho.' })
+    } finally {
+      setGerando(false)
     }
   }
 
@@ -48,8 +52,8 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
       rodape={(
         <View style={{ gap: 8 }}>
           {aviso ? <Faixa tom={aviso.tom} texto={aviso.texto} /> : null}
-          <Botao rotulo="Enviar por WhatsApp ou outro app" onPress={() => void enviarTexto()} testID="enviar-texto" />
-          <Botao rotulo="Enviar como arquivo PDF" variante="secundario" onPress={() => void enviarPdf()} testID="enviar-pdf" />
+          <Botao rotulo="Enviar PDF por WhatsApp ou outro app" onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf" />
+          <Botao rotulo="Enviar só o texto" variante="secundario" onPress={() => void enviarTexto()} testID="enviar-texto" />
         </View>
       )}
     >

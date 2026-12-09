@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
+import { hojeLocal } from '@/telas/hoje'
 import { StyleSheet, View } from 'react-native'
+import { gerarPdf } from '@/dados/pdf'
 import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
@@ -9,6 +11,7 @@ import {
   tituloDoOrcamento, totaisDoOrcamento, totalDoItem,
 } from '@/domain/orcamento'
 import { obrasVisiveis } from '@/domain/permissoes'
+import { htmlDaEtapa, htmlDaObra } from '@/domain/relatorioOrcamento'
 import type { ItemOrcamento } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -30,12 +33,21 @@ function textoDoItem(item: ItemOrcamento): string {
 export function OrcamentoDaObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useFormulario()
   const router = useRouter()
+  const [erroPdf, setErroPdf] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Orçamento"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerOrcamento(base, usuario.id, obraId)) return <SemPermissao />
   const resumo = resumoDaObra(base, obraId)
   const aAprovar = orcamentosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
+  async function pdf() {
+    setErroPdf(null)
+    try {
+      await gerarPdf(htmlDaObra(base!, obra!, hojeLocal()))
+    } catch {
+      setErroPdf('Não foi possível gerar o PDF.')
+    }
+  }
   return (
     <Tela
       titulo="Orçamentos"
@@ -54,6 +66,8 @@ export function OrcamentoDaObra({ obraId }: { obraId: string }) {
             <Botao rotulo="Ver os orçamentos a aprovar" onPress={() => router.push('/orcamentos/aprovar')} testID="ir-aprovar" />
           </>
         ) : null}
+        {erroPdf ? <Faixa tom="erro" texto={erroPdf} /> : null}
+        {resumo.etapasOrcadas > 0 ? <Botao rotulo="Gerar PDF da obra" variante="secundario" onPress={() => void pdf()} testID="pdf-obra" /> : null}
         {resumo.etapasTotal === 0 ? <Faixa texto="Esta obra ainda não tem etapas. Cadastre as etapas em Cronograma e etapas para orçar." /> : null}
         {resumo.etapas.map((item) => {
           const orcamentos = item.grupos.length
@@ -144,12 +158,22 @@ export function OrcamentoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
 export function EtapaCompletaTela({ obraId, etapaId }: { obraId: string; etapaId: string }) {
   const { base, usuario } = useFormulario()
   const [comAndamento, setComAndamento] = useState(false)
+  const [erroPdf, setErroPdf] = useState<string | null>(null)
   if (!base || !usuario) return null
   const etapa = base.etapas.find((item) => item.id === etapaId && item.obraId === obraId)
   if (!etapa) return <Tela titulo="Orçamento"><Faixa tom="erro" texto="Etapa não encontrada." /></Tela>
   if (!podeVerOrcamento(base, usuario.id, obraId)) return <SemPermissao />
   const completa = etapaCompleta(base, etapaId, { incluirEmAndamento: comAndamento })
   const totais = completa?.totais
+  const obraDaEtapa = base.obras.find((item) => item.id === obraId)
+  async function pdf() {
+    setErroPdf(null)
+    try {
+      await gerarPdf(htmlDaEtapa(base!, obraDaEtapa!, etapaId, comAndamento, hojeLocal()))
+    } catch {
+      setErroPdf('Não foi possível gerar o PDF.')
+    }
+  }
   return (
     <Tela titulo={etapa.nome} subtitulo="Etapa completa">
       <View style={{ gap: 12 }}>
@@ -195,6 +219,8 @@ export function EtapaCompletaTela({ obraId, etapaId }: { obraId: string; etapaId
             <Linha rotulo="Total da etapa" valor={totais.total} forte />
           </View>
         ) : null}
+        {erroPdf ? <Faixa tom="erro" texto={erroPdf} /> : null}
+        {completa && completa.orcamentos.length > 0 && obraDaEtapa ? <Botao rotulo="Gerar PDF da etapa" variante="secundario" onPress={() => void pdf()} testID="pdf-etapa" /> : null}
       </View>
     </Tela>
   )

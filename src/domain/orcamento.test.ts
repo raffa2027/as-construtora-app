@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { formatarMoeda } from '@/domain/datas'
 import { estruturaVazia } from '@/domain/estrutura'
 import {
   abrirRevisao, aguardandoAprovacao, aprovarOrcamentos, avisosDoOrcamento, criarComplemento, descartarOrcamento, etapaCompleta, devolverOrcamento, enviarParaAprovacao,
@@ -9,6 +10,7 @@ import {
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento, avisosNovos } from '@/domain/avisosOrcamento'
 import { removerEtapa } from '@/domain/etapas'
+import { escaparHtml, htmlDaEtapa, htmlDaObra } from '@/domain/relatorioOrcamento'
 import type { BaseDados, EmpreitadaOrcamento, Etapa, ItemOrcamento, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -520,5 +522,43 @@ describe('fila de aprovação e avisos', () => {
     if (!de_novo.ok) throw new Error(de_novo.erro)
     const segunda = avisosDeOrcamento(de_novo.base, admin)
     expect(avisosNovos(segunda, primeira.map((a) => a.chave))).toHaveLength(1)
+  })
+})
+
+describe('relatório em PDF', () => {
+  function aprovado() {
+    const { base, eng, admin } = cenario()
+    const a = salvo(base, eng, 'e1', [item({ ...cimento, descricao: 'CIMENTO <A&B>' }, 100)], [{ id: 'emp1', atividade: 'Alvenaria', valor: 5000, empreiteiroId: null }])
+    const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, 'e1', 1)!.id, relogio)
+    if (!e.ok) throw new Error(e.erro)
+    const ap = aprovarOrcamentos(e.base, admin, [orcamentoAberto(e.base, 'e1', 1)!.id], relogio)
+    if (!ap.ok) throw new Error(ap.erro)
+    return { base: ap.base, obra: ap.base.obras.find((o) => o.id === 'obra-1')! }
+  }
+
+  it('escapa o texto para não quebrar o documento', () => {
+    expect(escaparHtml('<b>"A" & \'B\'</b>')).toBe('&lt;b&gt;&quot;A&quot; &amp; &#39;B&#39;&lt;/b&gt;')
+  })
+
+  it('o PDF da etapa traz os itens, a empreitada e o total', () => {
+    const { base, obra } = aprovado()
+    const html = htmlDaEtapa(base, obra, 'e1', false, '2026-12-08')
+    expect(html).toContain('CIMENTO &lt;A&amp;B&gt;')
+    expect(html).toContain('Empreitada: Alvenaria')
+    expect(html).toContain(formatarMoeda(5080))
+    expect(html).not.toContain('não foi aprovado')
+  })
+
+  it('o PDF da obra traz o resumo e só as etapas orçadas', () => {
+    const { base, obra } = aprovado()
+    const html = htmlDaObra(base, obra, '2026-12-08')
+    expect(html).toContain('Total da obra')
+    expect(html).toContain('1 de ')
+    expect(html).toContain(formatarMoeda(5080))
+  })
+
+  it('etapa sem orçamento avisa que não há orçamento', () => {
+    const { base, obra } = aprovado()
+    expect(htmlDaEtapa(base, obra, 'e2', false, '2026-12-08')).toContain('ainda não tem orçamento')
   })
 })

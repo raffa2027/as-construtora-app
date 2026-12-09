@@ -11,7 +11,7 @@ export async function gerarPdf(html: string): Promise<void> {
     await Print.printAsync({ html })
     return
   }
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 })
+  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842, margins: { top: 40, bottom: 40, left: 24, right: 24 } })
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { UTI: 'com.adobe.pdf', mimeType: 'application/pdf', dialogTitle: 'Orçamento' })
 }
 

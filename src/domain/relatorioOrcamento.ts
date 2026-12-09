@@ -1,4 +1,5 @@
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { LOGO_PDF } from '@/domain/logoPdf'
 import { etapaCompleta, precoDoItem, resumoDaObra, ROTULO_SITUACAO, tituloDoOrcamento, totalDoItem, totaisDoOrcamento } from '@/domain/orcamento'
 import type { BaseDados, ItemOrcamento, Obra } from '@/domain/tipos'
 
@@ -13,7 +14,10 @@ function textoDoItem(item: ItemOrcamento): string {
 }
 
 const ESTILO = `
-  body { font-family: Helvetica, Arial, sans-serif; color: #1c1c1e; font-size: 11px; margin: 0; padding: 4px; }
+  @page { margin: 40px 30px; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #1c1c1e; font-size: 11px; margin: 0; padding: 0 16px; }
+  .topo { margin: 8px 0 14px; }
+  .topo img { height: 64px; display: block; }
   h1 { font-size: 20px; margin: 0 0 2px; }
   h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 2px solid #1c1c1e; padding-bottom: 3px; }
   h3 { font-size: 12px; margin: 12px 0 4px; }
@@ -29,7 +33,7 @@ const ESTILO = `
 `
 
 function documento(titulo: string, corpo: string): string {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaparHtml(titulo)}</title><style>${ESTILO}</style></head><body>${corpo}</body></html>`
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaparHtml(titulo)}</title><style>${ESTILO}</style></head><body><div class="topo"><img src="${LOGO_PDF}" alt="A&amp;S Construtora"></div>${corpo}</body></html>`
 }
 
 function tabelaTotais(totais: ReturnType<typeof totaisDoOrcamento>, rotuloTotal: string): string {

@@ -3,10 +3,11 @@ import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
-import { formatarDataIso, formatarNumero } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { orcamentosParaAprovar, podeVerOrcamento, resumoDaObra } from '@/domain/orcamento'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
@@ -91,6 +92,16 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
     semana ? ROTULO_SITUACAO_SEMANA[semana] : '',
   ].filter(Boolean).join(' · ')
   const verDiario = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')
+  const verOrcamento = podeVerOrcamento(base, usuario.id, obra.id)
+  const orcamento = verOrcamento ? resumoDaObra(base, obra.id) : null
+  const aAprovar = verOrcamento ? orcamentosParaAprovar(base, usuario.id).filter((item) => item.obraId === obra.id).length : 0
+  const resumoOrcamento = orcamento
+    ? [
+        orcamento.etapasTotal === 0 ? 'Sem etapas cadastradas' : `${orcamento.etapasOrcadas} de ${orcamento.etapasTotal} ${orcamento.etapasTotal === 1 ? 'etapa orçada' : 'etapas orçadas'}`,
+        orcamento.totalAprovado > 0 ? `${formatarMoeda(orcamento.totalAprovado)} aprovado` : '',
+        aAprovar > 0 ? `${aAprovar} aguardando sua aprovação` : '',
+      ].filter(Boolean).join(' · ')
+    : ''
   const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas nesta semana`
   return (
     <Tela
@@ -111,6 +122,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
         </>
       ) : null}
       {verDiario ? <Cartao titulo="Diário de obra" detalhe={visitas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
+      {verOrcamento ? <Cartao titulo="Orçamento" detalhe={resumoOrcamento} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/orcamento`)} testID="abrir-orcamento" /> : null}
       <EncerramentoDaObra obraId={obra.id} />
     </Tela>
   )

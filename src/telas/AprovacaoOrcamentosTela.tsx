@@ -60,7 +60,7 @@ export function AprovacaoDeOrcamentos() {
   ) : undefined
 
   return (
-    <Tela titulo="Orçamentos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} ${fila.length === 1 ? 'aguardando' : 'aguardando'} sua decisão`} rodape={rodape}>
+    <Tela titulo="Orçamentos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} aguardando sua decisão`} rodape={rodape}>
       <View style={{ gap: 12 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {fila.length === 0 ? <Vazio titulo="Nada para aprovar" texto="Quando o engenheiro enviar um orçamento, ele aparece aqui." /> : (

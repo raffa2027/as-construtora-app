@@ -5,8 +5,8 @@ import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrca
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import {
-  abrirRevisao, avisosDoOrcamento, descartarOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
-  podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento, UNIDADES_DO_ITEM_PROPRIO,
+  abrirRevisao, aprovarOrcamentos, avisosDoOrcamento, descartarOrcamento, devolverOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
+  podeAprovarOrcamento, podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento, UNIDADES_DO_ITEM_PROPRIO,
   totalDoItem, trocarModoDoItem,
 } from '@/domain/orcamento'
 import { conteudoIgual, conteudoVazio, rascunhoValeOferecer, type ConteudoOrcamento, type RascunhoOrcamento } from '@/domain/rascunhoOrcamento'
@@ -112,12 +112,15 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const grupo = base ? (gruposDaEtapa(base, etapaId).find((item) => item.numero === numeroDoOrcamento) ?? null) : null
   const mostrado = grupo?.aberto ?? grupo?.vigente ?? null
   const podeEditar = Boolean(base && usuario && podeEditarOrcamento(base, usuario.id, obraId))
+  const podeAprovar = Boolean(base && usuario && podeAprovarOrcamento(base, usuario.id, obraId))
   const editavel = podeEditar && (mostrado ? EDITAVEIS.includes(mostrado.situacao) : numeroDoOrcamento === 1 && !grupo)
   const salvo: ConteudoOrcamento = mostrado ? { itens: mostrado.itens, empreitadas: mostrado.empreitadas } : conteudoVazio()
 
   const [conteudo, setConteudo] = useState<ConteudoOrcamento>(salvo)
   const [oferta, setOferta] = useState<RascunhoOrcamento | null>(editavel && rascunhoValeOferecer(rascunho, salvo) ? rascunho : null)
   const [painel, setPainel] = useState<Painel | null>(null)
+  const [devolvendo, setDevolvendo] = useState(false)
+  const [motivo, setMotivo] = useState('')
   const [recente, setRecente] = useState<string | null>(null)
   const [atividade, setAtividade] = useState('')
   const [valorEmpreitada, setValorEmpreitada] = useState(0)
@@ -245,6 +248,22 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (mostrado) await formulario.executar(retirarEnvio(base!, usuario!.id, mostrado.id, relogio), 'ficar')
   }
 
+  async function aprovar() {
+    if (!mostrado) return
+    const sim = await confirmar('Aprovar este orçamento?', `Total: ${formatarMoeda(totais.total)}. Depois de aprovado, ele trava. Para mudar, o engenheiro abre uma revisão.`, 'Aprovar', 'Cancelar')
+    if (sim) await formulario.executar(aprovarOrcamentos(base!, usuario!.id, [mostrado.id], relogio), 'ficar')
+  }
+
+  async function devolver() {
+    if (!mostrado) return
+    const resultado = devolverOrcamento(base!, usuario!.id, mostrado.id, motivo, relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) {
+      setDevolvendo(false)
+      setMotivo('')
+    }
+  }
+
   async function revisar() {
     const sim = await confirmar('Abrir uma revisão?', 'A revisão copia os itens deste orçamento para você corrigir. O aprovado continua valendo até a revisão ser aprovada. Para só acrescentar itens, use um orçamento complementar.', 'Abrir revisão', 'Cancelar')
     if (sim) await formulario.executar(abrirRevisao(base!, usuario!.id, etapaId, numeroDoOrcamento, relogio), 'ficar')
@@ -364,7 +383,20 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         {avisos.map((aviso) => <Faixa key={aviso} tom="alerta" texto={aviso} />)}
         {problemas.length > 0 && !sujo ? <Faixa tom="alerta" texto={`Para enviar, falta acertar: ${problemas.join(' ')}`} /> : null}
 
-        {mostrado?.situacao === 'aguardando' && podeEditar ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
+        {mostrado?.situacao === 'aguardando' && podeEditar && mostrado.enviadoPorId === usuario.id ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
+        {mostrado?.situacao === 'aguardando' && podeAprovar ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.nome}>Sua decisão</Text>
+            <Botao rotulo="Aprovar este orçamento" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este" />
+            <Botao rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} variante="secundario" onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
+            {devolvendo ? (
+              <>
+                <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o orçamento." />
+                <Botao rotulo="Devolver" variante="perigo" onPress={() => void devolver()} desabilitado={formulario.salvando} />
+              </>
+            ) : null}
+          </View>
+        ) : null}
         {mostrado?.situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
         {editavel && mostrado ? <Botao rotulo="Descartar este orçamento" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
       </View>

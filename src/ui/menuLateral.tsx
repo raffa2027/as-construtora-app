@@ -26,6 +26,8 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   'modelo-etapas': 'M5 4h14v4H5zM5 10h14v4H5zM5 16h14v4H5zM8 6h.01M8 12h.01M8 18h.01',
   sinapi: 'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',
   aprovacoes: 'M6 3h12v18H6zM9 12l2 2 4-4',
+  'aprovacoes-pedidos': 'M3 4h2l2.5 11h11L21 7H6M10 11l2 2 4-4',
+  materiais: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   diario: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16M12 9h4M12 13h4',
   orcamento: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   compras: 'M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01',

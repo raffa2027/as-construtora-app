@@ -43,6 +43,8 @@ function base(): BaseDados {
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],
+    materiais: [],
+    pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],

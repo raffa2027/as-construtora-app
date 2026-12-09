@@ -326,10 +326,10 @@ export function orcamentosParaAprovar(base: BaseDados, usuarioId: string): Orcam
   return aguardandoAprovacao(base).filter((item) => podeAprovarOrcamento(base, usuarioId, item.obraId))
 }
 
-/** Orçamentos devolvidos, nas obras em que a pessoa pode corrigir. */
+/** Orçamentos devolvidos, nas obras em que a pessoa pode corrigir. Quem devolveu não recebe o aviso do que ele mesmo devolveu. */
 export function orcamentosDevolvidos(base: BaseDados, usuarioId: string): OrcamentoEtapa[] {
   return base.orcamentos
-    .filter((item) => item.situacao === 'devolvido' && podeEditarOrcamento(base, usuarioId, item.obraId))
+    .filter((item) => item.situacao === 'devolvido' && item.decididoPorId !== usuarioId && podeEditarOrcamento(base, usuarioId, item.obraId))
     .sort((a, b) => (a.decididoEm ?? '').localeCompare(b.decididoEm ?? ''))
 }
 

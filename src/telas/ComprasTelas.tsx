@@ -1,0 +1,349 @@
+import { useRouter, usePreventRemove } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { itensDoMenuDaObra } from '@/domain/menu'
+import { relogioReal } from '@/domain/operacoes'
+import { ROTULO_SITUACAO } from '@/domain/orcamento'
+import {
+  abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, materiaisOrdenados,
+  nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
+  rotuloDoDestino, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
+} from '@/domain/pedidos'
+import { obrasVisiveis } from '@/domain/permissoes'
+import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
+import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Etiqueta } from '@/ui/lista'
+import { MenuLateral } from '@/ui/menuLateral'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+
+function nomeDoFornecedor(base: BaseDados, id: string | null): string {
+  const pessoa = base.pessoas.find((item) => item.id === id)
+  return pessoa ? nomeDaPessoa(pessoa) : 'Fornecedor não escolhido'
+}
+
+/** Compras da obra: a lista de pedidos, com a situação de cada um. */
+export function ComprasDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Compras"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  const grupos = gruposDePedidos(base, obraId)
+  const aAprovar = pedidosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
+  return (
+    <Tela
+      titulo="Compras"
+      subtitulo={obra.nome}
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
+      <View style={{ gap: 12 }}>
+        <Faixa texto="Por enquanto os pedidos ainda não contam como gasto nem como estoque. O recebimento e o estoque vêm nas próximas etapas." />
+        {aAprovar > 0 ? (
+          <>
+            <Faixa tom="info" texto={`${aAprovar} ${aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação nesta obra.`} />
+            <Botao rotulo="Ver os pedidos a aprovar" onPress={() => router.push('/pedidos/aprovar')} testID="ir-aprovar-pedidos" />
+          </>
+        ) : null}
+        {podeEditarPedido(base, usuario.id, obraId) ? <Botao rotulo="Novo pedido de compra" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /> : null}
+        <Botao rotulo="Lista de materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" />
+        {grupos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : null}
+        {grupos.slice().reverse().map((grupo) => {
+          const pedido = pedidoMostrado(grupo)
+          if (!pedido) return null
+          const totais = totaisDoPedido(pedido)
+          const detalhe = [
+            ROTULO_SITUACAO[pedido.situacao],
+            pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '',
+            rotuloDoDestino(base, pedido.destino),
+            `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`,
+          ].filter(Boolean).join(' · ')
+          return (
+            <Cartao
+              key={grupo.numero}
+              titulo={`${tituloDoPedido(pedido.numero)} · ${nomeDoFornecedor(base, pedido.fornecedorId)}`}
+              detalhe={detalhe}
+              extra={formatarMoeda(totais.total)}
+              onPress={() => router.push(`/andamento/${obraId}/compras/${pedido.id}`)}
+              testID={`pedido-${pedido.numero}`}
+            />
+          )
+        })}
+      </View>
+    </Tela>
+  )
+}
+
+/** Abre o pedido (ou um novo, quando o id é "novo"). */
+export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  const obra = base.obras.find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
+  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  const novo = pedidoId === 'novo'
+  const pedido = novo ? null : base.pedidos.find((item) => item.id === pedidoId && item.obraId === obraId) ?? null
+  if (!novo && !pedido) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Pedido não encontrado." /></Tela>
+  if (novo && !podeEditarPedido(base, usuario.id, obraId)) return <SemPermissao />
+  return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} />
+}
+
+type Conteudo = { fornecedorId: string | null; destino: string; itens: ItemPedido[]; desconto: number; observacao: string }
+
+function chaveDoDestino(destino: DestinoPedido | null): string {
+  if (!destino) return ''
+  return destino.tipo === 'estoque' ? 'estoque' : `etapa:${destino.etapaId}`
+}
+
+function destinoDaChave(chave: string): DestinoPedido | null {
+  if (chave === 'estoque') return { tipo: 'estoque' }
+  if (chave.startsWith('etapa:')) return { tipo: 'etapa', etapaId: chave.slice(6) }
+  return null
+}
+
+function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: PedidoCompra | null }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const router = useRouter()
+  const inicial: Conteudo = {
+    fornecedorId: pedido?.fornecedorId ?? null,
+    destino: chaveDoDestino(pedido?.destino ?? null),
+    itens: pedido?.itens ?? [],
+    desconto: pedido?.desconto ?? 0,
+    observacao: pedido?.observacao ?? '',
+  }
+  const [conteudo, setConteudo] = useState<Conteudo>(inicial)
+  const [devolvendo, setDevolvendo] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [liberado, setLiberado] = useState(false)
+  const [salvo, setSalvo] = useState(JSON.stringify(inicial))
+  const sujo = JSON.stringify(conteudo) !== salvo
+
+  usePreventRemove(sujo && !liberado, ({ repeat }) => {
+    void confirmar('Alterações não salvas', 'Você mudou o pedido e ainda não tocou em Salvar. Sair mesmo assim? As alterações serão perdidas.', 'Sair', 'Continuar editando').then((sair) => {
+      if (!sair) return
+      setLiberado(true)
+      repeat()
+    })
+  })
+
+  if (!base || !usuario) return null
+  const podeEditar = podeEditarPedido(base, usuario.id, obraId)
+  const podeAprovar = podeAprovarPedido(base, usuario.id, obraId)
+  const situacao = pedido?.situacao ?? 'em_elaboracao'
+  const editavel = podeEditar && (situacao === 'em_elaboracao' || situacao === 'devolvido')
+  const grupo = pedido ? gruposDePedidos(base, obraId).find((item) => item.numero === pedido.numero) : null
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const totais = totaisDoPedido({ itens: conteudo.itens, desconto: conteudo.desconto })
+  const rateio = itensComDesconto({ itens: conteudo.itens, desconto: conteudo.desconto })
+  const entrada = { fornecedorId: conteudo.fornecedorId, destino: destinoDaChave(conteudo.destino), itens: conteudo.itens, desconto: conteudo.desconto, observacao: conteudo.observacao }
+  const materiais = materiaisOrdenados(base)
+
+  function mudar(parcial: Partial<Conteudo>) {
+    setConteudo((atual) => ({ ...atual, ...parcial }))
+  }
+
+  function mudarItem(id: string, parcial: Partial<ItemPedido>) {
+    setConteudo((atual) => ({ ...atual, itens: atual.itens.map((item) => (item.id === id ? { ...item, ...parcial } : item)) }))
+  }
+
+  function adicionarMaterial(materialId: string | null) {
+    const material = base!.materiais.find((item) => item.id === materialId)
+    if (!material) return
+    setConteudo((atual) => ({ ...atual, itens: [...atual.itens, { id: relogio.novoId(), materialId: material.id, nome: material.nome, unidade: material.unidade, quantidade: 0, precoUnitario: 0 }] }))
+  }
+
+  async function terminar(resultado: ReturnType<typeof salvarPedido>, destino?: string) {
+    if (resultado.ok) setLiberado(true)
+    await formulario.executar(resultado, destino ?? 'ficar')
+    if (resultado.ok) setSalvo(JSON.stringify(conteudo))
+  }
+
+  async function salvar() {
+    const resultado = salvarPedido(base!, usuario!.id, obraId, pedido?.numero ?? null, entrada, relogio)
+    await terminar(resultado, resultado.ok && !pedido ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
+  }
+
+  async function enviar() {
+    const salvo = salvarPedido(base!, usuario!.id, obraId, pedido?.numero ?? null, entrada, relogio)
+    if (!salvo.ok) return void formulario.executar(salvo)
+    const resultado = enviarPedido(salvo.base, usuario!.id, salvo.id!, relogio)
+    await terminar(resultado, resultado.ok ? `/andamento/${obraId}/compras` : undefined)
+    if (!resultado.ok) setLiberado(false)
+  }
+
+  async function retirar() {
+    if (pedido) await formulario.executar(retirarEnvioPedido(base!, usuario!.id, pedido.id, relogio), 'ficar')
+  }
+
+  async function descartar() {
+    if (!pedido) return
+    const sim = await confirmar('Descartar este pedido?', 'Os itens dele serão apagados. Isso não pode ser desfeito.', 'Descartar', 'Cancelar')
+    if (!sim) return
+    setLiberado(true)
+    await formulario.executar(descartarPedido(base!, usuario!.id, pedido.id), `/andamento/${obraId}/compras`)
+  }
+
+  async function aprovar() {
+    if (!pedido) return
+    const sim = await confirmar('Aprovar este pedido?', `Total: ${formatarMoeda(totais.total)}. Depois de aprovado, ele trava. Para mudar, o engenheiro abre uma revisão.`, 'Aprovar', 'Cancelar')
+    if (sim) await formulario.executar(aprovarPedidos(base!, usuario!.id, [pedido.id], relogio), 'ficar')
+  }
+
+  async function devolver() {
+    if (!pedido) return
+    const resultado = devolverPedido(base!, usuario!.id, pedido.id, motivo, relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) {
+      setDevolvendo(false)
+      setMotivo('')
+    }
+  }
+
+  async function revisar() {
+    if (!pedido) return
+    const resultado = abrirRevisaoPedido(base!, usuario!.id, obraId, pedido.numero, relogio)
+    await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
+  }
+
+  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, destino: destinoDaChave(conteudo.destino), itens: conteudo.itens }) : []
+
+  return (
+    <Tela
+      titulo={pedido ? tituloDoPedido(pedido.numero) : 'Novo pedido de compra'}
+      subtitulo={base.obras.find((item) => item.id === obraId)?.nome}
+      rodape={editavel ? (
+        <View style={estilos.linha}>
+          <View style={{ flex: 1 }}><Botao rotulo={sujo ? 'Salvar' : 'Salvo'} variante="secundario" onPress={() => void salvar()} desabilitado={formulario.salvando || !sujo} testID="salvar-pedido" /></View>
+          <View style={{ flex: 1 }}><Botao rotulo="Enviar para aprovação" onPress={() => void enviar()} desabilitado={formulario.salvando} testID="enviar-pedido" /></View>
+        </View>
+      ) : undefined}
+    >
+      <View style={{ gap: 12 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {pedido ? (
+          <View style={estilos.linha}>
+            <Etiqueta texto={ROTULO_SITUACAO[situacao]} tom={TOM_DA_SITUACAO[situacao]} />
+            {pedido.revisao > 1 ? <Etiqueta texto={`Revisão ${pedido.revisao}`} tom="neutro" /> : null}
+          </View>
+        ) : null}
+        {situacao === 'devolvido' && pedido?.motivoDevolucao ? <Faixa tom="alerta" texto={`Devolvido por ${pedido.decididoPorNome ?? 'quem aprova'}: ${pedido.motivoDevolucao}`} /> : null}
+        {situacao === 'aguardando' ? <Faixa tom="info" texto={`Aguardando aprovação${pedido?.enviadoPorNome ? `, enviado por ${pedido.enviadoPorNome}` : ''}${pedido?.enviadoEm ? ` em ${formatarDataIso(pedido.enviadoEm.slice(0, 10))}` : ''}.`} /> : null}
+        {situacao === 'aprovado' ? <Faixa texto="Pedido aprovado. Para mudar algo, abra uma revisão." /> : null}
+        {problemas.length > 0 && situacao === 'devolvido' ? <Faixa tom="alerta" texto={problemas.join(' ')} /> : null}
+
+        <Seletor
+          rotulo="Fornecedor"
+          valor={conteudo.fornecedorId}
+          opcoes={fornecedoresDeMaterial(base).map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))}
+          onChange={(valor) => mudar({ fornecedorId: valor })}
+          editavel={editavel}
+          dica={fornecedoresDeMaterial(base).length === 0 ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
+        />
+        <Seletor
+          rotulo="Para onde vai o material"
+          valor={conteudo.destino || null}
+          opcoes={[{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]}
+          onChange={(valor) => mudar({ destino: valor ?? '' })}
+          editavel={editavel}
+        />
+
+        <Text style={estilos.secao}>Itens</Text>
+        {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : null}
+        {conteudo.itens.map((item, indice) => {
+          const linha = rateio[indice]
+          return (
+            <View key={item.id} style={estilos.cartao}>
+              <View style={estilos.linha}>
+                <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+                {editavel ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
+                    <Text style={estilos.remover}>Tirar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={estilos.linha}>
+                <View style={{ flex: 1 }}><CampoQuantidade rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} compacto /></View>
+                <View style={{ flex: 1 }}><CampoReaisLivre rotulo="Preço unitário (R$)" valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} compacto /></View>
+              </View>
+              <View style={estilos.linha}>
+                <Text style={[estilos.detalhe, { flex: 1 }]}>{formatarNumero(item.quantidade)} {item.unidade.toLowerCase()} × {formatarMoeda(item.precoUnitario)}</Text>
+                <Text style={estilos.nome}>{formatarMoeda(subtotalDoItem(item))}</Text>
+              </View>
+              {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarMoeda(linha.liquido)} ({formatarMoeda(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
+            </View>
+          )
+        })}
+        {editavel ? (
+          materiais.length === 0 ? (
+            <>
+              <Faixa texto="A lista de materiais está vazia. Cadastre o primeiro material para montar o pedido." />
+              <Botao rotulo="Cadastrar material" variante="secundario" onPress={() => router.push('/cadastros/materiais')} />
+            </>
+          ) : (
+            <>
+              <Seletor rotulo="Adicionar material" valor={null} opcoes={materiais.map((material) => ({ valor: material.id, rotulo: `${material.nome} (${material.unidade.toLowerCase()})` }))} onChange={adicionarMaterial} testID="adicionar-material" />
+              <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/materiais')}><Text style={estilos.link}>O material não está na lista? Cadastre aqui.</Text></Pressable>
+            </>
+          )
+        ) : null}
+
+        <CampoReaisLivre rotulo="Desconto no total (R$)" valor={conteudo.desconto} onChange={(valor) => mudar({ desconto: valor })} editavel={editavel} dica="É abatido de todos os itens, na proporção do valor de cada um." />
+        <Campo rotulo="Observação" valor={conteudo.observacao} onChange={(texto) => mudar({ observacao: texto })} multilinha editavel={editavel} />
+
+        <View style={estilos.cartao}>
+          <LinhaDeTotal rotulo="Valor dos itens" valor={totais.subtotal} />
+          <LinhaDeTotal rotulo="Desconto" valor={-totais.desconto} />
+          <View style={estilos.separador} />
+          <LinhaDeTotal rotulo="Total do pedido" valor={totais.total} forte />
+        </View>
+
+        {situacao === 'aguardando' && podeEditar && pedido?.enviadoPorId === usuario.id ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
+        {situacao === 'aguardando' && podeAprovar ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.nome}>Sua decisão</Text>
+            <Botao rotulo="Aprovar este pedido" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este-pedido" />
+            <Botao rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} variante="secundario" onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
+            {devolvendo ? (
+              <>
+                <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o pedido." />
+                <Botao rotulo="Devolver" variante="perigo" onPress={() => void devolver()} desabilitado={formulario.salvando} />
+              </>
+            ) : null}
+          </View>
+        ) : null}
+        {situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
+        {editavel && pedido ? <Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
+      </View>
+    </Tela>
+  )
+}
+
+function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number; forte?: boolean }) {
+  return (
+    <View style={estilos.linha}>
+      <Text style={[forte ? estilos.nome : estilos.detalhe, { flex: 1 }]}>{rotulo}</Text>
+      <Text style={forte ? estilos.nome : estilos.valor}>{formatarMoeda(valor)}</Text>
+    </View>
+  )
+}
+
+const estilos = StyleSheet.create({
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
+  remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda, marginVertical: 2 },
+})

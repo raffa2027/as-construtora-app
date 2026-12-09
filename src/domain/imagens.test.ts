@@ -102,6 +102,8 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],
+    materiais: [],
+    pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],

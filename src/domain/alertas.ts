@@ -4,6 +4,7 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
+import { pedidosDevolvidos, pedidosParaAprovar, rotuloDoDestino, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
@@ -79,6 +80,29 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       titulo: `Orçamento devolvido: ${etapa?.nome ?? 'etapa'}`,
       detalhe: [obra?.nome, tituloDoOrcamento(orcamento.numero), orcamento.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: `/andamento/${orcamento.obraId}/orcamento/${orcamento.etapaId}/${orcamento.numero}`,
+      grave: true,
+    })
+  }
+
+  const nomeDoFornecedor = (id: string | null) => {
+    const pessoa = base.pessoas.find((item) => item.id === id)
+    return pessoa ? nomeDaPessoa(pessoa) : ''
+  }
+  for (const pedido of pedidosParaAprovar(base, usuario.id)) {
+    alertas.push({
+      id: `pedido-aprovar-${pedido.id}`,
+      titulo: `Pedido de compra aguardando aprovação: ${tituloDoPedido(pedido.numero)}`,
+      detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, nomeDoFornecedor(pedido.fornecedorId), pedido.enviadoPorNome ? `enviado por ${pedido.enviadoPorNome}` : '', formatarMoeda(totaisDoPedido(pedido).total)].filter(Boolean).join(' · '),
+      rota: '/pedidos/aprovar',
+      grave: false,
+    })
+  }
+  for (const pedido of pedidosDevolvidos(base, usuario.id)) {
+    alertas.push({
+      id: `pedido-devolvido-${pedido.id}`,
+      titulo: `Pedido de compra devolvido: ${tituloDoPedido(pedido.numero)}`,
+      detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, rotuloDoDestino(base, pedido.destino), pedido.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+      rota: `/andamento/${pedido.obraId}/compras/${pedido.id}`,
       grave: true,
     })
   }

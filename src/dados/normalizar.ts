@@ -53,6 +53,8 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     funcoesEquipe: lido.funcoesEquipe ?? funcoesPadrao(),
     modeloEtapas: lido.modeloEtapas ?? modeloPadrao(),
     orcamentos: lido.orcamentos ?? [],
+    materiais: lido.materiais ?? [],
+    pedidos: (lido.pedidos ?? []).map((pedido) => ({ ...pedido, observacao: pedido.observacao ?? '', desconto: pedido.desconto ?? 0 })),
     tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
     documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),

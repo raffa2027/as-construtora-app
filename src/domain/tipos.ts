@@ -479,6 +479,58 @@ export type OrcamentoEtapa = {
   baseadoNaRevisao: number | null
 }
 
+/** Material da lista de compras da empresa. O engenheiro cadastra no uso; o código SINAPI é opcional. */
+export type Material = {
+  id: string
+  nome: string
+  /** Código da unidade (SC, KG, M3…), o mesmo do item próprio do orçamento. */
+  unidade: string
+  codigoSinapi: string | null
+}
+
+export type ItemPedido = {
+  id: string
+  materialId: string
+  /** Nome e unidade do material no momento do pedido. */
+  nome: string
+  unidade: string
+  quantidade: number
+  precoUnitario: number
+}
+
+/** Para onde vai o material: gasto direto de uma etapa ou o estoque da obra. */
+export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoque' }
+
+/**
+ * Pedido de compra de uma obra: uma linha por revisão, como o orçamento. O engenheiro monta e envia, o administrador aprova
+ * ou devolve, e o aprovado trava; mudar abre a revisão seguinte. O desconto é em reais e é rateado entre os itens.
+ */
+export type PedidoCompra = {
+  id: string
+  obraId: string
+  /** Número do pedido dentro da obra. */
+  numero: number
+  revisao: number
+  situacao: SituacaoOrcamento
+  fornecedorId: string | null
+  destino: DestinoPedido | null
+  itens: ItemPedido[]
+  desconto: number
+  observacao: string
+  criadoEm: string
+  criadoPorId: string
+  atualizadoEm: string
+  atualizadoPorId: string
+  enviadoEm: string | null
+  enviadoPorId: string | null
+  enviadoPorNome: string | null
+  decididoEm: string | null
+  decididoPorId: string | null
+  decididoPorNome: string | null
+  motivoDevolucao: string | null
+  baseadoNaRevisao: number | null
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -497,6 +549,10 @@ export type BaseDados = {
   modeloEtapas: ModeloEtapa[]
   /** Orçamento por etapa: uma linha por revisão. */
   orcamentos: OrcamentoEtapa[]
+  /** Lista de materiais para compra, da empresa toda. */
+  materiais: Material[]
+  /** Pedidos de compra: uma linha por revisão. */
+  pedidos: PedidoCompra[]
   documentos: Documento[]
   revisoes: RevisaoDocumento[]
   revogacoesDocumento: RevogacaoDocumento[]

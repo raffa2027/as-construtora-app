@@ -148,6 +148,8 @@ function baseComParceiro(): BaseDados {
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],
+    materiais: [],
+    pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],
     tiposDocumento: [],

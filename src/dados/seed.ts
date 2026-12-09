@@ -64,6 +64,8 @@ export function criarBaseInicial(): BaseDados {
     funcoesEquipe: funcoesPadrao(),
     modeloEtapas: modeloPadrao(),
     orcamentos: [],
+    materiais: [],
+    pedidos: [],
     documentos: [],
     revisoes: [],
     revogacoesDocumento: [],

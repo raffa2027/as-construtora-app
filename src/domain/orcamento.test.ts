@@ -571,4 +571,14 @@ describe('relatório em PDF', () => {
     expect(textoDaObra(base, obra, '2026-12-08')).toContain(`TOTAL DA OBRA: ${formatarMoeda(5080)}`)
     expect(textoDaEtapa(base, obra, 'e2', false, '2026-12-08')).toContain('ainda não tem orçamento')
   })
+
+describe('item próprio de mão de obra', () => {
+  it('não exige unidade, mas os outros tipos exigem', () => {
+    const maoDeObra = itemProprio({ id: 'm1', descricao: 'Pedreiro', unidade: '', quantidade: 2, preco: 150, tipoCusto: 'mao_de_obra' })
+    const material = itemProprio({ id: 'm2', descricao: 'Areia', unidade: '', quantidade: 2, preco: 150, tipoCusto: 'material' })
+    const { base, eng } = cenario()
+    expect(salvarOrcamento(base, eng, 'e1', 1, { itens: [maoDeObra], empreitadas: [] }, relogio).ok).toBe(true)
+    expect(salvarOrcamento(base, eng, 'e1', 1, { itens: [material], empreitadas: [] }, relogio).ok).toBe(false)
+  })
+})
 })

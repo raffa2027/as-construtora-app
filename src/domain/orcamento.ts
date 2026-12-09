@@ -387,12 +387,13 @@ function erroAoSalvar(base: BaseDados, entrada: EntradaOrcamento): string | null
     if (ids.has(item.id)) return `${nome}: o item aparece duas vezes.`
     ids.add(item.id)
     if (!item.descricao.trim()) return `${nome}: informe a descrição.`
-    if (!item.unidade.trim()) return `${nome}: informe a unidade.`
+    const semUnidade = item.origem === 'proprio' && item.tipoCusto === 'mao_de_obra'
+    if (!semUnidade && !item.unidade.trim()) return `${nome}: informe a unidade.`
     if (!Number.isFinite(item.quantidade) || item.quantidade < 0) return `${nome}: a quantidade não pode ser negativa.`
     if (item.origem === 'proprio') {
       if (item.precoProprio === null || !Number.isFinite(item.precoProprio) || item.precoProprio < 0) return `${nome}: o preço não pode ser negativo.`
       if (!item.tipoCusto) return `${nome}: escolha o tipo de custo.`
-      if (!UNIDADES_DO_ITEM_PROPRIO.some((unidade) => unidade.valor === item.unidade)) return `${nome}: escolha a unidade na lista.`
+      if (!semUnidade && !UNIDADES_DO_ITEM_PROPRIO.some((unidade) => unidade.valor === item.unidade)) return `${nome}: escolha a unidade na lista.`
     } else if (item.precoSinapi === null || !Number.isFinite(item.precoSinapi) || !item.mes) {
       return `${nome}: faltam o preço e o mês da tabela SINAPI.`
     }

@@ -193,11 +193,11 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   function adicionarProprio() {
     const nome = descricao.trim()
     if (!nome) return setErroProprio('Informe a descrição.')
-    if (!unidade) return setErroProprio('Escolha a unidade na lista.')
     if (!tipoCusto) return setErroProprio('Escolha o tipo de custo.')
+    if (!unidade && tipoCusto !== 'mao_de_obra') return setErroProprio('Escolha a unidade na lista.')
     if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
     if (!(preco > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade, quantidade, preco, tipoCusto })])
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: tipoCusto === 'mao_de_obra' ? '' : unidade, quantidade, preco, tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
@@ -330,7 +330,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             <Text style={estilos.nome}>Item próprio (fora da SINAPI)</Text>
             <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
             <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
-            <Seletor rotulo="Unidade" valor={unidade || null} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={(valor) => setUnidade(valor ?? '')} />
+            {tipoCusto === 'mao_de_obra' ? null : <Seletor rotulo="Unidade" valor={unidade || null} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={(valor) => setUnidade(valor ?? '')} />}
             <CampoQuantidade rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
             <CampoReaisLivre rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
             {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
@@ -446,7 +446,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
       {equipamentoFora ? <Text style={estilos.detalhe}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {item.unidade.toLowerCase()}) não está incluso. Lance à parte se for usar.</Text> : null}
       <View style={estilos.linhaCampos}>
         <View style={{ flex: 1, minWidth: 130 }}>
-          <CampoQuantidade rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
+          <CampoQuantidade rotulo={item.unidade ? `Quantidade (${item.unidade.toLowerCase()})` : 'Quantidade'} valor={item.quantidade} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
         </View>
         <View style={{ flex: 1, minWidth: 130 }}>
           {item.origem === 'proprio' ? (

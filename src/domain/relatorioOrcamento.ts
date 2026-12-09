@@ -52,7 +52,7 @@ function blocoDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: bool
     const itens = orcamento.itens.map((item, indice) => `<tr>
       <td>${indice + 1}</td>
       <td>${escaparHtml(item.descricao)}<div class="fino">${escaparHtml([textoDoItem(item), item.codigo ? `código ${item.codigo}` : '', item.mes ? `tabela ${item.mes.slice(5)}/${item.mes.slice(0, 4)}` : ''].filter(Boolean).join(' · '))}</div></td>
-      <td class="n">${formatarNumero(item.quantidade)} ${escaparHtml(item.unidade.toLowerCase())}</td>
+      <td class="n">${formatarNumero(item.quantidade)}${item.unidade ? ` ${escaparHtml(item.unidade.toLowerCase())}` : ''}</td>
       <td class="n">${formatarMoeda(precoDoItem(item))}</td>
       <td class="n">${formatarMoeda(totalDoItem(item))}</td>
     </tr>`).join('')
@@ -105,7 +105,7 @@ function linhasDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: boo
   for (const orcamento of completa.orcamentos) {
     linhas.push(`${tituloDoOrcamento(orcamento.numero)}${orcamento.situacao === 'aprovado' ? '' : ` (${ROTULO_SITUACAO[orcamento.situacao]}, não vale ainda)`}`)
     orcamento.itens.forEach((item, indice) => {
-      linhas.push(`${indice + 1}. ${item.descricao} — ${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} × ${formatarMoeda(precoDoItem(item))} = ${formatarMoeda(totalDoItem(item))}`)
+      linhas.push(`${indice + 1}. ${item.descricao} — ${formatarNumero(item.quantidade)}${item.unidade ? ` ${item.unidade.toLowerCase()}` : ''} × ${formatarMoeda(precoDoItem(item))} = ${formatarMoeda(totalDoItem(item))}`)
     })
     for (const empreitada of orcamento.empreitadas) {
       const nome = base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)?.nome

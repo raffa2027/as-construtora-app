@@ -23,7 +23,7 @@ const ESTILO = `
   h3 { font-size: 12px; margin: 12px 0 4px; }
   .sub { color: #666; font-size: 11px; margin-bottom: 8px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-  th { text-align: left; font-size: 10px; color: #555; border-bottom: 1px solid #999; padding: 3px 4px; }
+  th { text-align: left; font-size: 10px; font-weight: bold; color: #1c1c1e; border-bottom: 1px solid #999; padding: 3px 4px; }
   td { padding: 3px 4px; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
   .n { text-align: right; white-space: nowrap; }
   .fino { color: #666; font-size: 9px; }
@@ -67,7 +67,7 @@ function blocoDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: bool
     </tr>`).join('')
     const situacao = orcamento.situacao === 'aprovado' ? '' : ` · ${escaparHtml(ROTULO_SITUACAO[orcamento.situacao])} (não vale ainda)`
     return `<h3>${escaparHtml(tituloDoOrcamento(orcamento.numero))}${orcamento.revisao > 1 ? ` · revisão ${orcamento.revisao}` : ''}${situacao}</h3>
-      <table><thead><tr><th>#</th><th>Descrição</th><th class="n">Quantidade</th><th class="n">Preço</th><th class="n">Total</th></tr></thead>
+      <table><thead><tr><th></th><th>Descrição</th><th class="n">Quantidade</th><th class="n">Preço</th><th class="n">Total</th></tr></thead>
       <tbody>${itens}${empreitadas}
       <tr class="total"><td></td><td>Subtotal</td><td></td><td></td><td class="n">${formatarMoeda(totaisDoOrcamento(orcamento).total)}</td></tr></tbody></table>`
   }).join('')

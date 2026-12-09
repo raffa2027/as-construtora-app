@@ -5,7 +5,7 @@ import { estruturaVazia } from '@/domain/estrutura'
 import {
   abrirRevisao, aguardandoAprovacao, aprovarOrcamentos, avisosDoOrcamento, criarComplemento, descartarOrcamento, etapaCompleta, devolverOrcamento, enviarParaAprovacao,
   itemDaSinapi, itemProprio, orcamentoAberto, orcamentoVigente, precoDoItem, problemasParaEnviar, resumoDaObra, retirarEnvio,
-  orcamentosDevolvidos, orcamentosParaAprovar, salvarOrcamento, situacaoDaEtapa, totaisDoOrcamento, totalDoItem, trocarModoDoItem, type DadosDeItemSinapi,
+  complementoEmAndamento, orcamentosDevolvidos, orcamentosParaAprovar, salvarOrcamento, situacaoDaEtapa, totaisDoOrcamento, totalDoItem, trocarModoDoItem, type DadosDeItemSinapi,
 } from '@/domain/orcamento'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento, avisosNovos } from '@/domain/avisosOrcamento'
@@ -397,12 +397,13 @@ describe('orçamento complementar', () => {
     expect(orcamentoVigente(dev.base, 'e1', 1)!.situacao).toBe('aprovado')
   })
 
-  it('pode haver mais de um complemento, numerados em sequência', () => {
+  it('pode haver mais de um complemento, numerados em sequência, um de cada vez', () => {
     const { base, eng, admin } = cenario()
     const ap = aprovado(base, eng, admin, 'e1', [item(cimento, 100)])
     const c1 = criarComplemento(ap, eng, 'e1', relogio)
     if (!c1.ok) throw new Error(c1.erro)
-    const c2 = criarComplemento(c1.base, eng, 'e1', relogio)
+    const aprovado2 = aprovado(c1.base, eng, admin, 'e1', [item(cimento, 5)], [], 2)
+    const c2 = criarComplemento(aprovado2, eng, 'e1', relogio)
     if (!c2.ok) throw new Error(c2.erro)
     expect(c2.base.orcamentos.map((o) => o.numero)).toEqual([1, 2, 3])
   })
@@ -579,6 +580,22 @@ describe('item próprio de mão de obra', () => {
     const { base, eng } = cenario()
     expect(salvarOrcamento(base, eng, 'e1', 1, { itens: [maoDeObra], empreitadas: [] }, relogio).ok).toBe(true)
     expect(salvarOrcamento(base, eng, 'e1', 1, { itens: [material], empreitadas: [] }, relogio).ok).toBe(false)
+  })
+})
+
+describe('um complemento por vez', () => {
+  it('não cria outro complemento enquanto o anterior não foi aprovado', () => {
+    const { base, eng, admin } = cenario()
+    const a = salvo(base, eng, 'e1', [item(cimento, 10)])
+    const e = enviarParaAprovacao(a, eng, orcamentoAberto(a, 'e1', 1)!.id, relogio)
+    if (!e.ok) throw new Error(e.erro)
+    const ap = aprovarOrcamentos(e.base, admin, [orcamentoAberto(e.base, 'e1', 1)!.id], relogio)
+    if (!ap.ok) throw new Error(ap.erro)
+    const c2 = criarComplemento(ap.base, eng, 'e1', relogio)
+    if (!c2.ok) throw new Error(c2.erro)
+    const c3 = criarComplemento(c2.base, eng, 'e1', relogio)
+    expect(c3.ok).toBe(false)
+    expect(complementoEmAndamento(c2.base, 'e1')?.numero).toBe(2)
   })
 })
 })

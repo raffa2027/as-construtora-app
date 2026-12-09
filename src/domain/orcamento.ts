@@ -219,6 +219,11 @@ export function gruposDaEtapa(base: Pick<BaseDados, 'orcamentos'>, etapaId: stri
   })
 }
 
+/** Complemento (orçamento 2 em diante) que ainda não foi aprovado e segue aberto: em elaboração, aguardando ou devolvido. */
+export function complementoEmAndamento(base: Pick<BaseDados, 'orcamentos'>, etapaId: string): OrcamentoEtapa | null {
+  return gruposDaEtapa(base, etapaId).find((item) => item.numero > 1 && !item.vigente && item.aberto)?.aberto ?? null
+}
+
 export function orcamentoAberto(base: Pick<BaseDados, 'orcamentos'>, etapaId: string, numero: number): OrcamentoEtapa | null {
   return gruposDaEtapa(base, etapaId).find((item) => item.numero === numero)?.aberto ?? null
 }
@@ -483,6 +488,8 @@ export function criarComplemento(base: BaseDados, autorId: string, etapaId: stri
   if (!atual) return { ok: false, erro: SEM_PERMISSAO_ORCAMENTO }
   const grupos = gruposDaEtapa(base, etapaId)
   if (!grupos.some((item) => item.vigente)) return { ok: false, erro: 'Só dá para complementar uma etapa que já tem orçamento aprovado.' }
+  const emAndamento = complementoEmAndamento(base, etapaId)
+  if (emAndamento) return { ok: false, erro: `${tituloDoOrcamento(emAndamento.numero)} ainda está em andamento. Termine ou descarte esse antes de criar outro complemento.` }
   const numero = Math.max(...grupos.map((item) => item.numero)) + 1
   const novo = revisaoNova({ etapaId, obraId: etapa.obraId }, numero, 1, atual.usuario.id, relogio.agora(), relogio.novoId())
   return { ok: true, id: novo.id, base: { ...base, orcamentos: [...base.orcamentos, novo] } }

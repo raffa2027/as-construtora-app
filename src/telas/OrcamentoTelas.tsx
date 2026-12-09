@@ -4,7 +4,7 @@ import { formatarMoeda } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import {
-  criarComplemento, gruposDaEtapa, orcamentosParaAprovar, podeEditarOrcamento, podeVerOrcamento, resumoDaObra, ROTULO_SITUACAO,
+  complementoEmAndamento, criarComplemento, gruposDaEtapa, orcamentosParaAprovar, podeEditarOrcamento, podeVerOrcamento, resumoDaObra, ROTULO_SITUACAO,
   tituloDoOrcamento, totaisDoOrcamento,
 } from '@/domain/orcamento'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -81,6 +81,7 @@ export function OrcamentoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
   const podeEditar = podeEditarOrcamento(base, usuario.id, obraId)
   const grupos = gruposDaEtapa(base, etapaId)
   const algumAprovado = grupos.some((item) => item.vigente)
+  const complementoAberto = complementoEmAndamento(base, etapaId)
 
   async function complementar() {
     const resultado = criarComplemento(base!, usuario!.id, etapaId, relogio)
@@ -124,8 +125,9 @@ export function OrcamentoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
           )
         })}
         {grupos.length > 0 ? <Botao rotulo="Ver o orçamento da etapa" onPress={() => router.push(`/andamento/${obraId}/orcamento/${etapaId}/documento`)} testID="ver-orcamento-etapa" /> : null}
-        {podeEditar && algumAprovado ? <Botao rotulo="Novo orçamento complementar" variante="secundario" onPress={() => void complementar()} desabilitado={formulario.salvando} testID="novo-complemento" /> : null}
-        {podeEditar && algumAprovado ? <Text style={estilos.detalhe}>O complemento só acrescenta itens e é aprovado à parte. Para corrigir algo já aprovado, abra o orçamento e use a revisão.</Text> : null}
+        {podeEditar && algumAprovado && !complementoAberto ? <Botao rotulo="Novo orçamento complementar" variante="secundario" onPress={() => void complementar()} desabilitado={formulario.salvando} testID="novo-complemento" /> : null}
+        {podeEditar && algumAprovado && complementoAberto ? <Text style={estilos.detalhe}>{tituloDoOrcamento(complementoAberto.numero)} está em andamento. Termine ou descarte esse para criar outro complemento.</Text> : null}
+        {podeEditar && algumAprovado && !complementoAberto ? <Text style={estilos.detalhe}>O complemento só acrescenta itens e é aprovado à parte. Para corrigir algo já aprovado, abra o orçamento e use a revisão.</Text> : null}
       </View>
     </Tela>
   )

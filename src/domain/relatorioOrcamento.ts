@@ -29,7 +29,7 @@ const ESTILO = `
 `
 
 function documento(titulo: string, corpo: string): string {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escaparHtml(titulo)}</title><style>${ESTILO}</style></head><body>${corpo}</body></html>`
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaparHtml(titulo)}</title><style>${ESTILO}</style></head><body>${corpo}</body></html>`
 }
 
 function tabelaTotais(totais: ReturnType<typeof totaisDoOrcamento>, rotuloTotal: string): string {

@@ -38,7 +38,7 @@ export function OrcamentoDaObra({ obraId }: { obraId: string }) {
   const aAprovar = orcamentosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
   return (
     <Tela
-      titulo="Orçamento"
+      titulo="Orçamentos"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >

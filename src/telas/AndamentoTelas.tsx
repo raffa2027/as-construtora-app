@@ -122,7 +122,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
         </>
       ) : null}
       {verDiario ? <Cartao titulo="Diário de obra" detalhe={visitas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
-      {verOrcamento ? <Cartao titulo="Orçamento" detalhe={resumoOrcamento} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/orcamento`)} testID="abrir-orcamento" /> : null}
+      {verOrcamento ? <Cartao titulo="Orçamentos" detalhe={resumoOrcamento} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/orcamento`)} testID="abrir-orcamento" /> : null}
       <EncerramentoDaObra obraId={obra.id} />
     </Tela>
   )

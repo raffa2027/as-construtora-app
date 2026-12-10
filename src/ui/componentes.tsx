@@ -182,6 +182,7 @@ export function Campo({
   travarFoco,
   erroAoSair,
   compacto,
+  celula,
   aoSair,
   sufixo,
   selecionarAoFocar,
@@ -203,6 +204,8 @@ export function Campo({
   semMaiusculas?: boolean
   /** Uma linha só: rótulo à esquerda e campo estreito à direita. */
   compacto?: boolean
+  /** Célula de tabela: só o campo, baixo, sem título, sufixo, dica nem erro. O título fica no cabeçalho da tabela. */
+  celula?: boolean
   /** Chamado quando a pessoa sai do campo. */
   aoSair?: () => void
   /** Texto cinza que aparece logo depois do que foi digitado, como ",00". Não é editável. */
@@ -246,9 +249,10 @@ export function Campo({
       autoCorrect={!senha && !semMaiusculas}
       placeholderTextColor={tema.apagado}
       selectTextOnFocus={selecionarAoFocar}
-      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, sufixo !== undefined && compacto && { textAlign: 'left' }]}
+      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, sufixo !== undefined && compacto && { textAlign: 'left' }]}
     />
   )
+  if (celula) return <View ref={caixa}>{campoDeTexto}</View>
   return (
     <View ref={caixa} style={compacto ? estilos.campoCompacto : estilos.campo}>
       <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
@@ -561,6 +565,7 @@ const estilos = StyleSheet.create({
   campo: { gap: 6 },
   campoCompacto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
   rotuloCompacto: { flex: 1 },
+  inputCelula: { width: '100%', minHeight: 36, paddingVertical: 4, paddingHorizontal: 6, fontSize: 14, textAlign: 'right' },
   inputCompacto: { width: 96, minHeight: 40, paddingVertical: 6, textAlign: 'right' },
   erroCompacto: { width: '100%', textAlign: 'right' },
   rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

@@ -259,28 +259,35 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         />
 
         <Text style={estilos.secao}>Itens</Text>
-        {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : null}
-        {conteudo.itens.map((item, indice) => {
-          const linha = rateio[indice]
-          return (
-            <View key={item.id} style={estilos.item}>
-              <View style={estilos.linha}>
-                <Text style={[estilos.nomeItem, { flex: 1 }]} numberOfLines={2}>{indice + 1}. {item.nome}</Text>
-                <Text style={estilos.nome}>{formatarMoeda(subtotalDoItem(item))}</Text>
-                {editavel ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
-                    <Text style={estilos.remover}>Tirar</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              <View style={estilos.linha}>
-                <View style={{ flex: 1 }}><CampoQuantidade rotulo={`Qtd (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} compacto /></View>
-                <View style={{ flex: 1 }}><CampoReaisLivre rotulo="Preço (R$)" valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} compacto /></View>
-              </View>
-              {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarMoeda(linha.liquido)} ({formatarMoeda(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
+        {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
+          <View style={estilos.tabela}>
+            <View style={[estilos.linhaTabela, estilos.cabecalho]}>
+              <Text style={[estilos.titulo, { flex: 1.5 }]}>Item</Text>
+              <Text style={[estilos.titulo, estilos.numero]}>Valor unitário</Text>
+              <Text style={[estilos.titulo, estilos.numero]}>Quantidade</Text>
+              <Text style={[estilos.titulo, estilos.numero]}>Preço total</Text>
             </View>
-          )
-        })}
+            {conteudo.itens.map((item, indice) => {
+              const linha = rateio[indice]
+              return (
+                <View key={item.id} style={estilos.linhaTabela}>
+                  <View style={{ flex: 1.5, gap: 2 }}>
+                    <Text style={estilos.nomeItem}>{item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text></Text>
+                    {editavel ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
+                        <Text style={estilos.remover}>Tirar</Text>
+                      </Pressable>
+                    ) : null}
+                    {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>c/ desc. {formatarMoeda(linha.liquido)}</Text> : null}
+                  </View>
+                  <View style={estilos.numero}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
+                  <View style={estilos.numero}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
+                  <Text style={[estilos.nome, estilos.numero, { textAlign: 'right' }]}>{formatarMoeda(subtotalDoItem(item))}</Text>
+                </View>
+              )
+            })}
+          </View>
+        )}
         {editavel ? (
           materiais.length === 0 ? (
             <>
@@ -337,7 +344,11 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 
 const estilos = StyleSheet.create({
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  item: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6, gap: 2 },
+  tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
+  cabecalho: { borderTopWidth: 0, backgroundColor: tema.fundo, alignItems: 'flex-end' },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 11 },
+  numero: { flex: 1, textAlign: 'right' },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },

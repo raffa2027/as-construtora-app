@@ -261,11 +261,6 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         <Text style={estilos.secao}>Itens</Text>
         {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
           <View style={estilos.tabela}>
-            <View style={[estilos.linhaTabela, estilos.cabecalho]}>
-              <Text style={[estilos.titulo, estilos.coluna]}>Valor unitário</Text>
-              <Text style={[estilos.titulo, estilos.coluna]}>Quantidade</Text>
-              <Text style={[estilos.titulo, estilos.coluna]}>Preço total</Text>
-            </View>
             {conteudo.itens.map((item, indice) => {
               const linha = rateio[indice]
               return (
@@ -279,9 +274,18 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
                     ) : null}
                   </View>
                   <View style={estilos.linha}>
-                    <View style={estilos.coluna}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
-                    <View style={estilos.coluna}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
-                    <Text style={[estilos.totalDoItem, estilos.coluna]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
+                    <View style={estilos.celulaComNome}>
+                      <Text style={estilos.nomeDaCelula}>Unit.</Text>
+                      <View style={{ flex: 1 }}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
+                    </View>
+                    <View style={estilos.celulaComNome}>
+                      <Text style={estilos.nomeDaCelula}>Qtd.</Text>
+                      <View style={{ flex: 1 }}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
+                    </View>
+                    <View style={estilos.celulaComNome}>
+                      <Text style={estilos.nomeDaCelula}>Total</Text>
+                      <Text style={[estilos.totalDoItem, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
+                    </View>
                   </View>
                   {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarNumero(linha.liquido)} ({formatarNumero(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
                 </View>
@@ -347,9 +351,8 @@ const estilos = StyleSheet.create({
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
-  cabecalho: { borderTopWidth: 0, backgroundColor: tema.fundo, alignItems: 'flex-end' },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 10 },
-  coluna: { flex: 1, textAlign: 'right' },
+  celulaComNome: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  nomeDaCelula: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   itemDaTabela: { paddingHorizontal: 8, paddingVertical: 6, gap: 4, borderTopWidth: 1, borderTopColor: tema.borda },
   totalDoItem: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },

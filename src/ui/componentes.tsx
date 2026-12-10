@@ -565,7 +565,7 @@ const estilos = StyleSheet.create({
   campo: { gap: 6 },
   campoCompacto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
   rotuloCompacto: { flex: 1 },
-  inputCelula: { width: '100%', minHeight: 36, paddingVertical: 4, paddingHorizontal: 6, fontSize: 14, textAlign: 'right' },
+  inputCelula: { width: '100%', minHeight: 36, paddingVertical: 4, paddingHorizontal: 5, fontSize: 14, textAlign: 'right' },
   inputCompacto: { width: 96, minHeight: 40, paddingVertical: 6, textAlign: 'right' },
   erroCompacto: { width: '100%', textAlign: 'right' },
   rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

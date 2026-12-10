@@ -1,7 +1,7 @@
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
@@ -262,27 +262,27 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
           <View style={estilos.tabela}>
             <View style={[estilos.linhaTabela, estilos.cabecalho]}>
-              <Text style={[estilos.titulo, { flex: 1.5 }]}>Item</Text>
-              <Text style={[estilos.titulo, estilos.numero]}>Valor unitário</Text>
-              <Text style={[estilos.titulo, estilos.numero]}>Quantidade</Text>
-              <Text style={[estilos.titulo, estilos.numero]}>Preço total</Text>
+              <Text style={[estilos.titulo, { flex: 1, textAlign: 'left' }]}>Item</Text>
+              <Text style={[estilos.titulo, estilos.colunaUnitario]}>Valor unitário</Text>
+              <Text style={[estilos.titulo, estilos.colunaQuantidade]}>Quantidade</Text>
+              <Text style={[estilos.titulo, estilos.colunaTotal]}>Preço total</Text>
             </View>
             {conteudo.itens.map((item, indice) => {
               const linha = rateio[indice]
               return (
                 <View key={item.id} style={estilos.linhaTabela}>
-                  <View style={{ flex: 1.5, gap: 2 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
                     <Text style={estilos.nomeItem}>{item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text></Text>
                     {editavel ? (
                       <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
                         <Text style={estilos.remover}>Tirar</Text>
                       </Pressable>
                     ) : null}
-                    {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>c/ desc. {formatarMoeda(linha.liquido)}</Text> : null}
+                    {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>c/ desc. {formatarNumero(linha.liquido)}</Text> : null}
                   </View>
-                  <View style={estilos.numero}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
-                  <View style={estilos.numero}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
-                  <Text style={[estilos.nome, estilos.numero, { textAlign: 'right' }]}>{formatarMoeda(subtotalDoItem(item))}</Text>
+                  <View style={estilos.colunaUnitario}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
+                  <View style={estilos.colunaQuantidade}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
+                  <Text style={[estilos.totalDoItem, estilos.colunaTotal]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
                 </View>
               )
             })}
@@ -347,8 +347,11 @@ const estilos = StyleSheet.create({
   tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
   cabecalho: { borderTopWidth: 0, backgroundColor: tema.fundo, alignItems: 'flex-end' },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 11 },
-  numero: { flex: 1, textAlign: 'right' },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 10 },
+  colunaUnitario: { width: 80, textAlign: 'right' },
+  colunaQuantidade: { width: 66, textAlign: 'right' },
+  colunaTotal: { width: 84, textAlign: 'right' },
+  totalDoItem: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },

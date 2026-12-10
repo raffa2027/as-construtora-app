@@ -262,27 +262,28 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
           <View style={estilos.tabela}>
             <View style={[estilos.linhaTabela, estilos.cabecalho]}>
-              <Text style={[estilos.titulo, { flex: 1, textAlign: 'left' }]}>Item</Text>
-              <Text style={[estilos.titulo, estilos.colunaUnitario]}>Valor unitário</Text>
-              <Text style={[estilos.titulo, estilos.colunaQuantidade]}>Quantidade</Text>
-              <Text style={[estilos.titulo, estilos.colunaTotal]}>Preço total</Text>
+              <Text style={[estilos.titulo, estilos.coluna]}>Valor unitário</Text>
+              <Text style={[estilos.titulo, estilos.coluna]}>Quantidade</Text>
+              <Text style={[estilos.titulo, estilos.coluna]}>Preço total</Text>
             </View>
             {conteudo.itens.map((item, indice) => {
               const linha = rateio[indice]
               return (
-                <View key={item.id} style={estilos.linhaTabela}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={estilos.nomeItem}>{item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text></Text>
+                <View key={item.id} style={estilos.itemDaTabela}>
+                  <View style={estilos.linha}>
+                    <Text style={[estilos.nomeItem, { flex: 1 }]}>{indice + 1}. {item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text></Text>
                     {editavel ? (
                       <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
                         <Text style={estilos.remover}>Tirar</Text>
                       </Pressable>
                     ) : null}
-                    {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>c/ desc. {formatarNumero(linha.liquido)}</Text> : null}
                   </View>
-                  <View style={estilos.colunaUnitario}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
-                  <View style={estilos.colunaQuantidade}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
-                  <Text style={[estilos.totalDoItem, estilos.colunaTotal]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
+                  <View style={estilos.linha}>
+                    <View style={estilos.coluna}><CampoReaisLivre celula rotulo={`Valor unitário de ${item.nome}`} valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} /></View>
+                    <View style={estilos.coluna}><CampoQuantidade celula rotulo={`Quantidade de ${item.nome}`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} /></View>
+                    <Text style={[estilos.totalDoItem, estilos.coluna]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
+                  </View>
+                  {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarNumero(linha.liquido)} ({formatarNumero(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
                 </View>
               )
             })}
@@ -348,9 +349,8 @@ const estilos = StyleSheet.create({
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
   cabecalho: { borderTopWidth: 0, backgroundColor: tema.fundo, alignItems: 'flex-end' },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 10 },
-  colunaUnitario: { width: 80, textAlign: 'right' },
-  colunaQuantidade: { width: 66, textAlign: 'right' },
-  colunaTotal: { width: 84, textAlign: 'right' },
+  coluna: { flex: 1, textAlign: 'right' },
+  itemDaTabela: { paddingHorizontal: 8, paddingVertical: 6, gap: 4, borderTopWidth: 1, borderTopColor: tema.borda },
   totalDoItem: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },

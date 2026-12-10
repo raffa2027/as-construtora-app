@@ -123,12 +123,15 @@ export function Botao({
   variante = 'primario',
   desabilitado,
   testID,
+  pequeno,
 }: {
   rotulo: string
   onPress: () => void
   variante?: 'primario' | 'secundario' | 'perigo' | 'fantasma'
   desabilitado?: boolean
   testID?: string
+  /** Botão baixo, para linhas de ações em telas com listas. */
+  pequeno?: boolean
 }) {
   return (
     <Pressable
@@ -139,6 +142,7 @@ export function Botao({
       onPress={onPress}
       style={({ pressed }) => [
         estilos.botao,
+        pequeno && estilos.botaoPequeno,
         variante === 'primario' && estilos.botaoPrimario,
         variante === 'secundario' && estilos.botaoSecundario,
         variante === 'perigo' && estilos.botaoPerigo,
@@ -150,6 +154,7 @@ export function Botao({
       <Text
         style={[
           estilos.botaoTexto,
+          pequeno && estilos.botaoTextoPequeno,
           variante === 'primario' && estilos.botaoTextoClaro,
           variante === 'secundario' && estilos.botaoTextoPrimario,
           variante === 'perigo' && estilos.botaoTextoPerigo,
@@ -539,6 +544,8 @@ const estilos = StyleSheet.create({
   rodape: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: tema.borda },
   miolo: { width: '100%', maxWidth: 880, alignSelf: 'center', padding: 16, gap: 12 },
   botao: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  botaoPequeno: { minHeight: 36, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+  botaoTextoPequeno: { fontSize: 14 },
   botaoPrimario: { backgroundColor: tema.primaria },
   botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
   botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: tema.perigoBorda },

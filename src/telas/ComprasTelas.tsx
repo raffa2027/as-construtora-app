@@ -1,7 +1,7 @@
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
@@ -14,9 +14,9 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Etiqueta } from '@/ui/lista'
+import { Etiqueta, Linha, Lista } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -36,7 +36,11 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Compras"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
-  const grupos = gruposDePedidos(base, obraId)
+  // Os que pedem ação (em elaboração, aguardando, devolvido) vêm primeiro; os aprovados, depois.
+  const pedidos = gruposDePedidos(base, obraId)
+    .map((grupo) => pedidoMostrado(grupo))
+    .filter((pedido): pedido is PedidoCompra => pedido !== null)
+    .sort((a, b) => Number(a.situacao === 'aprovado') - Number(b.situacao === 'aprovado') || b.numero - a.numero)
   const aAprovar = pedidosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
   return (
     <Tela
@@ -44,38 +48,37 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <View style={{ gap: 12 }}>
-        <Faixa texto="Por enquanto os pedidos ainda não contam como gasto nem como estoque. O recebimento e o estoque vêm nas próximas etapas." />
+      <View style={{ gap: 10 }}>
+        <Text style={estilos.detalhe}>Por enquanto os pedidos ainda não contam como gasto nem como estoque. O recebimento e o estoque vêm depois.</Text>
         {aAprovar > 0 ? (
-          <>
-            <Faixa tom="info" texto={`${aAprovar} ${aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação nesta obra.`} />
-            <Botao rotulo="Ver os pedidos a aprovar" onPress={() => router.push('/pedidos/aprovar')} testID="ir-aprovar-pedidos" />
-          </>
+          <View style={estilos.linha}>
+            <Text style={[estilos.detalhe, { flex: 1 }]}>{aAprovar} {aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação.</Text>
+            <Botao pequeno rotulo="Ver" onPress={() => router.push('/pedidos/aprovar')} testID="ir-aprovar-pedidos" />
+          </View>
         ) : null}
-        {podeEditarPedido(base, usuario.id, obraId) ? <Botao rotulo="Novo pedido de compra" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /> : null}
-        <Botao rotulo="Lista de materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" />
-        {grupos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : null}
-        {grupos.slice().reverse().map((grupo) => {
-          const pedido = pedidoMostrado(grupo)
-          if (!pedido) return null
-          const totais = totaisDoPedido(pedido)
-          const detalhe = [
-            ROTULO_SITUACAO[pedido.situacao],
-            pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '',
-            rotuloDoDestino(base, pedido.destino),
-            `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`,
-          ].filter(Boolean).join(' · ')
-          return (
-            <Cartao
-              key={grupo.numero}
-              titulo={`${tituloDoPedido(pedido.numero)} · ${nomeDoFornecedor(base, pedido.fornecedorId)}`}
-              detalhe={detalhe}
-              extra={formatarMoeda(totais.total)}
-              onPress={() => router.push(`/andamento/${obraId}/compras/${pedido.id}`)}
-              testID={`pedido-${pedido.numero}`}
-            />
-          )
-        })}
+        <View style={estilos.linha}>
+          {podeEditarPedido(base, usuario.id, obraId) ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Novo pedido" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /></View> : null}
+          <View style={{ flex: 1 }}><Botao pequeno rotulo="Lista de materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" /></View>
+        </View>
+        {pedidos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : (
+          <Lista>
+            {pedidos.map((pedido, indice) => (
+              <Linha
+                key={pedido.id}
+                primeira={indice === 0}
+                titulo={`${tituloDoPedido(pedido.numero)} · ${nomeDoFornecedor(base, pedido.fornecedorId)}`}
+                detalhe={[rotuloDoDestino(base, pedido.destino), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
+                direita={(
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
+                    <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />
+                  </View>
+                )}
+                onPress={() => router.push(`/andamento/${obraId}/compras/${pedido.id}`)}
+              />
+            ))}
+          </Lista>
+        )}
       </View>
     </Tela>
   )
@@ -260,22 +263,19 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         {conteudo.itens.map((item, indice) => {
           const linha = rateio[indice]
           return (
-            <View key={item.id} style={estilos.cartao}>
+            <View key={item.id} style={estilos.item}>
               <View style={estilos.linha}>
-                <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+                <Text style={[estilos.nomeItem, { flex: 1 }]} numberOfLines={2}>{indice + 1}. {item.nome}</Text>
+                <Text style={estilos.nome}>{formatarMoeda(subtotalDoItem(item))}</Text>
                 {editavel ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
                     <Text style={estilos.remover}>Tirar</Text>
                   </Pressable>
                 ) : null}
               </View>
               <View style={estilos.linha}>
-                <View style={{ flex: 1 }}><CampoQuantidade rotulo={`Quantidade (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} compacto /></View>
-                <View style={{ flex: 1 }}><CampoReaisLivre rotulo="Preço unitário (R$)" valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} compacto /></View>
-              </View>
-              <View style={estilos.linha}>
-                <Text style={[estilos.detalhe, { flex: 1 }]}>{formatarNumero(item.quantidade)} {item.unidade.toLowerCase()} × {formatarMoeda(item.precoUnitario)}</Text>
-                <Text style={estilos.nome}>{formatarMoeda(subtotalDoItem(item))}</Text>
+                <View style={{ flex: 1 }}><CampoQuantidade rotulo={`Qtd (${item.unidade.toLowerCase()})`} valor={item.quantidade} onChange={(valor) => mudarItem(item.id, { quantidade: valor })} editavel={editavel} compacto /></View>
+                <View style={{ flex: 1 }}><CampoReaisLivre rotulo="Preço (R$)" valor={item.precoUnitario} onChange={(valor) => mudarItem(item.id, { precoUnitario: valor })} editavel={editavel} compacto /></View>
               </View>
               {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarMoeda(linha.liquido)} ({formatarMoeda(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
             </View>
@@ -337,6 +337,8 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 
 const estilos = StyleSheet.create({
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  item: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6, gap: 2 },
+  nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },

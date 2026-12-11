@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData } from '@/domain/datas'
+import { formatarDataIso, formatarNumero, interpretarData } from '@/domain/datas'
 import { estoqueDaObra, excluirSaida, podeMovimentarEstoque, podeVerEstoque, registrarSaida } from '@/domain/estoque'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
@@ -70,17 +70,17 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
     >
       <View style={{ gap: 10 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido. Cada saída para uma etapa vale o preço médio do momento.</Text>
+        <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido.</Text>
         {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra." /> : null}
         {comSaldo.map((saldo) => (
           <View key={saldo.materialId} style={estilos.cartao}>
             <Text style={estilos.nome}>{saldo.nome}</Text>
-            <Text style={estilos.detalhe}>{formatarNumero(saldo.quantidade)} {saldo.unidade.toLowerCase()} · preço médio {formatarMoeda(saldo.precoMedio)} · {formatarMoeda(saldo.valor)}</Text>
+            <Text style={estilos.detalhe}>{formatarNumero(saldo.quantidade)} {saldo.unidade.toLowerCase()}</Text>
             {podeSair && saindo !== saldo.materialId ? <Botao pequeno rotulo="Usar em uma etapa" variante="secundario" onPress={() => abrir(saldo.materialId)} testID={`usar-${saldo.materialId}`} /> : null}
             {saindo === saldo.materialId && alvo ? (
               <View style={{ gap: 10 }}>
                 <Seletor rotulo="Etapa que vai usar" valor={etapaId} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={setEtapaId} erro={formulario.erros.etapa} />
-                <CampoQuantidade semRolar rotulo={`Quantidade (${alvo.unidade.toLowerCase()})`} valor={quantidade} onChange={setQuantidade} erro={formulario.erros.quantidade} dica={quantidade > 0 ? `Vale ${formatarMoeda(Math.round(quantidade * alvo.precoMedio * 100) / 100)} pelo preço médio.` : `Saldo: ${formatarNumero(alvo.quantidade)}`} />
+                <CampoQuantidade semRolar rotulo={`Quantidade (${alvo.unidade.toLowerCase()})`} valor={quantidade} onChange={setQuantidade} erro={formulario.erros.quantidade} dica={`Saldo: ${formatarNumero(alvo.quantidade)} ${alvo.unidade.toLowerCase()}`} />
                 <CampoData rotulo="Data da saída" valor={data} onChange={setData} erro={formulario.erros.data} />
                 <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
                 <Botao rotulo="Registrar saída" onPress={() => void registrar()} desabilitado={formulario.salvando} testID="registrar-saida" />
@@ -102,7 +102,6 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
                   {[
                     formatarDataIso(movimento.data),
                     `${movimento.tipo === 'entrada' ? '+' : '−'}${formatarNumero(movimento.quantidade)} ${movimento.unidade.toLowerCase()}`,
-                    formatarMoeda(movimento.valor),
                     movimento.tipo === 'entrada' && movimento.numeroPedido ? tituloDoPedido(movimento.numeroPedido) : `para ${nomeDaEtapa(movimento.etapaId)}`,
                   ].join(' · ')}
                 </Text>

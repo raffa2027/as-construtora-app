@@ -1,6 +1,7 @@
+import { materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, tituloDoPedido } from '@/domain/pedidos'
-import type { BaseDados, DocumentoDoRecebimento, ItemPedido, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
+import type { BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
 
 /**
  * Recebimento dos pedidos aprovados. O pedido não muda: cada entrega é um registro com o documento do fornecedor, e o pedido
@@ -124,9 +125,18 @@ export function registrarRecebimento(base: BaseDados, autorId: string, obraId: s
       return { ok: false, erro: `${alvo.item.nome}: só faltam chegar ${alvo.pendente.toLocaleString('pt-BR')} ${alvo.item.unidade.toLowerCase()}. Para receber mais, abra uma revisão do pedido.` }
     }
   }
+  const rateio = itensComDesconto(pedido)
   const registro: RecebimentoCompra = {
     id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'entrega', documento: entrada.documento, numeroDocumento,
-    data: entrada.data, itens: linhas.map((linha) => ({ itemId: linha.itemId, quantidade: arredondar(linha.quantidade, 4) })),
+    data: entrada.data,
+    itens: linhas.map((linha): LinhaRecebida => {
+      const indice = pedido.itens.findIndex((item) => item.id === linha.itemId)
+      const item = pedido.itens[indice]!
+      return {
+        itemId: linha.itemId, quantidade: arredondar(linha.quantidade, 4), materialId: item.materialId, nome: item.nome, unidade: item.unidade,
+        destino: item.destino, precoLiquido: rateio[indice]?.precoLiquido ?? item.precoUnitario,
+      }
+    }),
     observacao: entrada.observacao.trim(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
@@ -153,5 +163,7 @@ export function excluirRecebimento(base: BaseDados, autorId: string, recebimento
   const registro = base.recebimentos.find((item) => item.id === recebimentoId)
   if (!registro) return { ok: false, erro: 'Recebimento não encontrado.' }
   if (!podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: SO_QUEM_APROVA_DESFAZ_RECEBIMENTO }
+  const usado = materialQueFicariaNegativo(base, registro.obraId, recebimentoId)
+  if (usado) return { ok: false, erro: `O ${usado} desta entrega já foi usado em saídas do estoque. Exclua as saídas antes.` }
   return { ok: true, base: { ...base, recebimentos: base.recebimentos.filter((item) => item.id !== recebimentoId) } }
 }

@@ -45,6 +45,7 @@ function base(): BaseDados {
     orcamentos: [],
     materiais: [],
     recebimentos: [],
+    saidasEstoque: [],
     pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [],

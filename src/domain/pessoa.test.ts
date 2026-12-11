@@ -150,6 +150,7 @@ function baseComParceiro(): BaseDados {
     orcamentos: [],
     materiais: [],
     recebimentos: [],
+    saidasEstoque: [],
     pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [pessoaBase('parceiro-1', 'João Pereira', ['EMPREITEIRO']), pessoaBase('parceiro-2', 'Carla Dias', ['ENGENHEIRO'])],

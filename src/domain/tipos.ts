@@ -550,7 +550,38 @@ export type RecebimentoCompra = {
   numeroDocumento: string
   /** Data do documento, aaaa-mm-dd. */
   data: string
-  itens: { itemId: string; quantidade: number }[]
+  itens: LinhaRecebida[]
+  observacao: string
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
+/**
+ * Uma linha de entrega. O que o item era no momento do recebimento (material, destino e preço já com o desconto do pedido) fica
+ * guardado aqui, para uma revisão posterior do pedido não mudar o estoque. Registros antigos podem não ter esses campos.
+ */
+export type LinhaRecebida = {
+  itemId: string
+  quantidade: number
+  materialId?: string
+  nome?: string
+  unidade?: string
+  destino?: DestinoPedido | null
+  precoLiquido?: number
+}
+
+/** O engenheiro usou material do estoque da obra numa etapa. Vale o preço médio do momento. */
+export type SaidaEstoque = {
+  id: string
+  obraId: string
+  materialId: string
+  nome: string
+  unidade: string
+  quantidade: number
+  etapaId: string
+  /** aaaa-mm-dd */
+  data: string
   observacao: string
   criadoEm: string
   criadoPorId: string
@@ -578,6 +609,7 @@ export type BaseDados = {
   /** Lista de materiais para compra, da empresa toda. */
   materiais: Material[]
   recebimentos: RecebimentoCompra[]
+  saidasEstoque: SaidaEstoque[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

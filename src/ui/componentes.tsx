@@ -223,7 +223,8 @@ export function Campo({
       ref={entrada}
       onFocus={() => {
         // No computador não há teclado na tela: mexer na rolagem só faz a página pular.
-        if (Platform.OS === 'web') return
+        // Campo de tabela também não rola: a tela fica parada, e a pessoa rola se precisar.
+        if (Platform.OS === 'web' || celula) return
         // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
         setTimeout(() => {
           const interior = rolagem?.current?.getInnerViewRef()

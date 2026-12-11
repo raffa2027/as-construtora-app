@@ -111,9 +111,11 @@ describe('recebimento de pedido aprovado', () => {
 
   it('a revisão não pode tirar item que já chegou nem baixar a quantidade abaixo do recebido', () => {
     const { base, eng, admin } = pedidoAprovado()
-    const um = receber(base, eng, nota([{ itemId: 'a', quantidade: 30 }]))
-    const rev = abrirRevisaoPedido(um, eng, 'obra-1', 1, relogio)
-    if (!rev.ok) throw new Error(rev.erro)
+    // A revisão já estava aberta quando a primeira entrega chegou.
+    const aberta0 = abrirRevisaoPedido(base, eng, 'obra-1', 1, relogio)
+    if (!aberta0.ok) throw new Error(aberta0.erro)
+    const um = receber(aberta0.base, eng, nota([{ itemId: 'a', quantidade: 30 }]))
+    const rev = { ok: true as const, base: um, id: aberta0.id }
     const aberta = rev.base.pedidos.find((p) => p.id === rev.id)!
     const itens = (qtd: number | null) => aberta.itens.filter((i) => qtd !== null || i.id !== 'a').map((i) => (i.id === 'a' && qtd !== null ? { ...i, quantidade: qtd } : i))
     const dados = (lista: ItemPedido[]): EntradaPedido => ({ fornecedorId: 'forn', itens: lista, desconto: 0, observacao: '' })

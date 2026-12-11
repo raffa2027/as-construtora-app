@@ -72,9 +72,10 @@ function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arquivos: Ar
 function LinhaDeAnexo({ anexo, onAbrir, onRemover }: { anexo: ArquivoRevisao & { id?: string }; onAbrir?: () => void; onRemover?: () => void }) {
   return (
     <View style={estilos.linha}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${anexo.nomeArquivo}`} disabled={!onAbrir} onPress={onAbrir} style={{ flex: 1 }}>
-        <Text style={[estilos.nomeItem, onAbrir && { textDecorationLine: 'underline' }]} numberOfLines={1}>{anexo.nomeArquivo}{anexo.tamanho ? ` · ${tamanho(anexo.tamanho)}` : ''}</Text>
-      </Pressable>
+      <Text style={[estilos.nomeItem, { flex: 1 }]} numberOfLines={1}>
+        <Text style={estilos.rotuloAnexo}>Anexo: </Text>{anexo.nomeArquivo}{anexo.tamanho ? ` · ${tamanho(anexo.tamanho)}` : ''}
+      </Text>
+      {onAbrir ? <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ou enviar ${anexo.nomeArquivo}`} hitSlop={8} onPress={onAbrir}><Text style={estilos.link}>Abrir ou enviar</Text></Pressable> : null}
       {onRemover ? <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${anexo.nomeArquivo}`} hitSlop={8} onPress={onRemover}><Text style={estilos.remover}>Remover</Text></Pressable> : null}
     </View>
   )
@@ -315,5 +316,6 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   entrega: { borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8, gap: 2 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+  rotuloAnexo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
 })

@@ -225,6 +225,8 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
 
   async function revisar() {
     if (!pedido) return
+    const sim = await confirmar('Abrir uma revisão?', 'A revisão copia os itens deste pedido para você corrigir. O pedido aprovado continua valendo até a revisão ser aprovada. O que já foi recebido não pode ser tirado nem ficar menor.', 'Abrir revisão', 'Cancelar')
+    if (!sim) return
     const resultado = abrirRevisaoPedido(base!, usuario!.id, obraId, pedido.numero, relogio)
     await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
   }

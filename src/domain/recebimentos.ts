@@ -1,0 +1,157 @@
+import type { Resultado } from '@/domain/operacoes'
+import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, tituloDoPedido } from '@/domain/pedidos'
+import type { BaseDados, DocumentoDoRecebimento, ItemPedido, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
+
+/**
+ * Recebimento dos pedidos aprovados. O pedido não muda: cada entrega é um registro com o documento do fornecedor, e o pedido
+ * fica aberto, parcial ou fechado conforme o que já chegou. Dá para encerrar o pedido com o que chegou. O material só conta
+ * (estoque ou gasto da etapa) a partir do recebimento.
+ */
+
+export const SEM_PERMISSAO_RECEBER = 'Seu perfil não pode registrar recebimentos desta obra.'
+export const SO_QUEM_APROVA_DESFAZ_RECEBIMENTO = 'Só o administrador exclui um recebimento já registrado.'
+
+export const ROTULO_DOCUMENTO: Record<DocumentoDoRecebimento, string> = {
+  nota_fiscal: 'Nota fiscal',
+  pedido_venda: 'Pedido de venda',
+}
+
+export const OPCOES_DOCUMENTO = (Object.keys(ROTULO_DOCUMENTO) as DocumentoDoRecebimento[]).map((valor) => ({ valor, rotulo: ROTULO_DOCUMENTO[valor] }))
+
+export type EstadoDoRecebimento = 'aberto' | 'parcial' | 'fechado' | 'encerrado'
+
+export const ROTULO_ESTADO: Record<EstadoDoRecebimento, string> = {
+  aberto: 'Aguardando entrega',
+  parcial: 'Entrega parcial',
+  fechado: 'Recebido',
+  encerrado: 'Encerrado',
+}
+
+function arredondar(valor: number, casas = 2): number {
+  const fator = 10 ** casas
+  return Math.round((valor + Number.EPSILON) * fator) / fator
+}
+
+export const podeReceber = podeEditarPedido
+export const podeDesfazerRecebimento = podeAprovarPedido
+
+export function recebimentosDoPedido(base: Pick<BaseDados, 'recebimentos'>, obraId: string, numero: number): RecebimentoCompra[] {
+  return base.recebimentos
+    .filter((item) => item.obraId === obraId && item.numeroPedido === numero)
+    .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm))
+}
+
+export type ItemRecebido = { item: ItemPedido; pedido: number; recebido: number; pendente: number }
+
+export type SituacaoDoRecebimento = {
+  estado: EstadoDoRecebimento
+  itens: ItemRecebido[]
+  /** Valor do que já chegou, com o desconto do pedido rateado. */
+  valorRecebido: number
+  encerramento: RecebimentoCompra | null
+}
+
+/** Quanto de cada item já chegou, e em que pé está o pedido. `pedido` é a revisão aprovada que vale. */
+export function situacaoDoRecebimento(base: Pick<BaseDados, 'recebimentos'>, pedido: PedidoCompra): SituacaoDoRecebimento {
+  const registros = recebimentosDoPedido(base, pedido.obraId, pedido.numero)
+  const entregas = registros.filter((item) => item.tipo === 'entrega')
+  const encerramento = registros.find((item) => item.tipo === 'encerramento') ?? null
+  const rateio = itensComDesconto(pedido)
+  let valorRecebido = 0
+  const itens = pedido.itens.map((item, indice): ItemRecebido => {
+    const recebido = arredondar(entregas.reduce((soma, entrega) => soma + entrega.itens.filter((linha) => linha.itemId === item.id).reduce((s, linha) => s + linha.quantidade, 0), 0), 4)
+    valorRecebido += recebido * (rateio[indice]?.precoLiquido ?? item.precoUnitario)
+    return { item, pedido: item.quantidade, recebido, pendente: Math.max(0, arredondar(item.quantidade - recebido, 4)) }
+  })
+  const completo = itens.every((linha) => linha.pendente === 0)
+  const algum = itens.some((linha) => linha.recebido > 0)
+  const estado: EstadoDoRecebimento = encerramento ? 'encerrado' : completo ? 'fechado' : algum ? 'parcial' : 'aberto'
+  return { estado, itens, valorRecebido: arredondar(valorRecebido), encerramento }
+}
+
+export type EntradaRecebimento = {
+  documento: DocumentoDoRecebimento | null
+  numeroDocumento: string
+  /** aaaa-mm-dd */
+  data: string
+  itens: { itemId: string; quantidade: number }[]
+  observacao: string
+}
+
+function dataValida(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [ano, mes, dia] = iso.split('-').map(Number) as [number, number, number]
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+}
+
+function vigenteDoPedido(base: BaseDados, obraId: string, numero: number): PedidoCompra | null {
+  return gruposDePedidos(base, obraId).find((item) => item.numero === numero)?.vigente ?? null
+}
+
+function atorQueRecebe(base: BaseDados, autorId: string, obraId: string) {
+  if (!podeReceber(base, autorId, obraId)) return null
+  return base.usuarios.find((item) => item.id === autorId) ?? null
+}
+
+/** Registra uma entrega. Só vale para pedido aprovado e aberto, e nunca além do que falta chegar. */
+export function registrarRecebimento(base: BaseDados, autorId: string, obraId: string, numero: number, entrada: EntradaRecebimento, relogio: Relogio): Resultado {
+  const autor = atorQueRecebe(base, autorId, obraId)
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_RECEBER }
+  const pedido = vigenteDoPedido(base, obraId, numero)
+  if (!pedido) return { ok: false, erro: 'Só dá para receber um pedido já aprovado.' }
+  const situacao = situacaoDoRecebimento(base, pedido)
+  if (situacao.estado === 'encerrado') return { ok: false, erro: `${tituloDoPedido(numero)} foi encerrado. Peça ao administrador para excluir o encerramento se ainda vai chegar material.` }
+  if (situacao.estado === 'fechado') return { ok: false, erro: `${tituloDoPedido(numero)} já foi recebido por inteiro.` }
+  const erros: Record<string, string> = {}
+  if (!entrada.documento) erros.documento = 'Escolha o documento: nota fiscal ou pedido de venda.'
+  const numeroDocumento = entrada.numeroDocumento.trim()
+  if (!numeroDocumento) erros.numeroDocumento = 'Informe o número do documento.'
+  if (!dataValida(entrada.data)) erros.data = 'Informe a data do documento.'
+  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
+  const jaRegistrado = base.recebimentos.some((item) => (
+    item.tipo === 'entrega' && item.obraId === obraId && item.documento === entrada.documento && item.numeroDocumento.toLowerCase() === numeroDocumento.toLowerCase()
+    && base.pedidos.some((p) => p.obraId === obraId && p.numero === item.numeroPedido && p.fornecedorId === pedido.fornecedorId)
+  ))
+  if (jaRegistrado) return { ok: false, erro: `${ROTULO_DOCUMENTO[entrada.documento!]} ${numeroDocumento} deste fornecedor já foi registrada.`, erros: { numeroDocumento: 'Este número já foi registrado.' } }
+  const linhas = entrada.itens.filter((linha) => linha.quantidade > 0)
+  if (linhas.length === 0) return { ok: false, erro: 'Informe a quantidade recebida de ao menos um item.' }
+  for (const linha of linhas) {
+    const alvo = situacao.itens.find((item) => item.item.id === linha.itemId)
+    if (!alvo) return { ok: false, erro: 'Há um item que não é deste pedido.' }
+    if (!Number.isFinite(linha.quantidade)) return { ok: false, erro: `${alvo.item.nome}: quantidade inválida.` }
+    if (linha.quantidade > alvo.pendente + 0.00001) {
+      return { ok: false, erro: `${alvo.item.nome}: só faltam chegar ${alvo.pendente.toLocaleString('pt-BR')} ${alvo.item.unidade.toLowerCase()}. Para receber mais, abra uma revisão do pedido.` }
+    }
+  }
+  const registro: RecebimentoCompra = {
+    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'entrega', documento: entrada.documento, numeroDocumento,
+    data: entrada.data, itens: linhas.map((linha) => ({ itemId: linha.itemId, quantidade: arredondar(linha.quantidade, 4) })),
+    observacao: entrada.observacao.trim(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+  }
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
+}
+
+/** Fecha o pedido com o que chegou. O que faltava não será mais esperado. */
+export function encerrarPedido(base: BaseDados, autorId: string, obraId: string, numero: number, relogio: Relogio): Resultado {
+  const autor = atorQueRecebe(base, autorId, obraId)
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_RECEBER }
+  const pedido = vigenteDoPedido(base, obraId, numero)
+  if (!pedido) return { ok: false, erro: 'Só dá para encerrar um pedido já aprovado.' }
+  const { estado } = situacaoDoRecebimento(base, pedido)
+  if (estado === 'encerrado') return { ok: false, erro: `${tituloDoPedido(numero)} já está encerrado.` }
+  if (estado === 'fechado') return { ok: false, erro: `${tituloDoPedido(numero)} já foi recebido por inteiro.` }
+  const registro: RecebimentoCompra = {
+    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'encerramento', documento: null, numeroDocumento: '',
+    data: relogio.agora().slice(0, 10), itens: [], observacao: '', criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+  }
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
+}
+
+/** Exclui uma entrega registrada por engano, ou o encerramento (o pedido volta a esperar o que falta). Só o administrador. */
+export function excluirRecebimento(base: BaseDados, autorId: string, recebimentoId: string): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro) return { ok: false, erro: 'Recebimento não encontrado.' }
+  if (!podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: SO_QUEM_APROVA_DESFAZ_RECEBIMENTO }
+  return { ok: true, base: { ...base, recebimentos: base.recebimentos.filter((item) => item.id !== recebimentoId) } }
+}

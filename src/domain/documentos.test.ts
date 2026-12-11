@@ -33,6 +33,7 @@ function dados(): BaseDados {
     modeloEtapas: [],
     orcamentos: [],
     materiais: [],
+    recebimentos: [],
     pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [],

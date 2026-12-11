@@ -10,9 +10,11 @@ import {
   nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
+import { ROTULO_ESTADO, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
+import { QuadroDeRecebimento, TOM_DO_ESTADO } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -49,7 +51,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
       <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>Por enquanto os pedidos ainda não contam como gasto nem como estoque. O recebimento e o estoque vêm depois.</Text>
+        <Text style={estilos.detalhe}>O material só conta quando é recebido. O estoque e o comparativo com o orçamento vêm depois.</Text>
         {aAprovar > 0 ? (
           <View style={estilos.linha}>
             <Text style={[estilos.detalhe, { flex: 1 }]}>{aAprovar} {aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação.</Text>
@@ -76,7 +78,9 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
                 </Text>
                 <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.nome, { flexShrink: 1, marginRight: 8 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                  <View style={{ flexShrink: 0 }}><Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} /></View>
+                  <View style={{ flexShrink: 0 }}>{pedido.situacao === 'aprovado'
+                    ? <Etiqueta texto={ROTULO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} tom={TOM_DO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} />
+                    : <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />}</View>
                 </View>
               </Pressable>
             ))}
@@ -367,6 +371,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
             ) : null}
           </View>
         ) : null}
+        {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
         {situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
         {editavel && pedido ? <Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
       </View>

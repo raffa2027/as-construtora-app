@@ -54,6 +54,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     modeloEtapas: lido.modeloEtapas ?? modeloPadrao(),
     orcamentos: lido.orcamentos ?? [],
     materiais: lido.materiais ?? [],
+    recebimentos: lido.recebimentos ?? [],
     // O destino era do pedido inteiro; agora é de cada item. Pedidos antigos passam o destino para os itens.
     pedidos: (lido.pedidos ?? []).map((pedido) => {
       const { destino: antigo, ...resto } = pedido as typeof pedido & { destino?: DestinoPedido | null }

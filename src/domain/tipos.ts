@@ -534,6 +534,29 @@ export type PedidoCompra = {
   baseadoNaRevisao: number | null
 }
 
+export type DocumentoDoRecebimento = 'nota_fiscal' | 'pedido_venda'
+
+/**
+ * O que chegou de um pedido aprovado. O pedido nunca é alterado: cada entrega é um registro com o documento do fornecedor
+ * (nota fiscal ou pedido de venda), e o encerramento é um registro que fecha o pedido com o que chegou.
+ * Liga-se ao pedido pelo número dentro da obra e ao item pelo id do item (que se mantém nas revisões).
+ */
+export type RecebimentoCompra = {
+  id: string
+  obraId: string
+  numeroPedido: number
+  tipo: 'entrega' | 'encerramento'
+  documento: DocumentoDoRecebimento | null
+  numeroDocumento: string
+  /** Data do documento, aaaa-mm-dd. */
+  data: string
+  itens: { itemId: string; quantidade: number }[]
+  observacao: string
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -554,6 +577,7 @@ export type BaseDados = {
   orcamentos: OrcamentoEtapa[]
   /** Lista de materiais para compra, da empresa toda. */
   materiais: Material[]
+  recebimentos: RecebimentoCompra[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

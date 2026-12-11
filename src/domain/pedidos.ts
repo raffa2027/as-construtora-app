@@ -259,6 +259,24 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
   return null
 }
 
+/** Uma revisão não pode tirar um item que já chegou, nem baixar a quantidade abaixo do que já foi recebido. */
+function erroComRecebido(base: BaseDados, obraId: string, numero: number, itens: ItemPedido[]): string | null {
+  const recebido = new Map<string, number>()
+  for (const registro of base.recebimentos) {
+    if (registro.obraId !== obraId || registro.numeroPedido !== numero || registro.tipo !== 'entrega') continue
+    for (const linha of registro.itens) recebido.set(linha.itemId, (recebido.get(linha.itemId) ?? 0) + linha.quantidade)
+  }
+  const nomes = new Map<string, string>()
+  for (const pedido of base.pedidos) for (const item of pedido.itens) nomes.set(item.id, item.nome)
+  for (const [itemId, quantidade] of recebido) {
+    const atual = itens.find((item) => item.id === itemId)
+    const nome = nomes.get(itemId) ?? 'Item'
+    if (!atual) return `${nome}: já chegou material deste item, então ele não pode sair do pedido.`
+    if (atual.quantidade + 0.00001 < quantidade) return `${nome}: já chegaram ${quantidade.toLocaleString('pt-BR')}, então a quantidade não pode ficar menor que isso.`
+  }
+  return null
+}
+
 /** Enviar exige pedido completo: fornecedor, ao menos um item, e todos com destino, quantidade e preço. */
 export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens'>, base?: Pick<BaseDados, 'materiais'>): string[] {
   const problemas: string[] = []
@@ -300,7 +318,7 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
   const atual = permitido(base, autorId, obraId, 'lancar')
   if (!atual) return { ok: false, erro: SEM_PERMISSAO_PEDIDO }
-  const erro = erroAoSalvar(base, obraId, entrada)
+  const erro = erroAoSalvar(base, obraId, entrada) ?? (numero === null ? null : erroComRecebido(base, obraId, numero, entrada.itens))
   if (erro) return { ok: false, erro }
   const agora = relogio.agora()
   const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim() }

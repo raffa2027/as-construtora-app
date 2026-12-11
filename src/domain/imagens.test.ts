@@ -103,6 +103,7 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     modeloEtapas: [],
     orcamentos: [],
     materiais: [],
+    recebimentos: [],
     pedidos: [],
     avisos: avisosPadrao(),
     pessoas: [],

@@ -45,6 +45,12 @@ export function recebimentosDoPedido(base: Pick<BaseDados, 'recebimentos'>, obra
 
 export type ItemRecebido = { item: ItemPedido; pedido: number; recebido: number; pendente: number }
 
+/** Texto da etiqueta: o encerramento diz se chegou algo ("Encerrado parcial") ou nada ("Encerrado sem entrega"). */
+export function rotuloDoRecebimento(situacao: SituacaoDoRecebimento): string {
+  if (situacao.estado !== 'encerrado') return ROTULO_ESTADO[situacao.estado]
+  return situacao.itens.some((linha) => linha.recebido > 0) ? 'Encerrado parcial' : 'Encerrado sem entrega'
+}
+
 export type SituacaoDoRecebimento = {
   estado: EstadoDoRecebimento
   itens: ItemRecebido[]

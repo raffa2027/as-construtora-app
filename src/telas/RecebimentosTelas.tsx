@@ -10,7 +10,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, encerrarPedido, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
-  ROTULO_ESTADO, situacaoDoRecebimento, type EstadoDoRecebimento,
+  rotuloDoRecebimento, situacaoDoRecebimento, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra } from '@/domain/tipos'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
@@ -124,7 +124,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     <View style={estilos.painel}>
       <View style={estilos.linha}>
         <Text style={[estilos.titulo, { flex: 1 }]}>Recebimento</Text>
-        <Etiqueta texto={ROTULO_ESTADO[situacao.estado]} tom={TOM_DO_ESTADO[situacao.estado]} />
+        <Etiqueta texto={rotuloDoRecebimento(situacao)} tom={TOM_DO_ESTADO[situacao.estado]} />
       </View>
       {situacao.itens.map((linha) => (
         <View key={linha.item.id} style={estilos.linhaItem}>

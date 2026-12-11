@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, encerrarPedido, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, encerrarPedido, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -93,6 +93,10 @@ describe('recebimento de pedido aprovado', () => {
     const enc = encerrarPedido(um, eng, 'obra-1', 1, relogio)
     if (!enc.ok) throw new Error(enc.erro)
     expect(situacaoDoRecebimento(enc.base, base.pedidos[0]!).estado).toBe('encerrado')
+    expect(rotuloDoRecebimento(situacaoDoRecebimento(enc.base, base.pedidos[0]!))).toBe('Encerrado parcial')
+    const vazio = encerrarPedido(base, eng, 'obra-1', 1, relogio)
+    if (!vazio.ok) throw new Error(vazio.erro)
+    expect(rotuloDoRecebimento(situacaoDoRecebimento(vazio.base, base.pedidos[0]!))).toBe('Encerrado sem entrega')
     expect(registrarRecebimento(enc.base, eng, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 1 }], '55'), relogio).ok).toBe(false)
     const registro = enc.base.recebimentos.find((r) => r.tipo === 'encerramento')!
     expect(excluirRecebimento(enc.base, eng, registro.id).ok).toBe(false)

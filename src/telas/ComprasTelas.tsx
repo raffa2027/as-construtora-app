@@ -10,7 +10,7 @@ import {
   nomeDaPessoa, pedidoJaRecebeu, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
-import { entregasSemAnexo, ROTULO_ESTADO, situacaoDoRecebimento } from '@/domain/recebimentos'
+import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
@@ -79,7 +79,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
                 <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.nome, { flexShrink: 1, marginRight: 8 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
                   <View style={{ flexShrink: 0 }}>{pedido.situacao === 'aprovado'
-                    ? <Etiqueta texto={ROTULO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} tom={TOM_DO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} />
+                    ? <Etiqueta texto={rotuloDoRecebimento(situacaoDoRecebimento(base, pedido))} tom={TOM_DO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} />
                     : <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />}</View>
                 </View>
               </Pressable>

@@ -25,7 +25,7 @@ export const STATUS_DA_OBRA: Record<StatusEmpreendimento, { nome: string; tom: T
 export function Etiqueta({ texto, tom = 'neutro' }: { texto: string; tom?: Tom }) {
   return (
     <View style={[estilos.etiqueta, { backgroundColor: TONS[tom].fundo }]}>
-      <Text style={[estilos.etiquetaTexto, { color: TONS[tom].texto }]}>{texto}</Text>
+      <Text numberOfLines={1} style={[estilos.etiquetaTexto, { color: TONS[tom].texto }]}>{texto}</Text>
     </View>
   )
 }
@@ -137,7 +137,7 @@ export function CartaoObra({ nome, status, local, executado, rodape, avisos, onP
 }
 
 const estilos = StyleSheet.create({
-  etiqueta: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  etiqueta: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 0 },
   etiquetaTexto: { ...tipografia.titulo, fontSize: 12 },
   filtros: { gap: 8 },
   filtro: { height: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },

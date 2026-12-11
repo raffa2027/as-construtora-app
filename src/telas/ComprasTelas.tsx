@@ -75,8 +75,8 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
                   {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
                 </Text>
                 <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
-                  <Text style={[estilos.nome, { flexShrink: 0 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                  <View style={{ flexShrink: 1 }}><Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} /></View>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.nome, { flexShrink: 1, marginRight: 8 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
+                  <View style={{ flexShrink: 0 }}><Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} /></View>
                 </View>
               </Pressable>
             ))}

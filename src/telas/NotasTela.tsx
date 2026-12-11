@@ -6,10 +6,7 @@ import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type Filtro
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { podeVerPedido } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
-import { ROTULO_SITUACAO } from '@/domain/orcamento'
-import { rotuloDoRecebimento } from '@/domain/recebimentos'
-import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
-import { LinhaDeAnexo, TOM_DO_ESTADO } from '@/telas/RecebimentosTelas'
+import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros } from '@/ui/lista'
@@ -74,8 +71,6 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
                   </Text>
                   <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
                     <Text style={estilos.valor}>{formatarMoeda(item.valor)}</Text>
-                    {item.recebimento ? <Etiqueta texto={rotuloDoRecebimento(item.recebimento)} tom={TOM_DO_ESTADO[item.recebimento.estado]} /> : null}
-                    {item.situacao && !item.recebimento ? <Etiqueta texto={ROTULO_SITUACAO[item.situacao]} tom={TOM_DA_SITUACAO[item.situacao]} /> : null}
                     {item.semAnexo ? <Etiqueta texto="Sem anexo" tom="ruim" /> : null}
                   </View>
                 </Pressable>

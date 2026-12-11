@@ -183,6 +183,7 @@ export function Campo({
   erroAoSair,
   compacto,
   celula,
+  semRolar,
   aoSair,
   sufixo,
   selecionarAoFocar,
@@ -206,6 +207,8 @@ export function Campo({
   compacto?: boolean
   /** Célula de tabela: só o campo, baixo, sem título, sufixo, dica nem erro. O título fica no cabeçalho da tabela. */
   celula?: boolean
+  /** Ao tocar no campo, a tela fica parada (não rola até ele). */
+  semRolar?: boolean
   /** Chamado quando a pessoa sai do campo. */
   aoSair?: () => void
   /** Texto cinza que aparece logo depois do que foi digitado, como ",00". Não é editável. */
@@ -224,7 +227,7 @@ export function Campo({
       onFocus={() => {
         // No computador não há teclado na tela: mexer na rolagem só faz a página pular.
         // Campo de tabela também não rola: a tela fica parada, e a pessoa rola se precisar.
-        if (Platform.OS === 'web' || celula) return
+        if (Platform.OS === 'web' || celula || semRolar) return
         // Espera o teclado terminar de subir e leva o campo para perto do topo da área visível.
         setTimeout(() => {
           const interior = rolagem?.current?.getInnerViewRef()

@@ -80,7 +80,7 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
             {saindo === saldo.materialId && alvo ? (
               <View style={{ gap: 10 }}>
                 <Seletor rotulo="Etapa que vai usar" valor={etapaId} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={setEtapaId} erro={formulario.erros.etapa} />
-                <CampoQuantidade rotulo={`Quantidade (${alvo.unidade.toLowerCase()})`} valor={quantidade} onChange={setQuantidade} erro={formulario.erros.quantidade} dica={quantidade > 0 ? `Vale ${formatarMoeda(Math.round(quantidade * alvo.precoMedio * 100) / 100)} pelo preço médio.` : `Saldo: ${formatarNumero(alvo.quantidade)}`} />
+                <CampoQuantidade semRolar rotulo={`Quantidade (${alvo.unidade.toLowerCase()})`} valor={quantidade} onChange={setQuantidade} erro={formulario.erros.quantidade} dica={quantidade > 0 ? `Vale ${formatarMoeda(Math.round(quantidade * alvo.precoMedio * 100) / 100)} pelo preço médio.` : `Saldo: ${formatarNumero(alvo.quantidade)}`} />
                 <CampoData rotulo="Data da saída" valor={data} onChange={setData} erro={formulario.erros.data} />
                 <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
                 <Botao rotulo="Registrar saída" onPress={() => void registrar()} desabilitado={formulario.salvando} testID="registrar-saida" />

@@ -161,6 +161,7 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
             <Text style={estilos.nomeItem}>{linha.item.nome}</Text>
             <Text style={estilos.detalhe}>Faltam {formatarNumero(linha.pendente)} {unidade(linha.item.unidade)} (já chegaram {formatarNumero(linha.recebido)} de {formatarNumero(linha.pedido)})</Text>
             <CampoQuantidade
+              semRolar
               rotulo={`Recebido agora (${unidade(linha.item.unidade)})`}
               valor={quantidades[linha.item.id] ?? 0}
               onChange={(valor) => setQuantidades((atual) => ({ ...atual, [linha.item.id]: valor }))}

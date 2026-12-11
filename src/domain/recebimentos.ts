@@ -1,7 +1,7 @@
 import { materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, tituloDoPedido } from '@/domain/pedidos'
-import type { BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
 
 /**
  * Recebimento dos pedidos aprovados. O pedido não muda: cada entrega é um registro com o documento do fornecedor, e o pedido
@@ -10,6 +10,7 @@ import type { BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, Pedi
  */
 
 export const SEM_PERMISSAO_RECEBER = 'Seu perfil não pode registrar recebimentos desta obra.'
+export const SO_QUEM_APROVA_REMOVE_ANEXO = 'Só o administrador remove um anexo já registrado.'
 export const SO_QUEM_APROVA_DESFAZ_RECEBIMENTO = 'Só o administrador exclui um recebimento já registrado.'
 
 export const ROTULO_DOCUMENTO: Record<DocumentoDoRecebimento, string> = {
@@ -77,6 +78,8 @@ export type EntradaRecebimento = {
   data: string
   itens: { itemId: string; quantidade: number }[]
   observacao: string
+  /** Fotos ou PDFs do documento, já guardados no aparelho. */
+  anexos?: ArquivoRevisao[]
 }
 
 function dataValida(iso: string): boolean {
@@ -137,9 +140,41 @@ export function registrarRecebimento(base: BaseDados, autorId: string, obraId: s
         destino: item.destino, precoLiquido: rateio[indice]?.precoLiquido ?? item.precoUnitario,
       }
     }),
-    observacao: entrada.observacao.trim(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+    observacao: entrada.observacao.trim(), anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
+  registro.anexos = (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))
   return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
+}
+
+function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
+  return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
+}
+
+/** Acrescenta fotos ou PDFs a uma entrega já registrada (a nota chegou depois, ou faltou uma página). */
+export function anexarAoRecebimento(base: BaseDados, autorId: string, recebimentoId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
+  const autor = atorQueRecebe(base, autorId, registro.obraId)
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_RECEBER }
+  if (arquivos.length === 0) return { ok: false, erro: 'Escolha a foto ou o PDF do documento.' }
+  const novos = arquivos.map((arquivo) => novoAnexo(arquivo, autor, relogio))
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? { ...item, anexos: [...item.anexos, ...novos] } : item)) } }
+}
+
+/** Tira um anexo (enviado por engano ou ilegível). Só o administrador: o documento é a prova da compra. */
+export function removerAnexoRecebimento(base: BaseDados, autorId: string, recebimentoId: string, anexoId: string): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro) return { ok: false, erro: 'Recebimento não encontrado.' }
+  if (!podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: SO_QUEM_APROVA_REMOVE_ANEXO }
+  if (!registro.anexos.some((item) => item.id === anexoId)) return { ok: false, erro: 'Anexo não encontrado.' }
+  return { ok: true, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? { ...item, anexos: item.anexos.filter((anexo) => anexo.id !== anexoId) } : item)) } }
+}
+
+/** Entregas sem nota ou pedido anexado, nas obras em que a pessoa pode lançar. É o que gera o alerta. */
+export function entregasSemAnexo(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
+  return base.recebimentos
+    .filter((item) => item.tipo === 'entrega' && item.anexos.length === 0 && podeReceber(base, usuarioId, item.obraId))
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
 }
 
 /** Fecha o pedido com o que chegou. O que faltava não será mais esperado. */
@@ -153,7 +188,7 @@ export function encerrarPedido(base: BaseDados, autorId: string, obraId: string,
   if (estado === 'fechado') return { ok: false, erro: `${tituloDoPedido(numero)} já foi recebido por inteiro.` }
   const registro: RecebimentoCompra = {
     id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'encerramento', documento: null, numeroDocumento: '',
-    data: relogio.agora().slice(0, 10), itens: [], observacao: '', criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+    data: relogio.agora().slice(0, 10), itens: [], observacao: '', anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
 }

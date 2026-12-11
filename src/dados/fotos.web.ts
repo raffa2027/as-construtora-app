@@ -19,7 +19,7 @@ async function reduzir(uri: string, nome: string): Promise<ArquivoRevisao> {
   return { nomeArquivo: nome.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', tamanho: Math.round((conteudo.length * 3) / 4), uri: '', conteudoBase64: conteudo }
 }
 
-export async function escolherFotos(_origem: OrigemDaFoto): Promise<EscolhaDeFotos> {
+export async function escolherFotos(_origem: OrigemDaFoto, _opcoes: { recortar?: boolean } = {}): Promise<EscolhaDeFotos> {
   // O navegador precisa abrir o seletor direto no toque; a câmera é oferecida pelo próprio seletor do celular.
   const resultado = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true })
   if (resultado.canceled) return { fotos: [] }

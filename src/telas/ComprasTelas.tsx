@@ -10,7 +10,7 @@ import {
   nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
-import { ROTULO_ESTADO, situacaoDoRecebimento } from '@/domain/recebimentos'
+import { entregasSemAnexo, ROTULO_ESTADO, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
@@ -74,7 +74,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
               >
                 <Text style={estilos.nome}>{tituloDoPedido(pedido.numero)} · {nomeDoFornecedor(base, pedido.fornecedorId)}</Text>
                 <Text style={estilos.detalhe}>
-                  {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
+                  {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`, entregasSemAnexo(base, usuario.id).some((entrega) => entrega.obraId === pedido.obraId && entrega.numeroPedido === pedido.numero) ? 'documento sem anexo' : ''].filter(Boolean).join(' · ')}
                 </Text>
                 <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.nome, { flexShrink: 1, marginRight: 8 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>

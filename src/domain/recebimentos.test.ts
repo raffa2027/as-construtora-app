@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
-import { encerrarPedido, excluirRecebimento, registrarRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
-import type { BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
+import { alertasDoUsuario } from '@/domain/alertas'
+import { anexarAoRecebimento, encerrarPedido, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
 const relogio: Relogio = { novoId: () => `id-${++contador}`, agora: () => '2026-12-10T12:00:00.000Z' }
@@ -119,5 +120,44 @@ describe('recebimento de pedido aprovado', () => {
     expect(salvarPedido(rev.base, eng, 'obra-1', 1, dados(itens(20)), relogio).ok).toBe(false)
     expect(salvarPedido(rev.base, eng, 'obra-1', 1, dados(itens(null)), relogio).ok).toBe(false)
     expect(salvarPedido(rev.base, admin, 'obra-1', 1, dados(itens(40)), relogio).ok).toBe(true)
+  })
+
+  const arquivo = (nome: string): ArquivoRevisao => ({ nomeArquivo: nome, mime: 'application/pdf', tamanho: 1000, uri: `guardado:${nome}`, conteudoBase64: null })
+
+  it('entrega sem anexo gera alerta grave para quem lança, até alguém anexar o documento', () => {
+    const { base, eng, admin } = pedidoAprovado()
+    const sem = receber(base, eng, nota([{ itemId: 'a', quantidade: 10 }]))
+    expect(entregasSemAnexo(sem, eng)).toHaveLength(1)
+    const alertasDe = (b: BaseDados, id: string) => {
+      const usuario = b.usuarios.find((u) => u.id === id)!
+      return alertasDoUsuario(b, usuario, b.perfis.find((x) => x.id === usuario.perfilId)!, '2026-12-10')
+    }
+    const alerta = alertasDe(sem, eng).find((a) => a.id.startsWith('recebimento-sem-anexo-'))
+    expect(alerta?.grave).toBe(true)
+    expect(alerta?.rota).toContain('/compras/')
+    const id = sem.recebimentos[0]!.id
+    const ok = anexarAoRecebimento(sem, eng, id, [arquivo('nota.pdf')], relogio)
+    if (!ok.ok) throw new Error(ok.erro)
+    expect(entregasSemAnexo(ok.base, eng)).toHaveLength(0)
+    expect(alertasDe(ok.base, admin).some((a) => a.id.startsWith('recebimento-sem-anexo-'))).toBe(false)
+  })
+
+  it('já nasce com anexo quando a nota é anexada no registro', () => {
+    const { base, eng } = pedidoAprovado()
+    const r = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }]), anexos: [arquivo('foto.jpg'), arquivo('nota.pdf')] }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.recebimentos[0]!.anexos).toHaveLength(2)
+    expect(entregasSemAnexo(r.base, eng)).toHaveLength(0)
+  })
+
+  it('só o administrador remove um anexo; sem escolher arquivo não anexa', () => {
+    const { base, eng, admin } = pedidoAprovado()
+    const r = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }]), anexos: [arquivo('nota.pdf')] }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const registro = r.base.recebimentos[0]!
+    expect(removerAnexoRecebimento(r.base, eng, registro.id, registro.anexos[0]!.id).ok).toBe(false)
+    const tirou = removerAnexoRecebimento(r.base, admin, registro.id, registro.anexos[0]!.id)
+    expect(tirou.ok && tirou.base.recebimentos[0]!.anexos).toHaveLength(0)
+    expect(anexarAoRecebimento(r.base, eng, registro.id, [], relogio).ok).toBe(false)
   })
 })

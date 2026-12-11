@@ -552,10 +552,14 @@ export type RecebimentoCompra = {
   data: string
   itens: LinhaRecebida[]
   observacao: string
+  /** Foto ou PDF da nota fiscal ou do pedido de venda. Sem anexo, o app avisa até alguém anexar. */
+  anexos: AnexoRecebimento[]
   criadoEm: string
   criadoPorId: string
   criadoPorNome: string
 }
+
+export type AnexoRecebimento = ArquivoRevisao & { id: string; criadoEm: string; criadoPorId: string; criadoPorNome: string }
 
 /**
  * Uma linha de entrega. O que o item era no momento do recebimento (material, destino e preço já com o desconto do pedido) fica

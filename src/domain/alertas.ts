@@ -4,7 +4,8 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
-import { pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
+import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
+import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
@@ -103,6 +104,17 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       titulo: `Pedido de compra devolvido: ${tituloDoPedido(pedido.numero)}`,
       detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, resumoDosDestinos(base, pedido.itens), pedido.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: `/andamento/${pedido.obraId}/compras/${pedido.id}`,
+      grave: true,
+    })
+  }
+
+  for (const entrega of entregasSemAnexo(base, usuario.id)) {
+    const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
+    alertas.push({
+      id: `recebimento-sem-anexo-${entrega.id}`,
+      titulo: `Anexe o documento do recebimento: ${tituloDoPedido(entrega.numeroPedido)}`,
+      detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
+      rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: true,
     })
   }

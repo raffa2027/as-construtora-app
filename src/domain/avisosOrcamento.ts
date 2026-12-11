@@ -1,5 +1,6 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
+import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
 
 export type AvisoNovo = { chave: string; titulo: string; corpo: string }
@@ -32,6 +33,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string): AvisoNovo
       chave: `pedido-devolvido-${item.id}-${item.decididoEm ?? ''}`,
       titulo: 'Pedido de compra devolvido',
       corpo: [nomeDaObra(item.obraId), tituloDoPedido(item.numero), item.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+    })),
+    ...entregasSemAnexo(base, usuarioId).map((item) => ({
+      chave: `recebimento-sem-anexo-${item.id}`,
+      titulo: 'Anexe o documento do recebimento',
+      corpo: [nomeDaObra(item.obraId), tituloDoPedido(item.numeroPedido), `documento ${item.numeroDocumento}`].filter(Boolean).join(' · '),
     })),
   ]
 }

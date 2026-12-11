@@ -1,18 +1,24 @@
+import * as DocumentPicker from 'expo-document-picker'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { arquivoPodeSerAberto, guardarArquivo, visualizarArquivo } from '@/dados/arquivos'
+import type { Visualizacao } from '@/dados/arquivosComum'
+import { escolherFotos } from '@/dados/fotos'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
-  encerrarPedido, excluirRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
+  anexarAoRecebimento, encerrarPedido, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
   ROTULO_ESTADO, situacaoDoRecebimento, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
-import type { BaseDados, DocumentoDoRecebimento, PedidoCompra } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra } from '@/domain/tipos'
+import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
+import { Visualizador } from '@/ui/visualizador'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -22,6 +28,56 @@ export const TOM_DO_ESTADO: Record<EstadoDoRecebimento, Tom> = { aberto: 'atenca
 
 function unidade(texto: string): string {
   return texto.toLowerCase()
+}
+
+function tamanho(bytes: number | null): string {
+  if (bytes === null) return ''
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+/** Tirar foto, escolher da galeria ou escolher um PDF. Entrega os arquivos já guardados no aparelho. */
+function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arquivos: ArquivoRevisao[]) => void; desabilitado?: boolean }) {
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function escolher(origem: 'camera' | 'galeria' | 'pdf') {
+    setErro(null)
+    try {
+      if (origem === 'pdf') {
+        const resultado = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, base64: Platform.OS === 'web' })
+        const asset = resultado.canceled ? null : resultado.assets[0]
+        if (!asset) return
+        aoEscolher([await guardarArquivo({ nomeArquivo: asset.name, mime: asset.mimeType ?? 'application/pdf', tamanho: asset.size ?? null, uri: asset.uri, base64: asset.base64 ?? null })])
+        return
+      }
+      const escolha = await escolherFotos(origem, { recortar: true })
+      setErro(escolha.erro ?? null)
+      if (escolha.fotos.length > 0) aoEscolher(escolha.fotos)
+    } catch {
+      setErro('Não foi possível guardar este arquivo no aparelho.')
+    }
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={estilos.linha}>
+        <View style={{ flex: 1 }}><Botao pequeno rotulo="Tirar foto" variante="secundario" onPress={() => void escolher('camera')} desabilitado={desabilitado} testID="anexo-foto" /></View>
+        <View style={{ flex: 1 }}><Botao pequeno rotulo="Galeria" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} /></View>
+        <View style={{ flex: 1 }}><Botao pequeno rotulo="PDF" variante="secundario" onPress={() => void escolher('pdf')} desabilitado={desabilitado} testID="anexo-pdf" /></View>
+      </View>
+      {erro ? <Text style={[estilos.detalhe, { color: tema.perigo }]}>{erro}</Text> : null}
+    </View>
+  )
+}
+
+function LinhaDeAnexo({ anexo, onAbrir, onRemover }: { anexo: ArquivoRevisao & { id?: string }; onAbrir?: () => void; onRemover?: () => void }) {
+  return (
+    <View style={estilos.linha}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${anexo.nomeArquivo}`} disabled={!onAbrir} onPress={onAbrir} style={{ flex: 1 }}>
+        <Text style={[estilos.nomeItem, onAbrir && { textDecorationLine: 'underline' }]} numberOfLines={1}>{anexo.nomeArquivo}{anexo.tamanho ? ` · ${tamanho(anexo.tamanho)}` : ''}</Text>
+      </Pressable>
+      {onRemover ? <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${anexo.nomeArquivo}`} hitSlop={8} onPress={onRemover}><Text style={estilos.remover}>Remover</Text></Pressable> : null}
+    </View>
+  )
 }
 
 /** Em um pedido aprovado: o que já chegou, o botão de registrar a entrega, o encerramento e as entregas feitas. */
@@ -45,6 +101,16 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     )
     if (!sim) return
     await formulario.executar(encerrarPedido(base!, usuario!.id, pedido.obraId, pedido.numero, relogio), 'ficar')
+  }
+
+  async function anexar(recebimentoId: string, arquivos: ArquivoRevisao[]) {
+    await formulario.executar(anexarAoRecebimento(base!, usuario!.id, recebimentoId, arquivos, relogio), 'ficar')
+  }
+
+  async function removerAnexo(recebimentoId: string, anexoId: string) {
+    const sim = await confirmar('Remover este anexo?', 'O documento deixa de ficar guardado neste recebimento.', 'Remover', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(removerAnexoRecebimento(base!, usuario!.id, recebimentoId, anexoId), 'ficar')
   }
 
   async function excluir(id: string, encerramento: boolean) {
@@ -95,6 +161,16 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
           })}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}
+          {entrega.anexos.length === 0 ? <View style={estilos.linha}><Etiqueta texto="Sem documento anexado" tom="ruim" /></View> : null}
+          {entrega.anexos.map((anexo) => (
+            <LinhaDeAnexo
+              key={anexo.id}
+              anexo={anexo}
+              onAbrir={() => router.push(`/andamento/${pedido.obraId}/compras/anexo/${anexo.id}`)}
+              onRemover={podeDesfazer ? () => void removerAnexo(entrega.id, anexo.id) : undefined}
+            />
+          ))}
+          {podeLancar ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(entrega.id, arquivos)} desabilitado={formulario.salvando} /> : null}
         </View>
       ))}
     </View>
@@ -121,17 +197,26 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
   const [data, setData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [quantidades, setQuantidades] = useState<Record<string, number>>({})
   const [observacao, setObservacao] = useState('')
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   const situacao = situacaoDoRecebimento(base, pedido)
   const faltam = situacao.itens.filter((linha) => linha.pendente > 0)
   const fornecedor = base.pessoas.find((item) => item.id === pedido.fornecedorId)
 
   async function salvar() {
+    if (anexos.length === 0) {
+      const sim = await confirmar(
+        'Registrar sem o documento?',
+        'A foto ou o PDF da nota (ou do pedido de venda) é importante. Se registrar agora sem ele, você receberá um alerta até anexar.',
+        'Registrar sem anexo', 'Voltar e anexar',
+      )
+      if (!sim) return
+    }
     const iso = interpretarData(data)
     const resultado = registrarRecebimento(
       base, usuario!.id, pedido.obraId, pedido.numero,
       {
         documento, numeroDocumento, data: iso && iso !== 'invalida' ? iso : '',
-        itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao,
+        itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao, anexos,
       },
       relogio,
     )
@@ -168,7 +253,52 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
             />
           </View>
         ))}
+        <Text style={estilos.secao}>Documento (nota fiscal ou pedido de venda)</Text>
+        <View style={estilos.painel}>
+          {anexos.length === 0 ? <Text style={[estilos.detalhe, { color: tema.alerta }]}>Nada anexado. Tire uma foto da nota ou escolha o PDF.</Text> : null}
+          {anexos.map((anexo, indice) => (
+            <LinhaDeAnexo key={`${anexo.uri}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />
+          ))}
+          <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
+        </View>
         <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      </View>
+    </Tela>
+  )
+}
+
+/** Abre uma foto ou PDF anexado a um recebimento. */
+export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+  const { base, usuario } = useFormulario()
+  const { height } = useWindowDimensions()
+  const [visao, setVisao] = useState<Visualizacao | 'carregando' | 'erro'>('carregando')
+  const registro = base?.recebimentos.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  const anexo: AnexoRecebimento | undefined = registro?.anexos.find((item) => item.id === anexoId)
+  const permitido = Boolean(base && usuario && podeVerPedido(base, usuario.id, obraId))
+
+  useEffect(() => {
+    if (!permitido || !anexo) return
+    let ativo = true
+    visualizarArquivo(anexo)
+      .then((resultado) => ativo && setVisao(resultado))
+      .catch(() => ativo && setVisao('erro'))
+    return () => {
+      ativo = false
+    }
+  }, [permitido, anexo])
+
+  if (!base || !usuario) return null
+  if (!anexo || !registro) return <Tela titulo="Anexo"><Faixa tom="erro" texto="Anexo não encontrado." /></Tela>
+  if (!permitido) return <SemPermissao />
+  return (
+    <Tela titulo={anexo.nomeArquivo} subtitulo={`${registro.documento ? ROTULO_DOCUMENTO[registro.documento] : 'Documento'} ${registro.numeroDocumento}`}>
+      <View style={{ gap: 12 }}>
+        {arquivoPodeSerAberto(anexo) ? <AcoesDoArquivo arquivo={anexo} /> : <Faixa tom="alerta" texto="Este arquivo não está neste aparelho e ainda não chegou da nuvem." />}
+        {visao === 'carregando' ? <Faixa texto="Abrindo o arquivo…" /> : null}
+        {visao === 'erro' ? <Faixa tom="erro" texto="Não foi possível abrir. Se não houver um leitor para este formato, use o botão de envio." /> : null}
+        {typeof visao === 'object' && visao.tipo === 'externo' ? <Faixa texto={visao.mensagem} /> : null}
+        {typeof visao === 'object' && visao.tipo === 'indisponivel' ? <Faixa tom="erro" texto="Este arquivo não está mais neste aparelho." /> : null}
+        {typeof visao === 'object' && visao.tipo === 'tela' ? <Visualizador uri={visao.uri} imagem={visao.imagem} altura={Math.max(320, height - 320)} /> : null}
       </View>
     </Tela>
   )

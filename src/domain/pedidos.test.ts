@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { normalizarBase } from '@/dados/normalizar'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { removerEtapa } from '@/domain/etapas'
 import { estruturaVazia } from '@/domain/estrutura'
 import {
   abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, excluirMaterial, gruposDePedidos, itensComDesconto,
+  resumoDosDestinos,
   pedidosDevolvidos, pedidosParaAprovar, problemasParaEnviarPedido, retirarEnvioPedido, salvarMaterial, salvarPedido, totaisDoPedido,
   type EntradaPedido,
 } from '@/domain/pedidos'
@@ -41,8 +43,8 @@ function comMaterial(base: BaseDados, autor: string, nome = 'Cimento CP II', uni
   return { base: r.base, id: r.id! }
 }
 
-const linha = (materialId: string, quantidade: number, preco: number, nome = 'Cimento CP II'): ItemPedido => ({ id: `it-${++contador}`, materialId, nome, unidade: 'SC', quantidade, precoUnitario: preco })
-const entrada = (itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}): EntradaPedido => ({ fornecedorId: 'forn', destino: { tipo: 'estoque' }, itens, desconto: 0, observacao: '', ...parcial })
+const linha = (materialId: string, quantidade: number, preco: number, destino: ItemPedido['destino'] = { tipo: 'estoque' }, nome = 'Cimento CP II'): ItemPedido => ({ id: `it-${++contador}`, materialId, nome, unidade: 'SC', quantidade, precoUnitario: preco, destino })
+const entrada = (itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}): EntradaPedido => ({ fornecedorId: 'forn', itens, desconto: 0, observacao: '', ...parcial })
 
 function pedidoSalvo(base: BaseDados, autor: string, itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}, obraId = 'obra-1', numero: number | null = null): BaseDados {
   const r = salvarPedido(base, autor, obraId, numero, entrada(itens, parcial), relogio)
@@ -117,13 +119,22 @@ describe('desconto rateado', () => {
 })
 
 describe('pedido: montar, enviar e decidir', () => {
-  it('cria só ao salvar, numera dentro da obra e vai ao estoque ou a uma etapa da própria obra', () => {
+  it('cria só ao salvar, numera dentro da obra e cada item vai ao estoque ou a uma etapa da própria obra', () => {
     const { base, eng } = cenario()
     const m = comMaterial(base, eng)
     const a = pedidoSalvo(m.base, eng, [linha(m.id, 1, 10)])
-    const b = pedidoSalvo(a, eng, [linha(m.id, 2, 10)], { destino: { tipo: 'etapa', etapaId: 'e1' } })
+    const b = pedidoSalvo(a, eng, [linha(m.id, 2, 10, { tipo: 'etapa', etapaId: 'e1' })])
     expect(b.pedidos.map((p) => p.numero)).toEqual([1, 2])
-    expect(salvarPedido(b, eng, 'obra-1', null, entrada([linha(m.id, 1, 1)], { destino: { tipo: 'etapa', etapaId: 'e3' } }), relogio).ok).toBe(false)
+    expect(salvarPedido(b, eng, 'obra-1', null, entrada([linha(m.id, 1, 1, { tipo: 'etapa', etapaId: 'e3' })]), relogio).ok).toBe(false)
+  })
+
+  it('no mesmo pedido, um item vai para a etapa e outro para o estoque', () => {
+    const { base, eng } = cenario()
+    const m = comMaterial(base, eng)
+    const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 10, { tipo: 'etapa', etapaId: 'e1' }, 'Ferragem'), linha(m.id, 2, 10, { tipo: 'estoque' }, 'Areia')])
+    expect(p.pedidos[0]!.itens.map((i) => i.destino?.tipo)).toEqual(['etapa', 'estoque'])
+    expect(resumoDosDestinos(p, p.pedidos[0]!.itens)).toBe('e1 e mais 1 destino')
+    expect(resumoDosDestinos(p, [p.pedidos[0]!.itens[1]!])).toBe('Estoque da obra')
   })
 
   it('só o fornecedor de material serve, e o material precisa estar na lista', () => {
@@ -133,10 +144,10 @@ describe('pedido: montar, enviar e decidir', () => {
     expect(salvarPedido(m.base, eng, 'obra-1', null, entrada([linha('fantasma', 1, 1)]), relogio).ok).toBe(false)
   })
 
-  it('para enviar exige fornecedor, destino, item, quantidade e preço', () => {
+  it('para enviar exige fornecedor, item, e em cada item destino, quantidade e preço', () => {
     const { base, eng } = cenario()
     const m = comMaterial(base, eng)
-    const a = pedidoSalvo(m.base, eng, [linha(m.id, 0, 0)], { fornecedorId: null, destino: null })
+    const a = pedidoSalvo(m.base, eng, [linha(m.id, 0, 0, null)], { fornecedorId: null })
     expect(problemasParaEnviarPedido(a.pedidos[0]!).length).toBe(4)
     expect(enviarPedido(a, eng, a.pedidos[0]!.id, relogio).ok).toBe(false)
   })
@@ -208,8 +219,21 @@ describe('pedido: montar, enviar e decidir', () => {
   it('etapa com pedido não pode ser excluída', () => {
     const { base, eng, admin } = cenario()
     const m = comMaterial(base, eng)
-    const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 1)], { destino: { tipo: 'etapa', etapaId: 'e1' } })
+    const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 1, { tipo: 'etapa', etapaId: 'e1' })])
     expect(removerEtapa(p, admin, 'e1').ok).toBe(false)
+  })
+})
+
+describe('pedidos antigos, com o destino no pedido', () => {
+  it('passam o destino do pedido para cada item', () => {
+    const { base } = cenario()
+    const antigo = {
+      id: 'p-velho', obraId: 'obra-1', numero: 1, revisao: 1, situacao: 'aprovado', fornecedorId: 'forn', destino: { tipo: 'etapa', etapaId: 'e1' },
+      itens: [{ id: 'i1', materialId: 'm', nome: 'Cimento', unidade: 'SC', quantidade: 1, precoUnitario: 1 }], desconto: 0, observacao: '',
+    }
+    const lida = normalizarBase({ ...base, pedidos: [antigo] } as unknown as BaseDados)
+    expect(lida.pedidos[0]!.itens[0]!.destino).toEqual({ tipo: 'etapa', etapaId: 'e1' })
+    expect('destino' in lida.pedidos[0]!).toBe(false)
   })
 })
 

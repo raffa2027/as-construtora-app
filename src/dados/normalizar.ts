@@ -3,7 +3,7 @@ import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
 import { estruturaVazia } from '@/domain/estrutura'
 import { completarPermissoes } from '@/domain/permissoes'
-import { logoVazia, type BaseDados } from '@/domain/tipos'
+import { logoVazia, type BaseDados, type DestinoPedido } from '@/domain/tipos'
 
 /** Completa o que falta em dados antigos ou parciais, como os que chegam da nuvem. */
 export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): BaseDados {
@@ -54,7 +54,11 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     modeloEtapas: lido.modeloEtapas ?? modeloPadrao(),
     orcamentos: lido.orcamentos ?? [],
     materiais: lido.materiais ?? [],
-    pedidos: (lido.pedidos ?? []).map((pedido) => ({ ...pedido, observacao: pedido.observacao ?? '', desconto: pedido.desconto ?? 0 })),
+    // O destino era do pedido inteiro; agora é de cada item. Pedidos antigos passam o destino para os itens.
+    pedidos: (lido.pedidos ?? []).map((pedido) => {
+      const { destino: antigo, ...resto } = pedido as typeof pedido & { destino?: DestinoPedido | null }
+      return { ...resto, observacao: pedido.observacao ?? '', desconto: pedido.desconto ?? 0, itens: pedido.itens.map((item) => ({ ...item, destino: item.destino ?? antigo ?? null })) }
+    }),
     tiposDocumento: (lido.tiposDocumento ?? []).map((tipo) => ({ ...tipo, porUnidade: tipo.porUnidade ?? false })),
     documentos: (lido.documentos ?? []).map((documento) => ({ ...documento, unidadeId: documento.unidadeId ?? null })),
     pessoas: (lido.pessoas ?? []).map((pessoa) => ({ ...pessoa, papeis: pessoa.papeis ?? [] })),

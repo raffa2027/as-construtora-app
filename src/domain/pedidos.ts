@@ -182,6 +182,15 @@ export function rotuloDoDestino(base: Pick<BaseDados, 'etapas'>, destino: Destin
   return base.etapas.find((item) => item.id === destino.etapaId)?.nome ?? 'Etapa'
 }
 
+/** Resumo dos destinos dos itens: um nome, ou o primeiro e quantos mais. */
+export function resumoDosDestinos(base: Pick<BaseDados, 'etapas'>, itens: ItemPedido[]): string {
+  const rotulos = [...new Set(itens.map((item) => rotuloDoDestino(base, item.destino)))]
+  if (rotulos.length === 0) return 'Sem itens'
+  if (rotulos.length === 1) return rotulos[0]!
+  const mais = rotulos.length - 1
+  return `${rotulos[0]} e mais ${mais} ${mais === 1 ? 'destino' : 'destinos'}`
+}
+
 /** Pessoas do Cadastro de parceiros que vendem material. */
 export function fornecedoresDeMaterial(base: Pick<BaseDados, 'pessoas'>) {
   return base.pessoas.filter((pessoa) => pessoa.papeis.includes('MATERIAL')).sort((a, b) => nomeDaPessoa(a).localeCompare(nomeDaPessoa(b), 'pt-BR'))
@@ -195,7 +204,6 @@ export function nomeDaPessoa(pessoa: { nome: string; razaoSocial: string; nomeFa
 
 export type EntradaPedido = {
   fornecedorId: string | null
-  destino: DestinoPedido | null
   itens: ItemPedido[]
   desconto: number
   observacao: string
@@ -205,10 +213,6 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
   if (entrada.fornecedorId && !fornecedoresDeMaterial(base).some((pessoa) => pessoa.id === entrada.fornecedorId)) {
     return 'O fornecedor não está no cadastro de parceiros como fornecedor de material.'
   }
-  if (entrada.destino?.tipo === 'etapa') {
-    const etapaId = entrada.destino.etapaId
-    if (!base.etapas.some((item) => item.id === etapaId && item.obraId === obraId)) return 'A etapa escolhida não é desta obra.'
-  }
   const ids = new Set<string>()
   for (const [indice, item] of entrada.itens.entries()) {
     const nome = `Item ${indice + 1}`
@@ -217,19 +221,23 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
     if (!base.materiais.some((material) => material.id === item.materialId)) return `${nome}: o material não está na lista de materiais.`
     if (!Number.isFinite(item.quantidade) || item.quantidade < 0) return `${nome}: a quantidade não pode ser negativa.`
     if (!Number.isFinite(item.precoUnitario) || item.precoUnitario < 0) return `${nome}: o preço não pode ser negativo.`
+    if (item.destino?.tipo === 'etapa') {
+      const etapaId = item.destino.etapaId
+      if (!base.etapas.some((etapa) => etapa.id === etapaId && etapa.obraId === obraId)) return `${nome}: a etapa escolhida não é desta obra.`
+    }
   }
   if (!Number.isFinite(entrada.desconto) || entrada.desconto < 0) return 'O desconto não pode ser negativo.'
   if (entrada.desconto > totaisDoPedido(entrada).subtotal + 0.005) return 'O desconto não pode ser maior que o valor dos itens.'
   return null
 }
 
-/** Enviar exige pedido completo: fornecedor, destino, ao menos um item, e todos com quantidade e preço. */
-export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'destino' | 'itens'>): string[] {
+/** Enviar exige pedido completo: fornecedor, ao menos um item, e todos com destino, quantidade e preço. */
+export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens'>): string[] {
   const problemas: string[] = []
   if (!pedido.fornecedorId) problemas.push('Escolha o fornecedor.')
-  if (!pedido.destino) problemas.push('Escolha para onde vai o material: uma etapa ou o estoque.')
   if (pedido.itens.length === 0) problemas.push('Inclua ao menos um item no pedido.')
   for (const [indice, item] of pedido.itens.entries()) {
+    if (!item.destino) problemas.push(`Item ${indice + 1} (${item.nome}): escolha o destino.`)
     if (!(item.quantidade > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe a quantidade.`)
     if (!(item.precoUnitario > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe o preço.`)
   }
@@ -248,7 +256,7 @@ function trocar(base: BaseDados, novo: PedidoCompra): BaseDados {
 
 function revisaoNova(obraId: string, numero: number, revisao: number, autorId: string, agora: string, id: string): PedidoCompra {
   return {
-    id, obraId, numero, revisao, situacao: 'em_elaboracao', fornecedorId: null, destino: null, itens: [], desconto: 0, observacao: '',
+    id, obraId, numero, revisao, situacao: 'em_elaboracao', fornecedorId: null, itens: [], desconto: 0, observacao: '',
     criadoEm: agora, criadoPorId: autorId, atualizadoEm: agora, atualizadoPorId: autorId,
     enviadoEm: null, enviadoPorId: null, enviadoPorNome: null, decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null,
     baseadoNaRevisao: null,
@@ -266,7 +274,7 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   const erro = erroAoSalvar(base, obraId, entrada)
   if (erro) return { ok: false, erro }
   const agora = relogio.agora()
-  const dados = { fornecedorId: entrada.fornecedorId, destino: entrada.destino, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim() }
+  const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim() }
   if (numero === null) {
     const proximo = Math.max(0, ...revisoesDaObra(base, obraId).map((item) => item.numero)) + 1
     const novo = { ...revisaoNova(obraId, proximo, 1, atual.usuario.id, agora, relogio.novoId()), ...dados }
@@ -291,8 +299,7 @@ export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: str
   const novo: PedidoCompra = {
     ...revisaoNova(obraId, numero, Math.max(...grupo.revisoes.map((item) => item.revisao)) + 1, atual.usuario.id, relogio.agora(), relogio.novoId()),
     fornecedorId: grupo.vigente.fornecedorId,
-    destino: grupo.vigente.destino ? { ...grupo.vigente.destino } : null,
-    itens: grupo.vigente.itens.map((item) => ({ ...item })),
+    itens: grupo.vigente.itens.map((item) => ({ ...item, destino: item.destino ? { ...item.destino } : null })),
     desconto: grupo.vigente.desconto,
     observacao: grupo.vigente.observacao,
     baseadoNaRevisao: grupo.vigente.revisao,

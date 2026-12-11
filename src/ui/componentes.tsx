@@ -360,6 +360,7 @@ export function Seletor({
   permitirVazio,
   testID,
   editavel = true,
+  compacto,
 }: {
   rotulo: string
   valor: string | null
@@ -370,24 +371,26 @@ export function Seletor({
   permitirVazio?: boolean
   testID?: string
   editavel?: boolean
+  /** Uma linha só: o nome pequeno à esquerda e a caixa baixa ao lado. */
+  compacto?: boolean
 }) {
   const [aberto, setAberto] = useState(false)
   const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? 'Selecionar'
   return (
-    <View style={estilos.campo}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
+    <View style={compacto ? estilos.seletorLinha : estilos.campo}>
+      <Text style={compacto ? estilos.rotuloSeletorCompacto : estilos.rotulo}>{rotulo}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={rotulo}
         testID={testID}
         disabled={!editavel}
         onPress={() => setAberto(true)}
-        style={[estilos.input, estilos.seletor, !editavel && estilos.somenteLeitura]}
+        style={[estilos.input, estilos.seletor, compacto && estilos.seletorCaixaCompacta, !editavel && estilos.somenteLeitura]}
       >
-        <Text style={[estilos.seletorTexto, !valor && estilos.placeholder]}>{atual}</Text>
+        <Text style={[estilos.seletorTexto, compacto && estilos.seletorTextoCompacto, !valor && estilos.placeholder]}>{atual}</Text>
       </Pressable>
-      {dica ? <Text style={estilos.dica}>{dica}</Text> : null}
-      {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+      {dica && !compacto ? <Text style={estilos.dica}>{dica}</Text> : null}
+      {erro && !compacto ? <Text style={estilos.erro}>{erro}</Text> : null}
       <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)}>
         <Pressable style={estilos.backdrop} onPress={() => setAberto(false)}>
           <Pressable style={estilos.modal} onPress={() => undefined}>
@@ -583,6 +586,10 @@ const estilos = StyleSheet.create({
   multilinha: { minHeight: 96, textAlignVertical: 'top' },
   somenteLeitura: { backgroundColor: tema.suave },
   seletor: { justifyContent: 'center' },
+  seletorLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rotuloSeletorCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
+  seletorCaixaCompacta: { flex: 1, minHeight: 36, paddingVertical: 4 },
+  seletorTextoCompacto: { fontSize: 14 },
   seletorTexto: { fontSize: 16, color: tema.tinta },
   placeholder: { color: tema.apagado },
   dica: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },

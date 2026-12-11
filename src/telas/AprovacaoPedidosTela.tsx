@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
-import { aprovarPedidos, devolverPedido, nomeDaPessoa, pedidosParaAprovar, podeAprovarPedido, rotuloDoDestino, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
+import { aprovarPedidos, devolverPedido, nomeDaPessoa, pedidosParaAprovar, podeAprovarPedido, resumoDosDestinos, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
 import type { PedidoCompra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
@@ -79,7 +79,7 @@ export function AprovacaoDePedidos() {
                     <View style={{ flex: 1 }}>
                       <Text style={estilos.nome}>{tituloDoPedido(pedido.numero)} · {fornecedor ? nomeDaPessoa(fornecedor) : 'Fornecedor'}</Text>
                       <Text style={estilos.detalhe}>
-                        {[rotuloDoDestino(base, pedido.destino), pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '', pedido.enviadoPorNome ? `enviado por ${pedido.enviadoPorNome}` : '', pedido.enviadoEm ? formatarDataIso(pedido.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
+                        {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '', pedido.enviadoPorNome ? `enviado por ${pedido.enviadoPorNome}` : '', pedido.enviadoEm ? formatarDataIso(pedido.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                     <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>

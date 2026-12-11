@@ -8,7 +8,7 @@ import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
   abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, materiaisOrdenados,
   nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
-  rotuloDoDestino, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
+  resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
@@ -67,7 +67,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
                 key={pedido.id}
                 primeira={indice === 0}
                 titulo={`${tituloDoPedido(pedido.numero)} · ${nomeDoFornecedor(base, pedido.fornecedorId)}`}
-                detalhe={[rotuloDoDestino(base, pedido.destino), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
+                detalhe={[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
                 direita={(
                   <View style={{ alignItems: 'flex-end', gap: 2 }}>
                     <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
@@ -98,7 +98,7 @@ export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId:
   return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} />
 }
 
-type Conteudo = { fornecedorId: string | null; destino: string; itens: ItemPedido[]; desconto: number; observacao: string }
+type Conteudo = { fornecedorId: string | null; itens: ItemPedido[]; desconto: number; observacao: string }
 
 function chaveDoDestino(destino: DestinoPedido | null): string {
   if (!destino) return ''
@@ -117,7 +117,6 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const router = useRouter()
   const inicial: Conteudo = {
     fornecedorId: pedido?.fornecedorId ?? null,
-    destino: chaveDoDestino(pedido?.destino ?? null),
     itens: pedido?.itens ?? [],
     desconto: pedido?.desconto ?? 0,
     observacao: pedido?.observacao ?? '',
@@ -146,8 +145,9 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const totais = totaisDoPedido({ itens: conteudo.itens, desconto: conteudo.desconto })
   const rateio = itensComDesconto({ itens: conteudo.itens, desconto: conteudo.desconto })
-  const entrada = { fornecedorId: conteudo.fornecedorId, destino: destinoDaChave(conteudo.destino), itens: conteudo.itens, desconto: conteudo.desconto, observacao: conteudo.observacao }
+  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: conteudo.desconto, observacao: conteudo.observacao }
   const materiais = materiaisOrdenados(base)
+  const opcoesDeDestino = [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
 
   function mudar(parcial: Partial<Conteudo>) {
     setConteudo((atual) => ({ ...atual, ...parcial }))
@@ -160,7 +160,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   function adicionarMaterial(materialId: string | null) {
     const material = base!.materiais.find((item) => item.id === materialId)
     if (!material) return
-    setConteudo((atual) => ({ ...atual, itens: [...atual.itens, { id: relogio.novoId(), materialId: material.id, nome: material.nome, unidade: material.unidade, quantidade: 0, precoUnitario: 0 }] }))
+    setConteudo((atual) => ({ ...atual, itens: [...atual.itens, { id: relogio.novoId(), materialId: material.id, nome: material.nome, unidade: material.unidade, quantidade: 0, precoUnitario: 0, destino: null }] }))
   }
 
   async function terminar(resultado: ReturnType<typeof salvarPedido>, destino?: string) {
@@ -216,7 +216,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
   }
 
-  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, destino: destinoDaChave(conteudo.destino), itens: conteudo.itens }) : []
+  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens }) : []
 
   return (
     <Tela
@@ -250,14 +250,6 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
           editavel={editavel}
           dica={fornecedoresDeMaterial(base).length === 0 ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
         />
-        <Seletor
-          rotulo="Para onde vai o material"
-          valor={conteudo.destino || null}
-          opcoes={[{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]}
-          onChange={(valor) => mudar({ destino: valor ?? '' })}
-          editavel={editavel}
-        />
-
         <Text style={estilos.secao}>Itens</Text>
         {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
           <View style={estilos.tabela}>
@@ -287,6 +279,14 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
                       <Text style={[estilos.totalDoItem, { flex: 1, textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit>{formatarNumero(subtotalDoItem(item))}</Text>
                     </View>
                   </View>
+                  <Seletor
+                    compacto
+                    rotulo="Destino"
+                    valor={chaveDoDestino(item.destino) || null}
+                    opcoes={opcoesDeDestino}
+                    onChange={(valor) => mudarItem(item.id, { destino: destinoDaChave(valor ?? '') })}
+                    editavel={editavel}
+                  />
                   {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarNumero(linha.liquido)} ({formatarNumero(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
                 </View>
               )

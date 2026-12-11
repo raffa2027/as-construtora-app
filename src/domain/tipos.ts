@@ -496,6 +496,8 @@ export type ItemPedido = {
   unidade: string
   quantidade: number
   precoUnitario: number
+  /** Para onde vai este item. Cada item do mesmo pedido pode ir para um lugar diferente. */
+  destino: DestinoPedido | null
 }
 
 /** Para onde vai o material: gasto direto de uma etapa ou o estoque da obra. */
@@ -513,7 +515,6 @@ export type PedidoCompra = {
   revisao: number
   situacao: SituacaoOrcamento
   fornecedorId: string | null
-  destino: DestinoPedido | null
   itens: ItemPedido[]
   desconto: number
   observacao: string

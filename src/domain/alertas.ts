@@ -4,7 +4,7 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
-import { pedidosDevolvidos, pedidosParaAprovar, rotuloDoDestino, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
+import { pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
@@ -101,7 +101,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     alertas.push({
       id: `pedido-devolvido-${pedido.id}`,
       titulo: `Pedido de compra devolvido: ${tituloDoPedido(pedido.numero)}`,
-      detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, rotuloDoDestino(base, pedido.destino), pedido.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+      detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, resumoDosDestinos(base, pedido.itens), pedido.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: `/andamento/${pedido.obraId}/compras/${pedido.id}`,
       grave: true,
     })

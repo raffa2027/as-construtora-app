@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, encerrarPedido, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -23,7 +24,8 @@ function cenario() {
     id: 'forn', papeis: ['MATERIAL'], tipoPessoa: 'EMPRESA', nome: '', cpf: '', razaoSocial: 'Casa do Construtor', nomeFantasia: '', cnpj: '', inscricao: '',
     contato: '', pix: '', banco: '', agencia: '', conta: '', servicosOuMateriais: '', emiteNf: true, usuarioId: null,
   }
-  const base: BaseDados = { ...inicial, usuarios: [...inicial.usuarios, eng], obras: [obra], pessoas: [fornecedor] }
+  const etapa = { id: 'fund', obraId: 'obra-1', nome: 'Fundação', bloco: '', ordem: 1, peso: 50, inicio: null, previsaoTermino: null, dataConclusao: null, responsavelId: null }
+  const base: BaseDados = { ...inicial, usuarios: [...inicial.usuarios, eng], obras: [obra], etapas: [etapa], pessoas: [fornecedor] }
   return { base, eng: 'eng', admin: modelo.id }
 }
 
@@ -176,5 +178,46 @@ describe('recebimento de pedido aprovado', () => {
     const enc = encerrarPedido(base, eng, 'obra-1', 1, relogio)
     if (!enc.ok) throw new Error(enc.erro)
     expect(abrirRevisaoPedido(enc.base, eng, 'obra-1', 1, relogio).ok).toBe(false)
+  })
+
+  it('corrigir: quem registrou corrige no mesmo dia; outro dia só o administrador; os anexos e o preço ficam', () => {
+    const { base, eng, admin } = pedidoAprovado()
+    const r = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }]), anexos: [arquivo('nota.pdf')] }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const registro = r.base.recebimentos[0]!
+    const certa = { ...nota([{ itemId: 'a', quantidade: 12 }], '777'), observacao: 'corrigida' }
+    const c = corrigirRecebimento(r.base, eng, registro.id, certa, relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const nova = c.base.recebimentos[0]!
+    expect(nova).toMatchObject({ numeroDocumento: '777', observacao: 'corrigida' })
+    expect(nova.corrigidoPorNome).toBeTruthy()
+    expect(nova.itens[0]).toMatchObject({ quantidade: 12, precoLiquido: 32 })
+    expect(nova.anexos).toHaveLength(1)
+    expect(situacaoDoRecebimento(c.base, base.pedidos[0]!).itens[0]).toMatchObject({ recebido: 12, pendente: 38 })
+    const amanha: Relogio = { novoId: relogio.novoId, agora: () => '2026-12-12T15:00:00.000Z' }
+    expect(podeCorrigirRecebimento(r.base, eng, registro, amanha.agora())).toBe(false)
+    expect(corrigirRecebimento(r.base, eng, registro.id, certa, amanha).ok).toBe(false)
+    expect(corrigirRecebimento(r.base, admin, registro.id, certa, amanha).ok).toBe(true)
+  })
+
+  it('corrigir não passa do que falta chegar, e o número do documento não repete', () => {
+    const { base, eng } = pedidoAprovado()
+    const um = receber(base, eng, nota([{ itemId: 'a', quantidade: 10 }], '1'))
+    const dois = receber(um, eng, nota([{ itemId: 'a', quantidade: 5 }], '2'))
+    const segundo = dois.recebimentos[1]!
+    expect(corrigirRecebimento(dois, eng, segundo.id, nota([{ itemId: 'a', quantidade: 41 }], '2'), relogio).ok).toBe(false)
+    expect(corrigirRecebimento(dois, eng, segundo.id, nota([{ itemId: 'a', quantidade: 40 }], '2'), relogio).ok).toBe(true)
+    expect(corrigirRecebimento(dois, eng, segundo.id, nota([{ itemId: 'a', quantidade: 5 }], '1'), relogio).ok).toBe(false)
+  })
+
+  it('corrigir mexe no estoque, e é recusado se o material já foi usado e o saldo ficaria negativo', () => {
+    const { base, eng } = pedidoAprovado()
+    const r = receber(base, eng, nota([{ itemId: 'a', quantidade: 10 }]))
+    const materialId = r.materiais[0]!.id
+    const s = registrarSaida(r, eng, 'obra-1', { materialId, etapaId: 'fund', quantidade: 8, data: '2026-12-11', observacao: '' }, relogio)
+    if (!s.ok) throw new Error(s.erro)
+    const id = s.base.recebimentos[0]!.id
+    expect(corrigirRecebimento(s.base, eng, id, nota([{ itemId: 'a', quantidade: 5 }]), relogio).ok).toBe(false)
+    expect(corrigirRecebimento(s.base, eng, id, nota([{ itemId: 'a', quantidade: 9 }]), relogio).ok).toBe(true)
   })
 })

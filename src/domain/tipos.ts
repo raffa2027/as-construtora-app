@@ -557,6 +557,9 @@ export type RecebimentoCompra = {
   criadoEm: string
   criadoPorId: string
   criadoPorNome: string
+  /** Quando a entrega foi corrigida depois de registrada, e por quem. */
+  corrigidoEm?: string
+  corrigidoPorNome?: string
 }
 
 export type AnexoRecebimento = ArquivoRevisao & { id: string; criadoEm: string; criadoPorId: string; criadoPorNome: string }

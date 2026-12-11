@@ -9,10 +9,10 @@ import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData } from 
 import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
-  anexarAoRecebimento, encerrarPedido, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
+  anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
   rotuloDoRecebimento, situacaoDoRecebimento, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
-import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra, RecebimentoCompra } from '@/domain/tipos'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -154,9 +154,12 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             <Text style={[estilos.nomeItem, { flex: 1, fontWeight: '700' }]}>
               {entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} {entrega.numeroDocumento}
             </Text>
+            {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Corrigir recebimento" hitSlop={8} onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}?recebimentoId=${entrega.id}`)}><Text style={estilos.link}>Corrigir</Text></Pressable>
+            ) : null}
             {podeDesfazer ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir recebimento" hitSlop={8} onPress={() => void excluir(entrega.id, false)}><Text style={estilos.remover}>Excluir</Text></Pressable> : null}
           </View>
-          <Text style={estilos.detalhe}>{formatarDataIso(entrega.data)} · registrado por {entrega.criadoPorNome}</Text>
+          <Text style={estilos.detalhe}>{formatarDataIso(entrega.data)} · registrado por {entrega.criadoPorNome}{entrega.corrigidoPorNome ? ` · corrigido por ${entrega.corrigidoPorNome}` : ''}</Text>
           {entrega.itens.map((linha) => {
             const item = pedido.itens.find((outro) => outro.id === linha.itemId)
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
@@ -179,7 +182,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
 }
 
 /** Tela de registrar uma entrega: o documento (nota fiscal ou pedido de venda), o número, a data e quanto chegou de cada item. */
-export function ReceberPedido({ obraId, pedidoId }: { obraId: string; pedidoId: string }) {
+export function ReceberPedido({ obraId, pedidoId, recebimentoId }: { obraId: string; pedidoId: string; recebimentoId?: string }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
   if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
@@ -187,24 +190,28 @@ export function ReceberPedido({ obraId, pedidoId }: { obraId: string; pedidoId: 
   const vigente = aberto ? gruposDePedidos(base, obraId).find((grupo) => grupo.numero === aberto.numero)?.vigente ?? null : null
   if (!aberto || !vigente) return <Tela titulo="Recebimento"><Faixa tom="erro" texto="Este pedido ainda não foi aprovado, ou não foi encontrado." /></Tela>
   if (!podeReceber(base, usuario.id, obraId)) return <SemPermissao />
-  return <FormularioDeRecebimento key={vigente.id} base={base} pedido={vigente} />
+  const corrigindo = recebimentoId ? base.recebimentos.find((item) => item.id === recebimentoId && item.tipo === 'entrega' && item.numeroPedido === vigente.numero) ?? null : null
+  if (recebimentoId && !corrigindo) return <Tela titulo="Recebimento"><Faixa tom="erro" texto="Entrega não encontrada." /></Tela>
+  if (corrigindo && !podeCorrigirRecebimento(base, usuario.id, corrigindo, relogio.agora())) return <Tela titulo="Recebimento"><Faixa tom="alerta" texto="Esta entrega só pode ser corrigida por quem a registrou, no mesmo dia. Peça ao administrador." /></Tela>
+  return <FormularioDeRecebimento key={`${vigente.id}-${corrigindo?.id ?? 'novo'}`} base={base} pedido={vigente} corrigindo={corrigindo} />
 }
 
-function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: PedidoCompra }) {
+function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados; pedido: PedidoCompra; corrigindo: RecebimentoCompra | null }) {
   const formulario = useFormulario()
   const { usuario } = formulario
-  const [documento, setDocumento] = useState<DocumentoDoRecebimento | null>('nota_fiscal')
-  const [numeroDocumento, setNumeroDocumento] = useState('')
-  const [data, setData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
-  const [quantidades, setQuantidades] = useState<Record<string, number>>({})
-  const [observacao, setObservacao] = useState('')
+  const [documento, setDocumento] = useState<DocumentoDoRecebimento | null>(corrigindo?.documento ?? 'nota_fiscal')
+  const [numeroDocumento, setNumeroDocumento] = useState(corrigindo?.numeroDocumento ?? '')
+  const [data, setData] = useState(formatarDataIso(corrigindo?.data ?? relogio.agora().slice(0, 10)))
+  const [quantidades, setQuantidades] = useState<Record<string, number>>(Object.fromEntries((corrigindo?.itens ?? []).map((linha) => [linha.itemId, linha.quantidade])))
+  const [observacao, setObservacao] = useState(corrigindo?.observacao ?? '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
-  const situacao = situacaoDoRecebimento(base, pedido)
+  // Ao corrigir, o que esta entrega já trouxe não conta como recebido: ela mesma pode ser refeita.
+  const situacao = situacaoDoRecebimento({ recebimentos: base.recebimentos.filter((item) => item.id !== corrigindo?.id) }, pedido)
   const faltam = situacao.itens.filter((linha) => linha.pendente > 0)
   const fornecedor = base.pessoas.find((item) => item.id === pedido.fornecedorId)
 
   async function salvar() {
-    if (anexos.length === 0) {
+    if (!corrigindo && anexos.length === 0) {
       const sim = await confirmar(
         'Registrar sem o documento?',
         'A foto ou o PDF da nota (ou do pedido de venda) é importante. Se registrar agora sem ele, você receberá um alerta até anexar.',
@@ -213,25 +220,25 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
       if (!sim) return
     }
     const iso = interpretarData(data)
-    const resultado = registrarRecebimento(
-      base, usuario!.id, pedido.obraId, pedido.numero,
-      {
-        documento, numeroDocumento, data: iso && iso !== 'invalida' ? iso : '',
-        itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao, anexos,
-      },
-      relogio,
-    )
+    const entrada = {
+      documento, numeroDocumento, data: iso && iso !== 'invalida' ? iso : '',
+      itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao, anexos,
+    }
+    const resultado = corrigindo
+      ? corrigirRecebimento(base, usuario!.id, corrigindo.id, entrada, relogio)
+      : registrarRecebimento(base, usuario!.id, pedido.obraId, pedido.numero, entrada, relogio)
     await formulario.executar(resultado, `/andamento/${pedido.obraId}/compras/${pedido.id}`)
   }
 
   return (
     <Tela
-      titulo={`Receber ${tituloDoPedido(pedido.numero)}`}
+      titulo={`${corrigindo ? 'Corrigir entrega do' : 'Receber'} ${tituloDoPedido(pedido.numero)}`}
       subtitulo={fornecedor ? (fornecedor.nomeFantasia || fornecedor.razaoSocial || fornecedor.nome) : undefined}
-      rodape={<Botao rotulo="Registrar recebimento" onPress={() => void salvar()} desabilitado={formulario.salvando || faltam.length === 0} testID="salvar-recebimento" />}
+      rodape={<Botao rotulo={corrigindo ? 'Salvar correção' : 'Registrar recebimento'} onPress={() => void salvar()} desabilitado={formulario.salvando || faltam.length === 0} testID="salvar-recebimento" />}
     >
       <View style={{ gap: 12 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {corrigindo ? <Faixa tom="alerta" texto="Corrigir muda o estoque e o gasto da etapa. Os anexos continuam como estão." /> : null}
         {faltam.length === 0 ? <Faixa texto="Tudo o que foi pedido já chegou." /> : null}
         <Seletor rotulo="Documento do fornecedor" valor={documento} opcoes={OPCOES_DOCUMENTO} onChange={(valor) => setDocumento(valor as DocumentoDoRecebimento | null)} erro={formulario.erros.documento} />
         <Campo rotulo={documento === 'pedido_venda' ? 'Número do pedido de venda' : 'Número da nota fiscal'} valor={numeroDocumento} onChange={setNumeroDocumento} erro={formulario.erros.numeroDocumento} />
@@ -254,6 +261,8 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
             />
           </View>
         ))}
+        {!corrigindo ? (
+          <>
         <Text style={estilos.secao}>Documento (nota fiscal ou pedido de venda)</Text>
         <View style={estilos.painel}>
           {anexos.length === 0 ? <Text style={[estilos.detalhe, { color: tema.alerta }]}>Nada anexado. Tire uma foto da nota ou escolha o PDF.</Text> : null}
@@ -262,6 +271,8 @@ function FormularioDeRecebimento({ base, pedido }: { base: BaseDados; pedido: Pe
           ))}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
         </View>
+          </>
+        ) : null}
         <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       </View>
     </Tela>

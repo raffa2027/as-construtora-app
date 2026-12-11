@@ -1,4 +1,4 @@
-import { materialQueFicariaNegativo } from '@/domain/estoque'
+import { estoqueDaObra, materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, tituloDoPedido } from '@/domain/pedidos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
@@ -104,6 +104,48 @@ function atorQueRecebe(base: BaseDados, autorId: string, obraId: string) {
   return base.usuarios.find((item) => item.id === autorId) ?? null
 }
 
+type Preparada = { ok: true; numeroDocumento: string; itens: LinhaRecebida[] } | { ok: false; erro: string; erros?: Record<string, string> }
+
+/**
+ * Confere os dados de uma entrega (nova ou corrigida) e monta as linhas, guardando o material, o destino e o preço de cada item
+ * no momento do recebimento. Ao corrigir, `existente` é a própria entrega: o que ela já trouxe não conta como recebido.
+ */
+function prepararEntrega(base: BaseDados, obraId: string, pedido: PedidoCompra, entrada: EntradaRecebimento, existente: RecebimentoCompra | null): Preparada {
+  const situacao = situacaoDoRecebimento({ recebimentos: base.recebimentos.filter((item) => item.id !== existente?.id) }, pedido)
+  const erros: Record<string, string> = {}
+  if (!entrada.documento) erros.documento = 'Escolha o documento: nota fiscal ou pedido de venda.'
+  const numeroDocumento = entrada.numeroDocumento.trim()
+  if (!numeroDocumento) erros.numeroDocumento = 'Informe o número do documento.'
+  if (!dataValida(entrada.data)) erros.data = 'Informe a data do documento.'
+  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
+  const jaRegistrado = base.recebimentos.some((item) => (
+    item.id !== existente?.id && item.tipo === 'entrega' && item.obraId === obraId && item.documento === entrada.documento && item.numeroDocumento.toLowerCase() === numeroDocumento.toLowerCase()
+    && base.pedidos.some((p) => p.obraId === obraId && p.numero === item.numeroPedido && p.fornecedorId === pedido.fornecedorId)
+  ))
+  if (jaRegistrado) return { ok: false, erro: `${ROTULO_DOCUMENTO[entrada.documento!]} ${numeroDocumento} deste fornecedor já foi registrada.`, erros: { numeroDocumento: 'Este número já foi registrado.' } }
+  const linhas = entrada.itens.filter((linha) => linha.quantidade > 0)
+  if (linhas.length === 0) return { ok: false, erro: 'Informe a quantidade recebida de ao menos um item.' }
+  const rateio = itensComDesconto(pedido)
+  const itens: LinhaRecebida[] = []
+  for (const linha of linhas) {
+    const indice = pedido.itens.findIndex((item) => item.id === linha.itemId)
+    const alvo = situacao.itens.find((item) => item.item.id === linha.itemId)
+    if (indice < 0 || !alvo) return { ok: false, erro: 'Há um item que não é deste pedido.' }
+    if (!Number.isFinite(linha.quantidade)) return { ok: false, erro: `${alvo.item.nome}: quantidade inválida.` }
+    if (linha.quantidade > alvo.pendente + 0.00001) {
+      return { ok: false, erro: `${alvo.item.nome}: só faltam chegar ${alvo.pendente.toLocaleString('pt-BR')} ${alvo.item.unidade.toLowerCase()}. Para receber mais, abra uma revisão do pedido.` }
+    }
+    const antiga = existente?.itens.find((item) => item.itemId === linha.itemId)
+    const item = pedido.itens[indice]!
+    itens.push({
+      itemId: linha.itemId, quantidade: arredondar(linha.quantidade, 4), materialId: antiga?.materialId ?? item.materialId, nome: antiga?.nome ?? item.nome,
+      unidade: antiga?.unidade ?? item.unidade, destino: antiga?.destino !== undefined ? antiga.destino : item.destino,
+      precoLiquido: antiga?.precoLiquido ?? rateio[indice]?.precoLiquido ?? item.precoUnitario,
+    })
+  }
+  return { ok: true, numeroDocumento, itens }
+}
+
 /** Registra uma entrega. Só vale para pedido aprovado e aberto, e nunca além do que falta chegar. */
 export function registrarRecebimento(base: BaseDados, autorId: string, obraId: string, numero: number, entrada: EntradaRecebimento, relogio: Relogio): Resultado {
   const autor = atorQueRecebe(base, autorId, obraId)
@@ -113,43 +155,52 @@ export function registrarRecebimento(base: BaseDados, autorId: string, obraId: s
   const situacao = situacaoDoRecebimento(base, pedido)
   if (situacao.estado === 'encerrado') return { ok: false, erro: `${tituloDoPedido(numero)} foi encerrado. Peça ao administrador para excluir o encerramento se ainda vai chegar material.` }
   if (situacao.estado === 'fechado') return { ok: false, erro: `${tituloDoPedido(numero)} já foi recebido por inteiro.` }
-  const erros: Record<string, string> = {}
-  if (!entrada.documento) erros.documento = 'Escolha o documento: nota fiscal ou pedido de venda.'
-  const numeroDocumento = entrada.numeroDocumento.trim()
-  if (!numeroDocumento) erros.numeroDocumento = 'Informe o número do documento.'
-  if (!dataValida(entrada.data)) erros.data = 'Informe a data do documento.'
-  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
-  const jaRegistrado = base.recebimentos.some((item) => (
-    item.tipo === 'entrega' && item.obraId === obraId && item.documento === entrada.documento && item.numeroDocumento.toLowerCase() === numeroDocumento.toLowerCase()
-    && base.pedidos.some((p) => p.obraId === obraId && p.numero === item.numeroPedido && p.fornecedorId === pedido.fornecedorId)
-  ))
-  if (jaRegistrado) return { ok: false, erro: `${ROTULO_DOCUMENTO[entrada.documento!]} ${numeroDocumento} deste fornecedor já foi registrada.`, erros: { numeroDocumento: 'Este número já foi registrado.' } }
-  const linhas = entrada.itens.filter((linha) => linha.quantidade > 0)
-  if (linhas.length === 0) return { ok: false, erro: 'Informe a quantidade recebida de ao menos um item.' }
-  for (const linha of linhas) {
-    const alvo = situacao.itens.find((item) => item.item.id === linha.itemId)
-    if (!alvo) return { ok: false, erro: 'Há um item que não é deste pedido.' }
-    if (!Number.isFinite(linha.quantidade)) return { ok: false, erro: `${alvo.item.nome}: quantidade inválida.` }
-    if (linha.quantidade > alvo.pendente + 0.00001) {
-      return { ok: false, erro: `${alvo.item.nome}: só faltam chegar ${alvo.pendente.toLocaleString('pt-BR')} ${alvo.item.unidade.toLowerCase()}. Para receber mais, abra uma revisão do pedido.` }
-    }
-  }
-  const rateio = itensComDesconto(pedido)
+  const preparada = prepararEntrega(base, obraId, pedido, entrada, null)
+  if (!preparada.ok) return preparada
   const registro: RecebimentoCompra = {
-    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'entrega', documento: entrada.documento, numeroDocumento,
-    data: entrada.data,
-    itens: linhas.map((linha): LinhaRecebida => {
-      const indice = pedido.itens.findIndex((item) => item.id === linha.itemId)
-      const item = pedido.itens[indice]!
-      return {
-        itemId: linha.itemId, quantidade: arredondar(linha.quantidade, 4), materialId: item.materialId, nome: item.nome, unidade: item.unidade,
-        destino: item.destino, precoLiquido: rateio[indice]?.precoLiquido ?? item.precoUnitario,
-      }
-    }),
-    observacao: entrada.observacao.trim(), anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'entrega', documento: entrada.documento, numeroDocumento: preparada.numeroDocumento,
+    data: entrada.data, itens: preparada.itens, observacao: entrada.observacao.trim(), anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   registro.anexos = (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))
   return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
+}
+
+/** Dia (no fuso do aparelho) de um instante, como aaaa-mm-dd. */
+function diaLocal(iso: string): string {
+  const data = new Date(iso)
+  const dois = (n: number) => String(n).padStart(2, '0')
+  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`
+}
+
+/** O administrador corrige sempre; quem registrou corrige a própria entrega só no mesmo dia. */
+export function podeCorrigirRecebimento(base: BaseDados, usuarioId: string, registro: RecebimentoCompra, agora: string): boolean {
+  if (registro.tipo !== 'entrega') return false
+  if (podeDesfazerRecebimento(base, usuarioId, registro.obraId)) return true
+  return podeReceber(base, usuarioId, registro.obraId) && registro.criadoPorId === usuarioId && diaLocal(registro.criadoEm) === diaLocal(agora)
+}
+
+/**
+ * Corrige documento, número, data, quantidades e observação de uma entrega. Os anexos ficam. Como a entrega muda o estoque
+ * e o gasto da etapa, a correção é recusada se deixasse o saldo de algum material negativo (o material já foi usado em saídas).
+ */
+export function corrigirRecebimento(base: BaseDados, autorId: string, recebimentoId: string, entrada: EntradaRecebimento, relogio: Relogio): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
+  const autor = atorQueRecebe(base, autorId, registro.obraId)
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_RECEBER }
+  if (!podeCorrigirRecebimento(base, autorId, registro, relogio.agora())) return { ok: false, erro: 'Esta entrega só pode ser corrigida por quem a registrou, no mesmo dia. Peça ao administrador.' }
+  const pedido = vigenteDoPedido(base, registro.obraId, registro.numeroPedido)
+  if (!pedido) return { ok: false, erro: 'O pedido desta entrega não está mais aprovado.' }
+  const preparada = prepararEntrega(base, registro.obraId, pedido, entrada, registro)
+  if (!preparada.ok) return preparada
+  const nova: RecebimentoCompra = {
+    ...registro, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, data: entrada.data, itens: preparada.itens,
+    observacao: entrada.observacao.trim(), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome,
+  }
+  const alterada = { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? nova : item)) }
+  const negativo = estoqueDaObra(alterada, registro.obraId).negativo
+  if (negativo) return { ok: false, erro: `O ${negativo} desta entrega já foi usado em saídas do estoque, e essa correção deixaria o saldo negativo. Peça ao administrador para excluir as saídas antes.` }
+  return { ok: true, id: registro.id, base: alterada }
 }
 
 function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {

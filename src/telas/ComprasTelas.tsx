@@ -16,7 +16,7 @@ import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -58,26 +58,30 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
         ) : null}
         <View style={estilos.linha}>
           {podeEditarPedido(base, usuario.id, obraId) ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Novo pedido" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /></View> : null}
-          <View style={{ flex: 1 }}><Botao pequeno rotulo="Lista de materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" /></View>
+          <View style={{ flex: 1 }}><Botao pequeno rotulo="Materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" /></View>
         </View>
         {pedidos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : (
-          <Lista>
+          <View style={estilos.listaDePedidos}>
             {pedidos.map((pedido, indice) => (
-              <Linha
+              <Pressable
                 key={pedido.id}
-                primeira={indice === 0}
-                titulo={`${tituloDoPedido(pedido.numero)} · ${nomeDoFornecedor(base, pedido.fornecedorId)}`}
-                detalhe={[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
-                direita={(
-                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                    <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                    <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />
-                  </View>
-                )}
+                accessibilityRole="button"
+                accessibilityLabel={tituloDoPedido(pedido.numero)}
                 onPress={() => router.push(`/andamento/${obraId}/compras/${pedido.id}`)}
-              />
+                style={({ pressed }) => [estilos.pedido, indice > 0 && estilos.pedidoSeparado, pressed && { opacity: 0.7 }]}
+                testID={`pedido-${pedido.numero}`}
+              >
+                <Text style={estilos.nome}>{tituloDoPedido(pedido.numero)} · {nomeDoFornecedor(base, pedido.fornecedorId)}</Text>
+                <Text style={estilos.detalhe}>
+                  {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
+                </Text>
+                <View style={estilos.linha}>
+                  <Text style={[estilos.nome, { flex: 1 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
+                  <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />
+                </View>
+              </Pressable>
             ))}
-          </Lista>
+          </View>
         )}
       </View>
     </Tela>
@@ -349,6 +353,9 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 
 const estilos = StyleSheet.create({
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  listaDePedidos: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  pedido: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
+  pedidoSeparado: { borderTopWidth: 1, borderTopColor: tema.borda },
   tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
   celulaComNome: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },

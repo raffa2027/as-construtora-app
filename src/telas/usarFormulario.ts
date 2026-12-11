@@ -14,6 +14,9 @@ export function useFormulario() {
 
   async function executar(resultado: Resultado, destino?: string) {
     if (!resultado.ok) {
+      // Apaga e põe de novo, para o mesmo aviso aparecer (e a tela rolar até ele) a cada tentativa.
+      setErro(null)
+      await new Promise((continuar) => setTimeout(continuar, 0))
       setErro(resultado.erro)
       setErros(resultado.erros ?? {})
       return

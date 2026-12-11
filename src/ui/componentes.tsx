@@ -462,8 +462,20 @@ export function Interruptor({
 }
 
 export function Faixa({ texto, tom = 'info' }: { texto: string; tom?: 'info' | 'alerta' | 'erro' }) {
+  const caixa = useRef<ComponentRef<typeof View>>(null)
+  const rolagem = useContext(RolagemDaTela)
+  // Aviso de erro novo: leva a tela até ele, para a pessoa não ficar sem ver por que não funcionou.
+  useEffect(() => {
+    if (tom !== 'erro') return
+    const espera = setTimeout(() => {
+      const interior = rolagem?.current?.getInnerViewRef()
+      if (!interior || !caixa.current) return
+      caixa.current.measureLayout(interior as never, (_x, y) => rolagem?.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => undefined)
+    }, 50)
+    return () => clearTimeout(espera)
+  }, [texto, tom, rolagem])
   return (
-    <View style={[estilos.faixa, tom === 'alerta' && estilos.faixaAlerta, tom === 'erro' && estilos.faixaErro]}>
+    <View ref={caixa} style={[estilos.faixa, tom === 'alerta' && estilos.faixaAlerta, tom === 'erro' && estilos.faixaErro]}>
       <Text style={[estilos.faixaTexto, tom === 'alerta' && estilos.faixaTextoAlerta, tom === 'erro' && estilos.faixaTextoErro]}>{texto}</Text>
     </View>
   )

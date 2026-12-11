@@ -69,7 +69,7 @@ function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arquivos: Ar
   )
 }
 
-function LinhaDeAnexo({ anexo, onAbrir, onRemover }: { anexo: ArquivoRevisao & { id?: string }; onAbrir?: () => void; onRemover?: () => void }) {
+export function LinhaDeAnexo({ anexo, onAbrir, onRemover }: { anexo: ArquivoRevisao & { id?: string }; onAbrir?: () => void; onRemover?: () => void }) {
   return (
     <View style={estilos.linha}>
       <Text style={[estilos.nomeItem, { flex: 1 }]} numberOfLines={1}>

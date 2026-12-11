@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -41,6 +41,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'compras', titulo: 'Compras e estoque', curto: 'Compras', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
+  { id: 'notas', titulo: 'Notas e pedidos', curto: 'Notas', caminho: (id) => `/andamento/${id}/notas`, modulos: ['pedidos'] },
   { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'empreitadas', titulo: 'Empreitadas e contratos', curto: 'Contratos', caminho: (id) => `/andamento/${id}/em-breve/empreitadas`, modulos: ['empreitadas', 'contratos'] },

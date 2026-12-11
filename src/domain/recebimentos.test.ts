@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { documentosDeCompra, filtrarDocumentosDeCompra } from '@/domain/documentosCompra'
 import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
@@ -219,5 +220,23 @@ describe('recebimento de pedido aprovado', () => {
     const id = s.base.recebimentos[0]!.id
     expect(corrigirRecebimento(s.base, eng, id, nota([{ itemId: 'a', quantidade: 5 }]), relogio).ok).toBe(false)
     expect(corrigirRecebimento(s.base, eng, id, nota([{ itemId: 'a', quantidade: 9 }]), relogio).ok).toBe(true)
+  })
+
+  it('consulta: junta notas, pedidos de venda e pedidos de compra, com filtro e busca', () => {
+    const { base, eng } = pedidoAprovado()
+    const r1 = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-100'), anexos: [arquivo('nf.pdf')] }, relogio)
+    if (!r1.ok) throw new Error(r1.erro)
+    const r2 = registrarRecebimento(r1.base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 5 }], 'PV-7'), documento: 'pedido_venda' }, relogio)
+    if (!r2.ok) throw new Error(r2.erro)
+    const todos = documentosDeCompra(r2.base, 'obra-1')
+    expect(todos.map((d) => d.tipo).sort()).toEqual(['nota_fiscal', 'pedido_compra', 'pedido_venda'])
+    const nf = todos.find((d) => d.tipo === 'nota_fiscal')!
+    expect(nf).toMatchObject({ titulo: 'Nota fiscal NF-100', valor: 320, semAnexo: false, fornecedor: 'Casa do Construtor' })
+    expect(nf.anexos).toHaveLength(1)
+    expect(todos.find((d) => d.tipo === 'pedido_venda')!.semAnexo).toBe(true)
+    expect(filtrarDocumentosDeCompra(todos, 'nota_fiscal', '')).toHaveLength(1)
+    expect(filtrarDocumentosDeCompra(todos, 'todos', 'pv-7')).toHaveLength(1)
+    expect(filtrarDocumentosDeCompra(todos, 'todos', 'casa do')).toHaveLength(3)
+    expect(filtrarDocumentosDeCompra(todos, 'pedido_compra', 'nada')).toHaveLength(0)
   })
 })

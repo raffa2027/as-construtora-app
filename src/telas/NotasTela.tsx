@@ -9,7 +9,7 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
+import { Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
@@ -21,13 +21,16 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   const router = useRouter()
   const [filtro, setFiltro] = useState<FiltroDeDocumentoDeCompra>('todos')
   const [busca, setBusca] = useState('')
+  const [destino, setDestino] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Notas e pedidos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
   const todos = documentosDeCompra(base, obraId)
   const contar = (tipo: FiltroDeDocumentoDeCompra) => (tipo === 'todos' ? todos.length : todos.filter((item) => item.tipo === tipo).length)
-  const lista = filtrarDocumentosDeCompra(todos, filtro, busca)
+  const lista = filtrarDocumentosDeCompra(todos, filtro, busca, destino)
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const nomeDoDestino = destino === 'estoque' ? 'Estoque da obra' : etapas.find((item) => `etapa:${item.id}` === destino)?.nome ?? ''
   const irParaPedido = (pedidoId: string | null) => router.push(pedidoId ? `/andamento/${obraId}/compras/${pedidoId}` : `/andamento/${obraId}/compras`)
 
   return (
@@ -47,6 +50,15 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
             { valor: 'pedido_venda', nome: 'Pedidos de venda', quantidade: contar('pedido_venda') },
             { valor: 'pedido_compra', nome: 'Pedidos de compra', quantidade: contar('pedido_compra') },
           ]}
+        />
+        <Seletor
+          rotulo="Etapa"
+          valor={destino || null}
+          opcoes={[{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: etapa.nome }))]}
+          onChange={(valor) => setDestino(valor ?? '')}
+          permitirVazio
+          rotuloVazio="Todas as etapas"
+          dica={destino ? `Mostra o que vai para ${nomeDoDestino}. O valor de cada documento é só a parte dela.` : undefined}
         />
         {todos.length > 5 ? <Campo rotulo="Buscar por número ou fornecedor" valor={busca} onChange={setBusca} /> : null}
         {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não tem notas nem pedidos.' : 'Nada encontrado com esse filtro.'} /> : (

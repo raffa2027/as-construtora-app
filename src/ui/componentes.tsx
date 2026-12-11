@@ -362,6 +362,7 @@ export function Seletor({
   erro,
   dica,
   permitirVazio,
+  rotuloVazio,
   testID,
   editavel = true,
   compacto,
@@ -373,13 +374,15 @@ export function Seletor({
   erro?: string
   dica?: string
   permitirVazio?: boolean
+  /** Texto da opção de limpar a escolha e do campo vazio (padrão: Nenhum / Selecionar). */
+  rotuloVazio?: string
   testID?: string
   editavel?: boolean
   /** Uma linha só: o nome pequeno à esquerda e a caixa baixa ao lado. */
   compacto?: boolean
 }) {
   const [aberto, setAberto] = useState(false)
-  const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? 'Selecionar'
+  const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? rotuloVazio ?? 'Selecionar'
   return (
     <View style={compacto ? estilos.seletorLinha : estilos.campo}>
       <Text style={compacto ? estilos.rotuloSeletorCompacto : estilos.rotulo}>{rotulo}</Text>
@@ -408,7 +411,7 @@ export function Seletor({
                   }}
                   style={estilos.opcao}
                 >
-                  <Text style={estilos.opcaoTexto}>Nenhum</Text>
+                  <Text style={estilos.opcaoTexto}>{rotuloVazio ?? 'Nenhum'}</Text>
                 </Pressable>
               ) : null}
               {opcoes.map((opcao) => (

@@ -239,4 +239,19 @@ describe('recebimento de pedido aprovado', () => {
     expect(filtrarDocumentosDeCompra(todos, 'todos', 'casa do')).toHaveLength(3)
     expect(filtrarDocumentosDeCompra(todos, 'pedido_compra', 'nada')).toHaveLength(0)
   })
+
+  it('consulta por etapa: só entram os documentos com item para ela, com o valor dessa parte', () => {
+    const { base, eng } = pedidoAprovado()
+    // Item a vai para o estoque (50 x 32); item b (areia) também, neste cenário. Troca b para a Fundação antes de receber.
+    const mudado = { ...base, pedidos: base.pedidos.map((p) => ({ ...p, itens: p.itens.map((i) => (i.id === 'b' ? { ...i, destino: { tipo: 'etapa' as const, etapaId: 'fund' } } : i)) })) }
+    const r = registrarRecebimento(mudado, eng, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }, { itemId: 'b', quantidade: 2 }], 'NF-1'), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const todos = documentosDeCompra(r.base, 'obra-1')
+    const nf = filtrarDocumentosDeCompra(todos, 'nota_fiscal', '', 'etapa:fund')
+    expect(nf).toHaveLength(1)
+    expect(nf[0]!.valor).toBe(20)
+    expect(filtrarDocumentosDeCompra(todos, 'nota_fiscal', '', 'estoque')[0]!.valor).toBe(320)
+    expect(filtrarDocumentosDeCompra(todos, 'todos', '', 'etapa:fund').some((d) => d.tipo === 'pedido_compra')).toBe(true)
+    expect(filtrarDocumentosDeCompra(todos, 'todos', '', 'etapa:alv')).toHaveLength(0)
+  })
 })

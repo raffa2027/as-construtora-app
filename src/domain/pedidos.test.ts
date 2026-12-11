@@ -79,17 +79,26 @@ describe('lista de materiais', () => {
   })
 
   it('material em pedido não pode ser excluído', () => {
-    const { base, eng, material } = aprovado()
-    expect(excluirMaterial(base, eng, material).ok).toBe(false)
-    const { base: livre, id } = comMaterial(cenario().base, eng, 'Brita')
-    expect(excluirMaterial(livre, eng, id).ok).toBe(true)
+    const { base, admin, material } = aprovado()
+    expect(excluirMaterial(base, admin, material).ok).toBe(false)
+    const c = cenario()
+    const { base: livre, id } = comMaterial(c.base, c.eng, 'Brita')
+    expect(excluirMaterial(livre, c.admin, id).ok).toBe(true)
+  })
+
+  it('o engenheiro cadastra material novo, mas só o administrador corrige ou exclui um que já existe', () => {
+    const { base, eng, admin } = cenario()
+    const { base: com, id } = comMaterial(base, eng, 'Brita')
+    expect(salvarMaterial(com, eng, { id, nome: 'Brita 1', unidade: 'M3', codigoSinapi: '' }, relogio).ok).toBe(false)
+    expect(excluirMaterial(com, eng, id).ok).toBe(false)
+    expect(salvarMaterial(com, admin, { id, nome: 'Brita 1', unidade: 'M3', codigoSinapi: '' }, relogio).ok).toBe(true)
   })
 
   it('corrigir o nome atualiza os pedidos ainda não enviados', () => {
-    const { base, eng } = cenario()
+    const { base, eng, admin } = cenario()
     const m = comMaterial(base, eng)
     const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 10)])
-    const r = salvarMaterial(p, eng, { id: m.id, nome: 'Cimento CP III', unidade: 'SC', codigoSinapi: '' }, relogio)
+    const r = salvarMaterial(p, admin, { id: m.id, nome: 'Cimento CP III', unidade: 'SC', codigoSinapi: '' }, relogio)
     expect(r.ok && r.base.pedidos[0]!.itens[0]!.nome).toBe('Cimento CP III')
   })
 })

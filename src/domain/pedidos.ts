@@ -13,6 +13,7 @@ import type { BaseDados, DestinoPedido, ItemPedido, Material, PedidoCompra, Perf
 export const SEM_PERMISSAO_PEDIDO = 'Seu perfil não pode alterar os pedidos de compra desta obra.'
 export const SEM_PERMISSAO_APROVAR_PEDIDO = 'Só quem aprova pedidos pode fazer isso.'
 export const SEM_PERMISSAO_MATERIAL = 'Seu perfil não pode cadastrar materiais.'
+export const SO_QUEM_APROVA_CORRIGE_MATERIAL = 'Só o administrador corrige ou exclui um material que já está na lista.'
 const ABERTAS: SituacaoOrcamento[] = ['em_elaboracao', 'aguardando', 'devolvido']
 const EDITAVEIS: SituacaoOrcamento[] = ['em_elaboracao', 'devolvido']
 
@@ -57,6 +58,12 @@ export function podeEditarMateriais(base: BaseDados, usuarioId: string): boolean
 
 // ---------------------------------------------------------------- materiais
 
+/** Qualquer engenheiro cadastra material novo; corrigir ou excluir um que já existe é de quem aprova pedidos (o administrador). */
+export function podeCorrigirMateriais(base: BaseDados, usuarioId: string): boolean {
+  const atual = ator(base, usuarioId)
+  return Boolean(atual && pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'pedidos', 'aprovar'))
+}
+
 export type EntradaMaterial = { id?: string | null; nome: string; unidade: string; codigoSinapi: string }
 
 /** Nome sem acento, em minúsculas e sem espaços sobrando, para achar o material repetido. */
@@ -66,6 +73,7 @@ export function chaveDoMaterial(nome: string): string {
 
 export function salvarMaterial(base: BaseDados, autorId: string, entrada: EntradaMaterial, relogio: Relogio): Resultado {
   if (!podeEditarMateriais(base, autorId)) return { ok: false, erro: SEM_PERMISSAO_MATERIAL }
+  if (entrada.id && !podeCorrigirMateriais(base, autorId)) return { ok: false, erro: SO_QUEM_APROVA_CORRIGE_MATERIAL }
   const nome = entrada.nome.trim().replace(/\s+/g, ' ')
   const erros: Record<string, string> = {}
   if (!nome) erros.nome = 'Informe o nome do material.'
@@ -89,6 +97,7 @@ export function salvarMaterial(base: BaseDados, autorId: string, entrada: Entrad
 
 export function excluirMaterial(base: BaseDados, autorId: string, materialId: string): Resultado {
   if (!podeEditarMateriais(base, autorId)) return { ok: false, erro: SEM_PERMISSAO_MATERIAL }
+  if (!podeCorrigirMateriais(base, autorId)) return { ok: false, erro: SO_QUEM_APROVA_CORRIGE_MATERIAL }
   if (!base.materiais.some((item) => item.id === materialId)) return { ok: false, erro: 'Material não encontrado.' }
   if (base.pedidos.some((pedido) => pedido.itens.some((item) => item.materialId === materialId))) {
     return { ok: false, erro: 'Este material está em pedidos e não pode ser excluído.' }

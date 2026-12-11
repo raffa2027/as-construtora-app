@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { relogioReal } from '@/domain/operacoes'
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
-import { excluirMaterial, materiaisOrdenados, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
+import { excluirMaterial, materiaisOrdenados, podeCorrigirMateriais, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -23,6 +23,7 @@ export function MateriaisTela() {
   if (!base || !usuario) return null
   if (!podeVerMateriais(base, usuario.id)) return <SemPermissao />
   const podeEditar = podeEditarMateriais(base, usuario.id)
+  const podeCorrigir = podeCorrigirMateriais(base, usuario.id)
   const termo = busca.trim().toLowerCase()
   const materiais = materiaisOrdenados(base).filter((item) => !termo || item.nome.toLowerCase().includes(termo))
 
@@ -67,6 +68,7 @@ export function MateriaisTela() {
             {editando !== 'novo' ? <Botao rotulo="Excluir material" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
           </View>
         ) : null}
+        {podeEditar && !podeCorrigir ? <Text style={estilos.nota}>Você cadastra materiais novos. Para corrigir ou excluir um que já está na lista, fale com o administrador.</Text> : null}
         {base.materiais.length > 6 ? <Campo rotulo="Buscar" valor={busca} onChange={setBusca} /> : null}
         {base.materiais.length === 0 ? <Faixa texto="Nenhum material cadastrado ainda." /> : null}
         {materiais.map((material) => (
@@ -74,7 +76,7 @@ export function MateriaisTela() {
             key={material.id}
             titulo={material.nome}
             detalhe={[`Unidade: ${material.unidade.toLowerCase()}`, material.codigoSinapi ? `SINAPI ${material.codigoSinapi}` : ''].filter(Boolean).join(' · ')}
-            onPress={podeEditar ? () => abrir(material.id) : undefined}
+            onPress={podeCorrigir ? () => abrir(material.id) : undefined}
             testID={`material-${material.id}`}
           />
         ))}
@@ -86,4 +88,5 @@ export function MateriaisTela() {
 const estilos = StyleSheet.create({
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
 })

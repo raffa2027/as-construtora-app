@@ -5,7 +5,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { removerEtapa } from '@/domain/etapas'
 import { estruturaVazia } from '@/domain/estrutura'
 import {
-  abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, excluirMaterial, gruposDePedidos, itensComDesconto,
+  abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, definirMaterialAtivo, excluirMaterial, gruposDePedidos, itensComDesconto,
   resumoDosDestinos,
   pedidosDevolvidos, pedidosParaAprovar, problemasParaEnviarPedido, retirarEnvioPedido, salvarMaterial, salvarPedido, totaisDoPedido,
   type EntradaPedido,
@@ -230,6 +230,25 @@ describe('pedido: montar, enviar e decidir', () => {
     const m = comMaterial(base, eng)
     const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 1, { tipo: 'etapa', etapaId: 'e1' })])
     expect(removerEtapa(p, admin, 'e1').ok).toBe(false)
+  })
+})
+
+describe('material inativo', () => {
+  it('só o administrador inativa; o inativo vai para o fim, trava envio e aprovação, e reativar libera', () => {
+    const { base, eng, admin } = cenario()
+    const m = comMaterial(base, eng)
+    expect(definirMaterialAtivo(m.base, eng, m.id, false).ok).toBe(false)
+    const p = pedidoSalvo(m.base, eng, [linha(m.id, 1, 10)])
+    const enviado = enviarPedido(p, eng, p.pedidos[0]!.id, relogio)
+    if (!enviado.ok) throw new Error(enviado.erro)
+    const r = definirMaterialAtivo(enviado.base, admin, m.id, false)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.materiais[0]!.inativo).toBe(true)
+    expect(aprovarPedidos(r.base, admin, [p.pedidos[0]!.id], relogio).ok).toBe(false)
+    expect(problemasParaEnviarPedido(p.pedidos[0]!, r.base).some((x) => x.includes('inativo'))).toBe(true)
+    const volta = definirMaterialAtivo(r.base, admin, m.id, true)
+    if (!volta.ok) throw new Error(volta.erro)
+    expect(aprovarPedidos(volta.base, admin, [p.pedidos[0]!.id], relogio).ok).toBe(true)
   })
 })
 

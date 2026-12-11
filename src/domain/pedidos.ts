@@ -84,7 +84,7 @@ export function salvarMaterial(base: BaseDados, autorId: string, entrada: Entrad
   if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
   const existente = entrada.id ? base.materiais.find((item) => item.id === entrada.id) : null
   if (entrada.id && !existente) return { ok: false, erro: 'Material não encontrado.' }
-  const material: Material = { id: existente?.id ?? relogio.novoId(), nome, unidade: entrada.unidade, codigoSinapi: codigo || null }
+  const material: Material = { id: existente?.id ?? relogio.novoId(), nome, unidade: entrada.unidade, codigoSinapi: codigo || null, ...(existente?.inativo ? { inativo: true } : {}) }
   const materiais = existente ? base.materiais.map((item) => (item.id === material.id ? material : item)) : [...base.materiais, material]
   // O nome do material nos pedidos ainda não enviados acompanha a correção.
   const pedidos = existente
@@ -93,6 +93,19 @@ export function salvarMaterial(base: BaseDados, autorId: string, entrada: Entrad
       : pedido))
     : base.pedidos
   return { ok: true, id: material.id, base: { ...base, materiais, pedidos } }
+}
+
+/** Inativar tira o material da escolha nos pedidos novos; o histórico dos pedidos já feitos não muda. Só o administrador. */
+export function definirMaterialAtivo(base: BaseDados, autorId: string, materialId: string, ativo: boolean): Resultado {
+  if (!podeEditarMateriais(base, autorId)) return { ok: false, erro: SEM_PERMISSAO_MATERIAL }
+  if (!podeCorrigirMateriais(base, autorId)) return { ok: false, erro: SO_QUEM_APROVA_CORRIGE_MATERIAL }
+  if (!base.materiais.some((item) => item.id === materialId)) return { ok: false, erro: 'Material não encontrado.' }
+  const materiais = base.materiais.map((item) => {
+    if (item.id !== materialId) return item
+    const { inativo: _antigo, ...resto } = item
+    return ativo ? resto : { ...resto, inativo: true }
+  })
+  return { ok: true, id: materialId, base: { ...base, materiais } }
 }
 
 export function excluirMaterial(base: BaseDados, autorId: string, materialId: string): Resultado {
@@ -105,8 +118,14 @@ export function excluirMaterial(base: BaseDados, autorId: string, materialId: st
   return { ok: true, base: { ...base, materiais: base.materiais.filter((item) => item.id !== materialId) } }
 }
 
+/** Ativos primeiro, em ordem alfabética; os inativos vão para o fim. */
 export function materiaisOrdenados(base: Pick<BaseDados, 'materiais'>): Material[] {
-  return [...base.materiais].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return [...base.materiais].sort((a, b) => Number(Boolean(a.inativo)) - Number(Boolean(b.inativo)) || a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+/** Itens do pedido cujo material foi inativado. Pedido já aprovado é histórico e não conta. */
+export function itensComMaterialInativo(base: Pick<BaseDados, 'materiais'>, itens: ItemPedido[]): ItemPedido[] {
+  return itens.filter((item) => base.materiais.find((material) => material.id === item.materialId)?.inativo)
 }
 
 // ---------------------------------------------------------------- valores
@@ -241,11 +260,12 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
 }
 
 /** Enviar exige pedido completo: fornecedor, ao menos um item, e todos com destino, quantidade e preço. */
-export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens'>): string[] {
+export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens'>, base?: Pick<BaseDados, 'materiais'>): string[] {
   const problemas: string[] = []
   if (!pedido.fornecedorId) problemas.push('Escolha o fornecedor.')
   if (pedido.itens.length === 0) problemas.push('Inclua ao menos um item no pedido.')
   for (const [indice, item] of pedido.itens.entries()) {
+    if (base && itensComMaterialInativo(base, [item]).length) problemas.push(`Item ${indice + 1} (${item.nome}): este material está inativo. Tire o item do pedido.`)
     if (!item.destino) problemas.push(`Item ${indice + 1} (${item.nome}): escolha o destino.`)
     if (!(item.quantidade > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe a quantidade.`)
     if (!(item.precoUnitario > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe o preço.`)
@@ -331,7 +351,7 @@ export function enviarPedido(base: BaseDados, autorId: string, pedidoId: string,
   const atual = permitido(base, autorId, pedido.obraId, 'lancar')
   if (!atual) return { ok: false, erro: SEM_PERMISSAO_PEDIDO }
   if (!EDITAVEIS.includes(pedido.situacao)) return { ok: false, erro: 'Este pedido não está em elaboração.' }
-  const problemas = problemasParaEnviarPedido(pedido)
+  const problemas = problemasParaEnviarPedido(pedido, base)
   if (problemas.length) return { ok: false, erro: `Falta acertar antes de enviar: ${problemas.join(' ')}`, erros: { itens: problemas.join(' ') } }
   const agora = relogio.agora()
   return {
@@ -367,6 +387,8 @@ export function aprovarPedidos(base: BaseDados, autorId: string, pedidoIds: stri
     const atual = permitido(proxima, autorId, pedido.obraId, 'aprovar')
     if (!atual) return { ok: false, erro: SEM_PERMISSAO_APROVAR_PEDIDO }
     if (pedido.situacao !== 'aguardando') return { ok: false, erro: 'Este pedido não está aguardando aprovação. Talvez o engenheiro tenha retirado o envio: atualize a tela.' }
+    const inativos = itensComMaterialInativo(proxima, pedido.itens)
+    if (inativos.length) return { ok: false, erro: `${tituloDoPedido(pedido.numero)} tem material inativo (${inativos.map((item) => item.nome).join(', ')}). Devolva o pedido para o engenheiro tirar o item.` }
     proxima = {
       ...proxima,
       pedidos: proxima.pedidos.map((item) => {

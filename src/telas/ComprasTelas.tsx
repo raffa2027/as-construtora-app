@@ -6,7 +6,7 @@ import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
-  abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, materiaisOrdenados,
+  abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, itensComMaterialInativo, materiaisOrdenados,
   nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
@@ -149,7 +149,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const totais = totaisDoPedido({ itens: conteudo.itens, desconto: conteudo.desconto })
   const rateio = itensComDesconto({ itens: conteudo.itens, desconto: conteudo.desconto })
   const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: conteudo.desconto, observacao: conteudo.observacao }
-  const materiais = materiaisOrdenados(base)
+  const materiais = materiaisOrdenados(base).filter((material) => !material.inativo)
   const opcoesDeDestino = [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
 
   function mudar(parcial: Partial<Conteudo>) {
@@ -219,7 +219,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
   }
 
-  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens }) : []
+  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens }, base) : []
 
   return (
     <Tela
@@ -261,7 +261,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
               return (
                 <View key={item.id} style={estilos.itemDaTabela}>
                   <View style={estilos.linha}>
-                    <Text style={[estilos.nomeItem, { flex: 1 }]}>{indice + 1}. {item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text></Text>
+                    <Text style={[estilos.nomeItem, { flex: 1 }]}>{indice + 1}. {item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text>{itensComMaterialInativo(base, [item]).length ? <Text style={estilos.detalhe}> · material inativo, tire o item</Text> : null}</Text>
                     {editavel ? (
                       <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${item.nome}`} hitSlop={8} onPress={() => mudar({ itens: conteudo.itens.filter((outro) => outro.id !== item.id) })}>
                         <Text style={estilos.remover}>Tirar</Text>

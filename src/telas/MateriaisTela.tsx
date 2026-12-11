@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { relogioReal } from '@/domain/operacoes'
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
-import { excluirMaterial, materiaisOrdenados, podeCorrigirMateriais, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
+import { definirMaterialAtivo, excluirMaterial, materiaisOrdenados, podeCorrigirMateriais, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -43,6 +43,19 @@ export function MateriaisTela() {
     if (resultado.ok) setEditando(null)
   }
 
+  async function alternarAtivo() {
+    const material = base!.materiais.find((item) => item.id === editando)
+    if (!material) return
+    const ativar = Boolean(material.inativo)
+    if (!ativar) {
+      const sim = await confirmar('Inativar este material?', 'Ele deixa de aparecer na escolha dos pedidos. Pedido ainda não aprovado que tenha este material não poderá ser enviado nem aprovado até o item ser tirado. Os pedidos já aprovados não mudam.', 'Inativar', 'Cancelar')
+      if (!sim) return
+    }
+    const resultado = definirMaterialAtivo(base!, usuario!.id, material.id, ativar)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) setEditando(null)
+  }
+
   async function excluir() {
     if (!editando || editando === 'novo') return
     const sim = await confirmar('Excluir este material?', 'Ele sai da lista. Só dá para excluir material que nunca foi usado em pedido.', 'Excluir', 'Cancelar')
@@ -65,6 +78,7 @@ export function MateriaisTela() {
             <Campo rotulo="Código na SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números. Deixe em branco se o material não tem código." />
             <Botao rotulo="Salvar material" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-material" />
             <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(null)} />
+            {editando !== 'novo' ? <Botao rotulo={base.materiais.find((item) => item.id === editando)?.inativo ? 'Reativar material' : 'Inativar material'} variante="secundario" onPress={() => void alternarAtivo()} desabilitado={formulario.salvando} /> : null}
             {editando !== 'novo' ? <Botao rotulo="Excluir material" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
           </View>
         ) : null}
@@ -75,7 +89,7 @@ export function MateriaisTela() {
           <Cartao
             key={material.id}
             titulo={material.nome}
-            detalhe={[`Unidade: ${material.unidade.toLowerCase()}`, material.codigoSinapi ? `SINAPI ${material.codigoSinapi}` : ''].filter(Boolean).join(' · ')}
+            detalhe={[material.inativo ? 'INATIVO' : '', `Unidade: ${material.unidade.toLowerCase()}`, material.codigoSinapi ? `SINAPI ${material.codigoSinapi}` : ''].filter(Boolean).join(' · ')}
             onPress={podeCorrigir ? () => abrir(material.id) : undefined}
             testID={`material-${material.id}`}
           />

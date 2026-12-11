@@ -486,6 +486,8 @@ export type Material = {
   /** Código da unidade (SC, KG, M3…), o mesmo do item próprio do orçamento. */
   unidade: string
   codigoSinapi: string | null
+  /** Material que saiu de linha (ou foi cadastrado por erro): não entra em pedido que ainda vai seguir. */
+  inativo?: boolean
 }
 
 export type ItemPedido = {

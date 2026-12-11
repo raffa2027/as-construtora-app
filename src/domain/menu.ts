@@ -43,6 +43,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'compras', titulo: 'Compras e estoque', curto: 'Compras', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
   { id: 'empreitadas', titulo: 'Empreitadas e contratos', curto: 'Contratos', caminho: (id) => `/andamento/${id}/em-breve/empreitadas`, modulos: ['empreitadas', 'contratos'] },
   { id: 'valores', titulo: 'Valores e pagamentos', curto: 'Valores', caminho: (id) => `/andamento/${id}/em-breve/valores`, modulos: ['pagamento_compra', 'despesas', 'contas_pagar'] },
+  { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {

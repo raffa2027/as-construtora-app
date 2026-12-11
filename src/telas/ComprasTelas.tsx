@@ -58,7 +58,6 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
         ) : null}
         <View style={estilos.linha}>
           {podeEditarPedido(base, usuario.id, obraId) ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Novo pedido" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /></View> : null}
-          <View style={{ flex: 1 }}><Botao pequeno rotulo="Materiais" variante="secundario" onPress={() => router.push('/cadastros/materiais')} testID="abrir-materiais" /></View>
         </View>
         {pedidos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : (
           <View style={estilos.listaDePedidos}>
@@ -75,9 +74,9 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
                 <Text style={estilos.detalhe}>
                   {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`].filter(Boolean).join(' · ')}
                 </Text>
-                <View style={estilos.linha}>
-                  <Text style={[estilos.nome, { flex: 1 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                  <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />
+                <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
+                  <Text style={[estilos.nome, { flexShrink: 0 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
+                  <View style={{ flexShrink: 1 }}><Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} /></View>
                 </View>
               </Pressable>
             ))}

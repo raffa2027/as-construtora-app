@@ -29,7 +29,7 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Compras e estoque', 'Estoque da obra', 'Empreitadas e contratos', 'Valores e pagamentos', 'Lista de materiais',
+      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Compras e estoque', 'Estoque da obra', 'Orçado × realizado', 'Empreitadas e contratos', 'Valores e pagamentos', 'Lista de materiais',
     ])
   })
 

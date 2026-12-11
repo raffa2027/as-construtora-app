@@ -32,7 +32,7 @@ const ESTILO = `
   tr { page-break-inside: avoid; }
 `
 
-function documento(titulo: string, corpo: string): string {
+export function documento(titulo: string, corpo: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaparHtml(titulo)}</title><style>${ESTILO}</style></head><body><div class="topo"><img src="${LOGO_PDF}" alt="A&amp;S Construtora"></div>${corpo}</body></html>`
 }
 

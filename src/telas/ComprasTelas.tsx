@@ -129,7 +129,13 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const [motivo, setMotivo] = useState('')
   const [liberado, setLiberado] = useState(false)
   const [salvo, setSalvo] = useState(JSON.stringify(inicial))
-  const sujo = JSON.stringify(conteudo) !== salvo
+  // O desconto pode ser digitado em reais ou em percentual; o que vale e é guardado é sempre o valor em reais.
+  const [emPercentual, setEmPercentual] = useState(false)
+  const [percentual, setPercentual] = useState(0)
+  const subtotalBruto = totaisDoPedido({ itens: conteudo.itens, desconto: 0 }).subtotal
+  const descontoEmReais = emPercentual ? Math.round(subtotalBruto * percentual) / 100 : conteudo.desconto
+  const atual: Conteudo = { ...conteudo, desconto: descontoEmReais }
+  const sujo = JSON.stringify(atual) !== salvo
 
   usePreventRemove(sujo && !liberado, ({ repeat }) => {
     void confirmar('Alterações não salvas', 'Você mudou o pedido e ainda não tocou em Salvar. Sair mesmo assim? As alterações serão perdidas.', 'Sair', 'Continuar editando').then((sair) => {
@@ -146,9 +152,9 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const editavel = podeEditar && (situacao === 'em_elaboracao' || situacao === 'devolvido')
   const grupo = pedido ? gruposDePedidos(base, obraId).find((item) => item.numero === pedido.numero) : null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
-  const totais = totaisDoPedido({ itens: conteudo.itens, desconto: conteudo.desconto })
-  const rateio = itensComDesconto({ itens: conteudo.itens, desconto: conteudo.desconto })
-  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: conteudo.desconto, observacao: conteudo.observacao }
+  const totais = totaisDoPedido({ itens: conteudo.itens, desconto: descontoEmReais })
+  const rateio = itensComDesconto({ itens: conteudo.itens, desconto: descontoEmReais })
+  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao }
   const materiais = materiaisOrdenados(base).filter((material) => !material.inativo)
   const opcoesDeDestino = [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
 
@@ -169,7 +175,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   async function terminar(resultado: ReturnType<typeof salvarPedido>, destino?: string) {
     if (resultado.ok) setLiberado(true)
     await formulario.executar(resultado, destino ?? 'ficar')
-    if (resultado.ok) setSalvo(JSON.stringify(conteudo))
+    if (resultado.ok) setSalvo(JSON.stringify(atual))
   }
 
   async function salvar() {
@@ -310,7 +316,34 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
           )
         ) : null}
 
-        <CampoReaisLivre rotulo="Desconto no total (R$)" valor={conteudo.desconto} onChange={(valor) => mudar({ desconto: valor })} editavel={editavel} dica="É abatido de todos os itens, na proporção do valor de cada um." />
+        <View style={estilos.modoDesconto}>
+          <Text style={estilos.nome}>Desconto no total</Text>
+          {(['reais', 'percentual'] as const).map((modo) => {
+            const ativo = (modo === 'percentual') === emPercentual
+            return (
+              <Pressable
+                key={modo}
+                accessibilityRole="button"
+                accessibilityState={{ selected: ativo }}
+                disabled={!editavel}
+                onPress={() => {
+                  if (ativo) return
+                  if (modo === 'percentual') setPercentual(subtotalBruto > 0 ? Math.round((conteudo.desconto / subtotalBruto) * 10000) / 100 : 0)
+                  else mudar({ desconto: descontoEmReais })
+                  setEmPercentual(modo === 'percentual')
+                }}
+                style={[estilos.modo, ativo && estilos.modoAtivo]}
+              >
+                <Text style={[estilos.modoTexto, ativo && estilos.modoTextoAtivo]}>{modo === 'reais' ? 'R$' : '%'}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+        {emPercentual ? (
+          <CampoQuantidade rotulo="Desconto em percentual (%)" valor={percentual} onChange={(valor) => setPercentual(Math.min(100, Math.max(0, valor)))} editavel={editavel} dica={`Equivale a ${formatarMoeda(descontoEmReais)}. É abatido de todos os itens, na proporção do valor de cada um.`} />
+        ) : (
+          <CampoReaisLivre rotulo="Desconto em reais (R$)" valor={conteudo.desconto} onChange={(valor) => mudar({ desconto: valor })} editavel={editavel} dica="É abatido de todos os itens, na proporção do valor de cada um." />
+        )}
         <Campo rotulo="Observação" valor={conteudo.observacao} onChange={(texto) => mudar({ observacao: texto })} multilinha editavel={editavel} />
 
         <View style={estilos.cartao}>
@@ -357,6 +390,11 @@ const estilos = StyleSheet.create({
   pedidoSeparado: { borderTopWidth: 1, borderTopColor: tema.borda },
   tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
+  modoDesconto: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  modo: { minWidth: 44, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: tema.branco },
+  modoAtivo: { backgroundColor: tema.tinta, borderColor: tema.tinta },
+  modoTexto: { ...tipografia.texto, color: tema.tinta, fontWeight: '700' },
+  modoTextoAtivo: { color: tema.branco },
   celulaComNome: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
   nomeDaCelula: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   itemDaTabela: { paddingHorizontal: 8, paddingVertical: 6, gap: 4, borderTopWidth: 1, borderTopColor: tema.borda },

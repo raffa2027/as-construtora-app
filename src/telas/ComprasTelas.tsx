@@ -7,7 +7,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
   abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, itensComMaterialInativo, materiaisOrdenados,
-  nomeDaPessoa, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
+  nomeDaPessoa, pedidoJaRecebeu, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
 import { entregasSemAnexo, ROTULO_ESTADO, situacaoDoRecebimento } from '@/domain/recebimentos'
@@ -225,7 +225,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
 
   async function revisar() {
     if (!pedido) return
-    const sim = await confirmar('Abrir uma revisão?', 'A revisão copia os itens deste pedido para você corrigir. O pedido aprovado continua valendo até a revisão ser aprovada. O que já foi recebido não pode ser tirado nem ficar menor.', 'Abrir revisão', 'Cancelar')
+    const sim = await confirmar('Abrir uma revisão?', 'A revisão copia os itens deste pedido para você corrigir. O pedido aprovado continua valendo até a revisão ser aprovada.', 'Abrir revisão', 'Cancelar')
     if (!sim) return
     const resultado = abrirRevisaoPedido(base!, usuario!.id, obraId, pedido.numero, relogio)
     await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
@@ -254,7 +254,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         ) : null}
         {situacao === 'devolvido' && pedido?.motivoDevolucao ? <Faixa tom="alerta" texto={`Devolvido por ${pedido.decididoPorNome ?? 'quem aprova'}: ${pedido.motivoDevolucao}`} /> : null}
         {situacao === 'aguardando' ? <Faixa tom="info" texto={`Aguardando aprovação${pedido?.enviadoPorNome ? `, enviado por ${pedido.enviadoPorNome}` : ''}${pedido?.enviadoEm ? ` em ${formatarDataIso(pedido.enviadoEm.slice(0, 10))}` : ''}.`} /> : null}
-        {situacao === 'aprovado' ? <Faixa texto="Pedido aprovado. Para mudar algo, abra uma revisão." /> : null}
+        {situacao === 'aprovado' ? <Faixa texto={pedido && pedidoJaRecebeu(base, obraId, pedido.numero) ? 'Pedido aprovado. Como já recebeu material, não pode mais ser revisado: se faltar algo, encerre o pedido e faça outro.' : 'Pedido aprovado. Para mudar algo, abra uma revisão.'} /> : null}
         {problemas.length > 0 && situacao === 'devolvido' ? <Faixa tom="alerta" texto={problemas.join(' ')} /> : null}
 
         <Seletor
@@ -374,7 +374,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
           </View>
         ) : null}
         {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
-        {situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
+        {situacao === 'aprovado' && podeEditar && !grupo?.aberto && !pedidoJaRecebeu(base, obraId, pedido!.numero) ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
         {editavel && pedido ? <Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
       </View>
     </Tela>

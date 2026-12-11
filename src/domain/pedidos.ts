@@ -335,6 +335,11 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   return { ok: true, id: novo.id, base: trocar(base, novo) }
 }
 
+/** Pedido que já recebeu material (ou foi encerrado) não é mais revisado: o que chegou vale, e o resto se encerra e se pede de novo. */
+export function pedidoJaRecebeu(base: Pick<BaseDados, 'recebimentos'>, obraId: string, numero: number): boolean {
+  return base.recebimentos.some((item) => item.obraId === obraId && item.numeroPedido === numero)
+}
+
 /** Abre a revisão seguinte de um pedido aprovado, copiando tudo. O aprovado continua valendo até a nova ser aprovada. */
 export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: string, numero: number, relogio: Relogio): Resultado {
   const atual = permitido(base, autorId, obraId, 'lancar')
@@ -343,6 +348,7 @@ export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: str
   if (!grupo) return { ok: false, erro: 'Pedido não encontrado.' }
   if (grupo.aberto) return { ok: false, erro: `${tituloDoPedido(numero)} já tem uma revisão em andamento.` }
   if (!grupo.vigente) return { ok: false, erro: 'Só um pedido aprovado pode ser revisado.' }
+  if (pedidoJaRecebeu(base, obraId, numero)) return { ok: false, erro: `${tituloDoPedido(numero)} já recebeu material e não pode mais ser revisado. Se faltar algo, encerre o pedido com o que chegou e faça um pedido novo.` }
   const novo: PedidoCompra = {
     ...revisaoNova(obraId, numero, Math.max(...grupo.revisoes.map((item) => item.revisao)) + 1, atual.usuario.id, relogio.agora(), relogio.novoId()),
     fornecedorId: grupo.vigente.fornecedorId,

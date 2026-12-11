@@ -160,4 +160,15 @@ describe('recebimento de pedido aprovado', () => {
     expect(tirou.ok && tirou.base.recebimentos[0]!.anexos).toHaveLength(0)
     expect(anexarAoRecebimento(r.base, eng, registro.id, [], relogio).ok).toBe(false)
   })
+
+  it('pedido que já recebeu material, ou foi encerrado, não abre revisão', () => {
+    const { base, eng } = pedidoAprovado()
+    expect(abrirRevisaoPedido(base, eng, 'obra-1', 1, relogio).ok).toBe(true)
+    const um = receber(base, eng, nota([{ itemId: 'a', quantidade: 10 }]))
+    const r = abrirRevisaoPedido(um, eng, 'obra-1', 1, relogio)
+    expect(r.ok).toBe(false)
+    const enc = encerrarPedido(base, eng, 'obra-1', 1, relogio)
+    if (!enc.ok) throw new Error(enc.erro)
+    expect(abrirRevisaoPedido(enc.base, eng, 'obra-1', 1, relogio).ok).toBe(false)
+  })
 })

@@ -1,6 +1,6 @@
 import { linhasDeCompra } from '@/domain/estoque'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, pedidoMostrado, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
-import { ROTULO_DOCUMENTO } from '@/domain/recebimentos'
+import { ROTULO_DOCUMENTO, situacaoDoRecebimento, type SituacaoDoRecebimento } from '@/domain/recebimentos'
 import type { AnexoRecebimento, BaseDados, DestinoPedido, SituacaoOrcamento } from '@/domain/tipos'
 
 /**
@@ -40,6 +40,8 @@ export type DocumentoDeCompra = {
   anexos: AnexoRecebimento[]
   /** Só nos pedidos de compra. */
   situacao?: SituacaoOrcamento
+  /** Só nos pedidos de compra aprovados: em que pé está a entrega. */
+  recebimento?: SituacaoDoRecebimento
   /** Só nas notas e pedidos de venda: a entrega ainda está sem foto ou PDF. */
   semAnexo: boolean
 }
@@ -81,6 +83,7 @@ export function documentosDeCompra(base: BaseDados, obraId: string): DocumentoDe
     documentos.push({
       id: pedido.id, tipo: 'pedido_compra', titulo: tituloDoPedido(pedido.numero), fornecedor: fornecedorDe(pedido.fornecedorId), data: pedido.criadoEm.slice(0, 10),
       valor: totaisDoPedido(pedido).total, partes: partesDoPedido(pedido), numeroPedido: pedido.numero, pedidoId: pedido.id, anexos: [], situacao: pedido.situacao, semAnexo: false,
+      recebimento: pedido.situacao === 'aprovado' ? situacaoDoRecebimento(base, pedido) : undefined,
     })
   }
   for (const documento of documentos) if (documento.tipo !== 'pedido_compra') documento.valor = Math.round(documento.partes.reduce((soma, parte) => soma + parte.valor, 0) * 100) / 100

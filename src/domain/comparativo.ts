@@ -1,11 +1,14 @@
+import { empreitadasDaObra } from '@/domain/empreitadas'
 import { estoqueDaObra, gastoDaEtapa } from '@/domain/estoque'
 import { resumoDaObra, totaisDoOrcamento, totalDoItem } from '@/domain/orcamento'
 import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
 
 /**
- * Orçado × realizado em material, por etapa. O orçado é o material do orçamento aprovado (material da SINAPI e itens próprios de
- * material). O realizado é o que foi recebido direto para a etapa mais o que saiu do estoque para ela, pelo preço médio.
- * Mão de obra e empreitadas ficam de fora: ainda não há realizado delas (virá com Valores e pagamentos).
+ * Orçado × realizado por etapa, em material e em empreitadas de mão de obra.
+ * Material: o orçado é o material do orçamento aprovado (SINAPI e itens próprios de material); o realizado é o que foi recebido
+ * direto para a etapa mais o que saiu do estoque para ela, pelo preço médio.
+ * Empreitadas: o orçado é o valor das empreitadas do orçamento aprovado; o realizado é o que o administrador registrou como pago.
+ * A mão de obra da SINAPI e os itens próprios de mão de obra ou equipamento não têm realizado e ficam de fora.
  */
 
 function arredondar(valor: number): number {
@@ -30,8 +33,13 @@ export const ROTULO_GASTO: Record<SituacaoDoGasto, string> = {
 
 export type LinhaDoComparativo = {
   etapa: Etapa
+  /** Material mais empreitadas. */
   orcado: number
   realizado: number
+  materialOrcado: number
+  materialRealizado: number
+  empreitadaOrcada: number
+  empreitadaPaga: number
   /** Recebido direto para a etapa. */
   direto: number
   /** Usado do estoque na etapa. */
@@ -51,7 +59,7 @@ export type ComparativoDaObra = {
   percentual: number | null
   /** Valor do que está no estoque e ainda não foi usado em etapa nenhuma. */
   emEstoque: number
-  /** Total aprovado do orçamento, com mão de obra e empreitadas: só para referência. */
+  /** Total aprovado do orçamento, com toda a mão de obra, equipamento e outros: só para referência. */
   orcamentoTotal: number
 }
 
@@ -65,13 +73,20 @@ export function situacaoDoGasto(orcado: number, realizado: number): SituacaoDoGa
 
 export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoDaObra {
   const resumo = resumoDaObra(base, obraId)
+  const empreitadas = empreitadasDaObra(base, obraId)
   const linhas = resumo.etapas.map((item): LinhaDoComparativo => {
-    const orcado = arredondar(item.grupos.reduce((soma, grupo) => soma + (grupo.vigente ? materialDoOrcamento(grupo.vigente) : 0), 0))
+    const materialOrcado = arredondar(item.grupos.reduce((soma, grupo) => soma + (grupo.vigente ? materialDoOrcamento(grupo.vigente) : 0), 0))
     const gasto = gastoDaEtapa(base, obraId, item.etapa.id)
+    const daEtapa = empreitadas.filter((empreitada) => empreitada.etapa.id === item.etapa.id)
+    const empreitadaOrcada = arredondar(daEtapa.reduce((soma, empreitada) => soma + empreitada.orcado, 0))
+    const empreitadaPaga = arredondar(daEtapa.reduce((soma, empreitada) => soma + empreitada.pago, 0))
+    const orcado = arredondar(materialOrcado + empreitadaOrcada)
+    const realizado = arredondar(gasto.total + empreitadaPaga)
     return {
-      etapa: item.etapa, orcado, realizado: gasto.total, direto: gasto.direto, doEstoque: gasto.doEstoque,
-      diferenca: arredondar(orcado - gasto.total), percentual: orcado > 0 ? Math.round((gasto.total / orcado) * 1000) / 10 : null,
-      situacao: situacaoDoGasto(orcado, gasto.total),
+      etapa: item.etapa, orcado, realizado, materialOrcado, materialRealizado: gasto.total, empreitadaOrcada, empreitadaPaga,
+      direto: gasto.direto, doEstoque: gasto.doEstoque,
+      diferenca: arredondar(orcado - realizado), percentual: orcado > 0 ? Math.round((realizado / orcado) * 1000) / 10 : null,
+      situacao: situacaoDoGasto(orcado, realizado),
     }
   })
   const orcado = arredondar(linhas.reduce((soma, linha) => soma + linha.orcado, 0))

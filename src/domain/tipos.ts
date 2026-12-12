@@ -449,6 +449,21 @@ export type EmpreitadaOrcamento = {
   empreiteiroId: string | null
 }
 
+/** Pagamento feito a uma empreitada de mão de obra: registro do que foi pago fora do app. Só o administrador lança e exclui. */
+export type PagamentoEmpreitada = {
+  id: string
+  obraId: string
+  etapaId: string
+  empreitadaId: string
+  /** aaaa-mm-dd */
+  data: string
+  valor: number
+  observacao: string
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
 /**
  * Uma revisão de um orçamento de uma etapa. A etapa pode ter vários orçamentos: o 1 é o original e os seguintes são
  * complementos, que só acrescentam. Cada orçamento tem revisões: mudar um aprovado abre a revisão seguinte.
@@ -617,6 +632,7 @@ export type BaseDados = {
   materiais: Material[]
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
+  pagamentosEmpreitada: PagamentoEmpreitada[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

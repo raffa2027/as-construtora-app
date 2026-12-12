@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { comparativoDaObra, materialDoOrcamento, situacaoDoGasto } from '@/domain/comparativo'
+import { empreitadasDaObra, excluirPagamentoEmpreitada, registrarPagamentoEmpreitada } from '@/domain/empreitadas'
 import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarOrcamentos, enviarParaAprovacao, itemProprio, orcamentoAberto, salvarOrcamento } from '@/domain/orcamento'
@@ -38,7 +39,7 @@ function comOrcamento() {
     itemProprio({ id: 'o1', descricao: 'Cimento', unidade: 'SC', quantidade: 50, preco: 40, tipoCusto: 'material' }),
     itemProprio({ id: 'o2', descricao: 'Pedreiro', unidade: 'UN', quantidade: 1, preco: 500, tipoCusto: 'mao_de_obra' }),
   ]
-  const s = salvarOrcamento(base, eng, 'fund', 1, { itens, empreitadas: [] }, relogio)
+  const s = salvarOrcamento(base, eng, 'fund', 1, { itens, empreitadas: [{ id: 'emp-1', atividade: 'Alvenaria de vedação', valor: 1000, empreiteiroId: null }] }, relogio)
   if (!s.ok) throw new Error(s.erro)
   const e = enviarParaAprovacao(s.base, eng, orcamentoAberto(s.base, 'fund', 1)!.id, relogio)
   if (!e.ok) throw new Error(e.erro)
@@ -72,21 +73,21 @@ describe('orçado × realizado', () => {
   it('o orçado é só o material do orçamento aprovado, sem mão de obra', () => {
     const { base } = comOrcamento()
     const linha = comparativoDaObra(base, 'obra-1').linhas.find((l) => l.etapa.id === 'fund')!
-    expect(linha.orcado).toBe(2000)
+    expect(linha).toMatchObject({ materialOrcado: 2000, empreitadaOrcada: 1000, orcado: 3000 })
     expect(materialDoOrcamento(base.orcamentos[0]!)).toBe(2000)
-    expect(comparativoDaObra(base, 'obra-1').orcamentoTotal).toBe(2500)
+    expect(comparativoDaObra(base, 'obra-1').orcamentoTotal).toBe(3500)
   })
 
   it('o realizado soma o recebido direto na etapa e o que saiu do estoque, pelo preço médio', () => {
     const { base, eng, materialId } = comRecebimento()
     // Direto na Fundação: 10 x 10 = 100. Estoque: 50 sacos a 32 = 1.600, ainda sem uso.
     const antes = comparativoDaObra(base, 'obra-1')
-    expect(antes.linhas[0]).toMatchObject({ realizado: 100, direto: 100, doEstoque: 0, orcado: 2000 })
+    expect(antes.linhas[0]).toMatchObject({ realizado: 100, direto: 100, doEstoque: 0, orcado: 3000, materialOrcado: 2000 })
     expect(antes.emEstoque).toBe(1600)
     const s = registrarSaida(base, eng, 'obra-1', { materialId, etapaId: 'fund', quantidade: 30, data: '2026-12-11', observacao: '' }, relogio)
     if (!s.ok) throw new Error(s.erro)
     const depois = comparativoDaObra(s.base, 'obra-1')
-    expect(depois.linhas[0]).toMatchObject({ realizado: 1060, doEstoque: 960, diferenca: 940, percentual: 53 })
+    expect(depois.linhas[0]).toMatchObject({ realizado: 1060, doEstoque: 960, diferenca: 1940, percentual: 35.3 })
     expect(depois.emEstoque).toBe(640)
     expect(depois.realizado).toBe(1060)
   })
@@ -105,7 +106,30 @@ describe('orçado × realizado', () => {
     const obra = base.obras[0]!
     const html = htmlDoComparativo(base, obra, '2026-12-10')
     expect(html).toContain('Fundação')
-    expect(html).toContain('Só material')
+    expect(html).toContain('Empreitadas')
     expect(textoDoComparativo(base, obra, '2026-12-10')).toContain('TOTAL: orçado')
+  })
+
+  it('empreitadas: o administrador registra o pago, o comparativo soma, e o engenheiro não mexe', () => {
+    const { base, eng, admin } = comOrcamento()
+    expect(empreitadasDaObra(base, 'obra-1')).toMatchObject([{ empreitadaId: 'emp-1', atividade: 'Alvenaria de vedação', orcado: 1000, pago: 0, falta: 1000 }])
+    const entrada = { empreitadaId: 'emp-1', data: '2026-12-11', valor: 400, observacao: ' 1ª parcela ' }
+    expect(registrarPagamentoEmpreitada(base, eng, 'obra-1', entrada, relogio).ok).toBe(false)
+    const a = registrarPagamentoEmpreitada(base, admin, 'obra-1', entrada, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    expect(a.base.pagamentosEmpreitada[0]).toMatchObject({ valor: 400, observacao: '1ª parcela', etapaId: 'fund' })
+    expect(empreitadasDaObra(a.base, 'obra-1')[0]).toMatchObject({ pago: 400, falta: 600 })
+    expect(comparativoDaObra(a.base, 'obra-1').linhas[0]).toMatchObject({ empreitadaPaga: 400, realizado: 400, diferenca: 2600 })
+    const b = registrarPagamentoEmpreitada(a.base, admin, 'obra-1', { ...entrada, valor: 700, data: '2026-12-12' }, relogio)
+    if (!b.ok) throw new Error(b.erro)
+    expect(empreitadasDaObra(b.base, 'obra-1')[0]).toMatchObject({ pago: 1100, falta: -100 })
+    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, valor: 0 }, relogio).ok).toBe(false)
+    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, data: '2026-02-31' }, relogio).ok).toBe(false)
+    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, empreitadaId: 'outra' }, relogio).ok).toBe(false)
+    const id = a.base.pagamentosEmpreitada[0]!.id
+    expect(excluirPagamentoEmpreitada(a.base, eng, id).ok).toBe(false)
+    const x = excluirPagamentoEmpreitada(a.base, admin, id)
+    if (!x.ok) throw new Error(x.erro)
+    expect(x.base.pagamentosEmpreitada).toHaveLength(0)
   })
 })

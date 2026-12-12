@@ -88,7 +88,7 @@ export type EntradaRecebimento = {
   anexos?: ArquivoRevisao[]
 }
 
-function dataValida(iso: string): boolean {
+export function dataValida(iso: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
   const [ano, mes, dia] = iso.split('-').map(Number) as [number, number, number]
   const data = new Date(Date.UTC(ano, mes - 1, dia))

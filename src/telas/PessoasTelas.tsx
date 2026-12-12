@@ -135,8 +135,12 @@ export function ListaPessoas() {
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')) return <SemPermissao />
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
   const termo = busca.trim().toLocaleLowerCase('pt-BR')
+  const atividadesDe = (pessoa: Pessoa) =>
+    (pessoa.atividadeIds ?? []).map((id) => base.atividadesEmpreitada.find((item) => item.id === id)?.nome).filter((nome): nome is string => Boolean(nome))
+  const executaAtividades = (pessoa: Pessoa) => pessoa.papeis.includes('EMPREITEIRO') || pessoa.papeis.includes('PRESTADOR')
   const pessoas = base.pessoas
-    .filter((pessoa) => !termo || nomeExibicaoPessoa(pessoa).toLocaleLowerCase('pt-BR').includes(termo) || pessoa.cpf.includes(termo) || pessoa.cnpj.includes(termo))
+    .filter((pessoa) => !termo || nomeExibicaoPessoa(pessoa).toLocaleLowerCase('pt-BR').includes(termo) || pessoa.cpf.includes(termo) || pessoa.cnpj.includes(termo)
+      || (executaAtividades(pessoa) && atividadesDe(pessoa).some((nome) => nome.toLocaleLowerCase('pt-BR').includes(termo))))
     .sort((a, b) => nomeExibicaoPessoa(a).localeCompare(nomeExibicaoPessoa(b), 'pt-BR'))
   return (
     <Tela titulo="Cadastro de parceiros" subtitulo="Cadastro único de parceiros.">
@@ -148,6 +152,7 @@ export function ListaPessoas() {
           key={pessoa.id}
           titulo={nomeExibicaoPessoa(pessoa) || 'Sem nome'}
           detalhe={`${pessoa.papeis.map((papel) => ROTULO_PAPEL[papel]).join(', ')} · ${ROTULO_TIPO_PESSOA[pessoa.tipoPessoa]}`}
+          detalhe2={executaAtividades(pessoa) ? (atividadesDe(pessoa).length ? `Atividades: ${atividadesDe(pessoa).join(', ')}` : 'Sem atividades cadastradas') : undefined}
           extra="Abrir"
           onPress={() => router.push(`/cadastros/pessoas/${pessoa.id}`)}
         />

@@ -494,6 +494,7 @@ export function Faixa({ texto, tom = 'info' }: { texto: string; tom?: 'info' | '
 export function Cartao({
   titulo,
   detalhe,
+  detalhe2,
   extra,
   onPress,
   testID,
@@ -501,6 +502,8 @@ export function Cartao({
 }: {
   titulo: string
   detalhe?: string
+  /** Segunda linha de detalhe, limitada a duas linhas. */
+  detalhe2?: string
   extra?: string
   onPress?: () => void
   testID?: string
@@ -515,6 +518,7 @@ export function Cartao({
           {extra ? <Text style={estilos.cartaoExtra}>{extra} ›</Text> : null}
         </View>
         {detalhe ? <Text style={estilos.cartaoDetalhe}>{detalhe}</Text> : null}
+        {detalhe2 ? <Text numberOfLines={2} style={estilos.cartaoDetalhe}>{detalhe2}</Text> : null}
       </View>
     </View>
   )

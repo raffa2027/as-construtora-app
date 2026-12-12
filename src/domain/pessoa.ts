@@ -1,4 +1,4 @@
-import { ROTULO_PAPEL, type PapelPessoa, type Pessoa, type TipoPessoa, type Usuario, type Perfil } from '@/domain/tipos'
+import { ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type PapelPessoa, type Pessoa, type TipoPessoa, type Usuario, type Perfil } from '@/domain/tipos'
 
 export type IdCampoPessoa =
   | 'nome'
@@ -299,4 +299,25 @@ export function mudancasDoParceiro(antes: Pessoa, depois: Omit<Pessoa, 'id'>, no
   }
   if (antes.pix !== depois.pix || antes.banco !== depois.banco || antes.agencia !== depois.agencia || antes.conta !== depois.conta) mudancas.push('dados de pagamento alterados')
   return mudancas
+}
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+
+/**
+ * Busca livre na lista de parceiros: cada palavra digitada precisa combinar com algum dado do cadastro
+ * (nome, tipos, pessoa física ou jurídica, atividades, documentos, telefone, serviços). Sem dados de pagamento.
+ */
+export function parceiroCombinaComBusca(pessoa: Pessoa, nomesDasAtividades: string[], busca: string): boolean {
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean)
+  if (palavras.length === 0) return true
+  const executa = pessoa.papeis.includes('EMPREITEIRO') || pessoa.papeis.includes('PRESTADOR')
+  const campos = [
+    nomeExibicaoPessoa(pessoa), pessoa.nome, pessoa.razaoSocial, pessoa.nomeFantasia, pessoa.servicosOuMateriais,
+    ...pessoa.papeis.map((papel) => ROTULO_PAPEL[papel]), ROTULO_TIPO_PESSOA[pessoa.tipoPessoa], ...(executa ? nomesDasAtividades : []),
+  ].map((valor) => semAcento(valor ?? ''))
+  const numeros = [pessoa.cpf, pessoa.cnpj, pessoa.contato].map((valor) => (valor ?? '').replace(/\D/g, ''))
+  return palavras.every((palavra) => {
+    const digitos = palavra.replace(/\D/g, '')
+    return campos.some((campo) => campo.includes(palavra)) || (digitos.length > 0 && digitos === palavra.replace(/[.\-/()]/g, '') && numeros.some((n) => n.includes(digitos)))
+  })
 }

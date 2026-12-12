@@ -13,6 +13,7 @@ import {
   formatarCpf,
   formatarTelefone,
   nomeExibicaoPessoa,
+  parceiroCombinaComBusca,
   papeisExigemVinculo,
   PAPEIS_SO_ADMINISTRADOR,
   pessoaParaRascunho,
@@ -134,17 +135,15 @@ export function ListaPessoas() {
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')) return <SemPermissao />
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
-  const termo = busca.trim().toLocaleLowerCase('pt-BR')
   const atividadesDe = (pessoa: Pessoa) =>
     (pessoa.atividadeIds ?? []).map((id) => base.atividadesEmpreitada.find((item) => item.id === id)?.nome).filter((nome): nome is string => Boolean(nome))
   const executaAtividades = (pessoa: Pessoa) => pessoa.papeis.includes('EMPREITEIRO') || pessoa.papeis.includes('PRESTADOR')
   const pessoas = base.pessoas
-    .filter((pessoa) => !termo || nomeExibicaoPessoa(pessoa).toLocaleLowerCase('pt-BR').includes(termo) || pessoa.cpf.includes(termo) || pessoa.cnpj.includes(termo)
-      || (executaAtividades(pessoa) && atividadesDe(pessoa).some((nome) => nome.toLocaleLowerCase('pt-BR').includes(termo))))
+    .filter((pessoa) => parceiroCombinaComBusca(pessoa, atividadesDe(pessoa), busca))
     .sort((a, b) => nomeExibicaoPessoa(a).localeCompare(nomeExibicaoPessoa(b), 'pt-BR'))
   return (
     <Tela titulo="Cadastro de parceiros" subtitulo="Cadastro único de parceiros.">
-      <Campo rotulo="Buscar" valor={busca} onChange={setBusca} />
+      <Campo rotulo="Buscar por nome, tipo, atividade, CPF/CNPJ…" valor={busca} onChange={setBusca} />
       {podeLancar ? <Botao rotulo="Novo parceiro" onPress={() => router.push('/cadastros/pessoas/nova')} testID="nova-pessoa" /> : null}
       {pessoas.length === 0 ? <Vazio titulo="Nenhum parceiro" texto="O mesmo cadastro serve para material, empreiteiro, prestador, engenheiro e encarregado." /> : null}
       {pessoas.map((pessoa) => (

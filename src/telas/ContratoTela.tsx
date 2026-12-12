@@ -72,6 +72,13 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     ? [...quemFaz, ...empreiteiros.filter((item) => item.id === empreiteiroId)]
     : quemFaz
 
+  const nomeDaAtividade = base.atividadesEmpreitada.find((item) => item.id === atividadeId)?.nome ?? ''
+  const nenhumaExecuta = empreiteiros.length > 0 && Boolean(atividadeId) && quemFaz.length === 0
+  const mensagemSemEmpreiteiro = empreiteiros.length === 0
+    ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o tipo Empreiteiro.'
+    : !atividadeId ? 'Escolha primeiro a atividade do contrato.'
+      : `Nenhum empreiteiro executa "${nomeDaAtividade}". Inclua esta atividade no cadastro do empreiteiro, em Parceiros, ou escolha outra atividade.`
+
   function escolherAtividade(id: string | null) {
     setAtividadeId(id)
     // O empreiteiro só fica se executa a nova atividade.
@@ -219,6 +226,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
             />
           ) : null}
           <Seletor rotulo="Atividade contratada" valor={atividadeId} opcoes={atividades.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={escolherAtividade} erro={formulario.erros.atividade} editavel={editavel} dica={atividades.length === 0 ? 'Nenhuma atividade cadastrada. Cadastre uma nova abaixo.' : undefined} />
+          {editavel && nenhumaExecuta ? <Faixa tom="alerta" texto={mensagemSemEmpreiteiro} /> : null}
           {editavel && podeCadastrarAtividade(base, usuario.id) ? (
             novaAtividade === null ? (
               <Botao pequeno rotulo="Cadastrar nova atividade" variante="secundario" onPress={() => { setNovaAtividade(''); formulario.setErro(null) }} />
@@ -234,11 +242,9 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
           <Seletor
             rotulo="Empreiteiro" valor={empreiteiroId} opcoes={empreiteirosNaLista.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={setEmpreiteiroId}
             erro={formulario.erros.empreiteiro} editavel={editavel}
-            dica={empreiteiros.length === 0
-              ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o papel Empreiteiro.'
-              : !atividadeId ? 'Escolha primeiro a atividade: a lista mostra só quem a executa.'
-                : empreiteiroId && !faz(empreiteiroId, atividadeId) ? 'Este empreiteiro não executa esta atividade. Escolha outro ou inclua a atividade no cadastro dele, em Parceiros.'
-                  : quemFaz.length === 0 ? 'Nenhum empreiteiro executa esta atividade. Inclua a atividade no cadastro do empreiteiro, em Parceiros.' : 'Mostrando só quem executa esta atividade.'}
+            mensagemVazia={mensagemSemEmpreiteiro}
+            dica={empreiteiros.length > 0 && atividadeId && empreiteiroId && !faz(empreiteiroId, atividadeId)
+              ? 'Este empreiteiro não executa esta atividade. Escolha outro ou inclua a atividade no cadastro dele, em Parceiros.' : undefined}
           />
           <CampoValor rotulo="Valor combinado (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} editavel={editavel} />
           <CampoData rotulo="Data do contrato" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />

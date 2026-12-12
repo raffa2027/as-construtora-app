@@ -366,6 +366,7 @@ export function Seletor({
   testID,
   editavel = true,
   compacto,
+  mensagemVazia,
 }: {
   rotulo: string
   valor: string | null
@@ -380,6 +381,8 @@ export function Seletor({
   editavel?: boolean
   /** Uma linha só: o nome pequeno à esquerda e a caixa baixa ao lado. */
   compacto?: boolean
+  /** Texto mostrado dentro da caixa quando não há nenhuma opção para escolher. */
+  mensagemVazia?: string
 }) {
   const [aberto, setAberto] = useState(false)
   const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? rotuloVazio ?? 'Selecionar'
@@ -428,6 +431,7 @@ export function Seletor({
                 </Pressable>
               ))}
             </ScrollView>
+            {mensagemVazia && opcoes.length === 0 ? <Text style={estilos.dica}>{mensagemVazia}</Text> : null}
             <Botao rotulo="Fechar" variante="fantasma" onPress={() => setAberto(false)} />
           </Pressable>
         </Pressable>

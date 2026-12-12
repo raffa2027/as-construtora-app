@@ -173,6 +173,9 @@ export type Pessoa = {
   servicosOuMateriais: string
   /** Só empreiteiro e prestador: atividades do banco que executa. */
   atividadeIds?: string[]
+  /** Última vez que o cadastro foi modificado depois de gravado, e por quem. */
+  modificadoEm?: string
+  modificadoPorNome?: string
   emiteNf: boolean
   usuarioId: string | null
 }
@@ -451,6 +454,20 @@ export type EmpreitadaOrcamento = {
   empreiteiroId: string | null
 }
 
+/** Registro de uma edição feita por engenheiro em um parceiro: vira alerta para o administrador até ser marcado como visto. */
+export type AlteracaoParceiro = {
+  id: string
+  pessoaId: string
+  pessoaNome: string
+  porId: string
+  porNome: string
+  em: string
+  /** O que mudou, em frases curtas. Dados de pagamento aparecem só como "dados de pagamento alterados". */
+  mudancas: string[]
+  vistoEm: string | null
+  vistoPorNome: string | null
+}
+
 /** Atividade de empreitada do banco geral da empresa (alvenaria, reboco, pintura…). Usada nos contratos e no cadastro dos empreiteiros. */
 export type AtividadeEmpreitada = {
   id: string
@@ -680,6 +697,7 @@ export type BaseDados = {
   materiais: Material[]
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
+  alteracoesParceiro: AlteracaoParceiro[]
   atividadesEmpreitada: AtividadeEmpreitada[]
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]

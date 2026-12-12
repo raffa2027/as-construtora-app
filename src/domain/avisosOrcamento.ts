@@ -1,5 +1,6 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
+import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
 import { contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
@@ -49,6 +50,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string): AvisoNovo
       chave: `contrato-devolvido-${item.id}-${item.decididoEm ?? ''}`,
       titulo: 'Contrato de empreitada devolvido',
       corpo: [nomeDaObra(item.obraId), tituloDoContrato(item.numero), item.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+    })),
+    ...alteracoesNaoVistas(base, usuarioId).map((item) => ({
+      chave: `parceiro-modificado-${item.id}`,
+      titulo: 'Parceiro modificado',
+      corpo: [item.pessoaNome, `${item.porNome} alterou: ${item.mudancas.join('; ')}`].join(' · '),
     })),
     ...contratosSemAnexo(base, usuarioId).map((item) => ({
       chave: `contrato-sem-anexo-${item.id}`,

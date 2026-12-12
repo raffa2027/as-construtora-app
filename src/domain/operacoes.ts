@@ -1,7 +1,7 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
-import { papeisExigemVinculo, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { mudancasDoParceiro, nomeExibicaoPessoa, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
 import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
 import { senhaAceita } from '@/domain/senha'
@@ -589,9 +589,12 @@ export function salvarPessoa(
   verDadosBancarios: boolean,
   relogio: Relogio,
 ): Resultado {
-  if (!autorizado(base, autorId, 'fornecedores', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
+  const atual = autorizado(base, autorId, 'fornecedores', 'lancar')
+  if (!atual) return { ok: false, erro: SEM_PERMISSAO }
   const existente = pessoaId ? base.pessoas.find((pessoa) => pessoa.id === pessoaId) : undefined
   if (pessoaId && !existente) return { ok: false, erro: 'Parceiro não encontrado.' }
+  const administrador = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'aprovar')
+  if (!administrador && (temPapelSoAdministrador(rascunho.papeis) || (existente && temPapelSoAdministrador(existente.papeis)))) return { ok: false, erro: SO_ADMIN_CADASTRA_ENGENHEIRO, erros: { papeis: SO_ADMIN_CADASTRA_ENGENHEIRO } }
   const rascunhoEfetivo = verDadosBancarios || !existente
     ? rascunho
     : { ...rascunho, pix: existente.pix, banco: existente.banco, agencia: existente.agencia, conta: existente.conta }
@@ -603,7 +606,16 @@ export function salvarPessoa(
   const pessoas = base.pessoas
     .filter((pessoa) => pessoa.id !== id)
     .map((pessoa) => (pessoa.usuarioId && pessoa.usuarioId === validado.valor.usuarioId ? { ...pessoa, usuarioId: null } : pessoa))
-  const proxima = { ...base, pessoas: [...pessoas, { id, ...validado.valor }] }
+  const agora = relogio.agora()
+  const mudancas = existente ? mudancasDoParceiro(existente, validado.valor, (atividadeId) => base.atividadesEmpreitada.find((item) => item.id === atividadeId)?.nome ?? 'atividade') : []
+  const marca = mudancas.length
+    ? { modificadoEm: agora, modificadoPorNome: atual.usuario.nome }
+    : existente?.modificadoEm ? { modificadoEm: existente.modificadoEm, modificadoPorNome: existente.modificadoPorNome } : {}
+  // Edição feita por quem não é administrador vira alerta para o administrador.
+  const alteracoesParceiro = mudancas.length && !administrador
+    ? [...base.alteracoesParceiro, { id: relogio.novoId(), pessoaId: id, pessoaNome: nomeExibicaoPessoa(validado.valor), porId: atual.usuario.id, porNome: atual.usuario.nome, em: agora, mudancas, vistoEm: null, vistoPorNome: null }]
+    : base.alteracoesParceiro
+  const proxima = { ...base, alteracoesParceiro, pessoas: [...pessoas, { id, ...validado.valor, ...marca }] }
   return {
     ok: true,
     id,

@@ -1,4 +1,4 @@
-import type { PapelPessoa, Pessoa, TipoPessoa, Usuario, Perfil } from '@/domain/tipos'
+import { ROTULO_PAPEL, type PapelPessoa, type Pessoa, type TipoPessoa, type Usuario, type Perfil } from '@/domain/tipos'
 
 export type IdCampoPessoa =
   | 'nome'
@@ -258,4 +258,45 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       usuarioId: papeisExigemVinculo(rascunho.papeis) ? rascunho.usuarioId : null,
     },
   }
+}
+
+/** Engenheiro e encarregado são terceirizados ligados a um usuário do app: só o administrador cadastra e edita. */
+export const PAPEIS_SO_ADMINISTRADOR: PapelPessoa[] = ['ENGENHEIRO', 'ENCARREGADO']
+export const SO_ADMIN_CADASTRA_ENGENHEIRO = 'Só o administrador cadastra ou edita parceiro do tipo Engenheiro ou Encarregado.'
+
+export function temPapelSoAdministrador(papeis: PapelPessoa[]): boolean {
+  return papeis.some((papel) => PAPEIS_SO_ADMINISTRADOR.includes(papel))
+}
+
+const ROTULO_MUDANCA: Partial<Record<keyof Omit<Pessoa, 'id'>, string>> = {
+  tipoPessoa: 'tipo de pessoa', nome: 'nome', cpf: 'CPF', razaoSocial: 'razão social', nomeFantasia: 'nome fantasia', cnpj: 'CNPJ', inscricao: 'inscrição',
+  contato: 'telefone', servicosOuMateriais: 'serviços ou materiais', usuarioId: 'usuário do app',
+}
+
+const texto = (valor: string) => (valor.trim() ? `"${valor.trim()}"` : 'vazio')
+
+/** O que mudou entre o cadastro gravado e o novo, em frases curtas. Dados de pagamento aparecem sem os valores. */
+export function mudancasDoParceiro(antes: Pessoa, depois: Omit<Pessoa, 'id'>, nomeDaAtividade: (id: string) => string): string[] {
+  const mudancas: string[] = []
+  for (const [campo, rotulo] of Object.entries(ROTULO_MUDANCA) as [keyof Omit<Pessoa, 'id'>, string][]) {
+    const a = String(antes[campo] ?? '')
+    const b = String(depois[campo] ?? '')
+    if (a !== b) mudancas.push(campo === 'usuarioId' ? `${rotulo} alterado` : `${rotulo} (de ${texto(a)} para ${texto(b)})`)
+  }
+  if (antes.emiteNf !== depois.emiteNf) mudancas.push(`emite nota fiscal (${depois.emiteNf ? 'passou a emitir' : 'deixou de emitir'})`)
+  const papeisAntes = antes.papeis.join(',')
+  if (papeisAntes !== depois.papeis.join(',')) {
+    const tira = antes.papeis.filter((papel) => !depois.papeis.includes(papel)).map((papel) => ROTULO_PAPEL[papel])
+    const poe = depois.papeis.filter((papel) => !antes.papeis.includes(papel)).map((papel) => ROTULO_PAPEL[papel])
+    mudancas.push(`tipos de parceiro (${[poe.length ? `incluiu ${poe.join(', ')}` : '', tira.length ? `tirou ${tira.join(', ')}` : ''].filter(Boolean).join('; ')})`)
+  }
+  const antigas = antes.atividadeIds ?? []
+  const novas = depois.atividadeIds ?? []
+  const incluidas = novas.filter((id) => !antigas.includes(id)).map(nomeDaAtividade)
+  const tiradas = antigas.filter((id) => !novas.includes(id)).map(nomeDaAtividade)
+  if (incluidas.length || tiradas.length) {
+    mudancas.push(`atividades (${[incluidas.length ? `incluiu ${incluidas.join(', ')}` : '', tiradas.length ? `tirou ${tiradas.join(', ')}` : ''].filter(Boolean).join('; ')})`)
+  }
+  if (antes.pix !== depois.pix || antes.banco !== depois.banco || antes.agencia !== depois.agencia || antes.conta !== depois.conta) mudancas.push('dados de pagamento alterados')
+  return mudancas
 }

@@ -2,7 +2,9 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { Text } from '@/ui/texto'
+import { alteracoesNaoVistas, marcarAlteracaoVista } from '@/domain/alteracoesParceiro'
 import { atividadesOrdenadas, chaveDaAtividade } from '@/domain/atividades'
+import { formatarDataHora } from '@/domain/datas'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {
@@ -12,8 +14,10 @@ import {
   formatarTelefone,
   nomeExibicaoPessoa,
   papeisExigemVinculo,
+  PAPEIS_SO_ADMINISTRADOR,
   pessoaParaRascunho,
   rascunhoVazio,
+  temPapelSoAdministrador,
   usuarioCompativelComPapeis,
   type IdCampoPessoa,
   type RascunhoPessoa,
@@ -164,8 +168,12 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   if (!base || !usuario || !perfil) return null
   if (pessoaId && !pessoa) return <Tela titulo="Parceiro"><Faixa tom="erro" texto="Parceiro não encontrado." /></Tela>
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')
-  const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
-  if (!podeVer || (!pessoa && !podeLancar)) return <SemPermissao />
+  const podeLancarGeral = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
+  const administrador = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'aprovar')
+  if (!podeVer || (!pessoa && !podeLancarGeral)) return <SemPermissao />
+  // Engenheiro e encarregado: só o administrador cadastra e edita. Os demais só veem.
+  const podeLancar = podeLancarGeral && (administrador || !pessoa || !temPapelSoAdministrador(pessoa.papeis))
+  const naoVistas = alteracoesNaoVistas(base, usuario.id, pessoa?.id)
   const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papeis).filter((campo) => verBanco || campo.grupo !== 'pagamento')
   const usuarios = base.usuarios.filter((item) => usuarioCompativelComPapeis(item, base.perfis.find((perfilItem) => perfilItem.id === item.perfilId), rascunho.papeis))
   function definir<K extends keyof RascunhoPessoa>(campo: K, valor: RascunhoPessoa[K]) {
@@ -189,7 +197,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
       <Text style={{ color: tema.tinta, fontWeight: '700' }}>Parceiro</Text>
       {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {PAPEIS_PESSOA.map((papel) => {
+        {PAPEIS_PESSOA.filter((papel) => administrador || !PAPEIS_SO_ADMINISTRADOR.includes(papel) || rascunho.papeis.includes(papel)).map((papel) => {
           const marcado = rascunho.papeis.includes(papel)
           return (
             <Pressable
@@ -265,6 +273,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
       {rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? (
         <AtividadesDoParceiro base={base} selecionadas={rascunho.atividadeIds} onChange={(ids) => definir('atividadeIds', ids)} editavel={podeLancar} />
       ) : null}
+      {pessoa && !podeLancar && podeLancarGeral ? <Faixa texto="Parceiro Engenheiro ou Encarregado: só o administrador edita. Aqui você só consulta." /> : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {podeLancar ? (
         <Botao
@@ -277,6 +286,14 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
           }}
         />
       ) : null}
+      {pessoa?.modificadoEm ? <Faixa texto={`Modificado${pessoa.modificadoPorNome ? ` por ${pessoa.modificadoPorNome}` : ''} em ${formatarDataHora(pessoa.modificadoEm)}.`} /> : null}
+      {naoVistas.map((alteracao) => (
+        <View key={alteracao.id} style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 }}>
+          <Text style={{ color: tema.tinta, fontWeight: '700' }}>{alteracao.porNome} alterou este parceiro em {formatarDataHora(alteracao.em)}</Text>
+          {alteracao.mudancas.map((mudanca) => <Text key={mudanca} style={{ color: tema.tinta }}>• {mudanca}</Text>)}
+          <Botao pequeno rotulo="Marcar como visto" variante="secundario" onPress={() => void formulario.executar(marcarAlteracaoVista(base, usuario.id, alteracao.id, relogioReal()), 'ficar')} testID={`visto-${alteracao.id}`} />
+        </View>
+      ))}
     </Tela>
   )
 }

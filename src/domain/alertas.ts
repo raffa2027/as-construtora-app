@@ -4,6 +4,7 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
+import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
 import { contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
@@ -145,6 +146,13 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `contrato-sem-anexo-${contrato.id}`, titulo: `Anexe o contrato assinado: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
+    })
+  }
+
+  for (const alteracao of alteracoesNaoVistas(base, usuario.id)) {
+    alertas.push({
+      id: `parceiro-modificado-${alteracao.id}`, titulo: `Parceiro modificado: ${alteracao.pessoaNome}`,
+      detalhe: `${alteracao.porNome} alterou: ${alteracao.mudancas.join('; ')}`, rota: `/cadastros/pessoas/${alteracao.pessoaId}`, grave: false,
     })
   }
 

@@ -58,7 +58,6 @@ export function ComparativoDaObra({ obraId }: { obraId: string }) {
           {aviso ? <Faixa tom={aviso.tom} texto={aviso.texto} /> : null}
           <Botao rotulo="Enviar PDF por WhatsApp ou outro app" onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf-comparativo" />
           <Botao rotulo="Enviar só o texto" variante="secundario" onPress={() => void enviarTexto()} />
-          <Botao rotulo="Empreitadas e pagamentos" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/pagamentos-empreitada`)} />
         </View>
       )}
     >

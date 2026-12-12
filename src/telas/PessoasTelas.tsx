@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { atividadesOrdenadas, chaveDaAtividade } from '@/domain/atividades'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
@@ -49,56 +49,74 @@ function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
   return texto
 }
 
-/** Atividades que o empreiteiro executa: as escolhidas ficam numa linha, e a busca acha outras no banco de atividades. */
+/** Atividades que o empreiteiro executa: as escolhidas ficam em linhas, e o campo de busca, com a seta, abre a lista do banco de atividades. */
 function AtividadesDoParceiro({ base, selecionadas, onChange, editavel }: { base: BaseDados; selecionadas: string[]; onChange: (ids: string[]) => void; editavel: boolean }) {
   const [busca, setBusca] = useState('')
+  const [aberta, setAberta] = useState(false)
   const todas = atividadesOrdenadas(base)
   const escolhidas = selecionadas.map((id) => todas.find((item) => item.id === id)).filter((item): item is NonNullable<typeof item> => Boolean(item))
   const termo = chaveDaAtividade(busca)
-  const resultado = todas.filter((item) => !item.inativo && !selecionadas.includes(item.id) && (!termo || chaveDaAtividade(item.nome).includes(termo)))
-  const mostradas = resultado.slice(0, 8)
+  const opcoes = todas.filter((item) => !item.inativo && !selecionadas.includes(item.id) && (!termo || chaveDaAtividade(item.nome).includes(termo)))
+  const incluir = (id: string) => {
+    onChange([...selecionadas, id])
+    setBusca('')
+    setAberta(false)
+  }
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Atividades que executa</Text>
-      {escolhidas.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade incluída ainda.</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {escolhidas.map((atividade) => (
-          <Pressable
-            key={atividade.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Tirar ${atividade.nome}`}
-            disabled={!editavel}
-            testID={`atividade-escolhida-${atividade.id}`}
-            onPress={() => onChange(selecionadas.filter((id) => id !== atividade.id))}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, backgroundColor: tema.primaria, borderRadius: 999, paddingHorizontal: 12 }}
-          >
-            <Text numberOfLines={1} style={{ color: tema.sobrePrimaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{atividade.nome}{atividade.inativo ? ' (inativa)' : ''}</Text>
-            {editavel ? <Text style={{ color: tema.sobrePrimaria, fontWeight: '700', fontSize: 16, lineHeight: 18 }}>×</Text> : null}
-          </Pressable>
-        ))}
-      </View>
+      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Atividades que executa{escolhidas.length > 0 ? ` (${escolhidas.length})` : ''}</Text>
+      {escolhidas.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade incluída ainda.</Text> : (
+        <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' }}>
+          {escolhidas.map((atividade, indice) => (
+            <View key={atividade.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: indice > 0 ? 1 : 0, borderTopColor: tema.borda }}>
+              <Text style={{ color: tema.tinta, flex: 1 }}>{atividade.nome}{atividade.inativo ? ' (inativa)' : ''}</Text>
+              {editavel ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Tirar ${atividade.nome}`} hitSlop={8} testID={`atividade-escolhida-${atividade.id}`} onPress={() => onChange(selecionadas.filter((id) => id !== atividade.id))}>
+                  <Text style={{ color: tema.perigo, fontWeight: '700' }}>Tirar</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      )}
       {editavel ? (
         <>
-          <Campo rotulo="Buscar atividade para incluir" valor={busca} onChange={setBusca} semRolar dica={todas.length === 0 ? 'Nenhuma atividade cadastrada ainda. Cadastre em Atividades de empreitada.' : undefined} testID="buscar-atividade" />
-          {todas.length > 0 && resultado.length === 0 ? <Text style={{ color: tema.apagado }}>{termo ? 'Nenhuma atividade encontrada com esse nome.' : 'Todas as atividades já foram incluídas.'}</Text> : null}
-          {mostradas.length > 0 ? (
-            <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' }}>
-              {mostradas.map((atividade, indice) => (
-                <Pressable
-                  key={atividade.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Incluir ${atividade.nome}`}
-                  testID={`atividade-incluir-${atividade.id}`}
-                  onPress={() => { onChange([...selecionadas, atividade.id]); setBusca('') }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: indice > 0 ? 1 : 0, borderTopColor: tema.borda }}
-                >
-                  <Text style={{ color: tema.tinta, flex: 1 }}>{atividade.nome}</Text>
-                  <Text style={{ color: tema.primaria, fontWeight: '700' }}>Incluir</Text>
-                </Pressable>
-              ))}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Campo rotulo="Incluir atividade: digite para buscar" valor={busca} onChange={(texto) => { setBusca(texto); setAberta(true) }} semRolar testID="buscar-atividade" />
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={aberta ? 'Fechar a lista de atividades' : 'Abrir a lista de atividades'}
+              testID="abrir-lista-atividades"
+              onPress={() => setAberta((atual) => !atual)}
+              style={{ width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', backgroundColor: aberta ? tema.primaria : tema.branco }}
+            >
+              <Text style={{ color: aberta ? tema.sobrePrimaria : tema.primaria, fontSize: 18, fontWeight: '700' }}>{aberta ? '▴' : '▾'}</Text>
+            </Pressable>
+          </View>
+          {todas.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade cadastrada ainda. Cadastre em Atividades de empreitada.</Text> : null}
+          {aberta ? (
+            opcoes.length === 0 ? (
+              <Text style={{ color: tema.apagado }}>{termo ? 'Nenhuma atividade encontrada com esse nome.' : 'Todas as atividades já foram incluídas.'}</Text>
+            ) : (
+              <ScrollView nestedScrollEnabled style={{ maxHeight: 280, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda }}>
+                {opcoes.map((atividade, indice) => (
+                  <Pressable
+                    key={atividade.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Incluir ${atividade.nome}`}
+                    testID={`atividade-incluir-${atividade.id}`}
+                    onPress={() => incluir(atividade.id)}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 14, borderTopWidth: indice > 0 ? 1 : 0, borderTopColor: tema.borda }}
+                  >
+                    <Text style={{ color: tema.tinta, flex: 1 }}>{atividade.nome}</Text>
+                    <Text style={{ color: tema.primaria, fontWeight: '700' }}>Incluir</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )
           ) : null}
-          {resultado.length > mostradas.length ? <Text style={{ color: tema.apagado }}>Mostrando {mostradas.length} de {resultado.length}. Digite mais letras para achar a atividade.</Text> : null}
         </>
       ) : null}
     </View>

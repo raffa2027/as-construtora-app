@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { comparativoDaObra, materialDoOrcamento, situacaoDoGasto } from '@/domain/comparativo'
-import { empreitadasDaObra, excluirPagamentoEmpreitada, registrarPagamentoEmpreitada } from '@/domain/empreitadas'
+import {
+  anexarAoContrato, aprovarContrato, contratosDaObra, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, devolverContrato, excluirContrato,
+  excluirPagamentoEmpreitada, maoDeObraDaObra, registrarPagamentoEmpreitada, removerAnexoContrato, salvarContrato, type EntradaContrato,
+} from '@/domain/empreitadas'
 import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarOrcamentos, enviarParaAprovacao, itemProprio, orcamentoAberto, salvarOrcamento } from '@/domain/orcamento'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido } from '@/domain/pedidos'
 import { registrarRecebimento } from '@/domain/recebimentos'
 import { htmlDoComparativo, textoDoComparativo } from '@/domain/relatorioComparativo'
-import type { BaseDados, Etapa, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
+import type { ArquivoRevisao, BaseDados, Etapa, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
 const relogio: Relogio = { novoId: () => `id-${++contador}`, agora: () => `2026-12-10T12:${String(contador % 60).padStart(2, '0')}:00Z` }
@@ -110,26 +113,86 @@ describe('orçado × realizado', () => {
     expect(textoDoComparativo(base, obra, '2026-12-10')).toContain('TOTAL: orçado')
   })
 
-  it('empreitadas: o administrador registra o pago, o comparativo soma, e o engenheiro não mexe', () => {
+  it('mão de obra por contrato: o engenheiro propõe, o administrador aprova e paga, e o comparativo mostra orçado, contratado e pago', () => {
     const { base, eng, admin } = comOrcamento()
-    expect(empreitadasDaObra(base, 'obra-1')).toMatchObject([{ empreitadaId: 'emp-1', atividade: 'Alvenaria de vedação', orcado: 1000, pago: 0, falta: 1000 }])
-    const entrada = { empreitadaId: 'emp-1', data: '2026-12-11', valor: 400, observacao: ' 1ª parcela ' }
-    expect(registrarPagamentoEmpreitada(base, eng, 'obra-1', entrada, relogio).ok).toBe(false)
-    const a = registrarPagamentoEmpreitada(base, admin, 'obra-1', entrada, relogio)
-    if (!a.ok) throw new Error(a.erro)
-    expect(a.base.pagamentosEmpreitada[0]).toMatchObject({ valor: 400, observacao: '1ª parcela', etapaId: 'fund' })
-    expect(empreitadasDaObra(a.base, 'obra-1')[0]).toMatchObject({ pago: 400, falta: 600 })
-    expect(comparativoDaObra(a.base, 'obra-1').linhas[0]).toMatchObject({ empreitadaPaga: 400, realizado: 400, diferenca: 2600 })
-    const b = registrarPagamentoEmpreitada(a.base, admin, 'obra-1', { ...entrada, valor: 700, data: '2026-12-12' }, relogio)
-    if (!b.ok) throw new Error(b.erro)
-    expect(empreitadasDaObra(b.base, 'obra-1')[0]).toMatchObject({ pago: 1100, falta: -100 })
-    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, valor: 0 }, relogio).ok).toBe(false)
-    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, data: '2026-02-31' }, relogio).ok).toBe(false)
-    expect(registrarPagamentoEmpreitada(base, admin, 'obra-1', { ...entrada, empreitadaId: 'outra' }, relogio).ok).toBe(false)
-    const id = a.base.pagamentosEmpreitada[0]!.id
-    expect(excluirPagamentoEmpreitada(a.base, eng, id).ok).toBe(false)
-    const x = excluirPagamentoEmpreitada(a.base, admin, id)
+    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
+    const comEmpreiteiro = { ...base, pessoas: [...base.pessoas, empreiteiro] }
+    const entrada: EntradaContrato = { etapaId: 'fund', atividade: 'Alvenaria de vedação', empreiteiroId: 'emp', valor: 900, data: '2026-12-10', observacao: ' combinado ', orcamentoEmpreitadaId: 'emp-1' }
+    expect(maoDeObraDaObra(comEmpreiteiro, 'obra-1')).toMatchObject({ orcado: 1000, contratado: 0, pago: 0 })
+
+    // O engenheiro propõe: fica aguardando e ainda não conta como contratado.
+    const proposta = salvarContrato(comEmpreiteiro, eng, 'obra-1', null, entrada, relogio)
+    if (!proposta.ok) throw new Error(proposta.erro)
+    const contrato = proposta.base.contratosEmpreitada[0]!
+    expect(contrato).toMatchObject({ numero: 1, situacao: 'aguardando', valor: 900, observacao: 'combinado' })
+    expect(maoDeObraDaObra(proposta.base, 'obra-1').contratado).toBe(0)
+    expect(registrarPagamentoEmpreitada(proposta.base, admin, 'obra-1', { contratoId: contrato.id, data: '2026-12-11', valor: 100, observacao: '' }, relogio).ok).toBe(false)
+    expect(aprovarContrato(proposta.base, eng, contrato.id, relogio).ok).toBe(false)
+
+    // Devolvido, corrigido e aprovado.
+    expect(devolverContrato(proposta.base, admin, contrato.id, ' ', relogio).ok).toBe(false)
+    const devolvido = devolverContrato(proposta.base, admin, contrato.id, 'Valor alto', relogio)
+    if (!devolvido.ok) throw new Error(devolvido.erro)
+    expect(devolvido.base.contratosEmpreitada[0]).toMatchObject({ situacao: 'devolvido', motivoDevolucao: 'Valor alto' })
+    const corrigido = salvarContrato(devolvido.base, eng, 'obra-1', contrato.id, { ...entrada, valor: 800 }, relogio)
+    if (!corrigido.ok) throw new Error(corrigido.erro)
+    expect(corrigido.base.contratosEmpreitada[0]).toMatchObject({ situacao: 'aguardando', valor: 800, motivoDevolucao: null })
+    const aprovado = aprovarContrato(corrigido.base, admin, contrato.id, relogio)
+    if (!aprovado.ok) throw new Error(aprovado.erro)
+    expect(maoDeObraDaObra(aprovado.base, 'obra-1')).toMatchObject({ orcado: 1000, contratado: 800, pago: 0 })
+    // Depois de aprovado, o engenheiro não mexe mais.
+    expect(salvarContrato(aprovado.base, eng, 'obra-1', contrato.id, { ...entrada, valor: 700 }, relogio).ok).toBe(false)
+
+    // Pagamento: só o administrador.
+    const pagar = { contratoId: contrato.id, data: '2026-12-11', valor: 300, observacao: ' 1ª ' }
+    expect(registrarPagamentoEmpreitada(aprovado.base, eng, 'obra-1', pagar, relogio).ok).toBe(false)
+    const p1 = registrarPagamentoEmpreitada(aprovado.base, admin, 'obra-1', pagar, relogio)
+    if (!p1.ok) throw new Error(p1.erro)
+    expect(contratosDaObra(p1.base, 'obra-1')[0]).toMatchObject({ pago: 300, falta: 500 })
+    expect(comparativoDaObra(p1.base, 'obra-1').linhas[0]).toMatchObject({ empreitadaOrcada: 1000, empreitadaContratada: 800, empreitadaPaga: 300, realizado: 300 })
+    expect(registrarPagamentoEmpreitada(p1.base, admin, 'obra-1', { ...pagar, valor: 0 }, relogio).ok).toBe(false)
+    expect(registrarPagamentoEmpreitada(p1.base, admin, 'obra-1', { ...pagar, data: '2026-02-31' }, relogio).ok).toBe(false)
+    // Com pagamento, o valor não cai abaixo do pago e o contrato não é excluído.
+    expect(salvarContrato(p1.base, admin, 'obra-1', contrato.id, { ...entrada, valor: 200 }, relogio).ok).toBe(false)
+    expect(excluirContrato(p1.base, admin, contrato.id).ok).toBe(false)
+    const x = excluirPagamentoEmpreitada(p1.base, admin, p1.base.pagamentosEmpreitada[0]!.id)
     if (!x.ok) throw new Error(x.erro)
-    expect(x.base.pagamentosEmpreitada).toHaveLength(0)
+    expect(excluirContrato(x.base, eng, contrato.id).ok).toBe(false)
+    expect(excluirContrato(x.base, admin, contrato.id).ok).toBe(true)
+  })
+
+  it('contrato: o administrador cria já aprovado, valida os dados e cuida do anexo', () => {
+    const { base, eng, admin } = comOrcamento()
+    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
+    const b = { ...base, pessoas: [...base.pessoas, empreiteiro] }
+    const entrada: EntradaContrato = { etapaId: 'fund', atividade: 'Reboco', empreiteiroId: 'emp', valor: 500, data: '2026-12-10', observacao: '', orcamentoEmpreitadaId: null }
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividade: ' ' }, relogio).ok).toBe(false)
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, empreiteiroId: 'forn' }, relogio).ok).toBe(false)
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, valor: 0 }, relogio).ok).toBe(false)
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, etapaId: 'outra' }, relogio).ok).toBe(false)
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, orcamentoEmpreitadaId: 'nao-existe' }, relogio).ok).toBe(false)
+    const c = salvarContrato(b, admin, 'obra-1', null, entrada, relogio)
+    if (!c.ok) throw new Error(c.erro)
+    const contrato = c.base.contratosEmpreitada[0]!
+    expect(contrato.situacao).toBe('aprovado')
+    expect(contratosSemAnexo(c.base, admin).map((item) => item.id)).toEqual([contrato.id])
+    expect(contratosSemAnexo(c.base, eng).map((item) => item.id)).toEqual([contrato.id])
+    const arquivo = { nomeArquivo: 'contrato.pdf', mime: 'application/pdf', tamanho: 10, uri: 'file:///c.pdf', conteudoBase64: null, caminhoRemoto: null } as unknown as ArquivoRevisao
+    expect(anexarAoContrato(c.base, eng, contrato.id, [], relogio).ok).toBe(false)
+    const a = anexarAoContrato(c.base, eng, contrato.id, [arquivo], relogio)
+    if (!a.ok) throw new Error(a.erro)
+    expect(contratosSemAnexo(a.base, admin)).toHaveLength(0)
+    const anexoId = a.base.contratosEmpreitada[0]!.anexos[0]!.id
+    expect(removerAnexoContrato(a.base, eng, contrato.id, anexoId).ok).toBe(false)
+    expect(removerAnexoContrato(a.base, admin, contrato.id, anexoId).ok).toBe(true)
+    // Aguardando e devolvido aparecem para quem decide e para quem propôs.
+    const proposta = salvarContrato(b, eng, 'obra-1', null, entrada, relogio)
+    if (!proposta.ok) throw new Error(proposta.erro)
+    expect(contratosParaAprovar(proposta.base, admin)).toHaveLength(1)
+    expect(contratosParaAprovar(proposta.base, eng)).toHaveLength(0)
+    const d = devolverContrato(proposta.base, admin, proposta.base.contratosEmpreitada[0]!.id, 'Ajustar', relogio)
+    if (!d.ok) throw new Error(d.erro)
+    expect(contratosDevolvidos(d.base, eng)).toHaveLength(1)
+    expect(contratosDevolvidos(d.base, admin)).toHaveLength(0)
   })
 })

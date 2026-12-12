@@ -1,0 +1,290 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import {
+  anexarAoContrato, aprovarContrato, contratosDaObra, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
+  podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
+} from '@/domain/empreitadas'
+import { relogioReal } from '@/domain/operacoes'
+import { nomeDaPessoa } from '@/domain/pedidos'
+import type { ArquivoRevisao, BaseDados, ContratoEmpreitada } from '@/domain/tipos'
+import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { TOM_DO_CONTRATO } from '@/telas/MaoDeObraTela'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoData, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Etiqueta } from '@/ui/lista'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+
+function textoDoValor(valor: number): string {
+  return mascararValor(String(Math.round(valor * 100)))
+}
+
+/** Um contrato de empreitada (ou o formulário de um novo): dados, aprovação, contrato assinado em anexo e pagamentos. */
+export function ContratoDeEmpreitada({ obraId, contratoId }: { obraId: string; contratoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  if (!podeVerContratos(base, usuario.id, obraId)) return <SemPermissao />
+  const novo = contratoId === 'novo'
+  const contrato = novo ? null : base.contratosEmpreitada.find((item) => item.id === contratoId && item.obraId === obraId) ?? null
+  if (!novo && !contrato) return <Tela titulo="Contrato"><Faixa tom="erro" texto="Contrato não encontrado." /></Tela>
+  return <Formulario key={contrato?.id ?? 'novo'} base={base} obraId={obraId} contrato={contrato} />
+}
+
+function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: string; contrato: ContratoEmpreitada | null }) {
+  const formulario = useFormulario()
+  const usuario = formulario.usuario!
+  const router = useRouter()
+  const aprova = podeAprovarContrato(base, usuario.id, obraId)
+  const propoe = podeProporContrato(base, usuario.id, obraId)
+  const editavel = contrato ? aprova || (propoe && contrato.situacao !== 'aprovado') : aprova || propoe
+  const [etapaId, setEtapaId] = useState<string | null>(contrato?.etapaId ?? null)
+  const [orcadaId, setOrcadaId] = useState<string | null>(contrato?.orcamentoEmpreitadaId ?? null)
+  const [atividade, setAtividade] = useState(contrato?.atividade ?? '')
+  const [empreiteiroId, setEmpreiteiroId] = useState<string | null>(contrato?.empreiteiroId ?? null)
+  const [valor, setValor] = useState(contrato ? textoDoValor(contrato.valor) : '')
+  const [data, setData] = useState(formatarDataIso(contrato?.data ?? relogio.agora().slice(0, 10)))
+  const [observacao, setObservacao] = useState(contrato?.observacao ?? '')
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const [devolvendo, setDevolvendo] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [pagando, setPagando] = useState(false)
+  const [pagoValor, setPagoValor] = useState('')
+  const [pagoData, setPagoData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
+  const [pagoObs, setPagoObs] = useState('')
+
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const orcadas = empreitadasOrcadas(base, obraId).filter((item) => item.etapa.id === etapaId)
+  const empreiteiros = base.pessoas.filter((item) => item.papeis.includes('EMPREITEIRO'))
+  const linha = contrato ? contratosDaObra(base, obraId).find((item) => item.contrato.id === contrato.id) ?? null : null
+  const lista = '/andamento/' + obraId + '/mao-de-obra'
+
+  function escolherOrcada(id: string | null) {
+    setOrcadaId(id)
+    const escolhida = orcadas.find((item) => item.empreitadaId === id)
+    if (!escolhida) return
+    if (!atividade.trim()) setAtividade(escolhida.atividade)
+    if (!valor) setValor(textoDoValor(escolhida.valor))
+    if (!empreiteiroId && escolhida.empreiteiroId && empreiteiros.some((item) => item.id === escolhida.empreiteiroId)) setEmpreiteiroId(escolhida.empreiteiroId)
+  }
+
+  function entrada() {
+    const iso = interpretarData(data)
+    const numero = interpretarNumero(valor)
+    return {
+      etapaId: etapaId ?? '', atividade, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '',
+      observacao, orcamentoEmpreitadaId: orcadaId, anexos,
+    }
+  }
+
+  async function salvar() {
+    if (!contrato && anexos.length === 0) {
+      const sim = await confirmar('Salvar sem o contrato assinado?', 'A foto ou o PDF do contrato é importante. Se salvar agora sem ele, você receberá um alerta até anexar.', 'Salvar sem anexo', 'Voltar e anexar')
+      if (!sim) return
+    }
+    const resultado = salvarContrato(base, usuario.id, obraId, contrato?.id ?? null, entrada(), relogio)
+    await formulario.executar(resultado, lista)
+  }
+
+  async function aprovar() {
+    if (!contrato) return
+    await formulario.executar(aprovarContrato(base, usuario.id, contrato.id, relogio), lista)
+  }
+
+  async function devolver() {
+    if (!contrato) return
+    const resultado = devolverContrato(base, usuario.id, contrato.id, motivo, relogio)
+    await formulario.executar(resultado, resultado.ok ? lista : 'ficar')
+  }
+
+  async function excluir() {
+    if (!contrato) return
+    const sim = await confirmar('Excluir este contrato?', 'O contrato e os anexos deixam de existir. Só é possível se não houver pagamentos.', 'Excluir', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(excluirContrato(base, usuario.id, contrato.id), lista)
+  }
+
+  async function anexar(arquivos: ArquivoRevisao[]) {
+    if (!contrato) return
+    await formulario.executar(anexarAoContrato(base, usuario.id, contrato.id, arquivos, relogio), 'ficar')
+  }
+
+  async function removerAnexo(anexoId: string) {
+    if (!contrato) return
+    const sim = await confirmar('Remover este anexo?', 'O documento deixa de ficar guardado neste contrato.', 'Remover', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(removerAnexoContrato(base, usuario.id, contrato.id, anexoId), 'ficar')
+  }
+
+  async function pagar() {
+    if (!contrato) return
+    const iso = interpretarData(pagoData)
+    const numero = interpretarNumero(pagoValor)
+    const resultado = registrarPagamentoEmpreitada(
+      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs }, relogio,
+    )
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) {
+      setPagando(false)
+      setPagoValor('')
+      setPagoObs('')
+    }
+  }
+
+  async function excluirPagamento(id: string) {
+    const sim = await confirmar('Excluir este pagamento?', 'O valor deixa de contar como pago no contrato e no orçado × realizado.', 'Excluir', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(excluirPagamentoEmpreitada(base, usuario.id, id), 'ficar')
+  }
+
+  if (!contrato && !editavel) return <SemPermissao />
+
+  return (
+    <Tela titulo={contrato ? tituloDoContrato(contrato.numero) : 'Novo contrato'} subtitulo={base.obras.find((item) => item.id === obraId)?.nome}>
+      <View style={{ gap: 12 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {contrato ? (
+          <View style={estilos.painel}>
+            <View style={estilos.linha}>
+              <Text style={[estilos.titulo, { flex: 1 }]}>Situação</Text>
+              <Etiqueta texto={ROTULO_SITUACAO_CONTRATO[contrato.situacao]} tom={TOM_DO_CONTRATO[contrato.situacao]} />
+            </View>
+            <Text style={estilos.detalhe}>
+              Proposto por {contrato.criadoPorNome} em {formatarDataIso(contrato.criadoEm.slice(0, 10))}
+              {contrato.decididoPorNome && contrato.situacao === 'aprovado' ? ` · aprovado por ${contrato.decididoPorNome}` : ''}
+            </Text>
+            {contrato.situacao === 'devolvido' ? <Faixa tom="alerta" texto={`Devolvido por ${contrato.decididoPorNome ?? 'administrador'}: ${contrato.motivoDevolucao ?? ''}. Corrija e salve para enviar de novo.`} /> : null}
+            {contrato.situacao === 'aguardando' && !aprova ? <Faixa texto="Aguardando a aprovação do administrador. Enquanto isso, você ainda pode corrigir os dados." /> : null}
+            {contrato.situacao === 'aprovado' && contrato.anexos.length === 0 ? <Faixa tom="alerta" texto="Anexe o contrato assinado (foto ou PDF)." /> : null}
+            {aprova && contrato.situacao === 'aguardando' ? (
+              <View style={{ gap: 8 }}>
+                <Botao rotulo="Aprovar contrato" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-contrato" />
+                {devolvendo ? (
+                  <View style={{ gap: 8 }}>
+                    <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} />
+                    <Botao rotulo="Devolver ao engenheiro" variante="secundario" onPress={() => void devolver()} desabilitado={formulario.salvando} />
+                  </View>
+                ) : <Botao rotulo="Devolver para corrigir" variante="secundario" onPress={() => setDevolvendo(true)} />}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={estilos.painel}>
+          <Text style={estilos.titulo}>Dados do contrato</Text>
+          <Seletor rotulo="Etapa" valor={etapaId} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={(id) => { setEtapaId(id); setOrcadaId(null) }} erro={formulario.erros.etapa} editavel={editavel && !(linha && linha.pago > 0)} />
+          {editavel && etapaId && orcadas.length > 0 ? (
+            <Seletor
+              rotulo="Empreitada do orçamento (referência, opcional)" valor={orcadaId} permitirVazio rotuloVazio="Nenhuma"
+              opcoes={orcadas.map((item) => ({ valor: item.empreitadaId, rotulo: `${item.atividade} · ${formatarMoeda(item.valor)}` }))}
+              onChange={escolherOrcada} dica="Só para comparar com o orçado. O valor do contrato é o que foi combinado com o empreiteiro."
+            />
+          ) : null}
+          <Campo rotulo="Atividade contratada" valor={atividade} onChange={setAtividade} erro={formulario.erros.atividade} editavel={editavel} />
+          <Seletor
+            rotulo="Empreiteiro" valor={empreiteiroId} opcoes={empreiteiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={setEmpreiteiroId}
+            erro={formulario.erros.empreiteiro} editavel={editavel} dica={empreiteiros.length === 0 ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o papel Empreiteiro.' : undefined}
+          />
+          <CampoValor rotulo="Valor combinado (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} editavel={editavel} />
+          <CampoData rotulo="Data do contrato" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
+          <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha editavel={editavel} />
+          {!contrato ? (
+            <View style={{ gap: 6 }}>
+              <Text style={estilos.titulo}>Contrato assinado</Text>
+              <Text style={estilos.detalhe}>Foto ou PDF do contrato. Se ainda não tiver, pode anexar depois: você receberá um alerta até anexar.</Text>
+              {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
+              <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
+            </View>
+          ) : null}
+          {editavel ? (
+            <Botao
+              rotulo={!contrato ? (aprova ? 'Salvar contrato' : 'Enviar para aprovação') : aprova ? 'Salvar correção' : 'Salvar e enviar para aprovação'}
+              onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-contrato"
+            />
+          ) : null}
+        </View>
+
+        {contrato ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Contrato assinado</Text>
+            {contrato.anexos.length === 0 ? <Etiqueta texto="Sem contrato anexado" tom="ruim" /> : null}
+            {contrato.anexos.map((anexo) => (
+              <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/mao-de-obra/anexo/${anexo.id}`)} onRemover={aprova ? () => void removerAnexo(anexo.id) : undefined} />
+            ))}
+            {propoe || aprova ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(arquivos)} desabilitado={formulario.salvando} /> : null}
+          </View>
+        ) : null}
+
+        {contrato && linha && contrato.situacao === 'aprovado' ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Pagamentos</Text>
+            <View style={estilos.linha}>
+              <View style={estilos.valor}><Text style={estilos.legenda}>Contrato</Text><Text style={estilos.numero}>{formatarMoeda(contrato.valor)}</Text></View>
+              <View style={estilos.valor}><Text style={estilos.legenda}>Pago</Text><Text style={estilos.numero}>{formatarMoeda(linha.pago)}</Text></View>
+              <View style={estilos.valor}>
+                <Text style={estilos.legenda}>{linha.falta < 0 ? 'Acima' : 'Falta'}</Text>
+                <Text style={[estilos.numero, linha.falta < 0 && { color: tema.perigo }]}>{formatarMoeda(Math.abs(linha.falta))}</Text>
+              </View>
+            </View>
+            {linha.falta < 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Pago acima do contrato" tom="ruim" /></View> : null}
+            {linha.pagamentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text> : null}
+            {linha.pagamentos.map((pagamento) => (
+              <View key={pagamento.id} style={estilos.pagamento}>
+                <View style={estilos.linha}>
+                  <Text style={[estilos.nomePagamento, { flex: 1 }]}>{formatarMoeda(pagamento.valor)} · {formatarDataIso(pagamento.data)}</Text>
+                  {podePagarEmpreitada(base, usuario.id, obraId) ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir pagamento" hitSlop={8} onPress={() => void excluirPagamento(pagamento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable> : null}
+                </View>
+                <Text style={estilos.detalhe}>registrado por {pagamento.criadoPorNome}{pagamento.observacao ? ` · ${pagamento.observacao}` : ''}</Text>
+              </View>
+            ))}
+            {podePagarEmpreitada(base, usuario.id, obraId) && !pagando ? <Botao pequeno rotulo="Registrar pagamento" variante="secundario" onPress={() => { setPagando(true); formulario.setErro(null) }} testID="registrar-pagamento-abrir" /> : null}
+            {pagando ? (
+              <View style={{ gap: 10 }}>
+                <CampoValor semRolar rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={formulario.erros.valor} />
+                <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={formulario.erros.data} />
+                <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} multilinha />
+                <Botao rotulo="Registrar pagamento" onPress={() => void pagar()} desabilitado={formulario.salvando} testID="registrar-pagamento" />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPagando(false)} />
+              </View>
+            ) : null}
+            {!podePagarEmpreitada(base, usuario.id, obraId) ? <Text style={estilos.detalhe}>Os pagamentos são registrados pelo administrador.</Text> : null}
+          </View>
+        ) : null}
+
+        {contrato && aprova ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Excluir contrato" hitSlop={8} onPress={() => void excluir()}><Text style={estilos.remover}>Excluir contrato</Text></Pressable>
+        ) : null}
+      </View>
+    </Tela>
+  )
+}
+
+export function VerAnexoDoContrato({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  const contrato = base.contratosEmpreitada.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  return (
+    <VisorDeAnexo
+      anexo={contrato?.anexos.find((item) => item.id === anexoId)}
+      subtitulo={contrato ? `${tituloDoContrato(contrato.numero)} · ${contrato.atividade}` : ''}
+      permitido={podeVerContratos(base, usuario.id, obraId)}
+    />
+  )
+}
+
+const estilos = StyleSheet.create({
+  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  valor: { flex: 1, gap: 2 },
+  legenda: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  pagamento: { gap: 2, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
+  nomePagamento: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+})

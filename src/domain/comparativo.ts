@@ -1,4 +1,4 @@
-import { empreitadasDaObra } from '@/domain/empreitadas'
+import { maoDeObraDaObra } from '@/domain/empreitadas'
 import { estoqueDaObra, gastoDaEtapa } from '@/domain/estoque'
 import { resumoDaObra, totaisDoOrcamento, totalDoItem } from '@/domain/orcamento'
 import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
@@ -7,7 +7,8 @@ import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
  * Orçado × realizado por etapa, em material e em empreitadas de mão de obra.
  * Material: o orçado é o material do orçamento aprovado (SINAPI e itens próprios de material); o realizado é o que foi recebido
  * direto para a etapa mais o que saiu do estoque para ela, pelo preço médio.
- * Empreitadas: o orçado é o valor das empreitadas do orçamento aprovado; o realizado é o que o administrador registrou como pago.
+ * Empreitadas: o orçado é o valor das empreitadas do orçamento aprovado (previsão); o contratado é o dos contratos aprovados (compromisso);
+ * o realizado é o que o administrador registrou como pago nesses contratos.
  * A mão de obra da SINAPI e os itens próprios de mão de obra ou equipamento não têm realizado e ficam de fora.
  */
 
@@ -39,6 +40,7 @@ export type LinhaDoComparativo = {
   materialOrcado: number
   materialRealizado: number
   empreitadaOrcada: number
+  empreitadaContratada: number
   empreitadaPaga: number
   /** Recebido direto para a etapa. */
   direto: number
@@ -73,17 +75,18 @@ export function situacaoDoGasto(orcado: number, realizado: number): SituacaoDoGa
 
 export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoDaObra {
   const resumo = resumoDaObra(base, obraId)
-  const empreitadas = empreitadasDaObra(base, obraId)
+  const maoDeObra = maoDeObraDaObra(base, obraId).etapas
   const linhas = resumo.etapas.map((item): LinhaDoComparativo => {
     const materialOrcado = arredondar(item.grupos.reduce((soma, grupo) => soma + (grupo.vigente ? materialDoOrcamento(grupo.vigente) : 0), 0))
     const gasto = gastoDaEtapa(base, obraId, item.etapa.id)
-    const daEtapa = empreitadas.filter((empreitada) => empreitada.etapa.id === item.etapa.id)
-    const empreitadaOrcada = arredondar(daEtapa.reduce((soma, empreitada) => soma + empreitada.orcado, 0))
-    const empreitadaPaga = arredondar(daEtapa.reduce((soma, empreitada) => soma + empreitada.pago, 0))
+    const daEtapa = maoDeObra.find((mao) => mao.etapa.id === item.etapa.id)
+    const empreitadaOrcada = daEtapa?.orcado ?? 0
+    const empreitadaContratada = daEtapa?.contratado ?? 0
+    const empreitadaPaga = daEtapa?.pago ?? 0
     const orcado = arredondar(materialOrcado + empreitadaOrcada)
     const realizado = arredondar(gasto.total + empreitadaPaga)
     return {
-      etapa: item.etapa, orcado, realizado, materialOrcado, materialRealizado: gasto.total, empreitadaOrcada, empreitadaPaga,
+      etapa: item.etapa, orcado, realizado, materialOrcado, materialRealizado: gasto.total, empreitadaOrcada, empreitadaContratada, empreitadaPaga,
       direto: gasto.direto, doEstoque: gasto.doEstoque,
       diferenca: arredondar(orcado - realizado), percentual: orcado > 0 ? Math.round((realizado / orcado) * 1000) / 10 : null,
       situacao: situacaoDoGasto(orcado, realizado),

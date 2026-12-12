@@ -36,7 +36,7 @@ function tamanho(bytes: number | null): string {
 }
 
 /** Tirar foto, escolher da galeria ou escolher um PDF. Entrega os arquivos já guardados no aparelho. */
-function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arquivos: ArquivoRevisao[]) => void; desabilitado?: boolean }) {
+export function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arquivos: ArquivoRevisao[]) => void; desabilitado?: boolean }) {
   const [erro, setErro] = useState<string | null>(null)
 
   async function escolher(origem: 'camera' | 'galeria' | 'pdf') {
@@ -280,13 +280,10 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
 }
 
 /** Abre uma foto ou PDF anexado a um recebimento. */
-export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; anexoId: string }) {
-  const { base, usuario } = useFormulario()
+/** Abre um anexo: mostra na tela quando dá, e oferece abrir em outro app ou enviar. */
+export function VisorDeAnexo({ anexo, subtitulo, permitido }: { anexo: AnexoRecebimento | undefined; subtitulo: string; permitido: boolean }) {
   const { height } = useWindowDimensions()
   const [visao, setVisao] = useState<Visualizacao | 'carregando' | 'erro'>('carregando')
-  const registro = base?.recebimentos.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
-  const anexo: AnexoRecebimento | undefined = registro?.anexos.find((item) => item.id === anexoId)
-  const permitido = Boolean(base && usuario && podeVerPedido(base, usuario.id, obraId))
 
   useEffect(() => {
     if (!permitido || !anexo) return
@@ -299,11 +296,10 @@ export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; ane
     }
   }, [permitido, anexo])
 
-  if (!base || !usuario) return null
-  if (!anexo || !registro) return <Tela titulo="Anexo"><Faixa tom="erro" texto="Anexo não encontrado." /></Tela>
+  if (!anexo) return <Tela titulo="Anexo"><Faixa tom="erro" texto="Anexo não encontrado." /></Tela>
   if (!permitido) return <SemPermissao />
   return (
-    <Tela titulo={anexo.nomeArquivo} subtitulo={`${registro.documento ? ROTULO_DOCUMENTO[registro.documento] : 'Documento'} ${registro.numeroDocumento}`}>
+    <Tela titulo={anexo.nomeArquivo} subtitulo={subtitulo}>
       <View style={{ gap: 12 }}>
         {arquivoPodeSerAberto(anexo) ? <AcoesDoArquivo arquivo={anexo} /> : <Faixa tom="alerta" texto="Este arquivo não está neste aparelho e ainda não chegou da nuvem." />}
         {visao === 'carregando' ? <Faixa texto="Abrindo o arquivo…" /> : null}
@@ -313,6 +309,19 @@ export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; ane
         {typeof visao === 'object' && visao.tipo === 'tela' ? <Visualizador uri={visao.uri} imagem={visao.imagem} altura={Math.max(320, height - 320)} /> : null}
       </View>
     </Tela>
+  )
+}
+
+export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  const registro = base.recebimentos.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  return (
+    <VisorDeAnexo
+      anexo={registro?.anexos.find((item) => item.id === anexoId)}
+      subtitulo={registro ? `${registro.documento ? ROTULO_DOCUMENTO[registro.documento] : 'Documento'} ${registro.numeroDocumento}` : ''}
+      permitido={podeVerPedido(base, usuario.id, obraId)}
+    />
   )
 }
 

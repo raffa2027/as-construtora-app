@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
-import { PagamentosDeEmpreitada } from '@/telas/PagamentosEmpreitadaTela'
+import { MaoDeObra } from '@/telas/MaoDeObraTela'
 
 export default function Pagina() {
   const { obraId } = useLocalSearchParams<{ obraId: string }>()
-  return <PagamentosDeEmpreitada obraId={String(obraId)} />
+  return <MaoDeObra obraId={String(obraId)} />
 }

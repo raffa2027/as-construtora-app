@@ -4,6 +4,7 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
+import { contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -116,6 +117,34 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: true,
+    })
+  }
+
+  const nomeDaObra = (id: string) => base.obras.find((item) => item.id === id)?.nome
+  const nomeDoEmpreiteiro = (id: string) => {
+    const pessoa = base.pessoas.find((item) => item.id === id)
+    return pessoa ? nomeDaPessoa(pessoa) : ''
+  }
+  const rotaDoContrato = (obraId: string, id: string) => `/andamento/${obraId}/mao-de-obra/contrato/${id}`
+  for (const contrato of contratosParaAprovar(base, usuario.id)) {
+    alertas.push({
+      id: `contrato-aprovar-${contrato.id}`, titulo: `Contrato de empreitada aguardando aprovação: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), formatarMoeda(contrato.valor), contrato.criadoPorNome ? `enviado por ${contrato.criadoPorNome}` : ''].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: false,
+    })
+  }
+  for (const contrato of contratosDevolvidos(base, usuario.id)) {
+    alertas.push({
+      id: `contrato-devolvido-${contrato.id}`, titulo: `Contrato de empreitada devolvido: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, contrato.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
+    })
+  }
+  for (const contrato of contratosSemAnexo(base, usuario.id)) {
+    alertas.push({
+      id: `contrato-sem-anexo-${contrato.id}`, titulo: `Anexe o contrato assinado: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
     })
   }
 

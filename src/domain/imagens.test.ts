@@ -104,6 +104,7 @@ function base(usuarios: Usuario[], perfis: Perfil[]): BaseDados {
     orcamentos: [],
     materiais: [],
     recebimentos: [],
+    contratosEmpreitada: [],
     pagamentosEmpreitada: [],
     saidasEstoque: [],
     pedidos: [],

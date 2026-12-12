@@ -6,13 +6,13 @@ import type { BaseDados, Obra } from '@/domain/tipos'
 const percentual = (valor: number | null) => (valor === null ? '—' : `${valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`)
 const diferenca = (valor: number) => `${valor < 0 ? '−' : ''}${formatarMoeda(Math.abs(valor))}`
 
-const NOTA = 'Material e empreitadas. Material: o orçado é o do orçamento aprovado e o realizado é o que foi recebido para a etapa mais o que saiu do estoque, pelo preço médio. Empreitadas: o orçado é o valor combinado no orçamento e o realizado é o que já foi pago. Mão de obra da SINAPI e itens próprios de mão de obra ou equipamento não entram.'
+const NOTA = 'Material e empreitadas. Material: o orçado é o do orçamento aprovado e o realizado é o que foi recebido para a etapa mais o que saiu do estoque, pelo preço médio. Empreitadas: o orçado é a previsão do orçamento, o contratado é o dos contratos aprovados e o realizado é o que já foi pago. Mão de obra da SINAPI e itens próprios de mão de obra ou equipamento não entram.'
 
 export function htmlDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string): string {
   const c = comparativoDaObra(base, obra.id)
   const linhas = c.linhas.map((linha) => `<tr>
     <td>${escaparHtml(linha.etapa.nome)}<div class="fino">${escaparHtml(ROTULO_GASTO[linha.situacao])}</div>
-      <div class="fino">Material ${formatarMoeda(linha.materialRealizado)} de ${formatarMoeda(linha.materialOrcado)} · Empreitadas ${formatarMoeda(linha.empreitadaPaga)} de ${formatarMoeda(linha.empreitadaOrcada)}</div></td>
+      <div class="fino">Material ${formatarMoeda(linha.materialRealizado)} de ${formatarMoeda(linha.materialOrcado)} · Empreitadas: orçado ${formatarMoeda(linha.empreitadaOrcada)} · contratado ${formatarMoeda(linha.empreitadaContratada)} · pago ${formatarMoeda(linha.empreitadaPaga)}</div></td>
     <td class="n">${formatarMoeda(linha.orcado)}</td><td class="n">${formatarMoeda(linha.realizado)}</td>
     <td class="n">${diferenca(linha.diferenca)}</td><td class="n">${percentual(linha.percentual)}</td></tr>`).join('')
   const corpo = `<h1>Orçado × realizado: ${escaparHtml(obra.nome)}</h1>
@@ -26,7 +26,7 @@ export function htmlDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string
 
 export function textoDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string): string {
   const c = comparativoDaObra(base, obra.id)
-  const linhas = c.linhas.map((linha) => `${linha.etapa.nome}: orçado ${formatarMoeda(linha.orcado)} · realizado ${formatarMoeda(linha.realizado)} · diferença ${diferenca(linha.diferenca)} (${percentual(linha.percentual)}) — material ${formatarMoeda(linha.materialRealizado)}/${formatarMoeda(linha.materialOrcado)}, empreitadas ${formatarMoeda(linha.empreitadaPaga)}/${formatarMoeda(linha.empreitadaOrcada)}`)
+  const linhas = c.linhas.map((linha) => `${linha.etapa.nome}: orçado ${formatarMoeda(linha.orcado)} · realizado ${formatarMoeda(linha.realizado)} · diferença ${diferenca(linha.diferenca)} (${percentual(linha.percentual)}) — material ${formatarMoeda(linha.materialRealizado)}/${formatarMoeda(linha.materialOrcado)}, empreitadas: orçado ${formatarMoeda(linha.empreitadaOrcada)}, contratado ${formatarMoeda(linha.empreitadaContratada)}, pago ${formatarMoeda(linha.empreitadaPaga)}`)
   return [
     `Orçado × realizado: ${obra.nome}`, `Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, '', NOTA, '', ...linhas, '',
     `TOTAL: orçado ${formatarMoeda(c.orcado)} · realizado ${formatarMoeda(c.realizado)} · diferença ${diferenca(c.diferenca)} (${percentual(c.percentual)})`,

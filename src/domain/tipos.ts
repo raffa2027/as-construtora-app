@@ -449,12 +449,45 @@ export type EmpreitadaOrcamento = {
   empreiteiroId: string | null
 }
 
-/** Pagamento feito a uma empreitada de mão de obra: registro do que foi pago fora do app. Só o administrador lança e exclui. */
+export type SituacaoContrato = 'aguardando' | 'aprovado' | 'devolvido'
+
+/**
+ * Contrato de empreitada de mão de obra: o que foi combinado com o empreiteiro. É o compromisso, como o pedido de compra é para o material:
+ * o orçamento só prevê. O engenheiro propõe, o administrador aprova (ou devolve). O contrato assinado vai em anexo.
+ */
+export type ContratoEmpreitada = {
+  id: string
+  obraId: string
+  etapaId: string
+  /** Número do contrato dentro da obra. */
+  numero: number
+  atividade: string
+  empreiteiroId: string
+  /** Valor combinado. */
+  valor: number
+  /** Data do contrato, aaaa-mm-dd. */
+  data: string
+  observacao: string
+  /** Empreitada do orçamento usada só como referência do orçado. */
+  orcamentoEmpreitadaId: string | null
+  anexos: AnexoRecebimento[]
+  situacao: SituacaoContrato
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+  atualizadoEm: string
+  decididoEm: string | null
+  decididoPorId: string | null
+  decididoPorNome: string | null
+  motivoDevolucao: string | null
+}
+
+/** Pagamento feito a um contrato de empreitada: registro do que foi pago fora do app. Só o administrador lança e exclui. */
 export type PagamentoEmpreitada = {
   id: string
   obraId: string
   etapaId: string
-  empreitadaId: string
+  contratoId: string
   /** aaaa-mm-dd */
   data: string
   valor: number
@@ -632,6 +665,7 @@ export type BaseDados = {
   materiais: Material[]
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
+  contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]

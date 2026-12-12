@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
-import { atividadesOrdenadas } from '@/domain/atividades'
+import { atividadesOrdenadas, chaveDaAtividade } from '@/domain/atividades'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {
@@ -18,7 +18,7 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA } from '@/domain/tipos'
+import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type BaseDados } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
@@ -47,6 +47,62 @@ function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
   if (campo === 'cnpj') return formatarCnpj(texto)
   if (campo === 'contato') return formatarTelefone(texto)
   return texto
+}
+
+/** Atividades que o empreiteiro executa: as escolhidas ficam numa linha, e a busca acha outras no banco de atividades. */
+function AtividadesDoParceiro({ base, selecionadas, onChange, editavel }: { base: BaseDados; selecionadas: string[]; onChange: (ids: string[]) => void; editavel: boolean }) {
+  const [busca, setBusca] = useState('')
+  const todas = atividadesOrdenadas(base)
+  const escolhidas = selecionadas.map((id) => todas.find((item) => item.id === id)).filter((item): item is NonNullable<typeof item> => Boolean(item))
+  const termo = chaveDaAtividade(busca)
+  const resultado = todas.filter((item) => !item.inativo && !selecionadas.includes(item.id) && (!termo || chaveDaAtividade(item.nome).includes(termo)))
+  const mostradas = resultado.slice(0, 8)
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Atividades que executa</Text>
+      {escolhidas.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade incluída ainda.</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {escolhidas.map((atividade) => (
+          <Pressable
+            key={atividade.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Tirar ${atividade.nome}`}
+            disabled={!editavel}
+            testID={`atividade-escolhida-${atividade.id}`}
+            onPress={() => onChange(selecionadas.filter((id) => id !== atividade.id))}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, backgroundColor: tema.primaria, borderRadius: 999, paddingHorizontal: 12 }}
+          >
+            <Text numberOfLines={1} style={{ color: tema.sobrePrimaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{atividade.nome}{atividade.inativo ? ' (inativa)' : ''}</Text>
+            {editavel ? <Text style={{ color: tema.sobrePrimaria, fontWeight: '700', fontSize: 16, lineHeight: 18 }}>×</Text> : null}
+          </Pressable>
+        ))}
+      </View>
+      {editavel ? (
+        <>
+          <Campo rotulo="Buscar atividade para incluir" valor={busca} onChange={setBusca} semRolar dica={todas.length === 0 ? 'Nenhuma atividade cadastrada ainda. Cadastre em Atividades de empreitada.' : undefined} testID="buscar-atividade" />
+          {todas.length > 0 && resultado.length === 0 ? <Text style={{ color: tema.apagado }}>{termo ? 'Nenhuma atividade encontrada com esse nome.' : 'Todas as atividades já foram incluídas.'}</Text> : null}
+          {mostradas.length > 0 ? (
+            <View style={{ backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' }}>
+              {mostradas.map((atividade, indice) => (
+                <Pressable
+                  key={atividade.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Incluir ${atividade.nome}`}
+                  testID={`atividade-incluir-${atividade.id}`}
+                  onPress={() => { onChange([...selecionadas, atividade.id]); setBusca('') }}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 12, borderTopWidth: indice > 0 ? 1 : 0, borderTopColor: tema.borda }}
+                >
+                  <Text style={{ color: tema.tinta, flex: 1 }}>{atividade.nome}</Text>
+                  <Text style={{ color: tema.primaria, fontWeight: '700' }}>Incluir</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {resultado.length > mostradas.length ? <Text style={{ color: tema.apagado }}>Mostrando {mostradas.length} de {resultado.length}. Digite mais letras para achar a atividade.</Text> : null}
+        </>
+      ) : null}
+    </View>
+  )
 }
 
 export function ListaPessoas() {
@@ -189,28 +245,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
         )
       })}
       {rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? (
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: tema.tinta, fontWeight: '700' }}>Atividades que executa</Text>
-          {base.atividadesEmpreitada.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade cadastrada ainda. Cadastre em Atividades de empreitada.</Text> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {atividadesOrdenadas(base).filter((atividade) => !atividade.inativo || rascunho.atividadeIds.includes(atividade.id)).map((atividade) => {
-              const marcada = rascunho.atividadeIds.includes(atividade.id)
-              return (
-                <Pressable
-                  key={atividade.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: marcada }}
-                  disabled={!podeLancar}
-                  testID={`atividade-${atividade.id}`}
-                  onPress={() => definir('atividadeIds', marcada ? rascunho.atividadeIds.filter((item) => item !== atividade.id) : [...rascunho.atividadeIds, atividade.id])}
-                  style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
-                >
-                  <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{atividade.nome}</Text>
-                </Pressable>
-              )
-            })}
-          </View>
-        </View>
+        <AtividadesDoParceiro base={base} selecionadas={rascunho.atividadeIds} onChange={(ids) => definir('atividadeIds', ids)} editavel={podeLancar} />
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {podeLancar ? (

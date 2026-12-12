@@ -1,7 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { avisosDeContratoNaoVistos, contratosComPrazoProximo, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
 
@@ -55,6 +55,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
       chave: `contrato-prazo-${contrato.id}-${contrato.dataFim}-${dias < 0 ? 'vencido' : 'proximo'}`,
       titulo: `Empreitada ${textoDoPrazo(dias)}`,
       corpo: [nomeDaObra(contrato.obraId), tituloDoContrato(contrato.numero), contrato.atividade].filter(Boolean).join(' · '),
+    })),
+    ...parcelasEmAtencao(base, usuarioId, hoje).map((item) => ({
+      chave: `parcela-${item.contrato.id}-${item.parcela.id}-${item.parcela.data}-${item.dias < 0 ? 'atrasada' : 'proxima'}`,
+      titulo: item.dias < 0 ? 'Parcela de empreitada atrasada' : 'Parcela de empreitada perto do vencimento',
+      corpo: [nomeDaObra(item.contrato.obraId), tituloDoContrato(item.contrato.numero), item.parcela.rotulo, item.contrato.atividade].filter(Boolean).join(' · '),
     })),
     ...avisosDeContratoNaoVistos(base, usuarioId).map(({ contrato, aviso }) => ({
       chave: `contrato-aviso-${aviso.id}`,

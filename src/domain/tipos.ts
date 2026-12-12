@@ -519,7 +519,12 @@ export type ContratoEmpreitada = {
   concluidaPorNome: string | null
   /** Mudanças de prazo, conclusões e reaberturas. As feitas pelo engenheiro avisam o administrador até ele marcar como visto. */
   avisos: AvisoContrato[]
+  /** Combinado de pagamento: sinal e parcelas. Vazio quando não há combinado. A soma é sempre o valor do contrato. */
+  parcelas: ParcelaContrato[]
 }
+
+/** Uma parcela do combinado (o sinal é a primeira, quando existe). Quanto foi pago vem dos pagamentos ligados a ela. */
+export type ParcelaContrato = { id: string; rotulo: string; valor: number; /** Data prevista, aaaa-mm-dd. */ data: string }
 
 export type AvisoContrato = {
   id: string
@@ -545,6 +550,8 @@ export type PagamentoEmpreitada = {
   criadoEm: string
   criadoPorId: string
   criadoPorNome: string
+  /** Parcela do combinado que este pagamento quita. Nulo: pagamento avulso. */
+  parcelaId?: string | null
 }
 
 /**

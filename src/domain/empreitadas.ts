@@ -1,9 +1,9 @@
-import { formatarDataIso } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { resumoDaObra } from '@/domain/orcamento'
 import type { Resultado } from '@/domain/operacoes'
 import { nomeDaPessoa, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { dataValida } from '@/domain/recebimentos'
-import type { AnexoRecebimento, ArquivoRevisao, AvisoContrato, BaseDados, ContratoEmpreitada, Etapa, PagamentoEmpreitada, Relogio, SituacaoContrato } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, AvisoContrato, ParcelaContrato, BaseDados, ContratoEmpreitada, Etapa, PagamentoEmpreitada, Relogio, SituacaoContrato } from '@/domain/tipos'
 
 /**
  * Mão de obra por contrato. O orçamento só prevê (valor da empreitada orçada). O que vale é o contrato: o engenheiro propõe,
@@ -118,6 +118,8 @@ export function contratosSemAnexo(base: BaseDados, usuarioId: string): ContratoE
 
 // ---------------------------------------------------------------- contrato
 
+export type EntradaParcela = { id?: string; rotulo: string; valor: number; data: string }
+
 export type EntradaContrato = {
   etapaId: string
   /** Atividade do banco de atividades. */
@@ -131,6 +133,8 @@ export type EntradaContrato = {
   orcamentoEmpreitadaId: string | null
   /** Previsão de término, aaaa-mm-dd. Vazio quando ainda não há. */
   dataFim?: string
+  /** Combinado de pagamento (sinal e parcelas). Sem este campo, o combinado atual é mantido. */
+  parcelas?: EntradaParcela[]
   /** Só ao criar: o contrato assinado, já guardado no aparelho. */
   anexos?: ArquivoRevisao[]
 }
@@ -164,6 +168,14 @@ function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato, ati
   if (entrada.orcamentoEmpreitadaId && !empreitadasOrcadas(base, obraId).some((item) => item.empreitadaId === entrada.orcamentoEmpreitadaId && item.etapa.id === entrada.etapaId)) {
     erros.orcamentoEmpreitadaId = 'Esta empreitada não está no orçamento aprovado desta etapa.'
   }
+  if (entrada.parcelas && entrada.parcelas.length > 0) {
+    if (entrada.parcelas.some((item) => !Number.isFinite(item.valor) || !(item.valor > 0))) erros.parcelas = 'Todas as parcelas precisam de valor.'
+    else if (entrada.parcelas.some((item) => !dataValida(item.data))) erros.parcelas = 'Todas as parcelas precisam de uma data válida.'
+    else {
+      const soma = arredondar(entrada.parcelas.reduce((total, item) => total + item.valor, 0))
+      if (Math.abs(soma - arredondar(entrada.valor)) > 0.004) erros.parcelas = `As parcelas somam ${formatarMoeda(soma)} e o contrato ${formatarMoeda(entrada.valor)}. Ajuste para fechar.`
+    }
+  }
   const primeiro = Object.values(erros)[0]
   return primeiro ? { ok: false, erro: primeiro, erros } : null
 }
@@ -181,6 +193,9 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
   if (problema) return problema
   const nomeDaAtividade = base.atividadesEmpreitada.find((item) => item.id === entrada.atividadeId)!.nome
   const agora = relogio.agora()
+  const parcelas: ParcelaContrato[] | null = entrada.parcelas
+    ? entrada.parcelas.map((item) => ({ id: item.id ?? relogio.novoId(), rotulo: item.rotulo, valor: arredondar(item.valor), data: item.data }))
+    : null
   const dados = {
     etapaId: entrada.etapaId, atividade: nomeDaAtividade, atividadeId: entrada.atividadeId, detalhe: entrada.detalhe.trim(), empreiteiroId: entrada.empreiteiroId, valor: arredondar(entrada.valor), data: entrada.data, dataFim: entrada.dataFim || null,
     observacao: entrada.observacao.trim(), orcamentoEmpreitadaId: entrada.orcamentoEmpreitadaId || null, atualizadoEm: agora,
@@ -191,7 +206,7 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
       id: relogio.novoId(), obraId, numero, ...dados, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)),
       situacao: aprova ? 'aprovado' : 'aguardando', criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
       decididoEm: aprova ? agora : null, decididoPorId: aprova ? autor.id : null, decididoPorNome: aprova ? autor.nome : null, motivoDevolucao: null,
-      concluidaEm: null, concluidaPorNome: null, avisos: [],
+      concluidaEm: null, concluidaPorNome: null, avisos: [], parcelas: parcelas ?? [],
     }
     return { ok: true, id: contrato.id, base: { ...base, contratosEmpreitada: [...base.contratosEmpreitada, contrato] } }
   }
@@ -203,9 +218,17 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
   const avisos = aprova && atual.situacao === 'aprovado' && dados.dataFim !== atual.dataFim && dados.dataFim
     ? [...atual.avisos, novoAviso(atual.dataFim ? `Prazo alterado de ${formatarDataIso(atual.dataFim)} para ${formatarDataIso(dados.dataFim)}.` : `Prazo definido em ${formatarDataIso(dados.dataFim)}.`, 'prazo', autor, relogio, true)]
     : atual.avisos
+  const parcelasFinais = parcelas ?? atual.parcelas
+  const ligadas = base.pagamentosEmpreitada.filter((item) => item.contratoId === atual.id && item.parcelaId)
+  if (ligadas.some((item) => !parcelasFinais.some((parcela) => parcela.id === item.parcelaId))) {
+    return { ok: false, erro: 'Há pagamento ligado a uma parcela que foi retirada. Mantenha a parcela ou exclua o pagamento.', erros: { parcelas: 'Parcela com pagamento.' } }
+  }
+  if (!parcelas && parcelasFinais.length > 0 && Math.abs(arredondar(parcelasFinais.reduce((total, item) => total + item.valor, 0)) - dados.valor) > 0.004) {
+    return { ok: false, erro: 'O valor do contrato mudou e as parcelas não fecham mais. Ajuste o combinado de pagamento.', erros: { parcelas: 'As parcelas não fecham o valor.' } }
+  }
   const novo: ContratoEmpreitada = aprova
-    ? { ...atual, ...dados, avisos }
-    : { ...atual, ...dados, situacao: 'aguardando', decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null }
+    ? { ...atual, ...dados, avisos, parcelas: parcelasFinais }
+    : { ...atual, ...dados, parcelas: parcelasFinais, situacao: 'aguardando', decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null }
   return { ok: true, id: novo.id, base: { ...base, contratosEmpreitada: base.contratosEmpreitada.map((item) => (item.id === novo.id ? novo : item)) } }
 }
 
@@ -262,7 +285,7 @@ export function removerAnexoContrato(base: BaseDados, autorId: string, contratoI
 
 // ---------------------------------------------------------------- pagamento
 
-export type EntradaPagamento = { contratoId: string; data: string; valor: number; observacao: string }
+export type EntradaPagamento = { contratoId: string; data: string; valor: number; observacao: string; parcelaId?: string | null }
 
 export function registrarPagamentoEmpreitada(base: BaseDados, autorId: string, obraId: string, entrada: EntradaPagamento, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
@@ -272,8 +295,15 @@ export function registrarPagamentoEmpreitada(base: BaseDados, autorId: string, o
   if (contrato.situacao !== 'aprovado') return { ok: false, erro: 'Só um contrato aprovado recebe pagamento.' }
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) return { ok: false, erro: 'Informe o valor pago.', erros: { valor: 'Informe o valor.' } }
   if (!dataValida(entrada.data)) return { ok: false, erro: 'Informe a data do pagamento.', erros: { data: 'Informe a data.' } }
+  if (entrada.parcelaId && !contrato.parcelas.some((item) => item.id === entrada.parcelaId)) return { ok: false, erro: 'Parcela não encontrada neste contrato.' }
+  // Nunca pagar mais do que foi contratado.
+  const jaPago = arredondar(base.pagamentosEmpreitada.filter((item) => item.contratoId === contrato.id).reduce((soma, item) => soma + item.valor, 0))
+  const saldo = arredondar(contrato.valor - jaPago)
+  if (arredondar(entrada.valor) > saldo + 0.004) {
+    return { ok: false, erro: `Este pagamento passa do valor contratado. Saldo a pagar: ${formatarMoeda(Math.max(0, saldo))}.`, erros: { valor: 'Acima do saldo do contrato.' } }
+  }
   const pagamento: PagamentoEmpreitada = {
-    id: relogio.novoId(), obraId, etapaId: contrato.etapaId, contratoId: contrato.id, data: entrada.data, valor: arredondar(entrada.valor),
+    id: relogio.novoId(), obraId, etapaId: contrato.etapaId, contratoId: contrato.id, parcelaId: entrada.parcelaId || null, data: entrada.data, valor: arredondar(entrada.valor),
     observacao: entrada.observacao.trim(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   return { ok: true, id: pagamento.id, base: { ...base, pagamentosEmpreitada: [...base.pagamentosEmpreitada, pagamento] } }
@@ -395,4 +425,72 @@ export function contratosComPrazoProximo(base: BaseDados, usuarioId: string, hoj
     .map((contrato) => ({ contrato, dias: diasParaOPrazo(contrato.dataFim!, hoje) }))
     .filter((item) => item.dias <= DIAS_DE_AVISO_DO_PRAZO)
     .sort((a, b) => a.dias - b.dias)
+}
+
+// ---------------------------------------------------------------- combinado de pagamento
+
+export type SituacaoParcela = 'paga' | 'parcial' | 'atrasada' | 'a_pagar'
+
+export const ROTULO_SITUACAO_PARCELA: Record<SituacaoParcela, string> = { paga: 'Paga', parcial: 'Paga em parte', atrasada: 'Atrasada', a_pagar: 'A pagar' }
+
+export type LinhaDeParcela = { parcela: ParcelaContrato; pago: number; falta: number; situacao: SituacaoParcela; dias: number }
+
+/** As parcelas do contrato com quanto já foi pago em cada uma. Pagamento avulso (sem parcela) não quita parcela. */
+export function parcelasDoContrato(base: BaseDados, contrato: ContratoEmpreitada, hoje: string): LinhaDeParcela[] {
+  return contrato.parcelas.map((parcela) => {
+    const pago = arredondar(base.pagamentosEmpreitada.filter((item) => item.contratoId === contrato.id && item.parcelaId === parcela.id).reduce((soma, item) => soma + item.valor, 0))
+    const falta = arredondar(parcela.valor - pago)
+    const dias = diasParaOPrazo(parcela.data, hoje)
+    const situacao: SituacaoParcela = falta <= 0.004 ? 'paga' : dias < 0 ? 'atrasada' : pago > 0 ? 'parcial' : 'a_pagar'
+    return { parcela, pago, falta, situacao, dias }
+  })
+}
+
+/** Quantos dias antes da data prevista a parcela passa a alertar. */
+export const DIAS_DE_AVISO_DA_PARCELA = 3
+
+export type ParcelaEmAtencao = LinhaDeParcela & { contrato: ContratoEmpreitada }
+
+/** Parcelas não pagas, atrasadas ou que vencem em até 3 dias. Só quem paga (o administrador) é avisado. */
+export function parcelasEmAtencao(base: BaseDados, usuarioId: string, hoje: string): ParcelaEmAtencao[] {
+  const em: ParcelaEmAtencao[] = []
+  for (const contrato of base.contratosEmpreitada) {
+    if (contrato.situacao !== 'aprovado' || !podePagarEmpreitada(base, usuarioId, contrato.obraId)) continue
+    for (const linha of parcelasDoContrato(base, contrato, hoje)) {
+      if (linha.situacao !== 'paga' && linha.dias <= DIAS_DE_AVISO_DA_PARCELA) em.push({ ...linha, contrato })
+    }
+  }
+  return em.sort((a, b) => a.dias - b.dias)
+}
+
+function somarDias(iso: string, dias: number): string {
+  const data = new Date(`${iso}T00:00:00Z`)
+  data.setUTCDate(data.getUTCDate() + dias)
+  return data.toISOString().slice(0, 10)
+}
+
+/**
+ * Gera o sinal (opcional, na data do contrato) e as parcelas semanais: a primeira na data escolhida e as outras a cada 7 dias.
+ * A última parcela absorve a diferença de centavos.
+ */
+export function gerarCronograma(total: number, sinal: number, quantidade: number, primeiraData: string, dataSinal: string): { ok: true; parcelas: EntradaParcela[] } | { ok: false; erro: string } {
+  if (!Number.isFinite(total) || !(total > 0)) return { ok: false, erro: 'Informe antes o valor do contrato.' }
+  if (!Number.isFinite(sinal) || sinal < 0) return { ok: false, erro: 'Informe o sinal em números.' }
+  if (!Number.isInteger(quantidade) || quantidade < 0 || quantidade > 104) return { ok: false, erro: 'O número de parcelas deve ser de 0 a 104.' }
+  if (sinal <= 0 && quantidade === 0) return { ok: false, erro: 'Informe o sinal, o número de parcelas, ou os dois.' }
+  if (sinal > total + 0.004) return { ok: false, erro: 'O sinal não pode ser maior que o valor do contrato.' }
+  if (quantidade > 0 && sinal >= total - 0.004) return { ok: false, erro: 'O sinal já é o valor todo do contrato. Tire as parcelas ou diminua o sinal.' }
+  if (sinal > 0 && !dataValida(dataSinal)) return { ok: false, erro: 'Informe antes a data de início do contrato: o sinal é pago nela.' }
+  if (quantidade > 0 && !dataValida(primeiraData)) return { ok: false, erro: 'Informe a data da primeira parcela.' }
+  const parcelas: EntradaParcela[] = []
+  if (sinal > 0) parcelas.push({ rotulo: 'Sinal', valor: arredondar(sinal), data: dataSinal })
+  if (quantidade > 0) {
+    const saldo = arredondar(total - sinal)
+    const cada = Math.floor((saldo / quantidade) * 100) / 100
+    for (let i = 0; i < quantidade; i += 1) {
+      const valor = i === quantidade - 1 ? arredondar(saldo - cada * (quantidade - 1)) : cada
+      parcelas.push({ rotulo: `Parcela ${i + 1}`, valor, data: somarDias(primeiraData, i * 7) })
+    }
+  }
+  return { ok: true, parcelas }
 }

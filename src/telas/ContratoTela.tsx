@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import {
+  gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
   alterarPrazoContrato, anexarAoContrato, aprovarContrato, avisosDeContratoNaoVistos, concluirContrato, contratosDaObra, diasParaOPrazo, marcarAvisoDeContratoVisto, reabrirContrato, textoDoPrazo, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
   podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
 } from '@/domain/empreitadas'
@@ -65,6 +66,14 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const [pagoValor, setPagoValor] = useState('')
   const [pagoData, setPagoData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [pagoObs, setPagoObs] = useState('')
+  const [pagoParcela, setPagoParcela] = useState<string | null>(null)
+  type LinhaForm = { id?: string; rotulo: string; valor: string; data: string }
+  const [parcelas, setParcelas] = useState<LinhaForm[]>((contrato?.parcelas ?? []).map((item) => ({ id: item.id, rotulo: item.rotulo, valor: textoDoValor(item.valor), data: formatarDataIso(item.data) })))
+  const [sinalValor, setSinalValor] = useState('')
+  const [sinalPct, setSinalPct] = useState('')
+  const [quantidade, setQuantidade] = useState('')
+  const [primeira, setPrimeira] = useState('')
+  const [erroCronograma, setErroCronograma] = useState<string | null>(null)
 
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const orcadas = empreitadasOrcadas(base, obraId).filter((item) => item.etapa.id === etapaId)
@@ -115,8 +124,50 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const numero = interpretarNumero(valor)
     return {
       etapaId: etapaId ?? '', atividadeId: atividadeId ?? '', detalhe, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '', dataFim: fim === 'invalida' ? 'invalida' : fim ?? '',
-      observacao, orcamentoEmpreitadaId: orcadaId, anexos,
+      observacao, orcamentoEmpreitadaId: orcadaId, anexos, parcelas: parcelasDoForm(),
     }
+  }
+
+  function parcelasDoForm(): EntradaParcela[] {
+    return parcelas.map((item) => {
+      const iso = interpretarData(item.data)
+      const numero = interpretarNumero(item.valor)
+      return { id: item.id, rotulo: item.rotulo, valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '' }
+    })
+  }
+
+  const totalNumero = (() => {
+    const numero = interpretarNumero(valor)
+    return typeof numero === 'number' ? numero : 0
+  })()
+  const somaParcelas = parcelasDoForm().reduce((soma, item) => soma + item.valor, 0)
+  const jaTemPagamentoNaParcela = Boolean(contrato && base.pagamentosEmpreitada.some((item) => item.contratoId === contrato.id && item.parcelaId))
+
+  function mudarSinalValor(texto: string) {
+    setSinalValor(texto)
+    const numero = interpretarNumero(texto)
+    setSinalPct(typeof numero === 'number' && totalNumero > 0 ? formatarNumero((numero / totalNumero) * 100) : '')
+  }
+
+  function mudarSinalPct(texto: string) {
+    setSinalPct(texto)
+    const numero = interpretarNumero(texto)
+    setSinalValor(typeof numero === 'number' && totalNumero > 0 ? mascararValor(String(Math.round(((numero / 100) * totalNumero) * 100))) : '')
+  }
+
+  function gerar() {
+    const sinal = interpretarNumero(sinalValor)
+    const iso = interpretarData(data)
+    const primeiraIso = interpretarData(primeira)
+    const resultado = gerarCronograma(
+      totalNumero, typeof sinal === 'number' ? sinal : 0, quantidade.trim() ? Number(quantidade) : 0, primeiraIso && primeiraIso !== 'invalida' ? primeiraIso : '', iso && iso !== 'invalida' ? iso : '',
+    )
+    if (!resultado.ok) {
+      setErroCronograma(resultado.erro)
+      return
+    }
+    setErroCronograma(null)
+    setParcelas(resultado.parcelas.map((item) => ({ rotulo: item.rotulo, valor: textoDoValor(item.valor), data: formatarDataIso(item.data) })))
   }
 
   async function salvar() {
@@ -199,13 +250,14 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const iso = interpretarData(pagoData)
     const numero = interpretarNumero(pagoValor)
     const resultado = registrarPagamentoEmpreitada(
-      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs }, relogio,
+      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs, parcelaId: pagoParcela }, relogio,
     )
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok) {
       setPagando(false)
       setPagoValor('')
       setPagoObs('')
+      setPagoParcela(null)
     }
   }
 
@@ -283,6 +335,37 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
           <CampoData rotulo="Data de início" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
           <CampoData rotulo="Data final prevista (opcional)" valor={dataFim} onChange={setDataFim} erro={formulario.erros.dataFim} editavel={editavel && !(contrato?.concluidaEm && !aprova)} dica="Até quando a empreitada deve terminar. O app avisa 5 dias antes." />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha editavel={editavel} />
+          {editavel || parcelas.length > 0 ? (
+            <View style={estilos.subpainel}>
+              <Text style={estilos.titulo}>Combinado de pagamento (opcional)</Text>
+              <Text style={estilos.detalhe}>Sinal e parcelas semanais. Sem combinado, o contrato aceita pagamentos livres, até o valor do contrato.</Text>
+              {editavel && !jaTemPagamentoNaParcela ? (
+                <View style={{ gap: 8 }}>
+                  <CampoValor rotulo="Sinal (R$, opcional)" valor={sinalValor} onChange={mudarSinalValor} />
+                  <Campo rotulo="Sinal (% do contrato, opcional)" valor={sinalPct} onChange={mudarSinalPct} teclado="decimal-pad" dica="Preencha em reais ou em porcentagem: o outro é calculado." />
+                  <Campo rotulo="Número de parcelas semanais" valor={quantidade} onChange={(texto) => setQuantidade(texto.replace(/\D/g, '').slice(0, 3))} teclado="number-pad" />
+                  <CampoData rotulo="Data da primeira parcela" valor={primeira} onChange={setPrimeira} dica="As outras caem a cada 7 dias." />
+                  {erroCronograma ? <Faixa tom="erro" texto={erroCronograma} /> : null}
+                  <Botao pequeno rotulo={parcelas.length > 0 ? 'Gerar o cronograma de novo' : 'Gerar cronograma'} variante="secundario" onPress={gerar} testID="gerar-cronograma" />
+                </View>
+              ) : null}
+              {parcelas.map((item, indice) => (
+                <View key={item.id ?? `${item.rotulo}-${indice}`} style={estilos.pagamento}>
+                  <Text style={estilos.nomePagamento}>{item.rotulo}</Text>
+                  <CampoData rotulo="Data prevista" valor={item.data} onChange={(texto) => setParcelas((atual) => atual.map((linha, posicao) => (posicao === indice ? { ...linha, data: texto } : linha)))} editavel={editavel} />
+                  <CampoValor rotulo="Valor (R$)" valor={item.valor} onChange={(texto) => setParcelas((atual) => atual.map((linha, posicao) => (posicao === indice ? { ...linha, valor: texto } : linha)))} editavel={editavel} semRolar />
+                </View>
+              ))}
+              {parcelas.length > 0 ? (
+                <Faixa
+                  tom={Math.abs(somaParcelas - totalNumero) < 0.005 ? undefined : 'alerta'}
+                  texto={Math.abs(somaParcelas - totalNumero) < 0.005 ? `As parcelas somam ${formatarMoeda(somaParcelas)}, o valor do contrato.` : `As parcelas somam ${formatarMoeda(somaParcelas)} e o contrato ${formatarMoeda(totalNumero)}: ${somaParcelas < totalNumero ? 'faltam' : 'sobram'} ${formatarMoeda(Math.abs(totalNumero - somaParcelas))}.`}
+                />
+              ) : null}
+              {editavel && parcelas.length > 0 && !jaTemPagamentoNaParcela ? <Botao pequeno rotulo="Tirar o combinado" variante="fantasma" onPress={() => setParcelas([])} /> : null}
+              {formulario.erros.parcelas ? <Text style={{ color: tema.perigo }}>{formulario.erros.parcelas}</Text> : null}
+            </View>
+          ) : null}
           {!contrato ? (
             <View style={{ gap: 6 }}>
               <Text style={estilos.titulo}>Contrato assinado</Text>
@@ -371,11 +454,20 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
               </View>
             </View>
             {linha.falta < 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Pago acima do contrato" tom="ruim" /></View> : null}
+            {parcelasDoContrato(base, contrato, relogio.agora().slice(0, 10)).map((item) => (
+              <View key={item.parcela.id} style={estilos.pagamento}>
+                <View style={estilos.linha}>
+                  <Text style={[estilos.nomePagamento, { flex: 1 }]}>{item.parcela.rotulo} · {formatarMoeda(item.parcela.valor)}</Text>
+                  <Etiqueta texto={ROTULO_SITUACAO_PARCELA[item.situacao]} tom={item.situacao === 'paga' ? 'bom' : item.situacao === 'atrasada' ? 'ruim' : 'neutro'} />
+                </View>
+                <Text style={estilos.detalhe}>Prevista para {formatarDataIso(item.parcela.data)}{item.pago > 0 ? ` · pago ${formatarMoeda(item.pago)}` : ''}{item.falta > 0.004 && item.pago > 0 ? ` · falta ${formatarMoeda(item.falta)}` : ''}</Text>
+              </View>
+            ))}
             {linha.pagamentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text> : null}
             {linha.pagamentos.map((pagamento) => (
               <View key={pagamento.id} style={estilos.pagamento}>
                 <View style={estilos.linha}>
-                  <Text style={[estilos.nomePagamento, { flex: 1 }]}>{formatarMoeda(pagamento.valor)} · {formatarDataIso(pagamento.data)}</Text>
+                  <Text style={[estilos.nomePagamento, { flex: 1 }]}>{formatarMoeda(pagamento.valor)} · {formatarDataIso(pagamento.data)}{pagamento.parcelaId ? ` · ${contrato.parcelas.find((item) => item.id === pagamento.parcelaId)?.rotulo ?? 'parcela'}` : contrato.parcelas.length > 0 ? ' · avulso' : ''}</Text>
                   {podePagarEmpreitada(base, usuario.id, obraId) ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir pagamento" hitSlop={8} onPress={() => void excluirPagamento(pagamento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable> : null}
                 </View>
                 <Text style={estilos.detalhe}>registrado por {pagamento.criadoPorNome}{pagamento.observacao ? ` · ${pagamento.observacao}` : ''}</Text>
@@ -384,6 +476,17 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
             {podePagarEmpreitada(base, usuario.id, obraId) && !pagando ? <Botao pequeno rotulo="Registrar pagamento" variante="secundario" onPress={() => { setPagando(true); formulario.setErro(null) }} testID="registrar-pagamento-abrir" /> : null}
             {pagando ? (
               <View style={{ gap: 10 }}>
+                {contrato.parcelas.length > 0 ? (
+                  <Seletor
+                    rotulo="Parcela que está sendo paga" valor={pagoParcela} permitirVazio rotuloVazio="Pagamento avulso"
+                    opcoes={parcelasDoContrato(base, contrato, relogio.agora().slice(0, 10)).filter((item) => item.situacao !== 'paga').map((item) => ({ valor: item.parcela.id, rotulo: `${item.parcela.rotulo} · falta ${formatarMoeda(item.falta)}` }))}
+                    onChange={(id) => {
+                      setPagoParcela(id)
+                      const escolhida = parcelasDoContrato(base, contrato, relogio.agora().slice(0, 10)).find((item) => item.parcela.id === id)
+                      if (escolhida) setPagoValor(textoDoValor(escolhida.falta))
+                    }}
+                  />
+                ) : null}
                 <CampoValor semRolar rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={formulario.erros.valor} />
                 <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={formulario.erros.data} />
                 <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} multilinha />
@@ -417,6 +520,7 @@ export function VerAnexoDoContrato({ obraId, anexoId }: { obraId: string; anexoI
 }
 
 const estilos = StyleSheet.create({
+  subpainel: { borderWidth: 1, borderColor: tema.borda, borderRadius: 12, padding: 10, gap: 8 },
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   valor: { flex: 1, gap: 2 },

@@ -5,7 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { avisosDeContratoNaoVistos, contratosComPrazoProximo, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -154,6 +154,14 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `contrato-prazo-${contrato.id}`, titulo: `Empreitada ${textoDoPrazo(dias)}: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `prazo ${formatarDataIso(contrato.dataFim)}`].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: dias < 0,
+    })
+  }
+  for (const item of parcelasEmAtencao(base, usuario.id, hoje)) {
+    const quando = item.dias < 0 ? `atrasada há ${-item.dias} ${item.dias === -1 ? 'dia' : 'dias'}` : item.dias === 0 ? 'vence hoje' : item.dias === 1 ? 'vence amanhã' : `vence em ${item.dias} dias`
+    alertas.push({
+      id: `parcela-${item.contrato.id}-${item.parcela.id}`, titulo: `Parcela ${quando}: ${item.parcela.rotulo} · ${tituloDoContrato(item.contrato.numero)}`,
+      detalhe: [nomeDaObra(item.contrato.obraId), item.contrato.atividade, nomeDoEmpreiteiro(item.contrato.empreiteiroId), `falta pagar ${formatarMoeda(item.falta)}`, `prevista para ${formatarDataIso(item.parcela.data)}`].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(item.contrato.obraId, item.contrato.id), grave: item.dias < 0,
     })
   }
   for (const { contrato, aviso } of avisosDeContratoNaoVistos(base, usuario.id)) {

@@ -18,7 +18,7 @@ function cenario(dataFim: string | null = '2026-12-20') {
   const contrato = {
     id: 'c1', obraId: 'obra-1', etapaId: 'e1', numero: 1, atividade: 'Alvenaria', atividadeId: 'at-1', detalhe: '', empreiteiroId: 'emp', valor: 1000, data: '2026-12-01',
     observacao: '', orcamentoEmpreitadaId: null, anexos: [], situacao: 'aprovado', criadoEm: '2026-12-01T10:00:00Z', criadoPorId: 'eng', criadoPorNome: 'Yuri', atualizadoEm: '2026-12-01T10:00:00Z',
-    decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null, dataFim, concluidaEm: null, concluidaPorNome: null, avisos: [],
+    decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null, dataFim, concluidaEm: null, concluidaPorNome: null, avisos: [], parcelas: [],
   } as ContratoEmpreitada
   const obra = { ...inicial.obras[0]!, id: 'obra-1' }
   const base: BaseDados = { ...inicial, obras: [obra], usuarios: [...inicial.usuarios, engUsuario], contratosEmpreitada: [contrato] }

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero } from '@/domain/datas'
-import { empreitadasDaObra, excluirPagamentoEmpreitada, podePagarEmpreitada, podeVerPagamentos, registrarPagamentoEmpreitada } from '@/domain/empreitadas'
+import { empreitadasDaObra, excluirPagamentoEmpreitada, podePagarEmpreitada, podeVerPagamentos, registrarPagamentoEmpreitada, type LinhaDeEmpreitada } from '@/domain/empreitadas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -60,7 +60,7 @@ export function PagamentosDeEmpreitada({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Empreitadas"
+      titulo="Mão de obra"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
@@ -70,10 +70,32 @@ export function PagamentosDeEmpreitada({ obraId }: { obraId: string }) {
           As empreitadas vêm dos orçamentos aprovados. {podePagar ? 'Registre aqui o que já foi pago: é só o registro, o app não faz pagamento.' : 'Os pagamentos são registrados pelo administrador.'}
         </Text>
         {empreitadas.length === 0 ? <Faixa texto="Nenhum orçamento aprovado desta obra tem empreitada." /> : null}
-        {empreitadas.map((linha) => (
-          <View key={linha.empreitadaId} style={estilos.cartao}>
+        {empreitadas.length > 0 ? (
+          <View style={[estilos.cartao, estilos.total]}>
+            <Text style={estilos.nome}>Total da obra</Text>
+            <View style={estilos.valores}>
+              <View style={estilos.valor}><Text style={estilos.legenda}>Orçado</Text><Text style={estilos.numero}>{formatarMoeda(somar(empreitadas, 'orcado'))}</Text></View>
+              <View style={estilos.valor}><Text style={estilos.legenda}>Pago</Text><Text style={estilos.numero}>{formatarMoeda(somar(empreitadas, 'pago'))}</Text></View>
+              <View style={estilos.valor}>
+                <Text style={estilos.legenda}>{somar(empreitadas, 'falta') < 0 ? 'Acima' : 'Falta'}</Text>
+                <Text style={[estilos.numero, somar(empreitadas, 'falta') < 0 && { color: tema.perigo }]}>{formatarMoeda(Math.abs(somar(empreitadas, 'falta')))}</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+        {empreitadas.map((linha, indice) => (
+          <View key={linha.empreitadaId} style={{ gap: 8 }}>
+            {indice === 0 || empreitadas[indice - 1]!.etapa.id !== linha.etapa.id ? (
+              <View style={estilos.linha}>
+                <Text style={[estilos.secao, { flex: 1 }]}>{linha.etapa.nome}</Text>
+                <Text style={estilos.detalhe}>
+                  {formatarMoeda(somar(empreitadas.filter((outra) => outra.etapa.id === linha.etapa.id), 'pago'))} de {formatarMoeda(somar(empreitadas.filter((outra) => outra.etapa.id === linha.etapa.id), 'orcado'))}
+                </Text>
+              </View>
+            ) : null}
+          <View style={estilos.cartao}>
             <Text style={estilos.nome}>{linha.atividade}</Text>
-            <Text style={estilos.detalhe}>{[linha.etapa.nome, linha.empreiteiro].filter(Boolean).join(' · ')}</Text>
+            {linha.empreiteiro ? <Text style={estilos.detalhe}>{linha.empreiteiro}</Text> : null}
             <View style={estilos.valores}>
               <View style={estilos.valor}><Text style={estilos.legenda}>Orçado</Text><Text style={estilos.numero}>{formatarMoeda(linha.orcado)}</Text></View>
               <View style={estilos.valor}><Text style={estilos.legenda}>Pago</Text><Text style={estilos.numero}>{formatarMoeda(linha.pago)}</Text></View>
@@ -103,13 +125,20 @@ export function PagamentosDeEmpreitada({ obraId }: { obraId: string }) {
               </View>
             ) : null}
           </View>
+          </View>
         ))}
       </View>
     </Tela>
   )
 }
 
+function somar(linhas: LinhaDeEmpreitada[], campo: 'orcado' | 'pago' | 'falta'): number {
+  return Math.round(linhas.reduce((soma, linha) => soma + linha[campo], 0) * 100) / 100
+}
+
 const estilos = StyleSheet.create({
+  total: { borderColor: tema.tinta },
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 6 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   valores: { flexDirection: 'row', gap: 8 },

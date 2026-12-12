@@ -68,6 +68,7 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
             {item.contratos.map((linha) => (
               <Pressable key={linha.contrato.id} accessibilityRole="button" accessibilityLabel={`Abrir ${tituloDoContrato(linha.contrato.numero)}`} onPress={() => abrir(linha.contrato.id)} style={estilos.cartao}>
                 <Text style={estilos.nome}>{tituloDoContrato(linha.contrato.numero)} · {linha.contrato.atividade}</Text>
+                {linha.contrato.detalhe ? <Text style={estilos.detalhe}>{linha.contrato.detalhe}</Text> : null}
                 {linha.empreiteiro ? <Text style={estilos.detalhe}>{linha.empreiteiro}</Text> : null}
                 <View style={estilos.valores}>
                   <Valor legenda="Contrato" valor={linha.contrato.valor} />

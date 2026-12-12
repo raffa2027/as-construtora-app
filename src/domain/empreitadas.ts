@@ -119,7 +119,10 @@ export function contratosSemAnexo(base: BaseDados, usuarioId: string): ContratoE
 
 export type EntradaContrato = {
   etapaId: string
-  atividade: string
+  /** Atividade do banco de atividades. */
+  atividadeId: string
+  /** Detalhe livre do que foi contratado. */
+  detalhe: string
   empreiteiroId: string
   valor: number
   data: string
@@ -133,10 +136,12 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
 }
 
-function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato): Resultado | null {
+function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato, atividadeAtual: string | null): Resultado | null {
   const erros: Record<string, string> = {}
   if (!base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapa = 'Escolha a etapa do contrato.'
-  if (!entrada.atividade.trim()) erros.atividade = 'Descreva a atividade contratada.'
+  const atividade = base.atividadesEmpreitada.find((item) => item.id === entrada.atividadeId)
+  if (!atividade) erros.atividade = 'Escolha a atividade contratada.'
+  else if (atividade.inativo && atividade.id !== atividadeAtual) erros.atividade = 'Esta atividade está inativa. Escolha outra.'
   if (!base.pessoas.some((item) => item.id === entrada.empreiteiroId && item.papeis.includes('EMPREITEIRO'))) erros.empreiteiro = 'Escolha o empreiteiro.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor combinado.'
   if (!dataValida(entrada.data)) erros.data = 'Informe a data do contrato.'
@@ -155,11 +160,13 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
   const autor = ator(base, autorId)
   const aprova = podeAprovarContrato(base, autorId, obraId)
   if (!autor || (!aprova && !podeProporContrato(base, autorId, obraId))) return { ok: false, erro: SEM_PERMISSAO_CONTRATO }
-  const problema = conferir(base, obraId, entrada)
+  const atual = contratoId ? base.contratosEmpreitada.find((item) => item.id === contratoId && item.obraId === obraId) : null
+  const problema = conferir(base, obraId, entrada, atual?.atividadeId ?? null)
   if (problema) return problema
+  const nomeDaAtividade = base.atividadesEmpreitada.find((item) => item.id === entrada.atividadeId)!.nome
   const agora = relogio.agora()
   const dados = {
-    etapaId: entrada.etapaId, atividade: entrada.atividade.trim(), empreiteiroId: entrada.empreiteiroId, valor: arredondar(entrada.valor), data: entrada.data,
+    etapaId: entrada.etapaId, atividade: nomeDaAtividade, atividadeId: entrada.atividadeId, detalhe: entrada.detalhe.trim(), empreiteiroId: entrada.empreiteiroId, valor: arredondar(entrada.valor), data: entrada.data,
     observacao: entrada.observacao.trim(), orcamentoEmpreitadaId: entrada.orcamentoEmpreitadaId || null, atualizadoEm: agora,
   }
   if (!contratoId) {
@@ -171,7 +178,6 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
     }
     return { ok: true, id: contrato.id, base: { ...base, contratosEmpreitada: [...base.contratosEmpreitada, contrato] } }
   }
-  const atual = base.contratosEmpreitada.find((item) => item.id === contratoId && item.obraId === obraId)
   if (!atual) return { ok: false, erro: 'Contrato não encontrado.' }
   if (!aprova && atual.situacao === 'aprovado') return { ok: false, erro: 'Contrato já aprovado só pode ser corrigido pelo administrador.' }
   const pago = contratosDaObra(base, obraId).find((linha) => linha.contrato.id === atual.id)?.pago ?? 0

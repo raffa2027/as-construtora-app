@@ -149,6 +149,7 @@ export type RascunhoPessoa = {
   agencia: string
   conta: string
   servicosOuMateriais: string
+  atividadeIds: string[]
   emiteNf: boolean
   usuarioId: string | null
 }
@@ -169,6 +170,7 @@ export function rascunhoVazio(): RascunhoPessoa {
     agencia: '',
     conta: '',
     servicosOuMateriais: '',
+    atividadeIds: [],
     emiteNf: false,
     usuarioId: null,
   }
@@ -190,6 +192,7 @@ export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
     agencia: pessoa.agencia,
     conta: pessoa.conta,
     servicosOuMateriais: pessoa.servicosOuMateriais,
+    atividadeIds: pessoa.atividadeIds ?? [],
     emiteNf: pessoa.emiteNf,
     usuarioId: pessoa.usuarioId,
   }
@@ -250,6 +253,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       agencia: rascunho.agencia.trim(),
       conta: rascunho.conta.trim(),
       servicosOuMateriais: rascunho.servicosOuMateriais.trim(),
+      atividadeIds: rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? [...new Set(rascunho.atividadeIds)] : [],
       emiteNf: rascunho.emiteNf,
       usuarioId: papeisExigemVinculo(rascunho.papeis) ? rascunho.usuarioId : null,
     },

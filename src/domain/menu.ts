@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'atividades'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -24,6 +24,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', rota: '/cadastros/modelo-etapas', soAdministrador: true },
   { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', rota: '/cadastros/sinapi', soAdministrador: true },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', rota: '/cadastros/materiais', modulo: 'pedidos' },
+  { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', rota: '/cadastros/atividades', modulo: 'pedidos' },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
@@ -47,6 +48,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'maodeobra', titulo: 'Mão de obra e contratos', curto: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
   { id: 'valores', titulo: 'Valores e pagamentos', curto: 'Valores', caminho: (id) => `/andamento/${id}/em-breve/valores`, modulos: ['pagamento_compra', 'despesas', 'contas_pagar'] },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
+  { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {

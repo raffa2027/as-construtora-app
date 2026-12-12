@@ -171,6 +171,8 @@ export type Pessoa = {
   agencia: string
   conta: string
   servicosOuMateriais: string
+  /** Só empreiteiro e prestador: atividades do banco que executa. */
+  atividadeIds?: string[]
   emiteNf: boolean
   usuarioId: string | null
 }
@@ -449,6 +451,14 @@ export type EmpreitadaOrcamento = {
   empreiteiroId: string | null
 }
 
+/** Atividade de empreitada do banco geral da empresa (alvenaria, reboco, pintura…). Usada nos contratos e no cadastro dos empreiteiros. */
+export type AtividadeEmpreitada = {
+  id: string
+  nome: string
+  /** Saiu de uso (ou foi cadastrada por erro): não entra em contrato novo. */
+  inativo?: boolean
+}
+
 export type SituacaoContrato = 'aguardando' | 'aprovado' | 'devolvido'
 
 /**
@@ -461,7 +471,12 @@ export type ContratoEmpreitada = {
   etapaId: string
   /** Número do contrato dentro da obra. */
   numero: number
+  /** Nome da atividade no banco, guardado no contrato. */
   atividade: string
+  /** Atividade do banco. Nulo nos contratos feitos antes do banco de atividades. */
+  atividadeId: string | null
+  /** Detalhe livre do que foi contratado ("alvenaria do bloco B"). */
+  detalhe: string
   empreiteiroId: string
   /** Valor combinado. */
   valor: number
@@ -665,6 +680,7 @@ export type BaseDados = {
   materiais: Material[]
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
+  atividadesEmpreitada: AtividadeEmpreitada[]
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]
   /** Pedidos de compra: uma linha por revisão. */

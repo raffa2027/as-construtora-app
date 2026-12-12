@@ -67,6 +67,7 @@ export function criarBaseInicial(): BaseDados {
     materiais: [],
     recebimentos: [],
     saidasEstoque: [],
+    atividadesEmpreitada: [],
     contratosEmpreitada: [],
     pagamentosEmpreitada: [],
     pedidos: [],

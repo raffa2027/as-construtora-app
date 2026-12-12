@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import {
   anexarAoContrato, aprovarContrato, contratosDaObra, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
   podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
@@ -44,7 +45,11 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const editavel = contrato ? aprova || (propoe && contrato.situacao !== 'aprovado') : aprova || propoe
   const [etapaId, setEtapaId] = useState<string | null>(contrato?.etapaId ?? null)
   const [orcadaId, setOrcadaId] = useState<string | null>(contrato?.orcamentoEmpreitadaId ?? null)
-  const [atividade, setAtividade] = useState(contrato?.atividade ?? '')
+  const [atividadeId, setAtividadeId] = useState<string | null>(contrato?.atividadeId ?? null)
+  // Contrato de antes do banco de atividades: o texto antigo vira o detalhe.
+  const [detalhe, setDetalhe] = useState(contrato ? contrato.detalhe || (contrato.atividadeId ? '' : contrato.atividade) : '')
+  const [novaAtividade, setNovaAtividade] = useState<string | null>(null)
+  const [todosEmpreiteiros, setTodosEmpreiteiros] = useState(false)
   const [empreiteiroId, setEmpreiteiroId] = useState<string | null>(contrato?.empreiteiroId ?? null)
   const [valor, setValor] = useState(contrato ? textoDoValor(contrato.valor) : '')
   const [data, setData] = useState(formatarDataIso(contrato?.data ?? relogio.agora().slice(0, 10)))
@@ -60,6 +65,10 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const orcadas = empreitadasOrcadas(base, obraId).filter((item) => item.etapa.id === etapaId)
   const empreiteiros = base.pessoas.filter((item) => item.papeis.includes('EMPREITEIRO'))
+  const atividades = atividadesOrdenadas(base).filter((item) => !item.inativo || item.id === contrato?.atividadeId)
+  const quemFaz = atividadeId ? empreiteiros.filter((item) => item.atividadeIds?.includes(atividadeId) || item.id === empreiteiroId) : []
+  const filtrando = Boolean(atividadeId) && !todosEmpreiteiros && quemFaz.length > 0 && quemFaz.length < empreiteiros.length
+  const empreiteirosNaLista = filtrando ? quemFaz : empreiteiros
   const linha = contrato ? contratosDaObra(base, obraId).find((item) => item.contrato.id === contrato.id) ?? null : null
   const lista = '/andamento/' + obraId + '/mao-de-obra'
 
@@ -67,7 +76,11 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     setOrcadaId(id)
     const escolhida = orcadas.find((item) => item.empreitadaId === id)
     if (!escolhida) return
-    if (!atividade.trim()) setAtividade(escolhida.atividade)
+    if (!detalhe.trim()) setDetalhe(escolhida.atividade)
+    if (!atividadeId) {
+      const igual = base.atividadesEmpreitada.find((item) => !item.inativo && chaveDaAtividade(item.nome) === chaveDaAtividade(escolhida.atividade))
+      if (igual) setAtividadeId(igual.id)
+    }
     if (!valor) setValor(textoDoValor(escolhida.valor))
     if (!empreiteiroId && escolhida.empreiteiroId && empreiteiros.some((item) => item.id === escolhida.empreiteiroId)) setEmpreiteiroId(escolhida.empreiteiroId)
   }
@@ -76,7 +89,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const iso = interpretarData(data)
     const numero = interpretarNumero(valor)
     return {
-      etapaId: etapaId ?? '', atividade, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '',
+      etapaId: etapaId ?? '', atividadeId: atividadeId ?? '', detalhe, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '',
       observacao, orcamentoEmpreitadaId: orcadaId, anexos,
     }
   }
@@ -88,6 +101,15 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     }
     const resultado = salvarContrato(base, usuario.id, obraId, contrato?.id ?? null, entrada(), relogio)
     await formulario.executar(resultado, lista)
+  }
+
+  async function cadastrarAtividade() {
+    const resultado = salvarAtividade(base, usuario.id, { nome: novaAtividade ?? '' }, relogio.novoId)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok && resultado.id) {
+      setAtividadeId(resultado.id)
+      setNovaAtividade(null)
+    }
   }
 
   async function aprovar() {
@@ -184,11 +206,31 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
               onChange={escolherOrcada} dica="Só para comparar com o orçado. O valor do contrato é o que foi combinado com o empreiteiro."
             />
           ) : null}
-          <Campo rotulo="Atividade contratada" valor={atividade} onChange={setAtividade} erro={formulario.erros.atividade} editavel={editavel} />
+          <Seletor rotulo="Atividade contratada" valor={atividadeId} opcoes={atividades.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setAtividadeId} erro={formulario.erros.atividade} editavel={editavel} dica={atividades.length === 0 ? 'Nenhuma atividade cadastrada. Cadastre uma nova abaixo.' : undefined} />
+          {editavel && podeCadastrarAtividade(base, usuario.id) ? (
+            novaAtividade === null ? (
+              <Botao pequeno rotulo="Cadastrar nova atividade" variante="secundario" onPress={() => { setNovaAtividade(''); formulario.setErro(null) }} />
+            ) : (
+              <View style={{ gap: 8 }}>
+                <Campo rotulo="Nome da nova atividade" valor={novaAtividade} onChange={setNovaAtividade} erro={formulario.erros.nome} />
+                <Botao pequeno rotulo="Salvar atividade" onPress={() => void cadastrarAtividade()} desabilitado={formulario.salvando} />
+                <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => setNovaAtividade(null)} />
+              </View>
+            )
+          ) : null}
+          <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: alvenaria do bloco B." editavel={editavel} />
           <Seletor
-            rotulo="Empreiteiro" valor={empreiteiroId} opcoes={empreiteiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={setEmpreiteiroId}
-            erro={formulario.erros.empreiteiro} editavel={editavel} dica={empreiteiros.length === 0 ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o papel Empreiteiro.' : undefined}
+            rotulo="Empreiteiro" valor={empreiteiroId} opcoes={empreiteirosNaLista.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={setEmpreiteiroId}
+            erro={formulario.erros.empreiteiro} editavel={editavel}
+            dica={empreiteiros.length === 0
+              ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o papel Empreiteiro.'
+              : filtrando ? 'Mostrando só quem faz esta atividade.' : atividadeId && quemFaz.length === 0 ? 'Nenhum empreiteiro tem esta atividade marcada no cadastro: mostrando todos.' : undefined}
           />
+          {editavel && atividadeId && quemFaz.length > 0 && quemFaz.length < empreiteiros.length ? (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setTodosEmpreiteiros((atual) => !atual)}>
+              <Text style={estilos.link}>{todosEmpreiteiros ? 'Mostrar só quem faz esta atividade' : 'Mostrar todos os empreiteiros'}</Text>
+            </Pressable>
+          ) : null}
           <CampoValor rotulo="Valor combinado (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} editavel={editavel} />
           <CampoData rotulo="Data do contrato" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha editavel={editavel} />
@@ -287,4 +329,5 @@ const estilos = StyleSheet.create({
   nomePagamento: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
 })

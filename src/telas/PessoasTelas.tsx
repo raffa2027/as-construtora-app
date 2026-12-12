@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
+import { atividadesOrdenadas } from '@/domain/atividades'
 import { relogioReal, salvarPessoa } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import {
@@ -187,6 +188,30 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
           />
         )
       })}
+      {rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: tema.tinta, fontWeight: '700' }}>Atividades que executa</Text>
+          {base.atividadesEmpreitada.length === 0 ? <Text style={{ color: tema.apagado }}>Nenhuma atividade cadastrada ainda. Cadastre em Atividades de empreitada.</Text> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {atividadesOrdenadas(base).filter((atividade) => !atividade.inativo || rascunho.atividadeIds.includes(atividade.id)).map((atividade) => {
+              const marcada = rascunho.atividadeIds.includes(atividade.id)
+              return (
+                <Pressable
+                  key={atividade.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: marcada }}
+                  disabled={!podeLancar}
+                  testID={`atividade-${atividade.id}`}
+                  onPress={() => definir('atividadeIds', marcada ? rascunho.atividadeIds.filter((item) => item !== atividade.id) : [...rascunho.atividadeIds, atividade.id])}
+                  style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
+                >
+                  <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{atividade.nome}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        </View>
+      ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {podeLancar ? (
         <Botao

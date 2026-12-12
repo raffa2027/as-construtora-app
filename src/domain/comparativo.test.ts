@@ -13,6 +13,8 @@ import { registrarRecebimento } from '@/domain/recebimentos'
 import { htmlDoComparativo, textoDoComparativo } from '@/domain/relatorioComparativo'
 import type { ArquivoRevisao, BaseDados, Etapa, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
+const ATIVIDADES = [{ id: 'at-1', nome: 'Alvenaria' }, { id: 'at-2', nome: 'Reboco' }]
+
 let contador = 0
 const relogio: Relogio = { novoId: () => `id-${++contador}`, agora: () => `2026-12-10T12:${String(contador % 60).padStart(2, '0')}:00Z` }
 
@@ -116,15 +118,15 @@ describe('orçado × realizado', () => {
   it('mão de obra por contrato: o engenheiro propõe, o administrador aprova e paga, e o comparativo mostra orçado, contratado e pago', () => {
     const { base, eng, admin } = comOrcamento()
     const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
-    const comEmpreiteiro = { ...base, pessoas: [...base.pessoas, empreiteiro] }
-    const entrada: EntradaContrato = { etapaId: 'fund', atividade: 'Alvenaria de vedação', empreiteiroId: 'emp', valor: 900, data: '2026-12-10', observacao: ' combinado ', orcamentoEmpreitadaId: 'emp-1' }
+    const comEmpreiteiro = { ...base, pessoas: [...base.pessoas, empreiteiro], atividadesEmpreitada: ATIVIDADES }
+    const entrada: EntradaContrato = { etapaId: 'fund', atividadeId: 'at-1', detalhe: 'Alvenaria de vedação', empreiteiroId: 'emp', valor: 900, data: '2026-12-10', observacao: ' combinado ', orcamentoEmpreitadaId: 'emp-1' }
     expect(maoDeObraDaObra(comEmpreiteiro, 'obra-1')).toMatchObject({ orcado: 1000, contratado: 0, pago: 0 })
 
     // O engenheiro propõe: fica aguardando e ainda não conta como contratado.
     const proposta = salvarContrato(comEmpreiteiro, eng, 'obra-1', null, entrada, relogio)
     if (!proposta.ok) throw new Error(proposta.erro)
     const contrato = proposta.base.contratosEmpreitada[0]!
-    expect(contrato).toMatchObject({ numero: 1, situacao: 'aguardando', valor: 900, observacao: 'combinado' })
+    expect(contrato).toMatchObject({ numero: 1, situacao: 'aguardando', valor: 900, observacao: 'combinado', atividade: 'Alvenaria', atividadeId: 'at-1', detalhe: 'Alvenaria de vedação' })
     expect(maoDeObraDaObra(proposta.base, 'obra-1').contratado).toBe(0)
     expect(registrarPagamentoEmpreitada(proposta.base, admin, 'obra-1', { contratoId: contrato.id, data: '2026-12-11', valor: 100, observacao: '' }, relogio).ok).toBe(false)
     expect(aprovarContrato(proposta.base, eng, contrato.id, relogio).ok).toBe(false)
@@ -164,9 +166,10 @@ describe('orçado × realizado', () => {
   it('contrato: o administrador cria já aprovado, valida os dados e cuida do anexo', () => {
     const { base, eng, admin } = comOrcamento()
     const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
-    const b = { ...base, pessoas: [...base.pessoas, empreiteiro] }
-    const entrada: EntradaContrato = { etapaId: 'fund', atividade: 'Reboco', empreiteiroId: 'emp', valor: 500, data: '2026-12-10', observacao: '', orcamentoEmpreitadaId: null }
-    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividade: ' ' }, relogio).ok).toBe(false)
+    const b = { ...base, pessoas: [...base.pessoas, empreiteiro], atividadesEmpreitada: [...ATIVIDADES, { id: 'at-3', nome: 'Pintura', inativo: true }] }
+    const entrada: EntradaContrato = { etapaId: 'fund', atividadeId: 'at-2', detalhe: '', empreiteiroId: 'emp', valor: 500, data: '2026-12-10', observacao: '', orcamentoEmpreitadaId: null }
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividadeId: 'nao-existe' }, relogio).ok).toBe(false)
+    expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividadeId: 'at-3' }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, empreiteiroId: 'forn' }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, valor: 0 }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, etapaId: 'outra' }, relogio).ok).toBe(false)

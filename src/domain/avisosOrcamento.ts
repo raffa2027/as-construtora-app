@@ -1,14 +1,14 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
 
 export type AvisoNovo = { chave: string; titulo: string; corpo: string }
 
 /** O que pede a atenção desta pessoa agora em orçamentos: o que espera a decisão dela e o que voltou para ela corrigir. */
-export function avisosDeOrcamento(base: BaseDados, usuarioId: string): AvisoNovo[] {
+export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: string = new Date().toISOString().slice(0, 10)): AvisoNovo[] {
   const nomeDaEtapa = (etapaId: string) => base.etapas.find((item) => item.id === etapaId)?.nome ?? 'etapa'
   const nomeDoFornecedor = (id: string | null) => {
     const pessoa = base.pessoas.find((item) => item.id === id)
@@ -50,6 +50,16 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string): AvisoNovo
       chave: `contrato-devolvido-${item.id}-${item.decididoEm ?? ''}`,
       titulo: 'Contrato de empreitada devolvido',
       corpo: [nomeDaObra(item.obraId), tituloDoContrato(item.numero), item.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
+    })),
+    ...contratosComPrazoProximo(base, usuarioId, hoje).map(({ contrato, dias }) => ({
+      chave: `contrato-prazo-${contrato.id}-${contrato.dataFim}-${dias < 0 ? 'vencido' : 'proximo'}`,
+      titulo: `Empreitada ${textoDoPrazo(dias)}`,
+      corpo: [nomeDaObra(contrato.obraId), tituloDoContrato(contrato.numero), contrato.atividade].filter(Boolean).join(' · '),
+    })),
+    ...avisosDeContratoNaoVistos(base, usuarioId).map(({ contrato, aviso }) => ({
+      chave: `contrato-aviso-${aviso.id}`,
+      titulo: aviso.tipo === 'conclusao' ? 'Empreitada concluída' : 'Prazo da empreitada alterado',
+      corpo: [nomeDaObra(contrato.obraId), tituloDoContrato(contrato.numero), `${aviso.porNome}: ${aviso.texto}`].filter(Boolean).join(' · '),
     })),
     ...alteracoesNaoVistas(base, usuarioId).map((item) => ({
       chave: `parceiro-modificado-${item.id}`,

@@ -5,7 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -146,6 +146,21 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `contrato-sem-anexo-${contrato.id}`, titulo: `Anexe o contrato assinado: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
+    })
+  }
+
+  for (const { contrato, dias } of contratosComPrazoProximo(base, usuario.id, hoje)) {
+    alertas.push({
+      id: `contrato-prazo-${contrato.id}`, titulo: `Empreitada ${textoDoPrazo(dias)}: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `prazo ${formatarDataIso(contrato.dataFim)}`].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: dias < 0,
+    })
+  }
+  for (const { contrato, aviso } of avisosDeContratoNaoVistos(base, usuario.id)) {
+    alertas.push({
+      id: `contrato-aviso-${aviso.id}`, titulo: `${aviso.tipo === 'conclusao' ? 'Empreitada concluída' : 'Prazo da empreitada alterado'}: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `${aviso.porNome}: ${aviso.texto}`].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: false,
     })
   }
 

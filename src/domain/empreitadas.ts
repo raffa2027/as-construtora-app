@@ -1,8 +1,9 @@
+import { formatarDataIso } from '@/domain/datas'
 import { resumoDaObra } from '@/domain/orcamento'
 import type { Resultado } from '@/domain/operacoes'
 import { nomeDaPessoa, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { dataValida } from '@/domain/recebimentos'
-import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ContratoEmpreitada, Etapa, PagamentoEmpreitada, Relogio, SituacaoContrato } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, AvisoContrato, BaseDados, ContratoEmpreitada, Etapa, PagamentoEmpreitada, Relogio, SituacaoContrato } from '@/domain/tipos'
 
 /**
  * Mão de obra por contrato. O orçamento só prevê (valor da empreitada orçada). O que vale é o contrato: o engenheiro propõe,
@@ -128,12 +129,19 @@ export type EntradaContrato = {
   data: string
   observacao: string
   orcamentoEmpreitadaId: string | null
+  /** Previsão de término, aaaa-mm-dd. Vazio quando ainda não há. */
+  dataFim?: string
   /** Só ao criar: o contrato assinado, já guardado no aparelho. */
   anexos?: ArquivoRevisao[]
 }
 
 function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
+}
+
+function novoAviso(texto: string, tipo: AvisoContrato['tipo'], autor: { id: string; nome: string }, relogio: Relogio, jaVisto: boolean): AvisoContrato {
+  const agora = relogio.agora()
+  return { id: relogio.novoId(), tipo, texto, porId: autor.id, porNome: autor.nome, em: agora, vistoEm: jaVisto ? agora : null, vistoPorNome: jaVisto ? autor.nome : null }
 }
 
 function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato, atividadeAtual: string | null): Resultado | null {
@@ -148,7 +156,11 @@ function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato, ati
     erros.empreiteiro = `${nomeDaPessoa(empreiteiro)} não executa ${atividade.nome}. Inclua a atividade no cadastro dele ou escolha outro empreiteiro.`
   }
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor combinado.'
-  if (!dataValida(entrada.data)) erros.data = 'Informe a data do contrato.'
+  if (!dataValida(entrada.data)) erros.data = 'Informe a data de início do contrato.'
+  if (entrada.dataFim) {
+    if (!dataValida(entrada.dataFim)) erros.dataFim = 'Informe uma data final válida.'
+    else if (dataValida(entrada.data) && entrada.dataFim < entrada.data) erros.dataFim = 'A data final não pode ser antes do início.'
+  }
   if (entrada.orcamentoEmpreitadaId && !empreitadasOrcadas(base, obraId).some((item) => item.empreitadaId === entrada.orcamentoEmpreitadaId && item.etapa.id === entrada.etapaId)) {
     erros.orcamentoEmpreitadaId = 'Esta empreitada não está no orçamento aprovado desta etapa.'
   }
@@ -170,7 +182,7 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
   const nomeDaAtividade = base.atividadesEmpreitada.find((item) => item.id === entrada.atividadeId)!.nome
   const agora = relogio.agora()
   const dados = {
-    etapaId: entrada.etapaId, atividade: nomeDaAtividade, atividadeId: entrada.atividadeId, detalhe: entrada.detalhe.trim(), empreiteiroId: entrada.empreiteiroId, valor: arredondar(entrada.valor), data: entrada.data,
+    etapaId: entrada.etapaId, atividade: nomeDaAtividade, atividadeId: entrada.atividadeId, detalhe: entrada.detalhe.trim(), empreiteiroId: entrada.empreiteiroId, valor: arredondar(entrada.valor), data: entrada.data, dataFim: entrada.dataFim || null,
     observacao: entrada.observacao.trim(), orcamentoEmpreitadaId: entrada.orcamentoEmpreitadaId || null, atualizadoEm: agora,
   }
   if (!contratoId) {
@@ -179,6 +191,7 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
       id: relogio.novoId(), obraId, numero, ...dados, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)),
       situacao: aprova ? 'aprovado' : 'aguardando', criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
       decididoEm: aprova ? agora : null, decididoPorId: aprova ? autor.id : null, decididoPorNome: aprova ? autor.nome : null, motivoDevolucao: null,
+      concluidaEm: null, concluidaPorNome: null, avisos: [],
     }
     return { ok: true, id: contrato.id, base: { ...base, contratosEmpreitada: [...base.contratosEmpreitada, contrato] } }
   }
@@ -187,8 +200,11 @@ export function salvarContrato(base: BaseDados, autorId: string, obraId: string,
   const pago = contratosDaObra(base, obraId).find((linha) => linha.contrato.id === atual.id)?.pago ?? 0
   if (dados.valor + 0.00001 < pago) return { ok: false, erro: `Já foram pagos ${pago.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}: o valor do contrato não pode ficar abaixo disso.`, erros: { valor: 'Abaixo do que já foi pago.' } }
   if (dados.etapaId !== atual.etapaId && pago > 0) return { ok: false, erro: 'Este contrato já tem pagamentos: não dá para mudar a etapa.', erros: { etapa: 'Já há pagamentos.' } }
+  const avisos = aprova && atual.situacao === 'aprovado' && dados.dataFim !== atual.dataFim && dados.dataFim
+    ? [...atual.avisos, novoAviso(atual.dataFim ? `Prazo alterado de ${formatarDataIso(atual.dataFim)} para ${formatarDataIso(dados.dataFim)}.` : `Prazo definido em ${formatarDataIso(dados.dataFim)}.`, 'prazo', autor, relogio, true)]
+    : atual.avisos
   const novo: ContratoEmpreitada = aprova
-    ? { ...atual, ...dados }
+    ? { ...atual, ...dados, avisos }
     : { ...atual, ...dados, situacao: 'aguardando', decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null }
   return { ok: true, id: novo.id, base: { ...base, contratosEmpreitada: base.contratosEmpreitada.map((item) => (item.id === novo.id ? novo : item)) } }
 }
@@ -268,4 +284,115 @@ export function excluirPagamentoEmpreitada(base: BaseDados, autorId: string, pag
   if (!pagamento) return { ok: false, erro: 'Pagamento não encontrado.' }
   if (!ator(base, autorId) || !podePagarEmpreitada(base, autorId, pagamento.obraId)) return { ok: false, erro: SO_ADMIN_PAGA_EMPREITADA }
   return { ok: true, base: { ...base, pagamentosEmpreitada: base.pagamentosEmpreitada.filter((item) => item.id !== pagamentoId) } }
+}
+
+// ---------------------------------------------------------------- prazo e conclusão
+
+/** Faltando quantos dias para a data final, o app começa a alertar. */
+export const DIAS_DE_AVISO_DO_PRAZO = 5
+
+export const SO_ADMIN_REABRE_CONTRATO = 'Só o administrador reabre uma empreitada concluída.'
+
+function trocar(base: BaseDados, novo: ContratoEmpreitada): BaseDados {
+  return { ...base, contratosEmpreitada: base.contratosEmpreitada.map((item) => (item.id === novo.id ? novo : item)) }
+}
+
+function contratoDoUsuario(base: BaseDados, autorId: string, contratoId: string): { contrato: ContratoEmpreitada; autor: { id: string; nome: string }; aprova: boolean } | Resultado {
+  const contrato = base.contratosEmpreitada.find((item) => item.id === contratoId)
+  if (!contrato) return { ok: false, erro: 'Contrato não encontrado.' }
+  const autor = ator(base, autorId)
+  const aprova = podeAprovarContrato(base, autorId, contrato.obraId)
+  if (!autor || !(aprova || podeProporContrato(base, autorId, contrato.obraId))) return { ok: false, erro: SEM_PERMISSAO_CONTRATO }
+  return { contrato, autor, aprova }
+}
+
+/** Dias entre hoje e a data final: negativo quando já passou. */
+export function diasParaOPrazo(dataFim: string, hoje: string): number {
+  return Math.round((Date.parse(dataFim) - Date.parse(hoje)) / 86_400_000)
+}
+
+export function textoDoPrazo(dias: number): string {
+  if (dias < 0) return `vencida há ${-dias} ${dias === -1 ? 'dia' : 'dias'}`
+  if (dias === 0) return 'vence hoje'
+  if (dias === 1) return 'vence amanhã'
+  return `faltam ${dias} dias`
+}
+
+/** Prorrogar ou adiantar a data final. O engenheiro pode, sem limite, mas o motivo é obrigatório e o administrador é avisado. */
+export function alterarPrazoContrato(base: BaseDados, autorId: string, contratoId: string, novaData: string, motivo: string, relogio: Relogio): Resultado {
+  const achado = contratoDoUsuario(base, autorId, contratoId)
+  if ('ok' in achado) return achado
+  const { contrato, autor, aprova } = achado
+  if (contrato.situacao !== 'aprovado') return { ok: false, erro: 'O prazo só muda aqui depois de o contrato ser aprovado. Antes, corrija o contrato.' }
+  if (contrato.concluidaEm && !aprova) return { ok: false, erro: 'Empreitada concluída: só o administrador altera o prazo.' }
+  if (!dataValida(novaData)) return { ok: false, erro: 'Informe a nova data final.', erros: { dataFim: 'Informe a data.' } }
+  if (novaData < contrato.data) return { ok: false, erro: 'A data final não pode ser antes do início do contrato.', erros: { dataFim: 'Antes do início.' } }
+  if (novaData === contrato.dataFim) return { ok: false, erro: 'Esta já é a data final do contrato.', erros: { dataFim: 'Sem mudança.' } }
+  if (!motivo.trim()) return { ok: false, erro: 'Diga o motivo da mudança de prazo.', erros: { motivo: 'Informe o motivo.' } }
+  const texto = `${contrato.dataFim ? `Prazo alterado de ${formatarDataIso(contrato.dataFim)} para ${formatarDataIso(novaData)}` : `Prazo definido em ${formatarDataIso(novaData)}`}. Motivo: ${motivo.trim()}`
+  const novo: ContratoEmpreitada = { ...contrato, dataFim: novaData, atualizadoEm: relogio.agora(), avisos: [...contrato.avisos, novoAviso(texto, 'prazo', autor, relogio, aprova)] }
+  return { ok: true, id: contrato.id, base: trocar(base, novo) }
+}
+
+/** O engenheiro ou o administrador marca a empreitada como concluída. Concluída não quer dizer paga: o saldo continua a pagar. */
+export function concluirContrato(base: BaseDados, autorId: string, contratoId: string, data: string, relogio: Relogio): Resultado {
+  const achado = contratoDoUsuario(base, autorId, contratoId)
+  if ('ok' in achado) return achado
+  const { contrato, autor, aprova } = achado
+  if (contrato.situacao !== 'aprovado') return { ok: false, erro: 'Só um contrato aprovado é concluído.' }
+  if (contrato.concluidaEm) return { ok: false, erro: 'Esta empreitada já está concluída. Atualize a tela.' }
+  if (!dataValida(data)) return { ok: false, erro: 'Informe a data de conclusão.', erros: { conclusao: 'Informe a data.' } }
+  if (data < contrato.data) return { ok: false, erro: 'A conclusão não pode ser antes do início do contrato.', erros: { conclusao: 'Antes do início.' } }
+  const novo: ContratoEmpreitada = {
+    ...contrato, concluidaEm: data, concluidaPorNome: autor.nome, atualizadoEm: relogio.agora(),
+    avisos: [...contrato.avisos, novoAviso(`Empreitada concluída em ${formatarDataIso(data)}.`, 'conclusao', autor, relogio, aprova)],
+  }
+  return { ok: true, id: contrato.id, base: trocar(base, novo) }
+}
+
+export function reabrirContrato(base: BaseDados, autorId: string, contratoId: string, relogio: Relogio): Resultado {
+  const contrato = base.contratosEmpreitada.find((item) => item.id === contratoId)
+  if (!contrato) return { ok: false, erro: 'Contrato não encontrado.' }
+  const autor = ator(base, autorId)
+  if (!autor || !podeAprovarContrato(base, autorId, contrato.obraId)) return { ok: false, erro: SO_ADMIN_REABRE_CONTRATO }
+  if (!contrato.concluidaEm) return { ok: false, erro: 'Esta empreitada não está concluída. Atualize a tela.' }
+  const novo: ContratoEmpreitada = {
+    ...contrato, concluidaEm: null, concluidaPorNome: null, atualizadoEm: relogio.agora(),
+    avisos: [...contrato.avisos, novoAviso('Empreitada reaberta.', 'reabertura', autor, relogio, true)],
+  }
+  return { ok: true, id: contrato.id, base: trocar(base, novo) }
+}
+
+export type AvisoPendente = { contrato: ContratoEmpreitada; aviso: AvisoContrato }
+
+/** Mudanças de prazo e conclusões feitas pelo engenheiro que o administrador ainda não marcou como vistas. */
+export function avisosDeContratoNaoVistos(base: BaseDados, usuarioId: string, contratoId?: string): AvisoPendente[] {
+  const pendentes: AvisoPendente[] = []
+  for (const contrato of base.contratosEmpreitada) {
+    if ((contratoId && contrato.id !== contratoId) || !podeAprovarContrato(base, usuarioId, contrato.obraId)) continue
+    for (const aviso of contrato.avisos) if (!aviso.vistoEm) pendentes.push({ contrato, aviso })
+  }
+  return pendentes.sort((a, b) => a.aviso.em.localeCompare(b.aviso.em))
+}
+
+export function marcarAvisoDeContratoVisto(base: BaseDados, autorId: string, contratoId: string, avisoId: string, relogio: Relogio): Resultado {
+  const contrato = base.contratosEmpreitada.find((item) => item.id === contratoId)
+  if (!contrato) return { ok: false, erro: 'Contrato não encontrado.' }
+  const autor = ator(base, autorId)
+  if (!autor || !podeAprovarContrato(base, autorId, contrato.obraId)) return { ok: false, erro: 'Só o administrador marca um aviso como visto.' }
+  if (!contrato.avisos.some((item) => item.id === avisoId)) return { ok: false, erro: 'Aviso não encontrado.' }
+  const agora = relogio.agora()
+  const avisos = contrato.avisos.map((item) => (item.id === avisoId ? { ...item, vistoEm: agora, vistoPorNome: autor.nome } : item))
+  return { ok: true, id: contrato.id, base: trocar(base, { ...contrato, avisos, atualizadoEm: agora }) }
+}
+
+export type ContratoComPrazo = { contrato: ContratoEmpreitada; dias: number }
+
+/** Contratos aprovados e ainda não concluídos que vencem em até 5 dias ou já venceram, nas obras em que a pessoa atua. */
+export function contratosComPrazoProximo(base: BaseDados, usuarioId: string, hoje: string): ContratoComPrazo[] {
+  return base.contratosEmpreitada
+    .filter((item) => item.situacao === 'aprovado' && item.dataFim && !item.concluidaEm && (podeProporContrato(base, usuarioId, item.obraId) || podeAprovarContrato(base, usuarioId, item.obraId)))
+    .map((contrato) => ({ contrato, dias: diasParaOPrazo(contrato.dataFim!, hoje) }))
+    .filter((item) => item.dias <= DIAS_DE_AVISO_DO_PRAZO)
+    .sort((a, b) => a.dias - b.dias)
 }

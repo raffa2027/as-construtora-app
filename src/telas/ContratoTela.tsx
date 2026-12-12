@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import {
-  anexarAoContrato, aprovarContrato, contratosDaObra, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
+  alterarPrazoContrato, anexarAoContrato, aprovarContrato, avisosDeContratoNaoVistos, concluirContrato, contratosDaObra, diasParaOPrazo, marcarAvisoDeContratoVisto, reabrirContrato, textoDoPrazo, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
   podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
 } from '@/domain/empreitadas'
 import { relogioReal } from '@/domain/operacoes'
@@ -52,6 +52,11 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const [empreiteiroId, setEmpreiteiroId] = useState<string | null>(contrato?.empreiteiroId ?? null)
   const [valor, setValor] = useState(contrato ? textoDoValor(contrato.valor) : '')
   const [data, setData] = useState(formatarDataIso(contrato?.data ?? relogio.agora().slice(0, 10)))
+  const [dataFim, setDataFim] = useState(formatarDataIso(contrato?.dataFim))
+  const [prazo, setPrazo] = useState<'prorrogar' | 'concluir' | null>(null)
+  const [novoPrazo, setNovoPrazo] = useState('')
+  const [motivoPrazo, setMotivoPrazo] = useState('')
+  const [dataConclusao, setDataConclusao] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [observacao, setObservacao] = useState(contrato?.observacao ?? '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   const [devolvendo, setDevolvendo] = useState(false)
@@ -106,9 +111,10 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
 
   function entrada() {
     const iso = interpretarData(data)
+    const fim = interpretarData(dataFim)
     const numero = interpretarNumero(valor)
     return {
-      etapaId: etapaId ?? '', atividadeId: atividadeId ?? '', detalhe, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '',
+      etapaId: etapaId ?? '', atividadeId: atividadeId ?? '', detalhe, empreiteiroId: empreiteiroId ?? '', valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '', dataFim: fim === 'invalida' ? 'invalida' : fim ?? '',
       observacao, orcamentoEmpreitadaId: orcadaId, anexos,
     }
   }
@@ -159,6 +165,33 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const sim = await confirmar('Remover este anexo?', 'O documento deixa de ficar guardado neste contrato.', 'Remover', 'Cancelar')
     if (!sim) return
     await formulario.executar(removerAnexoContrato(base, usuario.id, contrato.id, anexoId), 'ficar')
+  }
+
+  async function mudarPrazo() {
+    if (!contrato) return
+    const iso = interpretarData(novoPrazo)
+    const resultado = alterarPrazoContrato(base, usuario.id, contrato.id, iso && iso !== 'invalida' ? iso : '', motivoPrazo, relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) {
+      setPrazo(null)
+      setNovoPrazo('')
+      setMotivoPrazo('')
+    }
+  }
+
+  async function concluir() {
+    if (!contrato) return
+    const iso = interpretarData(dataConclusao)
+    const resultado = concluirContrato(base, usuario.id, contrato.id, iso && iso !== 'invalida' ? iso : '', relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) setPrazo(null)
+  }
+
+  async function reabrir() {
+    if (!contrato) return
+    const sim = await confirmar('Reabrir esta empreitada?', 'Ela volta a ficar em andamento e o alerta de prazo volta a valer.', 'Reabrir', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(reabrirContrato(base, usuario.id, contrato.id, relogio), 'ficar')
   }
 
   async function pagar() {
@@ -247,7 +280,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
               ? 'Este empreiteiro não executa esta atividade. Escolha outro ou inclua a atividade no cadastro dele, em Parceiros.' : undefined}
           />
           <CampoValor rotulo="Valor combinado (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} editavel={editavel} />
-          <CampoData rotulo="Data do contrato" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
+          <CampoData rotulo="Data de início" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
+          <CampoData rotulo="Data final prevista (opcional)" valor={dataFim} onChange={setDataFim} erro={formulario.erros.dataFim} editavel={editavel && !(contrato?.concluidaEm && !aprova)} dica="Até quando a empreitada deve terminar. O app avisa 5 dias antes." />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha editavel={editavel} />
           {!contrato ? (
             <View style={{ gap: 6 }}>
@@ -273,6 +307,55 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
               <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/mao-de-obra/anexo/${anexo.id}`)} onRemover={aprova ? () => void removerAnexo(anexo.id) : undefined} />
             ))}
             {propoe || aprova ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(arquivos)} desabilitado={formulario.salvando} /> : null}
+          </View>
+        ) : null}
+
+        {contrato && contrato.situacao === 'aprovado' ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Prazo e conclusão</Text>
+            <View style={estilos.linha}>
+              <Text style={[estilos.detalhe, { flex: 1 }]}>
+                {contrato.dataFim ? `Data final: ${formatarDataIso(contrato.dataFim)}` : 'Sem data final definida.'}
+                {contrato.dataFim && !contrato.concluidaEm ? ` · ${textoDoPrazo(diasParaOPrazo(contrato.dataFim, relogio.agora().slice(0, 10)))}` : ''}
+              </Text>
+              {contrato.concluidaEm ? <Etiqueta texto="Concluída" tom="bom" /> : null}
+            </View>
+            {contrato.concluidaEm ? <Text style={estilos.detalhe}>Concluída em {formatarDataIso(contrato.concluidaEm)} por {contrato.concluidaPorNome}. Concluída não quer dizer paga: o saldo continua a pagar.</Text> : null}
+            {avisosDeContratoNaoVistos(base, usuario.id, contrato.id).map(({ aviso }) => (
+              <View key={aviso.id} style={estilos.pagamento}>
+                <Text style={estilos.nomePagamento}>{aviso.porNome} · {formatarDataIso(aviso.em.slice(0, 10))}</Text>
+                <Text style={estilos.detalhe}>{aviso.texto}</Text>
+                <Botao pequeno rotulo="Marcar como visto" variante="secundario" onPress={() => void formulario.executar(marcarAvisoDeContratoVisto(base, usuario.id, contrato.id, aviso.id, relogio), 'ficar')} testID={`visto-${aviso.id}`} />
+              </View>
+            ))}
+            {prazo === 'prorrogar' ? (
+              <View style={{ gap: 10 }}>
+                <CampoData rotulo="Nova data final" valor={novoPrazo} onChange={setNovoPrazo} erro={formulario.erros.dataFim} />
+                <Campo rotulo="Motivo da mudança" valor={motivoPrazo} onChange={setMotivoPrazo} multilinha erro={formulario.erros.motivo} dica="Por exemplo: chuva, falta de material." />
+                <Botao rotulo="Salvar novo prazo" onPress={() => void mudarPrazo()} desabilitado={formulario.salvando} testID="salvar-prazo" />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPrazo(null)} />
+              </View>
+            ) : null}
+            {prazo === 'concluir' ? (
+              <View style={{ gap: 10 }}>
+                <CampoData rotulo="Data da conclusão" valor={dataConclusao} onChange={setDataConclusao} erro={formulario.erros.conclusao} />
+                <Botao rotulo="Marcar como concluída" onPress={() => void concluir()} desabilitado={formulario.salvando} testID="concluir-empreitada" />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPrazo(null)} />
+              </View>
+            ) : null}
+            {prazo === null && (propoe || aprova) ? (
+              <View style={{ gap: 8 }}>
+                {!contrato.concluidaEm ? <Botao pequeno rotulo="Marcar como concluída" onPress={() => { setPrazo('concluir'); formulario.setErro(null) }} /> : null}
+                {!contrato.concluidaEm || aprova ? <Botao pequeno rotulo={contrato.dataFim ? 'Alterar o prazo' : 'Definir o prazo'} variante="secundario" onPress={() => { setPrazo('prorrogar'); setNovoPrazo(formatarDataIso(contrato.dataFim)); formulario.setErro(null) }} testID="alterar-prazo" /> : null}
+                {contrato.concluidaEm && aprova ? <Botao pequeno rotulo="Reabrir a empreitada" variante="secundario" onPress={() => void reabrir()} /> : null}
+              </View>
+            ) : null}
+            {contrato.avisos.length > 0 ? (
+              <View style={{ gap: 4 }}>
+                <Text style={estilos.legenda}>Histórico</Text>
+                {contrato.avisos.slice().reverse().map((aviso) => <Text key={aviso.id} style={estilos.detalhe}>{formatarDataIso(aviso.em.slice(0, 10))} · {aviso.porNome}: {aviso.texto}</Text>)}
+              </View>
+            ) : null}
           </View>
         ) : null}
 

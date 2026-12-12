@@ -512,6 +512,24 @@ export type ContratoEmpreitada = {
   decididoPorId: string | null
   decididoPorNome: string | null
   motivoDevolucao: string | null
+  /** Previsão de término, aaaa-mm-dd. Nulo nos contratos feitos antes desta data existir. */
+  dataFim: string | null
+  /** Quando a empreitada foi concluída (aaaa-mm-dd), e por quem. Concluída não quer dizer paga. */
+  concluidaEm: string | null
+  concluidaPorNome: string | null
+  /** Mudanças de prazo, conclusões e reaberturas. As feitas pelo engenheiro avisam o administrador até ele marcar como visto. */
+  avisos: AvisoContrato[]
+}
+
+export type AvisoContrato = {
+  id: string
+  tipo: 'prazo' | 'conclusao' | 'reabertura'
+  texto: string
+  porId: string
+  porNome: string
+  em: string
+  vistoEm: string | null
+  vistoPorNome: string | null
 }
 
 /** Pagamento feito a um contrato de empreitada: registro do que foi pago fora do app. Só o administrador lança e exclui. */

@@ -117,7 +117,7 @@ describe('orçado × realizado', () => {
 
   it('mão de obra por contrato: o engenheiro propõe, o administrador aprova e paga, e o comparativo mostra orçado, contratado e pago', () => {
     const { base, eng, admin } = comOrcamento()
-    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
+    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro', atividadeIds: ['at-1', 'at-2'] }
     const comEmpreiteiro = { ...base, pessoas: [...base.pessoas, empreiteiro], atividadesEmpreitada: ATIVIDADES }
     const entrada: EntradaContrato = { etapaId: 'fund', atividadeId: 'at-1', detalhe: 'Alvenaria de vedação', empreiteiroId: 'emp', valor: 900, data: '2026-12-10', observacao: ' combinado ', orcamentoEmpreitadaId: 'emp-1' }
     expect(maoDeObraDaObra(comEmpreiteiro, 'obra-1')).toMatchObject({ orcado: 1000, contratado: 0, pago: 0 })
@@ -165,12 +165,20 @@ describe('orçado × realizado', () => {
 
   it('contrato: o administrador cria já aprovado, valida os dados e cuida do anexo', () => {
     const { base, eng, admin } = comOrcamento()
-    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro' }
+    const empreiteiro: Pessoa = { ...base.pessoas[0]!, id: 'emp', papeis: ['EMPREITEIRO'], razaoSocial: 'João Pedreiro', atividadeIds: ['at-1', 'at-2'] }
     const b = { ...base, pessoas: [...base.pessoas, empreiteiro], atividadesEmpreitada: [...ATIVIDADES, { id: 'at-3', nome: 'Pintura', inativo: true }] }
     const entrada: EntradaContrato = { etapaId: 'fund', atividadeId: 'at-2', detalhe: '', empreiteiroId: 'emp', valor: 500, data: '2026-12-10', observacao: '', orcamentoEmpreitadaId: null }
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividadeId: 'nao-existe' }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, atividadeId: 'at-3' }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, empreiteiroId: 'forn' }, relogio).ok).toBe(false)
+    // O empreiteiro precisa executar a atividade do contrato.
+    const sem = { ...b, pessoas: b.pessoas.map((pessoa) => (pessoa.id === 'emp' ? { ...pessoa, atividadeIds: ['at-1'] } : pessoa)) }
+    const recusado = salvarContrato(sem, admin, 'obra-1', null, entrada, relogio)
+    expect(recusado.ok).toBe(false)
+    expect(!recusado.ok && recusado.erro).toBe('João Pedreiro não executa Reboco. Inclua a atividade no cadastro dele ou escolha outro empreiteiro.')
+    expect(salvarContrato(sem, admin, 'obra-1', null, { ...entrada, atividadeId: 'at-1' }, relogio).ok).toBe(true)
+    const nenhuma = { ...b, pessoas: b.pessoas.map((pessoa) => (pessoa.id === 'emp' ? { ...pessoa, atividadeIds: undefined } : pessoa)) }
+    expect(salvarContrato(nenhuma, admin, 'obra-1', null, entrada, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, valor: 0 }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, etapaId: 'outra' }, relogio).ok).toBe(false)
     expect(salvarContrato(b, admin, 'obra-1', null, { ...entrada, orcamentoEmpreitadaId: 'nao-existe' }, relogio).ok).toBe(false)

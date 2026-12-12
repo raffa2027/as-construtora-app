@@ -49,7 +49,6 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   // Contrato de antes do banco de atividades: o texto antigo vira o detalhe.
   const [detalhe, setDetalhe] = useState(contrato ? contrato.detalhe || (contrato.atividadeId ? '' : contrato.atividade) : '')
   const [novaAtividade, setNovaAtividade] = useState<string | null>(null)
-  const [todosEmpreiteiros, setTodosEmpreiteiros] = useState(false)
   const [empreiteiroId, setEmpreiteiroId] = useState<string | null>(contrato?.empreiteiroId ?? null)
   const [valor, setValor] = useState(contrato ? textoDoValor(contrato.valor) : '')
   const [data, setData] = useState(formatarDataIso(contrato?.data ?? relogio.agora().slice(0, 10)))
@@ -66,9 +65,18 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const orcadas = empreitadasOrcadas(base, obraId).filter((item) => item.etapa.id === etapaId)
   const empreiteiros = base.pessoas.filter((item) => item.papeis.includes('EMPREITEIRO'))
   const atividades = atividadesOrdenadas(base).filter((item) => !item.inativo || item.id === contrato?.atividadeId)
-  const quemFaz = atividadeId ? empreiteiros.filter((item) => item.atividadeIds?.includes(atividadeId) || item.id === empreiteiroId) : []
-  const filtrando = Boolean(atividadeId) && !todosEmpreiteiros && quemFaz.length > 0 && quemFaz.length < empreiteiros.length
-  const empreiteirosNaLista = filtrando ? quemFaz : empreiteiros
+  const faz = (pessoaId: string | null, id: string | null) => Boolean(pessoaId && id && base.pessoas.find((item) => item.id === pessoaId)?.atividadeIds?.includes(id))
+  const quemFaz = atividadeId ? empreiteiros.filter((item) => item.atividadeIds?.includes(atividadeId)) : []
+  // Contrato antigo: o empreiteiro que já estava nele continua aparecendo, para dar para ver e corrigir.
+  const empreiteirosNaLista = empreiteiroId && !quemFaz.some((item) => item.id === empreiteiroId) && empreiteiroId === contrato?.empreiteiroId
+    ? [...quemFaz, ...empreiteiros.filter((item) => item.id === empreiteiroId)]
+    : quemFaz
+
+  function escolherAtividade(id: string | null) {
+    setAtividadeId(id)
+    // O empreiteiro só fica se executa a nova atividade.
+    if (empreiteiroId && !faz(empreiteiroId, id)) setEmpreiteiroId(null)
+  }
   const linha = contrato ? contratosDaObra(base, obraId).find((item) => item.contrato.id === contrato.id) ?? null : null
   const lista = '/andamento/' + obraId + '/mao-de-obra'
 
@@ -77,12 +85,16 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const escolhida = orcadas.find((item) => item.empreitadaId === id)
     if (!escolhida) return
     if (!detalhe.trim()) setDetalhe(escolhida.atividade)
-    if (!atividadeId) {
+    let alvo = atividadeId
+    if (!alvo) {
       const igual = base.atividadesEmpreitada.find((item) => !item.inativo && chaveDaAtividade(item.nome) === chaveDaAtividade(escolhida.atividade))
-      if (igual) setAtividadeId(igual.id)
+      if (igual) {
+        alvo = igual.id
+        setAtividadeId(igual.id)
+      }
     }
     if (!valor) setValor(textoDoValor(escolhida.valor))
-    if (!empreiteiroId && escolhida.empreiteiroId && empreiteiros.some((item) => item.id === escolhida.empreiteiroId)) setEmpreiteiroId(escolhida.empreiteiroId)
+    if (!empreiteiroId && escolhida.empreiteiroId && faz(escolhida.empreiteiroId, alvo)) setEmpreiteiroId(escolhida.empreiteiroId)
   }
 
   function entrada() {
@@ -107,7 +119,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const resultado = salvarAtividade(base, usuario.id, { nome: novaAtividade ?? '' }, relogio.novoId)
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok && resultado.id) {
-      setAtividadeId(resultado.id)
+      escolherAtividade(resultado.id)
       setNovaAtividade(null)
     }
   }
@@ -206,7 +218,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
               onChange={escolherOrcada} dica="Só para comparar com o orçado. O valor do contrato é o que foi combinado com o empreiteiro."
             />
           ) : null}
-          <Seletor rotulo="Atividade contratada" valor={atividadeId} opcoes={atividades.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setAtividadeId} erro={formulario.erros.atividade} editavel={editavel} dica={atividades.length === 0 ? 'Nenhuma atividade cadastrada. Cadastre uma nova abaixo.' : undefined} />
+          <Seletor rotulo="Atividade contratada" valor={atividadeId} opcoes={atividades.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={escolherAtividade} erro={formulario.erros.atividade} editavel={editavel} dica={atividades.length === 0 ? 'Nenhuma atividade cadastrada. Cadastre uma nova abaixo.' : undefined} />
           {editavel && podeCadastrarAtividade(base, usuario.id) ? (
             novaAtividade === null ? (
               <Botao pequeno rotulo="Cadastrar nova atividade" variante="secundario" onPress={() => { setNovaAtividade(''); formulario.setErro(null) }} />
@@ -224,13 +236,10 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
             erro={formulario.erros.empreiteiro} editavel={editavel}
             dica={empreiteiros.length === 0
               ? 'Nenhum empreiteiro cadastrado. Cadastre em Parceiros, com o papel Empreiteiro.'
-              : filtrando ? 'Mostrando só quem faz esta atividade.' : atividadeId && quemFaz.length === 0 ? 'Nenhum empreiteiro tem esta atividade marcada no cadastro: mostrando todos.' : undefined}
+              : !atividadeId ? 'Escolha primeiro a atividade: a lista mostra só quem a executa.'
+                : empreiteiroId && !faz(empreiteiroId, atividadeId) ? 'Este empreiteiro não executa esta atividade. Escolha outro ou inclua a atividade no cadastro dele, em Parceiros.'
+                  : quemFaz.length === 0 ? 'Nenhum empreiteiro executa esta atividade. Inclua a atividade no cadastro do empreiteiro, em Parceiros.' : 'Mostrando só quem executa esta atividade.'}
           />
-          {editavel && atividadeId && quemFaz.length > 0 && quemFaz.length < empreiteiros.length ? (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setTodosEmpreiteiros((atual) => !atual)}>
-              <Text style={estilos.link}>{todosEmpreiteiros ? 'Mostrar só quem faz esta atividade' : 'Mostrar todos os empreiteiros'}</Text>
-            </Pressable>
-          ) : null}
           <CampoValor rotulo="Valor combinado (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} editavel={editavel} />
           <CampoData rotulo="Data do contrato" valor={data} onChange={setData} erro={formulario.erros.data} editavel={editavel} />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha editavel={editavel} />

@@ -142,7 +142,11 @@ function conferir(base: BaseDados, obraId: string, entrada: EntradaContrato, ati
   const atividade = base.atividadesEmpreitada.find((item) => item.id === entrada.atividadeId)
   if (!atividade) erros.atividade = 'Escolha a atividade contratada.'
   else if (atividade.inativo && atividade.id !== atividadeAtual) erros.atividade = 'Esta atividade está inativa. Escolha outra.'
-  if (!base.pessoas.some((item) => item.id === entrada.empreiteiroId && item.papeis.includes('EMPREITEIRO'))) erros.empreiteiro = 'Escolha o empreiteiro.'
+  const empreiteiro = base.pessoas.find((item) => item.id === entrada.empreiteiroId && item.papeis.includes('EMPREITEIRO'))
+  if (!empreiteiro) erros.empreiteiro = 'Escolha o empreiteiro.'
+  else if (atividade && !empreiteiro.atividadeIds?.includes(atividade.id)) {
+    erros.empreiteiro = `${nomeDaPessoa(empreiteiro)} não executa ${atividade.nome}. Inclua a atividade no cadastro dele ou escolha outro empreiteiro.`
+  }
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor combinado.'
   if (!dataValida(entrada.data)) erros.data = 'Informe a data do contrato.'
   if (entrada.orcamentoEmpreitadaId && !empreitadasOrcadas(base, obraId).some((item) => item.empreitadaId === entrada.orcamentoEmpreitadaId && item.etapa.id === entrada.etapaId)) {

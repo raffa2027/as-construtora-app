@@ -22,7 +22,7 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type BaseDados } from '@/domain/tipos'
+import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type BaseDados, type Pessoa } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'

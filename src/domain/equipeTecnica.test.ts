@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import {
-  contratosServicoSemAnexo, excluirContratoServico, gerarParcelasMensais, lancamentosDaEquipe, parcelasDeServicoEmAtencao, parcelasDoContratoServico, registrarGratificacao,
+  contratosServicoSemAnexo, darBaixaNaParcelaDeServico, excluirContratoServico, parcelasDeServicoParaPagar, gerarParcelasMensais, lancamentosDaEquipe, parcelasDeServicoEmAtencao, parcelasDoContratoServico, registrarGratificacao,
   registrarPagamentoServico, salvarContratoServico,
 } from '@/domain/equipeTecnica'
 import type { Resultado } from '@/domain/operacoes'
@@ -82,5 +82,17 @@ describe('equipe técnica', () => {
     const textos = alertasDoUsuario(atual, admin, atual.perfis.find((x) => x.id === admin.perfilId)!, '2026-12-13').map((a) => a.id)
     expect(textos.some((id) => id.startsWith('servico-parcela-'))).toBe(true)
     expect(textos.some((id) => id.startsWith('servico-sem-contrato-'))).toBe(true)
+  })
+
+  it('dá baixa pela parcela inteira e ela sai das contas a pagar, ficando nas pagas', () => {
+    const { base, admin } = cenario()
+    let atual = aceita(salvarContratoServico(base, admin.id, 'obra-1', { funcao: 'engenheiro', pessoaId: 'pe1', valorMensal: 1000, inicio: '2026-12-20', fim: '2027-01-20', observacao: '' }, relogio)).base
+    const contrato = atual.contratosServico[0]!
+    expect(parcelasDeServicoParaPagar(atual, admin.id, '2026-12-13').filter((l) => l.situacao !== 'paga')).toHaveLength(2)
+    atual = aceita(darBaixaNaParcelaDeServico(atual, admin.id, contrato.id, contrato.parcelas[0]!.id, '2026-12-13', relogio)).base
+    const linhas = parcelasDeServicoParaPagar(atual, admin.id, '2026-12-13')
+    expect(linhas.filter((l) => l.situacao !== 'paga')).toHaveLength(1)
+    expect(linhas.filter((l) => l.situacao === 'paga')).toHaveLength(1)
+    expect(darBaixaNaParcelaDeServico(atual, admin.id, contrato.id, contrato.parcelas[0]!.id, '2026-12-13', relogio).ok).toBe(false)
   })
 })

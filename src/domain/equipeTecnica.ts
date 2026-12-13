@@ -222,6 +222,31 @@ export function parcelasDeServicoEmAtencao(base: BaseDados, usuarioId: string, h
   return em.sort((a, b) => a.dias - b.dias)
 }
 
+/** Todas as parcelas da equipe técnica, para a tela de Contas a pagar. Só o administrador. */
+export function parcelasDeServicoParaPagar(base: BaseDados, usuarioId: string, hoje: string): ParcelaDeServicoEmAtencao[] {
+  if (!podeGerirEquipeTecnica(base, usuarioId)) return []
+  return base.contratosServico.flatMap((contrato) => parcelasDoContratoServico(contrato, hoje).map((linha) => ({ ...linha, contrato })))
+}
+
+/** Dá a baixa na parcela pelo que falta, na data informada. */
+export function darBaixaNaParcelaDeServico(base: BaseDados, autorId: string, contratoId: string, parcelaId: string, data: string, relogio: Relogio): Resultado {
+  const contrato = base.contratosServico.find((item) => item.id === contratoId)
+  const linha = contrato ? parcelasDoContratoServico(contrato, data).find((item) => item.parcela.id === parcelaId) : undefined
+  if (!contrato || !linha) return { ok: false, erro: 'Parcela não encontrada.' }
+  if (linha.falta <= 0.004) return { ok: false, erro: 'Esta parcela já está paga.' }
+  return registrarPagamentoServico(base, autorId, contratoId, { data, valor: linha.falta, observacao: '', parcelaId }, relogio)
+}
+
+export function anexarAoPagamentoServico(base: BaseDados, autorId: string, contratoId: string, pagamentoId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const achado = achar(base, autorId, contratoId)
+  if (falhou(achado)) return achado
+  const { contrato, autor } = achado
+  if (!contrato.pagamentos.some((item) => item.id === pagamentoId)) return { ok: false, erro: 'Pagamento não encontrado.' }
+  if (arquivos.length === 0) return { ok: false, erro: 'Escolha a foto ou o PDF.' }
+  const pagamentos = contrato.pagamentos.map((item) => (item.id === pagamentoId ? { ...item, anexos: [...item.anexos, ...arquivos.map((arquivo) => novoAnexo(arquivo, autor, relogio))] } : item))
+  return { ok: true, base: trocar(base, { ...contrato, pagamentos }) }
+}
+
 /** Contratos sem o contrato assinado anexado. Só o administrador é avisado. */
 export const contratosServicoSemAnexo = (base: BaseDados, usuarioId: string): ContratoServico[] =>
   podeGerirEquipeTecnica(base, usuarioId) ? base.contratosServico.filter((item) => item.anexos.length === 0).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)) : []

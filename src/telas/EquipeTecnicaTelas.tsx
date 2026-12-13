@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero } from '@/domain/datas'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
-  anexarAoContratoServico, contratosServicoDaObra, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
+  anexarAoContratoServico, anexarAoPagamentoServico, contratosServicoDaObra, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
   nomeDoContratadoServico, pagoDoContratoServico, parceirosDaFuncao, parcelasDoContratoServico, podeGerirEquipeTecnica, registrarGratificacao, registrarPagamentoServico,
   removerAnexoDoContratoServico, ROTULO_FUNCAO, salvarContratoServico, tituloDoContratoServico,
 } from '@/domain/equipeTecnica'
@@ -217,6 +217,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
               <Text style={estilos.nome}>{formatarMoeda(item.valor)} · {formatarDataIso(item.data)}{item.parcelaId ? ` · ${contrato.parcelas.find((p) => p.id === item.parcelaId)?.rotulo ?? ''}` : ' · avulso'}</Text>
               {item.observacao ? <Text style={estilos.detalhe}>{item.observacao}</Text> : null}
               {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
+              <EscolherAnexo aoEscolher={(arquivos) => formulario.executar(anexarAoPagamentoServico(base, usuario!.id, contrato.id, item.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} />
               <Pressable accessibilityRole="button" onPress={() => excluirPag(item.id)}><Text style={estilos.remover}>Excluir pagamento</Text></Pressable>
             </View>
           ))}

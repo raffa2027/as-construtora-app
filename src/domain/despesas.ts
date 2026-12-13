@@ -40,6 +40,9 @@ export type EntradaDespesa = {
   /** Conta a pagar (só o administrador): pede `vencimento` no lugar da data do pagamento. */
   aPagar?: boolean
   vencimento?: string
+  /** O engenheiro pagou do bolso: a despesa entra como paga e fica "a reembolsar". O engenheiro lança sempre em nome dele; o administrador diz qual engenheiro pagou em `pagadorId`. */
+  pagoPorEngenheiro?: boolean
+  pagadorId?: string
   /** Só ao lançar uma conta a pagar em várias parcelas: o vencimento e o valor de cada uma, como a pessoa digitou. A soma tem de bater com `valor`, que é o total. Uma só é um pagamento só. */
   parcelasLista?: { vencimento: string; valor: number }[]
   valor: number
@@ -59,6 +62,25 @@ export const MAXIMO_DE_PARCELAS = 60
 export const DIAS_DE_AVISO_DA_CONTA = 5
 export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar das obras são lançadas só por quem lança despesas na obra, e as da empresa são só do administrador.'
 export const SEM_ANEXO_NA_CONTA = 'Anexe a foto ou o PDF da conta.'
+
+export const SEM_TIPO_NA_DESPESA = 'Escolha "A pagar" ou "Paga pelo engenheiro". A despesa paga pela empresa é lançada pelo administrador.'
+
+/** Limite mensal que o engenheiro pode pagar por conta própria nesta obra. Sem valor definido, zero. */
+export const limiteMensalDoEngenheiro = (base: Pick<BaseDados, 'obras'>, obraId: string): number => base.obras.find((item) => item.id === obraId)?.limiteMensalEngenheiro ?? 0
+
+/** Quanto o engenheiro já pagou por conta própria, lançando ele mesmo, na obra e no mês (aaaa-mm) da data do pagamento. O que o administrador lança em nome dele não conta. */
+export function usadoNoMes(base: Pick<BaseDados, 'despesas'>, obraId: string, engenheiroId: string, mes: string, ignorarId?: string): number {
+  return arredondar(base.despesas
+    .filter((item) => item.id !== ignorarId && item.obraId === obraId && item.pagoPorEngenheiro?.id === engenheiroId && item.criadoPorId === engenheiroId && item.data.slice(0, 7) === mes)
+    .reduce((soma, item) => soma + item.valor, 0))
+}
+
+export function definirLimiteMensal(base: BaseDados, autorId: string, obraId: string, valor: number): Resultado {
+  if (!ator(base, autorId) || !podeGerirCategorias(base, autorId)) return { ok: false, erro: 'Só o administrador define o limite do engenheiro.' }
+  if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
+  if (!Number.isFinite(valor) || valor < 0) return { ok: false, erro: 'Informe um valor de zero para cima.' }
+  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, limiteMensalEngenheiro: arredondar(valor) } : item)) } }
+}
 
 export type VisaoDasContas = 'todas' | 'lancadas'
 
@@ -96,6 +118,17 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   // Na obra, quem lança despesas também lança a conta a pagar (com o arquivo da conta). A baixa, a correção e a exclusão são do administrador.
   if (aPagar && !corrige && (empresa || !podeLancarDespesa(base, autorId, obraId))) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
   const erros: Record<string, string> = {}
+  let pagador: { id: string; nome: string } | null = null
+  if (!atual) {
+    if (entrada.pagoPorEngenheiro) {
+      if (empresa || aPagar) erros.tipo = 'Despesa paga pelo engenheiro é da obra e já foi paga.'
+      else if (corrige) {
+        const escolhido = base.usuarios.find((item) => item.id === entrada.pagadorId && !item.administradorGeral)
+        if (!escolhido) erros.pagadorId = 'Escolha o engenheiro que pagou.'
+        else pagador = { id: escolhido.id, nome: escolhido.nome }
+      } else pagador = { id: autor.id, nome: autor.nome }
+    } else if (!corrige && !aPagar) erros.tipo = SEM_TIPO_NA_DESPESA
+  }
   const permitidas = categoriasParaLancar(base, empresa ? 'empresa' : 'obra').some((item) => item.categoria.id === entrada.categoriaId)
   if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
   else if (!permitidas && entrada.categoriaId !== atual?.categoriaId) erros.categoriaId = 'Escolha uma categoria da lista.'
@@ -103,7 +136,12 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const mes = entrada.mesReferencia || dataBase.slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) erros.mesReferencia = 'Escolha o mês de referência.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
-  if (aPagar && !atual && !corrige && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
+  if (!atual && !corrige && (aPagar || pagador) && (entrada.anexos?.length ?? 0) === 0) erros.anexos = pagador ? 'Anexe a foto ou o PDF da nota ou do recibo.' : SEM_ANEXO_NA_CONTA
+  if (pagador && !corrige && obraId && dataValida(dataBase) && Number.isFinite(entrada.valor) && entrada.valor > 0 && !erros.tipo) {
+    const limite = limiteMensalDoEngenheiro(base, obraId)
+    const usado = usadoNoMes(base, obraId, pagador.id, dataBase.slice(0, 7))
+    if (usado + entrada.valor > limite + 0.004) erros.valor = `Passa do limite do mês: já foram ${formatarMoeda(usado)} de ${formatarMoeda(limite)}. Fale com o administrador.`
+  }
   if (!dataValida(dataBase)) erros[aPagar ? 'vencimento' : 'data'] = aPagar ? 'Informe o vencimento.' : 'Informe a data da despesa.'
   if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
   const lista = !atual && aPagar && (entrada.parcelasLista?.length ?? 0) > 1 ? entrada.parcelasLista! : null
@@ -139,6 +177,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
         id: relogio.novoId(), obraId, ...comum, valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
         data: vencimento ?? entrada.data, mesReferencia: mesDaParcela,
         ...(aPagar ? { situacao: 'a_pagar' as const, vencimento, ...(quantidade > 1 ? { parcelaNumero: i + 1, parcelaTotal: quantidade } : {}) } : {}),
+        ...(pagador ? { pagoPorEngenheiro: pagador, reembolso: { situacao: 'a_reembolsar' as const } } : {}),
         anexos: i === 0 ? (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)) : [],
         criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
       })
@@ -172,6 +211,25 @@ export function darBaixa(base: BaseDados, autorId: string, despesaId: string, en
     anexos: [...despesa.anexos, ...(entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))], baixaEm: relogio.agora(), baixaPorNome: autor.nome,
   }
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? paga : item)) } }
+}
+
+/** O administrador devolveu ao engenheiro o que ele pagou do bolso. A despesa continua registrada como paga. */
+export function reembolsar(base: BaseDados, autorId: string, despesaId: string, entrada: { data: string; anexos?: ArquivoRevisao[] }, relogio: Relogio): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  const autor = ator(base, autorId)
+  if (!autor || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: 'Só o administrador dá a baixa do reembolso.' }
+  if (despesa.reembolso?.situacao !== 'a_reembolsar') return { ok: false, erro: 'Esta despesa não tem reembolso pendente.' }
+  if (!dataValida(entrada.data)) return { ok: false, erro: 'Informe a data do reembolso.', erros: { data: 'Informe a data.' } }
+  const reembolso = { situacao: 'reembolsada' as const, data: entrada.data, porNome: autor.nome, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)) }
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, reembolso } : item)) } }
+}
+
+export const reembolsoPendente = (despesa: Pick<Despesa, 'reembolso'>) => despesa.reembolso?.situacao === 'a_reembolsar'
+
+/** O que a empresa deve a engenheiros por contas que eles pagaram. Só o administrador. Das mais antigas às mais novas. */
+export function reembolsosPendentes(base: BaseDados, usuarioId: string): Despesa[] {
+  return base.despesas.filter((item) => reembolsoPendente(item) && podeAdministrarDespesa(base, usuarioId, item)).sort((a, b) => a.data.localeCompare(b.data) || a.criadoEm.localeCompare(b.criadoEm))
 }
 
 export function excluirDespesa(base: BaseDados, autorId: string, despesaId: string): Resultado {

@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
-  anexarADespesa, contaAPagar, darBaixa, definirVisaoDasContas, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
+  anexarADespesa, contaAPagar, darBaixa, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsar, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -46,6 +46,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [aPagar, setAPagar] = useState(despesa ? contaAPagar(despesa) : false)
   // Ao lançar, nada vem marcado: quem lança tem de dizer se já pagou ou se é a pagar, para não registrar como paga uma conta que não foi.
   const [situacaoEscolhida, setSituacaoEscolhida] = useState(Boolean(despesa))
+  const [pagoPeloEngenheiro, setPagoPeloEngenheiro] = useState(Boolean(despesa?.pagoPorEngenheiro))
+  const [pagadorId, setPagadorId] = useState<string | null>(despesa?.pagoPorEngenheiro?.id ?? null)
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
   const [parcelas, setParcelas] = useState('1')
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
@@ -66,7 +68,13 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
 
   const podeContaAPagar = podeLancarDespesaEm(base, usuario.id, obraId)
   const precisaEscolher = !despesa && podeContaAPagar && !situacaoEscolhida
-  const exigeAnexo = aPagar && !despesa && !podeCorrigirDespesaEm(base, usuario.id, obraId)
+  const ehAdmin = podeCorrigirDespesaEm(base, usuario.id, obraId)
+  const exigeAnexo = (aPagar || pagoPeloEngenheiro) && !despesa && !ehAdmin
+  const engenheirosDaObra = obraId ? base.usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obraId)).map((item) => ({ valor: item.id, rotulo: item.nome })) : []
+  const diaPago = interpretarData(data)
+  const mesDoPagamento = diaPago && diaPago !== 'invalida' ? diaPago.slice(0, 7) : relogio.agora().slice(0, 7)
+  const limiteDoMes = obraId ? limiteMensalDoEngenheiro(base, obraId) : 0
+  const usadoDoMes = obraId ? usadoNoMes(base, obraId, usuario.id, mesDoPagamento) : 0
   const quantidadeDeParcelas = Number(parcelas) || 1
   const varias = !despesa && aPagar && quantidadeDeParcelas > 1
 
@@ -120,7 +128,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
-      aPagar, vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, observacao, anexos,
+      aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, observacao, anexos,
     }, relogio)
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok && resultado.id) aoConcluir(resultado.id)
@@ -131,9 +139,18 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {!despesa && podeContaAPagar ? (
-        <Filtros valor={situacaoEscolhida ? (aPagar ? 'a_pagar' : 'paga') : ''} onChange={(valor) => { setAPagar(valor === 'a_pagar'); setSituacaoEscolhida(true) }} opcoes={[{ valor: 'paga', nome: 'Já paguei' }, { valor: 'a_pagar', nome: 'A pagar' }]} />
+        <Filtros
+          valor={situacaoEscolhida ? (aPagar ? 'a_pagar' : pagoPeloEngenheiro ? 'engenheiro' : 'paga') : ''}
+          onChange={(valor) => { setAPagar(valor === 'a_pagar'); setPagoPeloEngenheiro(valor === 'engenheiro'); setSituacaoEscolhida(true) }}
+          opcoes={[...(ehAdmin ? [{ valor: 'paga', nome: 'Paga pela empresa' }] : []), { valor: 'a_pagar', nome: 'A pagar' }, ...(obraId ? [{ valor: 'engenheiro', nome: 'Paga pelo engenheiro' }] : [])]}
+        />
       ) : despesa && aPagar ? <Text style={estilos.detalhe}>Conta a pagar. A situação muda ao dar baixa.</Text> : null}
-      {precisaEscolher ? <Text style={estilos.detalhe}>Escolha acima se a despesa já foi paga ou se ainda vai ser paga. O resto do formulário aparece em seguida.</Text> : (
+      {!despesa && situacaoEscolhida && pagoPeloEngenheiro ? (
+        <>
+          {ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso, com a nota ou o recibo. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>}
+        </>
+      ) : null}
+      {precisaEscolher ? <Text style={estilos.detalhe}>Escolha acima como a despesa foi ou vai ser paga: pela empresa, a pagar ou pelo engenheiro. O resto do formulário aparece em seguida.</Text> : (
       <>
       <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
@@ -183,7 +200,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
-          <Text style={estilos.titulo}>{exigeAnexo ? 'Conta (obrigatório)' : 'Notas, boletos e comprovantes'}</Text>
+          <Text style={estilos.titulo}>{exigeAnexo ? (pagoPeloEngenheiro ? 'Nota ou recibo (obrigatório)' : 'Conta (obrigatório)') : 'Notas, boletos e comprovantes'}</Text>
           {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
           <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa, feita pelo administrador.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
@@ -213,6 +230,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const [ate, setAte] = useState('')
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [mes, setMes] = useState('')
+  const [limite, setLimite] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
   const titulo = obraId ? 'Despesas da obra' : 'Despesas da empresa'
@@ -255,12 +273,15 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
         ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
         {!novo && obraId && admin ? (
           <View style={estilos.painel}>
-            <Text style={estilos.titulo}>Contas a pagar desta obra: o engenheiro vê</Text>
+            <Text style={estilos.titulo}>Engenheiro: contas a pagar que ele vê e limite do que paga</Text>
             <Filtros
               valor={visao}
               onChange={(valor) => void formulario.executar(definirVisaoDasContas(base, usuario.id, obraId, valor as VisaoDasContas), 'ficar')}
               opcoes={[{ valor: 'todas', nome: 'Todas da obra' }, { valor: 'lancadas', nome: 'Só as que ele lançou' }]}
             />
+            <CampoValor semRolar rotulo="Limite mensal que o engenheiro pode pagar do bolso (R$)" valor={limite ?? valorParaCampo(limiteMensalDoEngenheiro(base, obraId))} onChange={setLimite} />
+            <Text style={estilos.detalhe}>Zero: o engenheiro não paga nada por conta própria. Vale para cada engenheiro desta obra, por mês, e não conta o que você lança em nome dele.</Text>
+            {limite !== null ? <Botao rotulo="Salvar o limite" variante="secundario" onPress={() => { const n = interpretarNumero(limite); void formulario.executar(definirLimiteMensal(base, usuario.id, obraId, typeof n === 'number' ? n : 0), 'ficar').then(() => setLimite(null)) }} testID="salvar-limite" /> : null}
             <Text style={estilos.detalhe}>{visao === 'todas' ? 'O engenheiro vê e recebe alertas de todas as contas a pagar desta obra. Baixa, correção e exclusão continuam só suas.' : 'O engenheiro vê e recebe alertas só das contas que ele mesmo lançou.'}</Text>
           </View>
         ) : null}
@@ -313,6 +334,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, contaAPagar(linha.despesa) ? `vence em ${formatarDataIso(linha.despesa.vencimento ?? linha.despesa.data)}` : `pago em ${formatarDataIso(linha.despesa.data)}`, linha.despesa.recebedor].filter(Boolean).join(' · ')}</Text>
                 </View>
+                {reembolsoPendente(linha.despesa) ? <Text style={estilos.selo}>A reembolsar</Text> : null}
                 {contaAPagar(linha.despesa) ? <Text style={estilos.selo}>{diasParaOPrazo(linha.despesa.vencimento ?? linha.despesa.data, hoje) < 0 ? 'Vencida' : 'A pagar'}</Text> : null}
                 {!contaAPagar(linha.despesa) && linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
                 {linha.despesa.anexos.length > 0 ? <Text style={estilos.linhaDetalhe}>{linha.despesa.anexos.length} 📎</Text> : null}
@@ -336,6 +358,9 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
   const [editando, setEditando] = useState(false)
   const [baixando, setBaixando] = useState(false)
   const [dataBaixa, setDataBaixa] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
+  const [reembolsando, setReembolsando] = useState(false)
+  const [dataReembolso, setDataReembolso] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
+  const [comprovantesReembolso, setComprovantesReembolso] = useState<ArquivoRevisao[]>([])
   const [valorBaixa, setValorBaixa] = useState('')
   const [comprovantes, setComprovantes] = useState<ArquivoRevisao[]>([])
   if (!base || !usuario || !perfil) return null
@@ -371,6 +396,12 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok) { setBaixando(false); setComprovantes([]) }
   }
+  async function confirmarReembolso() {
+    const dia = interpretarData(dataReembolso)
+    const resultado = reembolsar(base!, usuario!.id, despesaId, { data: dia && dia !== 'invalida' ? dia : '', anexos: comprovantesReembolso }, relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) { setReembolsando(false); setComprovantesReembolso([]) }
+  }
   async function dispensar(valor: boolean) {
     await formulario.executar(dispensarComprovante(base!, usuario!.id, despesaId, valor, relogio), 'ficar')
   }
@@ -394,6 +425,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
             {aberta ? <Text style={estilos.detalhe}>Vencimento: {formatarDataIso(despesa.vencimento ?? despesa.data)}{despesa.parcelaTotal ? ` · parcela ${despesa.parcelaNumero} de ${despesa.parcelaTotal}` : ''}</Text> : <Text style={estilos.detalhe}>Pago em: {formatarDataIso(despesa.data)}</Text>}
             {despesa.valorOriginal ? <Text style={estilos.detalhe}>Valor combinado: {formatarMoeda(despesa.valorOriginal)} · valor pago: {formatarMoeda(despesa.valor)}</Text> : null}
             {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
+            {despesa.pagoPorEngenheiro ? <Text style={estilos.detalhe}>Paga por {despesa.pagoPorEngenheiro.nome}, do bolso. {despesa.reembolso?.situacao === 'reembolsada' ? `Reembolsada em ${formatarDataIso(despesa.reembolso.data ?? '')}${despesa.reembolso.porNome ? ` por ${despesa.reembolso.porNome}` : ''}.` : 'Reembolso pendente.'}</Text> : null}
             {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
             {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
             <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
@@ -414,6 +446,20 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
                 <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setBaixando(false)} />
               </>
             ) : <Botao rotulo="Dar baixa (marcar como paga)" onPress={abrirBaixa} testID="dar-baixa" />}
+          </View>
+        ) : null}
+        {reembolsoPendente(despesa) && admin && !editando ? (
+          <View style={estilos.painel}>
+            <Faixa tom="alerta" texto={`A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.`} />
+            {reembolsando ? (
+              <>
+                <CampoData semRolar rotulo="Data do reembolso" valor={dataReembolso} onChange={setDataReembolso} erro={formulario.erros.data} />
+                {comprovantesReembolso.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setComprovantesReembolso((atual) => atual.filter((_, i) => i !== indice))} />)}
+                <EscolherAnexo aoEscolher={(arquivos) => setComprovantesReembolso((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
+                <Botao rotulo="Confirmar o reembolso" onPress={() => void confirmarReembolso()} desabilitado={formulario.salvando} testID="confirmar-reembolso" />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setReembolsando(false)} />
+              </>
+            ) : <Botao rotulo="Dar baixa no reembolso" onPress={() => setReembolsando(true)} testID="dar-baixa-reembolso" />}
           </View>
         ) : null}
         <View style={estilos.painel}>

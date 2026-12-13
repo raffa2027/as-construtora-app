@@ -4,7 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
+  anexarADespesa, definirLimiteMensal, limiteMensalDoEngenheiro, reembolsar, reembolsosPendentes, usadoNoMes, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -19,28 +19,29 @@ function cenario() {
   const eng = { ...admin, id: 'eng', administradorGeral: false, perfilId: perfil.id, obraIds: ['obra-1'] }
   const base: BaseDados = {
     ...inicial, usuarios: [...inicial.usuarios, eng],
-    obras: [...inicial.obras, { ...inicial.obras[0], id: 'obra-1', nome: 'Obra 1' }],
+    obras: [...inicial.obras, { ...inicial.obras[0], id: 'obra-1', nome: 'Obra 1', limiteMensalEngenheiro: 1_000_000 }],
     gruposDespesa: [{ id: 'g1', nome: 'Terreno', uso: 'obra' }, { id: 'g2', nome: 'Empresa', uso: 'empresa' }],
     categoriasDespesa: [{ id: 'c1', grupoId: 'g1', nome: 'ITBI' }, { id: 'c2', grupoId: 'g2', nome: 'Contabilidade' }],
   }
   return { base, admin: admin.id, eng: 'eng' }
 }
+const pago = { pagoPorEngenheiro: true, anexos: [arquivo] }
 const entrada = { categoriaId: 'c1', descricao: 'ITBI do lote', valor: 1500, data: '2026-01-10', recebedor: 'Prefeitura', etapaId: null, observacao: '' }
 
 describe('despesas da obra', () => {
   it('o engenheiro lança com categoria; categoria de empresa ou inexistente é recusada; valor e data obrigatórios', () => {
     const { base, eng } = cenario()
-    expect(salvarDespesa(base, eng, 'obra-1', null, entrada, relogio).ok).toBe(true)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, categoriaId: '' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, categoriaId: 'c2' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, valor: 0 }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, data: '' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, mesReferencia: '2026-13' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio).ok).toBe(true)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, categoriaId: '' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, categoriaId: 'c2' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, valor: 0 }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, data: '' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, mesReferencia: '2026-13' }, relogio).ok).toBe(false)
   })
 
   it('só o administrador corrige, exclui, remove anexo e dispensa; o engenheiro acrescenta anexo', () => {
     const { base, admin, eng } = cenario()
-    const lancada = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, anexos: [arquivo] }, relogio)
+    const lancada = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const id = lancada.id!
     expect(salvarDespesa(lancada.base, eng, 'obra-1', id, { ...entrada, valor: 9 }, relogio).ok).toBe(false)
@@ -56,7 +57,7 @@ describe('despesas da obra', () => {
 
   it('despesa sem arquivo gera alerta ao administrador até anexar ou dispensar; o engenheiro não recebe', () => {
     const { base, admin, eng } = cenario()
-    const lancada = salvarDespesa(base, eng, 'obra-1', null, entrada, relogio)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, entrada, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const id = lancada.id!
     expect(despesasSemComprovante(lancada.base, admin)).toHaveLength(1)
@@ -75,10 +76,10 @@ describe('despesas da obra', () => {
   })
 
   it('filtra por comprovante, grupo, categoria, etapa, período e busca sem acento', () => {
-    const { base, eng } = cenario()
-    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, anexos: [arquivo] }, relogio)
+    const { base, eng, admin } = cenario()
+    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio)
     if (!a.ok) throw new Error(a.erro)
-    const b = salvarDespesa(a.base, eng, 'obra-1', null, { ...entrada, descricao: 'Certidão', data: '2026-03-01', valor: 200 }, relogio)
+    const b = salvarDespesa(a.base, admin, 'obra-1', null, { ...entrada, descricao: 'Certidão', data: '2026-03-01', valor: 200 }, relogio)
     if (!b.ok) throw new Error(b.erro)
     const linhas = despesasDaObra(b.base, 'obra-1')
     const vazio = { comprovante: 'todos', busca: '', grupoId: '', categoriaId: '', etapaId: '', de: '', ate: '' } as const
@@ -120,10 +121,10 @@ describe('despesas da obra', () => {
 
   it('o texto da despesa sai padronizado, com o mês de referência, e a repetição avisa e copia', () => {
     const { base, eng } = cenario()
-    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, descricao: '', data: '2026-12-05', mesReferencia: '2026-11' }, relogio)
+    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago, descricao: '', data: '2026-12-05', mesReferencia: '2026-11' }, relogio)
     if (!a.ok) throw new Error(a.erro)
     expect(a.base.despesas[0]).toMatchObject({ descricao: 'ITBI · ref. novembro de 2026', mesReferencia: '2026-11', data: '2026-12-05' })
-    const b = salvarDespesa(a.base, eng, 'obra-1', null, { ...entrada, descricao: '  contrato   12 ', data: '2027-01-05' }, relogio)
+    const b = salvarDespesa(a.base, eng, 'obra-1', null, { ...entrada, ...pago, descricao: '  contrato   12 ', data: '2027-01-05' }, relogio)
     if (!b.ok) throw new Error(b.erro)
     expect(b.base.despesas[1]).toMatchObject({ descricao: 'ITBI · ref. janeiro de 2027 · contrato 12', mesReferencia: '2027-01' })
     expect(despesaDoMesNaCategoria(b.base, 'obra-1', 'c1', '2026-11')?.id).toBe(a.id)
@@ -240,7 +241,7 @@ describe('despesas da obra', () => {
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {
     const { base, admin, eng } = cenario()
-    const a = salvarDespesa(base, eng, 'obra-1', null, entrada, relogio)
+    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio)
     if (!a.ok) throw new Error(a.erro)
     expect(excluirCategoria(a.base, admin, 'c1').ok).toBe(false)
     expect(salvarGrupo(a.base, admin, { id: 'g1', nome: 'Terreno', uso: 'empresa' }, relogio.novoId).ok).toBe(false)
@@ -296,5 +297,80 @@ describe('contas a pagar lançadas pelo engenheiro', () => {
     expect(podeVerContaAPagar(restrita.base, eng, dele)).toBe(true)
     expect(contasAPagar(restrita.base, eng, '2026-12-15').map((c) => c.despesa.id)).toEqual([dele.id])
     expect(contasAPagar(restrita.base, admin, '2026-12-15')).toHaveLength(2)
+  })
+})
+
+describe('despesa paga pelo engenheiro, limite e reembolso', () => {
+  const comLimite = (limite: number) => {
+    const { base, admin, eng } = cenario()
+    const r = definirLimiteMensal(base, admin, 'obra-1', limite)
+    if (!r.ok) throw new Error(r.erro)
+    return { base: r.base, admin, eng }
+  }
+  const paga = { ...entrada, ...pago, valor: 100, data: '2026-12-05' }
+
+  it('o engenheiro não lança despesa paga pela empresa: só a pagar ou paga por ele, e a por ele pede o recibo', () => {
+    const { base, eng } = comLimite(500)
+    const sem = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, anexos: [arquivo] }, relogio)
+    expect(sem.ok).toBe(false)
+    expect(!sem.ok && sem.erros?.tipo).toBeTruthy()
+    const semRecibo = salvarDespesa(base, eng, 'obra-1', null, { ...paga, anexos: [] }, relogio)
+    expect(!semRecibo.ok && semRecibo.erros?.anexos).toBeTruthy()
+    expect(salvarDespesa(base, eng, null, null, { ...paga, categoriaId: 'c2' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...paga, aPagar: true, vencimento: '2026-12-20' }, relogio).ok).toBe(false)
+  })
+
+  it('nasce a reembolsar, em nome do engenheiro, e conta no limite do mês', () => {
+    const { base, admin, eng } = comLimite(250)
+    expect(limiteMensalDoEngenheiro(base, 'obra-1')).toBe(250)
+    const a = salvarDespesa(base, eng, 'obra-1', null, paga, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    expect(a.base.despesas[0]).toMatchObject({ pagoPorEngenheiro: { id: eng }, reembolso: { situacao: 'a_reembolsar' }, data: '2026-12-05' })
+    expect(a.base.despesas[0].situacao).toBeUndefined()
+    expect(usadoNoMes(a.base, 'obra-1', eng, '2026-12')).toBe(100)
+    const b = salvarDespesa(a.base, eng, 'obra-1', null, { ...paga, valor: 150 }, relogio)
+    expect(b.ok).toBe(true)
+    const c = salvarDespesa(b.ok ? b.base : a.base, eng, 'obra-1', null, { ...paga, valor: 1 }, relogio)
+    expect(c.ok).toBe(false)
+    expect(!c.ok && c.erros?.valor).toContain('limite')
+    // outro mês tem o limite inteiro de novo
+    expect(salvarDespesa(b.ok ? b.base : a.base, eng, 'obra-1', null, { ...paga, valor: 250, data: '2027-01-05' }, relogio).ok).toBe(true)
+    // o administrador não tem limite e pode lançar em nome do engenheiro; isso não gasta o limite dele
+    const doAdmin = salvarDespesa(a.base, admin, 'obra-1', null, { ...entrada, pagoPorEngenheiro: true, pagadorId: eng, valor: 900, data: '2026-12-06' }, relogio)
+    expect(doAdmin.ok).toBe(true)
+    if (doAdmin.ok) expect(usadoNoMes(doAdmin.base, 'obra-1', eng, '2026-12')).toBe(100)
+    expect(salvarDespesa(a.base, admin, 'obra-1', null, { ...entrada, pagoPorEngenheiro: true, valor: 9 }, relogio).ok).toBe(false)
+  })
+
+  it('sem limite definido, vale zero; só o administrador define', () => {
+    const { base, admin, eng } = cenario()
+    const zerada = { ...base, obras: base.obras.map((o) => ({ ...o, limiteMensalEngenheiro: undefined })) }
+    expect(limiteMensalDoEngenheiro(zerada, 'obra-1')).toBe(0)
+    expect(salvarDespesa(zerada, eng, 'obra-1', null, paga, relogio).ok).toBe(false)
+    expect(definirLimiteMensal(base, eng, 'obra-1', 10).ok).toBe(false)
+    expect(definirLimiteMensal(base, admin, 'obra-1', -1).ok).toBe(false)
+    expect(definirLimiteMensal(base, admin, 'obra-x', 1).ok).toBe(false)
+  })
+
+  it('o administrador recebe o alerta do reembolso e dá a baixa; o engenheiro não dá a baixa', () => {
+    const { base, admin, eng } = comLimite(500)
+    const a = salvarDespesa(base, eng, 'obra-1', null, paga, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    const id = a.id!
+    expect(reembolsosPendentes(a.base, admin)).toHaveLength(1)
+    expect(reembolsosPendentes(a.base, eng)).toHaveLength(0)
+    const usuarioAdmin = base.usuarios.find((u) => u.id === admin)!
+    const perfilAdmin = base.perfis.find((x) => x.id === usuarioAdmin.perfilId)!
+    expect(alertasDoUsuario(a.base, usuarioAdmin, perfilAdmin, '2026-12-10').some((x) => x.id === `reembolso-${id}`)).toBe(true)
+    expect(avisosDeOrcamento(a.base, admin, '2026-12-10').some((x) => x.titulo === 'Reembolso a fazer')).toBe(true)
+    expect(reembolsar(a.base, eng, id, { data: '2026-12-12' }, relogio).ok).toBe(false)
+    expect(reembolsar(a.base, admin, id, { data: '' }, relogio).ok).toBe(false)
+    const feito = reembolsar(a.base, admin, id, { data: '2026-12-12', anexos: [arquivo] }, relogio)
+    if (!feito.ok) throw new Error(feito.erro)
+    expect(feito.base.despesas[0].reembolso).toMatchObject({ situacao: 'reembolsada', data: '2026-12-12' })
+    expect(feito.base.despesas[0].valor).toBe(100)
+    expect(reembolsosPendentes(feito.base, admin)).toHaveLength(0)
+    expect(alertasDoUsuario(feito.base, usuarioAdmin, perfilAdmin, '2026-12-10').some((x) => x.id === `reembolso-${id}`)).toBe(false)
+    expect(reembolsar(feito.base, admin, id, { data: '2026-12-13' }, relogio).ok).toBe(false)
   })
 })

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, textoDoVencimento } from '@/domain/despesas'
+import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import { relogioReal } from '@/domain/operacoes'
 import type { Despesa } from '@/domain/tipos'
@@ -16,7 +16,7 @@ import { tema, tipografia } from '@/ui/tema'
 const relogio = relogioReal()
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
 
-type Aba = 'abertas' | 'vencidas' | 'pagas'
+type Aba = 'abertas' | 'vencidas' | 'pagas' | 'reembolsar'
 
 /** Todas as contas a pagar, das obras e da empresa. Só o administrador. */
 export function ContasAPagarTela() {
@@ -34,7 +34,8 @@ export function ContasAPagarTela() {
   const vencidas = abertas.filter((item) => item.dias < 0)
   const emSeteDias = abertas.filter((item) => item.dias >= 0 && item.dias <= 7)
   const soma = (itens: { despesa: Despesa }[]) => itens.reduce((total, item) => total + item.despesa.valor, 0)
-  const daAba = aba === 'abertas' ? abertas : aba === 'vencidas' ? vencidas : pagas
+  const reembolsos = reembolsosPendentes(base, usuario.id).map((despesa) => ({ despesa, dias: 0 }))
+  const daAba = aba === 'abertas' ? abertas : aba === 'vencidas' ? vencidas : aba === 'reembolsar' ? reembolsos : pagas
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean)
   const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
   const filtradas = daAba.filter((item) => {
@@ -64,6 +65,7 @@ export function ContasAPagarTela() {
             { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length },
             { valor: 'vencidas', nome: 'Vencidas', quantidade: vencidas.length },
             { valor: 'pagas', nome: 'Pagas', quantidade: pagas.length },
+            ...(reembolsos.length > 0 || aba === 'reembolsar' ? [{ valor: 'reembolsar', nome: 'A reembolsar', quantidade: reembolsos.length }] : []),
           ]}
         />
         <Campo rotulo="Buscar por descrição, obra, quem recebeu…" valor={busca} onChange={setBusca} />
@@ -82,19 +84,22 @@ export function ContasAPagarTela() {
           </View>
         ) : null}
         <Text style={estilos.total}>{filtradas.length} {filtradas.length === 1 ? 'conta' : 'contas'} · {formatarMoeda(soma(filtradas))}</Text>
-        {daAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
+        {daAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'reembolsar' ? 'Nenhum reembolso pendente.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
         {daAba.length > 0 && filtradas.length === 0 ? <Faixa texto="Nenhuma conta com esses filtros." /> : null}
         {filtradas.length > 0 ? (
           <View style={estilos.lista}>
             {filtradas.map((item, indice) => (
-              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador, aba !== 'pagas' && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, aba !== 'pagas' && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
+              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
-                    {[nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)].filter(Boolean).join(' · ')}
+                    {(aba === 'reembolsar'
+                      ? [nomeDoLugar(item.despesa), item.despesa.pagoPorEngenheiro?.nome ?? '', `pago em ${formatarDataIso(item.despesa.data)}`]
+                      : [nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)]
+                    ).filter(Boolean).join(' · ')}
                   </Text>
                 </View>
-                {aba !== 'pagas' && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
                 <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
               </Pressable>
             ))}

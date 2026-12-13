@@ -5,7 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, textoDoVencimento } from '@/domain/despesas'
+import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
@@ -188,6 +188,13 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `conta-a-pagar-${despesa.id}`, titulo: `Conta ${textoDoVencimento(dias)}: ${despesa.descricao}`,
       detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', formatarMoeda(despesa.valor), `vencimento ${formatarDataIso(despesa.vencimento ?? despesa.data)}`].filter(Boolean).join(' · '),
       rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`, grave: dias <= 0, destaque: destaqueDaConta(dias) ?? undefined,
+    })
+  }
+  for (const despesa of reembolsosPendentes(base, usuario.id)) {
+    alertas.push({
+      id: `reembolso-${despesa.id}`, titulo: `Reembolsar ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}: ${despesa.descricao}`,
+      detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', formatarMoeda(despesa.valor), `pago em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${despesa.obraId}/despesas/${despesa.id}`, grave: false,
     })
   }
   for (const despesa of despesasSemComprovante(base, usuario.id)) {

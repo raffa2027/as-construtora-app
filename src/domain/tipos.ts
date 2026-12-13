@@ -111,6 +111,8 @@ export type Obra = {
   metaVisitas?: number
   /** Quem pode ver as contas a pagar da obra além do administrador: o engenheiro vê todas ('todas', o padrão) ou só as que ele lançou ('lancadas'). */
   contasAPagarDoEngenheiro?: 'todas' | 'lancadas'
+  /** Quanto cada engenheiro pode pagar por conta própria, por mês, nesta obra (despesa "paga pelo engenheiro"). Sem valor, zero: nada até o administrador liberar. */
+  limiteMensalEngenheiro?: number
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
 }
@@ -516,6 +518,9 @@ export type Despesa = {
   /** O administrador marcou que esta despesa não tem comprovante e está tudo certo. */
   dispensaComprovanteEm?: string
   dispensaComprovantePorNome?: string
+  /** O engenheiro pagou do bolso (conta pequena da obra). A empresa lhe deve o valor até o administrador dar a baixa do reembolso. */
+  pagoPorEngenheiro?: { id: string; nome: string }
+  reembolso?: { situacao: 'a_reembolsar' | 'reembolsada'; data?: string; porNome?: string; anexos?: AnexoRecebimento[] }
   criadoEm: string
   criadoPorId: string
   criadoPorNome: string

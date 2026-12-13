@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
   anexarAoContratoServico, anexarAoPagamentoServico, contratosServicoDaObra, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
@@ -157,6 +157,12 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
     const sim = await confirmar('Remover este anexo?', 'O documento deixa de ficar guardado neste contrato.', 'Remover', 'Cancelar')
     if (sim) await formulario.executar(removerAnexoDoContratoServico(base, usuario!.id, contrato.id, anexoId), 'ficar')
   }
+  /** Ao escolher a parcela, o valor vem preenchido com o que falta dela. Dá para mudar. */
+  function escolherParcela(id: string | null) {
+    setPagoParcela(id ?? '')
+    const linha = parcelas.find((item) => item.parcela.id === id)
+    if (linha) setPagoValor(mascararValor(String(Math.round(linha.falta * 100))))
+  }
   async function pagar() {
     const resultado = registrarPagamentoServico(base, usuario!.id, contrato.id, { data: data(pagoData), valor: numero(pagoValor), observacao: pagoObs, parcelaId: pagoParcela || null, anexos: pagoAnexos }, relogio)
     const salvou = await pagamentoForm.executar(resultado, 'ficar')
@@ -223,7 +229,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
           ))}
           <View style={estilos.pagamento}>
             <Text style={estilos.nome}>Registrar pagamento</Text>
-            <Seletor rotulo="Parcela (opcional)" valor={pagoParcela} opcoes={[{ valor: '', rotulo: 'Pagamento avulso' }, ...parcelas.filter((l) => l.situacao !== 'paga').map((l) => ({ valor: l.parcela.id, rotulo: `${l.parcela.rotulo} · ${formatarDataIso(l.parcela.data)} · falta ${formatarMoeda(l.falta)}` }))]} onChange={(v) => setPagoParcela(v ?? '')} />
+            <Seletor rotulo="Parcela (opcional)" valor={pagoParcela} opcoes={[{ valor: '', rotulo: 'Pagamento avulso' }, ...parcelas.filter((l) => l.situacao !== 'paga').map((l) => ({ valor: l.parcela.id, rotulo: `${l.parcela.rotulo} · ${formatarDataIso(l.parcela.data)} · falta ${formatarMoeda(l.falta)}` }))]} onChange={escolherParcela} />
             <CampoValor rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={pagamentoForm.erros.valor} />
             <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={pagamentoForm.erros.data} />
             <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} />

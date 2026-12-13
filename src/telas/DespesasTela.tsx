@@ -130,8 +130,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
       aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, observacao, anexos,
     }, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok && resultado.id) aoConcluir(resultado.id)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok && resultado.id) aoConcluir(resultado.id)
   }
 
   return (
@@ -232,6 +232,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [mes, setMes] = useState('')
   const [limite, setLimite] = useState<string | null>(null)
+  const [avisoDoQuadro, setAvisoDoQuadro] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
   const titulo = obraId ? 'Despesas da obra' : 'Despesas da empresa'
@@ -277,7 +278,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
             <Text style={estilos.titulo}>Engenheiro: contas a pagar que ele vê e limite do que paga</Text>
             <Filtros
               valor={visao}
-              onChange={(valor) => void formulario.executar(definirVisaoDasContas(base, usuario.id, obraId, valor as VisaoDasContas), 'ficar')}
+              onChange={(valor) => { setAvisoDoQuadro(null); void formulario.executar(definirVisaoDasContas(base, usuario.id, obraId, valor as VisaoDasContas), 'ficar') }}
               opcoes={[{ valor: 'todas', nome: 'Todas da obra' }, { valor: 'lancadas', nome: 'Só as que ele lançou' }]}
             />
             <CampoValor semRolar rotulo="Limite mensal que o engenheiro pode pagar do bolso (R$)" valor={limite ?? valorParaCampo(limiteMensalDoEngenheiro(base, obraId))} onChange={setLimite} />
@@ -289,12 +290,15 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
               onPress={async () => {
                 const n = interpretarNumero(limite ?? valorParaCampo(limiteMensalDoEngenheiro(base, obraId)))
                 const resultado = definirLimiteMensal(base, usuario.id, obraId, typeof n === 'number' ? n : 0)
-                await formulario.executar(resultado, 'ficar')
-                if (resultado.ok) setLimite(null)
+                setAvisoDoQuadro(null)
+                const salvou = await formulario.executar(resultado, 'ficar')
+                if (salvou && resultado.ok) { setLimite(null); setAvisoDoQuadro(`Limite salvo: ${formatarMoeda(typeof n === 'number' ? n : 0)} por mês.`) }
               }}
               desabilitado={formulario.salvando}
               testID="salvar-limite"
             />
+            {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+            {avisoDoQuadro && !formulario.erro ? <Faixa tom="info" texto={avisoDoQuadro} /> : null}
             <Text style={estilos.detalhe}>{visao === 'todas' ? 'O engenheiro vê e recebe alertas de todas as contas a pagar desta obra. Baixa, correção e exclusão continuam só suas.' : 'O engenheiro vê e recebe alertas só das contas que ele mesmo lançou.'}</Text>
           </View>
         ) : null}
@@ -406,14 +410,14 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
     const dia = interpretarData(dataBaixa)
     const numero = interpretarNumero(valorBaixa)
     const resultado = darBaixa(base!, usuario!.id, despesaId, { data: dia && dia !== 'invalida' ? dia : '', valor: typeof numero === 'number' ? numero : 0, anexos: comprovantes }, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) { setBaixando(false); setComprovantes([]) }
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou) { setBaixando(false); setComprovantes([]) }
   }
   async function confirmarReembolso() {
     const dia = interpretarData(dataReembolso)
     const resultado = reembolsar(base!, usuario!.id, despesaId, { data: dia && dia !== 'invalida' ? dia : '', anexos: comprovantesReembolso }, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) { setReembolsando(false); setComprovantesReembolso([]) }
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou) { setReembolsando(false); setComprovantesReembolso([]) }
   }
   async function dispensar(valor: boolean) {
     await formulario.executar(dispensarComprovante(base!, usuario!.id, despesaId, valor, relogio), 'ficar')

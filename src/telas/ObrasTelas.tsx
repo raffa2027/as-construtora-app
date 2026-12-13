@@ -387,7 +387,7 @@ function SecaoUnidades({
   unidades: Unidade[]
   podeLancar: boolean
   salvando: boolean
-  onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<void>
+  onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<boolean | void>
   onErro: (erro: string | null) => void
 }) {
   const [idObra, setIdObra] = useState(obraIdInicial)

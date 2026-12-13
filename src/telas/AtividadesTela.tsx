@@ -33,8 +33,8 @@ export function AtividadesTela() {
 
   async function salvar() {
     const resultado = salvarAtividade(base!, usuario!.id, { id: editando === 'nova' ? null : editando, nome }, relogio.novoId)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   async function alternarAtiva() {
@@ -46,8 +46,8 @@ export function AtividadesTela() {
       if (!sim) return
     }
     const resultado = definirAtividadeAtiva(base!, usuario!.id, atividade.id, ativar)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   async function excluir() {
@@ -55,8 +55,8 @@ export function AtividadesTela() {
     const sim = await confirmar('Excluir esta atividade?', 'Ela sai da lista. Só dá para excluir uma atividade que nunca foi usada em contrato nem marcada em empreiteiro.', 'Excluir', 'Cancelar')
     if (!sim) return
     const resultado = excluirAtividade(base!, usuario!.id, editando)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   return (

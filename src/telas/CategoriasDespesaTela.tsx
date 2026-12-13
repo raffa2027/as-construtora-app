@@ -52,8 +52,8 @@ export function CategoriasDespesaTela() {
     const resultado = edicao.tipo === 'grupo'
       ? salvarGrupo(base!, usuario!.id, { id: edicao.id === 'novo' ? null : edicao.id, nome, uso }, relogio.novoId)
       : salvarCategoria(base!, usuario!.id, { id: edicao.id === 'novo' ? null : edicao.id, grupoId: grupoId ?? '', nome }, relogio.novoId)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEdicao(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEdicao(null)
   }
 
   async function alternarAtivo() {
@@ -66,8 +66,8 @@ export function CategoriasDespesaTela() {
       if (!sim) return
     }
     const resultado = edicao.tipo === 'grupo' ? definirGrupoAtivo(base!, usuario!.id, edicao.id, ativar) : definirCategoriaAtiva(base!, usuario!.id, edicao.id, ativar)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEdicao(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEdicao(null)
   }
 
   async function excluir() {
@@ -75,8 +75,8 @@ export function CategoriasDespesaTela() {
     const sim = await confirmar('Excluir?', 'Só dá para excluir o que nunca foi usado. Se já foi usado, inative.', 'Excluir', 'Cancelar')
     if (!sim) return
     const resultado = edicao.tipo === 'grupo' ? excluirGrupo(base!, usuario!.id, edicao.id) : excluirCategoria(base!, usuario!.id, edicao.id)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEdicao(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEdicao(null)
   }
 
   const grupoEditado = edicao?.tipo === 'grupo' && edicao.id !== 'novo' ? base.gruposDespesa.find((item) => item.id === edicao.id) : undefined

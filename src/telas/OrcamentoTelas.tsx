@@ -85,8 +85,8 @@ export function OrcamentoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
 
   async function complementar() {
     const resultado = criarComplemento(base!, usuario!.id, etapaId, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       const criado = resultado.base.orcamentos.find((item) => item.id === resultado.id)
       if (criado) router.push(`/andamento/${obraId}/orcamento/${etapaId}/${criado.numero}`)
     }

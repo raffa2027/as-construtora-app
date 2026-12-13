@@ -178,8 +178,8 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
 
   async function terminar(resultado: ReturnType<typeof salvarPedido>, destino?: string) {
     if (resultado.ok) setLiberado(true)
-    await formulario.executar(resultado, destino ?? 'ficar')
-    if (resultado.ok) setSalvo(JSON.stringify(atual))
+    const salvou = await formulario.executar(resultado, destino ?? 'ficar')
+    if (salvou && resultado.ok) setSalvo(JSON.stringify(atual))
   }
 
   async function salvar() {
@@ -216,8 +216,8 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   async function devolver() {
     if (!pedido) return
     const resultado = devolverPedido(base!, usuario!.id, pedido.id, motivo, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setDevolvendo(false)
       setMotivo('')
     }

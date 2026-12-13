@@ -257,8 +257,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   async function devolver() {
     if (!mostrado) return
     const resultado = devolverOrcamento(base!, usuario!.id, mostrado.id, motivo, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setDevolvendo(false)
       setMotivo('')
     }

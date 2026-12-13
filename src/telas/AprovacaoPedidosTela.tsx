@@ -40,14 +40,13 @@ export function AprovacaoDePedidos() {
       'Cancelar',
     )
     if (!sim) return
-    await formulario.executar(aprovarPedidos(base!, usuario!.id, validos, relogio), 'ficar')
-    setMarcados([])
+    if (await formulario.executar(aprovarPedidos(base!, usuario!.id, validos, relogio), 'ficar')) setMarcados([])
   }
 
   async function devolver(pedido: PedidoCompra) {
     const resultado = devolverPedido(base!, usuario!.id, pedido.id, motivo, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setDevolvendo(null)
       setMotivo('')
     }

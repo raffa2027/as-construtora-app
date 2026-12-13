@@ -104,8 +104,8 @@ export function Cronograma({ obraId }: { obraId: string }) {
   async function gravarPesos() {
     if (!pesos) return
     const resultado = salvarPesos(base, usuario.id, obraId, pesos)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setPesos(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setPesos(null)
   }
 
   const total = pesos ? somaDigitada : somaGravada

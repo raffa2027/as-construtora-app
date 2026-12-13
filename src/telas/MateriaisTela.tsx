@@ -39,8 +39,8 @@ export function MateriaisTela() {
 
   async function salvar() {
     const resultado = salvarMaterial(base!, usuario!.id, { id: editando === 'novo' ? null : editando, nome, unidade: unidade ?? '', codigoSinapi: codigo }, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   async function alternarAtivo() {
@@ -52,8 +52,8 @@ export function MateriaisTela() {
       if (!sim) return
     }
     const resultado = definirMaterialAtivo(base!, usuario!.id, material.id, ativar)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   async function excluir() {
@@ -61,8 +61,8 @@ export function MateriaisTela() {
     const sim = await confirmar('Excluir este material?', 'Ele sai da lista. Só dá para excluir material que nunca foi usado em pedido.', 'Excluir', 'Cancelar')
     if (!sim) return
     const resultado = excluirMaterial(base!, usuario!.id, editando)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setEditando(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(null)
   }
 
   return (

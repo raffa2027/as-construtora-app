@@ -52,8 +52,8 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
     if (!saindo) return
     const iso = interpretarData(data)
     const resultado = registrarSaida(base!, usuario!.id, obraId, { materialId: saindo, etapaId, quantidade, data: iso && iso !== 'invalida' ? iso : '', observacao }, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setSaindo(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setSaindo(null)
   }
 
   async function excluir(id: string) {

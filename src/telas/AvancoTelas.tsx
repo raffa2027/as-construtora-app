@@ -145,9 +145,9 @@ function Lancamento({ base, formulario, obraId, etapas, semana, aoTrocarSemana, 
 
   async function salvar() {
     const resultado = salvarAvanco(base, usuario.id, obraId, { semana, percentuais, observacao, justificativa, anotacoes }, hoje, relogioReal())
-    await formulario.executar(resultado, 'ficar')
-    setSalvo(resultado.ok)
-    if (resultado.ok) {
+    const gravou = await formulario.executar(resultado, 'ficar')
+    setSalvo(gravou)
+    if (gravou) {
       setAnotacoesAbertas({})
       setAnotacoes({})
     }

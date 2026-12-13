@@ -42,14 +42,13 @@ export function AprovacaoDeOrcamentos() {
       'Cancelar',
     )
     if (!sim) return
-    await formulario.executar(aprovarOrcamentos(base!, usuario!.id, validos, relogio), 'ficar')
-    setMarcados([])
+    if (await formulario.executar(aprovarOrcamentos(base!, usuario!.id, validos, relogio), 'ficar')) setMarcados([])
   }
 
   async function devolver(orcamento: OrcamentoEtapa) {
     const resultado = devolverOrcamento(base!, usuario!.id, orcamento.id, motivo, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setDevolvendo(null)
       setMotivo('')
     }

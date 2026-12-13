@@ -187,8 +187,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
 
   async function cadastrarAtividade() {
     const resultado = salvarAtividade(base, usuario.id, { nome: novaAtividade ?? '' }, relogio.novoId)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok && resultado.id) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok && resultado.id) {
       escolherAtividade(resultado.id)
       setNovaAtividade(null)
     }
@@ -228,8 +228,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     if (!contrato) return
     const iso = interpretarData(novoPrazo)
     const resultado = alterarPrazoContrato(base, usuario.id, contrato.id, iso && iso !== 'invalida' ? iso : '', motivoPrazo, relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setPrazo(null)
       setNovoPrazo('')
       setMotivoPrazo('')
@@ -240,8 +240,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     if (!contrato) return
     const iso = interpretarData(dataConclusao)
     const resultado = concluirContrato(base, usuario.id, contrato.id, iso && iso !== 'invalida' ? iso : '', relogio)
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setPrazo(null)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setPrazo(null)
   }
 
   async function reabrir() {
@@ -258,8 +258,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const resultado = registrarPagamentoEmpreitada(
       base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs, parcelaId: pagoParcela, anexos: pagoAnexos }, relogio,
     )
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) {
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) {
       setPagando(false)
       setPagoValor('')
       setPagoObs('')
@@ -293,8 +293,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
       },
       reajusteMotivo, relogio,
     )
-    await formulario.executar(resultado, 'ficar')
-    if (resultado.ok) setReajustando(false)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setReajustando(false)
   }
 
   async function anexarComprovante(pagamentoId: string, arquivos: ArquivoRevisao[]) {

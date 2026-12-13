@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
-  anexarAoContratoServico, anexarAoPagamentoServico, contratosServicoDaObra, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
+  anexarAoContratoServico, anexarAoPagamentoServico, contratosServicoDaObra, editarContratoServico, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
   nomeDoContratadoServico, pagoDoContratoServico, parceirosDaFuncao, parcelasDoContratoServico, podeGerirEquipeTecnica, registrarGratificacao, registrarPagamentoServico,
   removerAnexoDoContratoServico, ROTULO_FUNCAO, salvarContratoServico, tituloDoContratoServico,
 } from '@/domain/equipeTecnica'
@@ -135,6 +135,13 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const formulario = useFormulario()
   const pagamentoForm = useFormulario()
   const gratificacaoForm = useFormulario()
+  const edicaoForm = useFormulario()
+  const [editando, setEditando] = useState(false)
+  const [ePessoa, setEPessoa] = useState(contrato.pessoaId)
+  const [eMensal, setEMensal] = useState(mascararValor(String(Math.round(contrato.valorMensal * 100))))
+  const [eInicio, setEInicio] = useState(formatarDataIso(contrato.inicio))
+  const [eFim, setEFim] = useState(formatarDataIso(contrato.fim))
+  const [eObs, setEObs] = useState(contrato.observacao)
   const [pagoValor, setPagoValor] = useState('')
   const [pagoData, setPagoData] = useState(() => formatarDataIso(hojeLocal()))
   const [pagoParcela, setPagoParcela] = useState('')
@@ -150,6 +157,20 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const pago = pagoDoContratoServico(contrato)
   const abrir = (anexoId: string) => router.push(`/andamento/${contrato.obraId}/equipe/anexo/${anexoId}`)
 
+  const temLancamento = contrato.pagamentos.length > 0 || contrato.gratificacoes.length > 0
+  function abrirEdicao() {
+    setEPessoa(contrato.pessoaId)
+    setEMensal(mascararValor(String(Math.round(contrato.valorMensal * 100))))
+    setEInicio(formatarDataIso(contrato.inicio))
+    setEFim(formatarDataIso(contrato.fim))
+    setEObs(contrato.observacao)
+    setEditando(true)
+  }
+  async function salvarEdicao() {
+    const resultado = editarContratoServico(base, usuario!.id, contrato.id, { pessoaId: ePessoa, valorMensal: numero(eMensal), inicio: data(eInicio), fim: data(eFim), observacao: eObs }, relogio)
+    const salvou = await edicaoForm.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEditando(false)
+  }
   async function anexar(arquivos: ArquivoRevisao[]) {
     await formulario.executar(anexarAoContratoServico(base, usuario!.id, contrato.id, arquivos, relogio), 'ficar')
   }
@@ -194,7 +215,26 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
           <Text style={estilos.detalhe}>{formatarMoeda(contrato.valorMensal)} por mês · de {formatarDataIso(contrato.inicio)} a {formatarDataIso(contrato.fim)}</Text>
           <Text style={estilos.detalhe}>Total {formatarMoeda(contrato.valor)} · pago {formatarMoeda(pago)} · saldo {formatarMoeda(Math.max(0, contrato.valor - pago))}</Text>
           {contrato.observacao ? <Text style={estilos.detalhe}>{contrato.observacao}</Text> : null}
+          {!editando ? <Botao pequeno rotulo="Editar contrato" variante="secundario" onPress={abrirEdicao} testID="editar-contrato-servico" /> : null}
         </View>
+
+        {editando ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Editar contrato</Text>
+            <Text style={estilos.detalhe}>Parcelas que já têm pagamento não mudam. As outras são refeitas pelo novo valor e pelas novas datas.</Text>
+            <Seletor
+              rotulo="Parceiro" valor={ePessoa} opcoes={parceirosDaFuncao(base, contrato.funcao).map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => setEPessoa(v ?? contrato.pessoaId)}
+              erro={edicaoForm.erros.pessoaId} editavel={!temLancamento} dica={temLancamento ? 'Só dá para trocar o parceiro enquanto não há pagamento nem gratificação.' : undefined}
+            />
+            <CampoValor rotulo="Valor mensal (R$)" valor={eMensal} onChange={setEMensal} erro={edicaoForm.erros.valorMensal} />
+            <CampoData rotulo="Data de início" valor={eInicio} onChange={setEInicio} erro={edicaoForm.erros.inicio} />
+            <CampoData rotulo="Data final" valor={eFim} onChange={setEFim} erro={edicaoForm.erros.fim} />
+            <Campo rotulo="Observação (opcional)" valor={eObs} onChange={setEObs} multilinha />
+            {edicaoForm.erro ? <Faixa tom="erro" texto={edicaoForm.erro} /> : null}
+            <Botao rotulo={edicaoForm.salvando ? 'Salvando…' : 'Salvar alterações'} onPress={salvarEdicao} desabilitado={edicaoForm.salvando} />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} desabilitado={edicaoForm.salvando} />
+          </View>
+        ) : null}
 
         <View style={estilos.painel}>
           <Text style={estilos.titulo}>Contrato assinado</Text>

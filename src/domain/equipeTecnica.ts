@@ -100,6 +100,45 @@ export function salvarContratoServico(base: BaseDados, autorId: string, obraId: 
   return { ok: true, id: contrato.id, base: { ...base, contratosServico: [...base.contratosServico, contrato] } }
 }
 
+export type EntradaEdicaoServico = { pessoaId: string; valorMensal: number; inicio: string; fim: string; observacao: string }
+
+/**
+ * Edita o contrato. Parcela com pagamento ligado não muda (nem valor nem data); as ainda sem pagamento são refeitas pelo novo valor mensal
+ * e pelas novas datas. O parceiro só troca enquanto não há pagamento. O contrato nunca fica com menos do que já foi pago.
+ */
+export function editarContratoServico(base: BaseDados, autorId: string, contratoId: string, entrada: EntradaEdicaoServico, relogio: Relogio): Resultado {
+  const achado = achar(base, autorId, contratoId)
+  if (falhou(achado)) return achado
+  const { contrato } = achado
+  const erros: Record<string, string> = {}
+  const pessoa = parceirosDaFuncao(base, contrato.funcao).find((item) => item.id === entrada.pessoaId)
+  if (!pessoa) erros.pessoaId = `Escolha um parceiro cadastrado como ${contrato.funcao === 'engenheiro' ? 'engenheiro' : 'encarregado'}.`
+  else if (pessoa.id !== contrato.pessoaId && (contrato.pagamentos.length > 0 || contrato.gratificacoes.length > 0)) {
+    erros.pessoaId = 'O parceiro só pode ser trocado enquanto não há pagamento nem gratificação.'
+  }
+  const geradas = gerarParcelasMensais(entrada.valorMensal, entrada.inicio, entrada.fim)
+  if (!geradas.ok) {
+    if (!Number.isFinite(entrada.valorMensal) || !(entrada.valorMensal > 0)) erros.valorMensal = geradas.erro
+    else if (!dataValida(entrada.inicio)) erros.inicio = geradas.erro
+    else erros.fim = geradas.erro
+  }
+  const primeiro = Object.values(erros)[0]
+  if (primeiro || !geradas.ok || !pessoa) return { ok: false, erro: primeiro ?? 'Revise o contrato.', erros }
+  const travadas = contrato.parcelas.filter((parcela) => contrato.pagamentos.some((item) => item.parcelaId === parcela.id))
+  const datasTravadas = new Set(travadas.map((parcela) => parcela.data))
+  const novas: ParcelaContrato[] = geradas.datas
+    .filter((data) => !datasTravadas.has(data))
+    .map((data) => ({ id: relogio.novoId(), rotulo: '', valor: arredondar(entrada.valorMensal), data }))
+  const parcelas = [...travadas, ...novas].sort((a, b) => a.data.localeCompare(b.data)).map((parcela, i) => ({ ...parcela, rotulo: `Mês ${i + 1}` }))
+  const valor = arredondar(parcelas.reduce((soma, parcela) => soma + parcela.valor, 0))
+  const pago = pagoDoContratoServico(contrato)
+  if (pago > valor + 0.004) {
+    return { ok: false, erro: `O contrato ficaria com ${formatarMoeda(valor)}, menos do que já foi pago (${formatarMoeda(pago)}). Ajuste as datas ou o valor.`, erros: { valorMensal: 'Abaixo do que já foi pago.' } }
+  }
+  const novo: ContratoServico = { ...contrato, pessoaId: pessoa.id, valorMensal: arredondar(entrada.valorMensal), inicio: entrada.inicio, fim: entrada.fim, observacao: entrada.observacao.trim(), parcelas, valor }
+  return { ok: true, id: contrato.id, base: trocar(base, novo) }
+}
+
 function achar(base: BaseDados, autorId: string, contratoId: string): { contrato: ContratoServico; autor: { id: string; nome: string } } | Resultado {
   const autor = ator(base, autorId)
   if (!autor || !podeGerirEquipeTecnica(base, autorId)) return { ok: false, erro: SO_ADMIN_EQUIPE }

@@ -376,6 +376,7 @@ export function Seletor({
   editavel = true,
   compacto,
   mensagemVazia,
+  comBusca,
 }: {
   rotulo: string
   valor: string | null
@@ -392,8 +393,14 @@ export function Seletor({
   compacto?: boolean
   /** Texto mostrado dentro da caixa quando não há nenhuma opção para escolher. */
   mensagemVazia?: string
+  /** Caixa de busca no alto da lista, para listas que crescem. */
+  comBusca?: boolean
 }) {
   const [aberto, setAberto] = useState(false)
+  const [busca, setBusca] = useState('')
+  const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean)
+  const visiveis = comBusca ? opcoes.filter((opcao) => palavras.every((palavra) => semAcento(opcao.rotulo).includes(palavra))) : opcoes
   const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? rotuloVazio ?? 'Selecionar'
   return (
     <View style={compacto ? estilos.seletorLinha : estilos.campo}>
@@ -403,7 +410,7 @@ export function Seletor({
         accessibilityLabel={rotulo}
         testID={testID}
         disabled={!editavel}
-        onPress={() => setAberto(true)}
+        onPress={() => { setBusca(''); setAberto(true) }}
         style={[estilos.input, estilos.seletor, compacto && estilos.seletorCaixaCompacta, !editavel && estilos.somenteLeitura]}
       >
         <Text style={[estilos.seletorTexto, compacto && estilos.seletorTextoCompacto, !valor && estilos.placeholder]}>{atual}</Text>
@@ -414,6 +421,7 @@ export function Seletor({
         <Pressable style={estilos.backdrop} onPress={() => setAberto(false)}>
           <Pressable style={estilos.modal} onPress={() => undefined}>
             <Text style={estilos.modalTitulo}>{rotulo}</Text>
+            {comBusca ? <TextInput accessibilityLabel={`Buscar em ${rotulo}`} value={busca} onChangeText={setBusca} placeholder="Buscar…" placeholderTextColor={tema.apagado} style={[estilos.input, { marginBottom: 8 }]} /> : null}
             <ScrollView style={estilos.modalLista}>
               {permitirVazio ? (
                 <Pressable
@@ -426,7 +434,7 @@ export function Seletor({
                   <Text style={estilos.opcaoTexto}>{rotuloVazio ?? 'Nenhum'}</Text>
                 </Pressable>
               ) : null}
-              {opcoes.map((opcao) => (
+              {visiveis.map((opcao) => (
                 <Pressable
                   key={opcao.valor}
                   accessibilityRole="button"
@@ -440,6 +448,7 @@ export function Seletor({
                 </Pressable>
               ))}
             </ScrollView>
+            {comBusca && opcoes.length > 0 && visiveis.length === 0 ? <Text style={estilos.dica}>Nada encontrado.</Text> : null}
             {mensagemVazia && opcoes.length === 0 ? <Text style={estilos.dica}>{mensagemVazia}</Text> : null}
             <Botao rotulo="Fechar" variante="fantasma" onPress={() => setAberto(false)} />
           </Pressable>

@@ -29,6 +29,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const formulario = useFormulario()
   const usuario = formulario.usuario
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
+  const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? null)
   const [descricao, setDescricao] = useState(despesa?.descricao ?? '')
   const [valor, setValor] = useState(despesa ? valorParaCampo(despesa.valor) : '')
   const [data, setData] = useState(despesa ? formatarDataIso(despesa.data) : '')
@@ -39,10 +40,12 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   if (!usuario) return null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const grupos = gruposOrdenados(base)
-  const opcoesCategoria = categoriasParaLancar(base, 'obra').map(({ grupo, categoria }) => ({ valor: categoria.id, rotulo: `${grupo.nome} · ${categoria.nome}` }))
-  if (despesa && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
+  const lancaveis = categoriasParaLancar(base, 'obra')
+  const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
+  const opcoesCategoria = lancaveis.filter((item) => item.grupo.id === grupoEscolhido).map(({ categoria }) => ({ valor: categoria.id, rotulo: categoria.nome }))
+  if (despesa && grupoEscolhido === base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.grupoId && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
     const atual = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
-    if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: `${grupos.find((item) => item.id === atual.grupoId)?.nome ?? ''} · ${atual.nome}` })
+    if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: atual.nome })
   }
 
   async function salvar() {
@@ -59,7 +62,10 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />
+      <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
+      {grupoEscolhido ? (
+        <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
+      ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
       <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
       <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
       <CampoData rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
@@ -238,4 +244,5 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  erroTexto: { ...tipografia.texto, color: tema.perigo, fontSize: 13, lineHeight: 18 },
 })

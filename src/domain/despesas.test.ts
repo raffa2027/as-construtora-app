@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa,
+  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -34,7 +34,7 @@ describe('despesas da obra', () => {
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, categoriaId: 'c2' }, relogio).ok).toBe(false)
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, valor: 0 }, relogio).ok).toBe(false)
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, data: '' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, descricao: ' ' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, mesReferencia: '2026-13' }, relogio).ok).toBe(false)
   })
 
   it('só o administrador corrige, exclui, remove anexo e dispensa; o engenheiro acrescenta anexo', () => {
@@ -81,7 +81,7 @@ describe('despesas da obra', () => {
     if (!b.ok) throw new Error(b.erro)
     const linhas = despesasDaObra(b.base, 'obra-1')
     const vazio = { comprovante: 'todos', busca: '', grupoId: '', categoriaId: '', etapaId: '', de: '', ate: '' } as const
-    expect(linhas.map((l) => l.despesa.descricao)).toEqual(['Certidão', 'ITBI do lote'])
+    expect(linhas.map((l) => l.despesa.descricao)).toEqual(['ITBI · março de 2026 · Certidão', 'ITBI · janeiro de 2026 · ITBI do lote'])
     expect(filtrarDespesas(linhas, { ...vazio, comprovante: 'sem' })).toHaveLength(1)
     expect(filtrarDespesas(linhas, { ...vazio, comprovante: 'com' })).toHaveLength(1)
     expect(filtrarDespesas(linhas, { ...vazio, busca: 'certidao' })).toHaveLength(1)
@@ -92,7 +92,7 @@ describe('despesas da obra', () => {
     expect(filtrarDespesas(linhas, { ...vazio, ate: '2026-02-01' })).toHaveLength(1)
     expect(mesesComDespesa(linhas)).toEqual(['2026-01', '2026-03'])
     expect(nomeDoMes('2026-03')).toBe('março de 2026')
-    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-03' }).map((l) => l.despesa.descricao)).toEqual(['Certidão'])
+    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-03' }).map((l) => l.despesa.descricao)).toEqual(['ITBI · março de 2026 · Certidão'])
     expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-01', de: '2026-03-01' })).toHaveLength(1)
   })
 
@@ -115,6 +115,27 @@ describe('despesas da obra', () => {
     expect(dispensarComprovante(lancada.base, admin, id, true, relogio).ok).toBe(true)
     expect(salvarGrupo(lancada.base, admin, { id: 'g2', nome: 'Empresa', uso: 'obra' }, relogio.novoId).ok).toBe(false)
     expect(excluirDespesa(lancada.base, admin, id).ok).toBe(true)
+  })
+
+  it('o texto da despesa sai padronizado, com o mês de referência, e a repetição avisa e copia', () => {
+    const { base, eng } = cenario()
+    const a = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, descricao: '', data: '2026-12-05', mesReferencia: '2026-11' }, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    expect(a.base.despesas[0]).toMatchObject({ descricao: 'ITBI · novembro de 2026', mesReferencia: '2026-11', data: '2026-12-05' })
+    const b = salvarDespesa(a.base, eng, 'obra-1', null, { ...entrada, descricao: '  contrato   12 ', data: '2027-01-05' }, relogio)
+    if (!b.ok) throw new Error(b.erro)
+    expect(b.base.despesas[1]).toMatchObject({ descricao: 'ITBI · janeiro de 2027 · contrato 12', mesReferencia: '2027-01' })
+    expect(despesaDoMesNaCategoria(b.base, 'obra-1', 'c1', '2026-11')?.id).toBe(a.id)
+    expect(despesaDoMesNaCategoria(b.base, 'obra-1', 'c1', '2026-11', a.id)).toBeNull()
+    expect(despesaDoMesNaCategoria(b.base, 'obra-1', 'c1', '2026-12')).toBeNull()
+    expect(ultimaDaCategoria(b.base, 'obra-1', 'c1')?.id).toBe(b.id)
+    expect(somarMeses('2026-12', 1)).toBe('2027-01')
+    expect(somarMeses('2026-01', -1)).toBe('2025-12')
+    const linhas = despesasDaObra(b.base, 'obra-1')
+    const vazio = { comprovante: 'todos', busca: '', grupoId: '', categoriaId: '', etapaId: '', de: '', ate: '' } as const
+    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-11' })).toHaveLength(1)
+    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-12' })).toHaveLength(0)
+    expect(mesesComDespesa(linhas)).toEqual(['2026-11', '2027-01'])
   })
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {

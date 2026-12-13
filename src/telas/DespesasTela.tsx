@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import {
   anexarADespesa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
-  mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, type FiltroDeDespesas,
+  mesDaDespesa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
@@ -30,7 +30,9 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const usuario = formulario.usuario
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
   const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? null)
-  const [descricao, setDescricao] = useState(despesa?.descricao ?? '')
+  const [descricao, setDescricao] = useState(despesa ? (despesa.detalhe ?? despesa.descricao) : '')
+  // Sem escolha do mês, ele acompanha a data da despesa.
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(despesa ? mesDaDespesa(despesa) : null)
   const [valor, setValor] = useState(despesa ? valorParaCampo(despesa.valor) : '')
   const [data, setData] = useState(despesa ? formatarDataIso(despesa.data) : '')
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
@@ -48,11 +50,29 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: atual.nome })
   }
 
+  const diaDigitado = interpretarData(data)
+  const mesDaData = diaDigitado && diaDigitado !== 'invalida' ? diaDigitado.slice(0, 7) : relogio.agora().slice(0, 7)
+  const mes = mesEscolhido ?? mesDaData
+  const categoriaNome = base.categoriasDespesa.find((item) => item.id === categoriaId)?.nome
+  const anterior = !despesa && categoriaId ? ultimaDaCategoria(base, obraId, categoriaId) : null
+
+  function repetirAnterior() {
+    if (!anterior) return
+    setValor(valorParaCampo(anterior.valor))
+    setRecebedor(anterior.recebedor)
+    setObservacao(anterior.observacao)
+    setDescricao(anterior.detalhe ?? '')
+    setEtapaId(anterior.etapaId)
+    setMesEscolhido(somarMeses(mesDaDespesa(anterior), 1))
+  }
+
   async function salvar() {
     const numero = interpretarNumero(valor)
     const dia = interpretarData(data)
+    const repetida = categoriaId ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
+    if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} para ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
-      categoriaId: categoriaId ?? '', descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '', recebedor, etapaId, observacao, anexos,
+      categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '', recebedor, etapaId, observacao, anexos,
     }, relogio)
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok && resultado.id) aoConcluir(resultado.id)
@@ -66,9 +86,21 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       {grupoEscolhido ? (
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
-      <Campo semRolar rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
       <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-      <CampoData semRolar rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
+      <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
+      <View style={{ gap: 6 }}>
+        <Text style={estilos.rotuloMes}>Mês de referência</Text>
+        <View style={estilos.navegadorMes}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => setMesEscolhido(somarMeses(mes, -1))} hitSlop={8} style={estilos.seta} testID="referencia-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
+          <Text style={[estilos.nomeMes, { flex: 1 }]}>{nomeDoMes(mes).replace(/^./, (letra) => letra.toLocaleUpperCase('pt-BR'))}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => setMesEscolhido(somarMeses(mes, 1))} hitSlop={8} style={estilos.seta} testID="referencia-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
+        </View>
+        <Text style={estilos.detalhe}>O mês a que a despesa se refere, mesmo que o pagamento seja em outro. Sem mexer, acompanha a data.</Text>
+        {formulario.erros.mesReferencia ? <Text style={estilos.erroTexto}>{formulario.erros.mesReferencia}</Text> : null}
+      </View>
+      <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
       <Campo semRolar rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
       {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
@@ -240,7 +272,8 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
           <View style={estilos.painel}>
             <Text style={estilos.total}>{formatarMoeda(despesa.valor)}</Text>
             <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
-            <Text style={estilos.detalhe}>Data: {formatarDataIso(despesa.data)}</Text>
+            <Text style={estilos.detalhe}>Mês de referência: {nomeDoMes(mesDaDespesa(despesa))}</Text>
+            <Text style={estilos.detalhe}>Pago em: {formatarDataIso(despesa.data)}</Text>
             {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
             {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
             {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
@@ -288,6 +321,7 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },

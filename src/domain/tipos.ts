@@ -485,10 +485,15 @@ export type Despesa = {
   id: string
   obraId: string | null
   categoriaId: string
+  /** Texto final: "Categoria · mês de ano" mais o detalhe, se houver. Montado ao salvar, para sair sempre igual. */
   descricao: string
+  /** O que a pessoa escreveu a mais (opcional). Despesas antigas não têm. */
+  detalhe?: string
   valor: number
-  /** aaaa-mm-dd. Pode ser anterior ao início da obra. */
+  /** aaaa-mm-dd. Data do pagamento. Pode ser anterior ao início da obra. */
   data: string
+  /** aaaa-mm: o mês a que a despesa se refere (o aluguel de novembro pago em dezembro). Despesas antigas usam o mês da data. */
+  mesReferencia?: string
   /** Quem recebeu, em texto livre. */
   recebedor: string
   etapaId: string | null

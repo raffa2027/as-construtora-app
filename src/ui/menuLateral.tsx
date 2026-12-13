@@ -126,6 +126,15 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
     void AsyncStorage.setItem(`${CHAVE_GRUPOS}.${escopo}`, JSON.stringify(novo))
   }
 
+  /** No celular, escolher um item recolhe o menu: a tela de destino abre com mais espaço. No computador ele fica como está. */
+  function abrirItem(item: ItemMenu) {
+    if (!largo && !recolhido) {
+      setEscolha(true)
+      void AsyncStorage.setItem(CHAVE, 'sim')
+    }
+    onAbrir(item)
+  }
+
   function alternar() {
     setEscolha(!recolhido)
     void AsyncStorage.setItem(CHAVE, !recolhido ? 'sim' : 'nao')
@@ -149,7 +158,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
               accessibilityRole="button"
               accessibilityLabel={contagem ? `${item.titulo}, ${contagem}` : item.titulo}
               testID={`menu-${item.id}`}
-              onPress={() => onAbrir(item)}
+              onPress={() => abrirItem(item)}
               style={({ pressed }) => [estilos.item, recolhido && estilos.itemRecolhido, marcado && estilos.itemAtivo, pressed && estilos.apertado]}
             >
               <View>

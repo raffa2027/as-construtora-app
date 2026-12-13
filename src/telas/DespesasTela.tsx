@@ -62,16 +62,16 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Seletor compacto rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
+      <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
-        <Seletor compacto rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
+        <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
-      <Campo compacto rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
-      <CampoValor compacto rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-      <CampoData compacto rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />
-      <Campo compacto rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
-      <Seletor compacto rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
-      <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      <Campo semRolar rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      <CampoData semRolar rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
+      <Campo semRolar rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
+      <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
+      <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
           <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>

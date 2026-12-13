@@ -477,6 +477,34 @@ export type GrupoDespesa = { id: string; nome: string; uso: UsoGrupoDespesa; ina
 /** Categoria de despesa, dentro de um grupo. As automáticas (pedidos de compra, empreitadas…) vêm dos módulos e não se editam. */
 export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inativo?: boolean; automatica?: boolean }
 
+/**
+ * Despesa lançada à mão (terreno, cartório, projetos, concessionárias, taxas, vendas, diaristas…). Toda despesa tem categoria.
+ * `obraId` nulo é despesa da empresa. Mão de obra por contrato e material por pedido não passam por aqui: entram sozinhos no resumo.
+ */
+export type Despesa = {
+  id: string
+  obraId: string | null
+  categoriaId: string
+  descricao: string
+  valor: number
+  /** aaaa-mm-dd. Pode ser anterior ao início da obra. */
+  data: string
+  /** Quem recebeu, em texto livre. */
+  recebedor: string
+  etapaId: string | null
+  observacao: string
+  /** Notas, boletos, recibos e comprovantes (foto ou PDF). Sem nenhum, o administrador é avisado, a menos que dispense. */
+  anexos: AnexoRecebimento[]
+  /** O administrador marcou que esta despesa não tem comprovante e está tudo certo. */
+  dispensaComprovanteEm?: string
+  dispensaComprovantePorNome?: string
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+  corrigidoEm?: string
+  corrigidoPorNome?: string
+}
+
 /** Atividade de empreitada do banco geral da empresa (alvenaria, reboco, pintura…). Usada nos contratos e no cadastro dos empreiteiros. */
 export type AtividadeEmpreitada = {
   id: string
@@ -736,6 +764,7 @@ export type BaseDados = {
   alteracoesParceiro: AlteracaoParceiro[]
   gruposDespesa: GrupoDespesa[]
   categoriasDespesa: CategoriaDespesa[]
+  despesas: Despesa[]
   atividadesEmpreitada: AtividadeEmpreitada[]
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]

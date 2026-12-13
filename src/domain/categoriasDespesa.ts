@@ -34,6 +34,9 @@ export function categoriasParaLancar(base: BaseDados, onde: 'obra' | 'empresa'):
   return lista
 }
 
+/** Quantas despesas lançadas usam a categoria. */
+export const usoDaCategoria = (base: BaseDados, categoriaId: string): number => base.despesas.filter((item) => item.categoriaId === categoriaId).length
+
 export function salvarGrupo(base: BaseDados, autorId: string, entrada: { id?: string | null; nome: string; uso: UsoGrupoDespesa }, novoId: () => string): Resultado {
   if (!podeGerirCategorias(base, autorId)) return { ok: false, erro: SO_ADMIN_CATEGORIAS }
   const nome = entrada.nome.trim().replace(/\s+/g, ' ')
@@ -44,6 +47,13 @@ export function salvarGrupo(base: BaseDados, autorId: string, entrada: { id?: st
   if (entrada.id && !existente) return { ok: false, erro: 'Grupo não encontrado.' }
   if (existente && existente.uso !== entrada.uso && grupoTemCategoriaAutomatica(base, existente.id)) {
     return { ok: false, erro: 'Este grupo tem categorias que vêm sozinhas dos pedidos e dos contratos: o lugar onde ele se usa não muda.', erros: { uso: 'Não muda.' } }
+  }
+  if (existente && existente.uso !== entrada.uso) {
+    const categoriasDele = new Set(base.categoriasDespesa.filter((item) => item.grupoId === existente.id).map((item) => item.id))
+    const emUso = base.despesas.filter((item) => categoriasDele.has(item.categoriaId))
+    if (emUso.some((item) => item.obraId && entrada.uso === 'empresa') || emUso.some((item) => !item.obraId && entrada.uso === 'obra')) {
+      return { ok: false, erro: 'Já há despesas lançadas com as categorias deste grupo no lugar que você quer tirar. Crie outro grupo ou mantenha onde ele se usa.', erros: { uso: 'Em uso.' } }
+    }
   }
   const grupo: GrupoDespesa = { id: existente?.id ?? novoId(), nome, uso: entrada.uso, ...(existente?.inativo ? { inativo: true } : {}) }
   const gruposDespesa = existente ? base.gruposDespesa.map((item) => (item.id === grupo.id ? grupo : item)) : [...base.gruposDespesa, grupo]
@@ -104,11 +114,12 @@ export function definirCategoriaAtiva(base: BaseDados, autorId: string, categori
   return { ok: true, id: categoriaId, base: { ...base, categoriasDespesa } }
 }
 
-/** Só se exclui categoria que nunca foi usada. As despesas lançadas passam a travar a exclusão quando existirem. */
+/** Só se exclui categoria que nunca foi usada. */
 export function excluirCategoria(base: BaseDados, autorId: string, categoriaId: string): Resultado {
   if (!podeGerirCategorias(base, autorId)) return { ok: false, erro: SO_ADMIN_CATEGORIAS }
   const categoria = base.categoriasDespesa.find((item) => item.id === categoriaId)
   if (!categoria) return { ok: false, erro: 'Categoria não encontrada.' }
   if (categoria.automatica) return { ok: false, erro: 'Esta categoria vem sozinha dos pedidos e dos contratos: não se exclui.' }
+  if (usoDaCategoria(base, categoriaId) > 0) return { ok: false, erro: 'Esta categoria já tem despesas lançadas. Inative em vez de excluir.' }
   return { ok: true, base: { ...base, categoriasDespesa: base.categoriasDespesa.filter((item) => item.id !== categoriaId) } }
 }

@@ -56,6 +56,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     alteracoesParceiro: [],
     gruposDespesa: [],
     categoriasDespesa: [],
+    despesas: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
     pagamentosEmpreitada: [],

@@ -1,0 +1,241 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
+import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import {
+  anexarADespesa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesa, podeLancarDespesa, podeVerDespesas,
+  removerAnexoDaDespesa, salvarDespesa, type FiltroDeDespesas,
+} from '@/domain/despesas'
+import { itensDoMenuDaObra } from '@/domain/menu'
+import { relogioReal } from '@/domain/operacoes'
+import { obrasVisiveis } from '@/domain/permissoes'
+import type { ArquivoRevisao, BaseDados, Despesa } from '@/domain/tipos'
+import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Etiqueta, Filtros } from '@/ui/lista'
+import { MenuLateral } from '@/ui/menuLateral'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+
+const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
+
+/** Formulário de despesa: serve para lançar (com anexos) e para o administrador corrigir. */
+function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string; despesa?: Despesa; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
+  const formulario = useFormulario()
+  const usuario = formulario.usuario
+  const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
+  const [descricao, setDescricao] = useState(despesa?.descricao ?? '')
+  const [valor, setValor] = useState(despesa ? valorParaCampo(despesa.valor) : '')
+  const [data, setData] = useState(despesa ? formatarDataIso(despesa.data) : '')
+  const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
+  const [etapaId, setEtapaId] = useState<string | null>(despesa?.etapaId ?? null)
+  const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  if (!usuario) return null
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const grupos = gruposOrdenados(base)
+  const opcoesCategoria = categoriasParaLancar(base, 'obra').map(({ grupo, categoria }) => ({ valor: categoria.id, rotulo: `${grupo.nome} · ${categoria.nome}` }))
+  if (despesa && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
+    const atual = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
+    if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: `${grupos.find((item) => item.id === atual.grupoId)?.nome ?? ''} · ${atual.nome}` })
+  }
+
+  async function salvar() {
+    const numero = interpretarNumero(valor)
+    const dia = interpretarData(data)
+    const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
+      categoriaId: categoriaId ?? '', descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '', recebedor, etapaId, observacao, anexos,
+    }, relogio)
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok && resultado.id) aoConcluir(resultado.id)
+  }
+
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />
+      <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      <CampoData rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
+      <Campo rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
+      <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
+      <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      {!despesa ? (
+        <View style={{ gap: 8 }}>
+          <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
+          <Text style={estilos.detalhe}>Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.</Text>
+          {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
+          <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
+        </View>
+      ) : null}
+      <Botao rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" />
+      <Botao rotulo="Cancelar" variante="fantasma" onPress={aoCancelar} />
+    </View>
+  )
+}
+
+/** Lista das despesas da obra, com busca, filtros e total. */
+export function DespesasDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  const [novo, setNovo] = useState(false)
+  const [comprovante, setComprovante] = useState<FiltroDeDespesas['comprovante']>('todos')
+  const [busca, setBusca] = useState('')
+  const [grupoId, setGrupoId] = useState('')
+  const [categoriaId, setCategoriaId] = useState('')
+  const [etapaId, setEtapaId] = useState('')
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerDespesas(base, usuario.id, obraId)) return <SemPermissao />
+  const todas = despesasDaObra(base, obraId)
+  const dataDe = interpretarData(de)
+  const dataAte = interpretarData(ate)
+  const lista = filtrarDespesas(todas, { comprovante, busca, grupoId, categoriaId, etapaId, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '' })
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const total = lista.reduce((soma, item) => soma + item.despesa.valor, 0)
+  const sem = todas.filter((item) => item.despesa.anexos.length === 0).length
+  const grupos = gruposOrdenados(base)
+  const categoriasDoFiltro = base.categoriasDespesa.filter((item) => !grupoId || item.grupoId === grupoId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+
+  return (
+    <Tela
+      titulo="Despesas da obra"
+      subtitulo={obra.nome}
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
+      <RolarParaOTopoQuando quando={novo} />
+      <View style={{ gap: 10 }}>
+        <Text style={estilos.detalhe}>Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.</Text>
+        {novo ? (
+          <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
+        ) : podeLancarDespesa(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        <Filtros
+          valor={comprovante}
+          onChange={(valor) => setComprovante(valor as FiltroDeDespesas['comprovante'])}
+          opcoes={[
+            { valor: 'todos', nome: 'Todas', quantidade: todas.length },
+            { valor: 'com', nome: 'Com comprovante', quantidade: todas.length - sem },
+            { valor: 'sem', nome: 'Sem comprovante', quantidade: sem },
+          ]}
+        />
+        <Campo rotulo="Buscar por descrição, quem recebeu, categoria…" valor={busca} onChange={setBusca} />
+        <Seletor rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
+        <Seletor rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
+        <Seletor rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+        <CampoData rotulo="De (opcional)" valor={de} onChange={setDe} />
+        <CampoData rotulo="Até (opcional)" valor={ate} onChange={setAte} />
+        <Text style={estilos.total}>{lista.length} {lista.length === 1 ? 'despesa' : 'despesas'} · {formatarMoeda(total)}</Text>
+        {todas.length === 0 ? <Faixa texto="Nenhuma despesa lançada nesta obra ainda." /> : null}
+        {todas.length > 0 && lista.length === 0 ? <Faixa texto="Nenhuma despesa com esses filtros." /> : null}
+        {lista.map((linha) => (
+          <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/${linha.despesa.id}`)} style={estilos.cartao} testID={`despesa-${linha.despesa.id}`}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={[estilos.titulo, { flex: 1 }]}>{linha.despesa.descricao}</Text>
+              <Text style={estilos.titulo}>{formatarMoeda(linha.despesa.valor)}</Text>
+            </View>
+            <Text style={estilos.detalhe}>{[linha.grupo, linha.categoria].filter(Boolean).join(' · ')}</Text>
+            <Text style={estilos.detalhe}>{[formatarDataIso(linha.despesa.data), linha.despesa.recebedor, linha.etapa || 'Geral da obra'].filter(Boolean).join(' · ')}</Text>
+            {linha.despesa.anexos.length === 0 ? (
+              <View style={{ flexDirection: 'row' }}>{linha.despesa.dispensaComprovanteEm ? <Etiqueta texto="Sem comprovante, dispensado" tom="neutro" /> : <Etiqueta texto="Sem comprovante" tom="ruim" />}</View>
+            ) : <Text style={estilos.detalhe}>{linha.despesa.anexos.length} {linha.despesa.anexos.length === 1 ? 'arquivo' : 'arquivos'}</Text>}
+          </Pressable>
+        ))}
+      </View>
+    </Tela>
+  )
+}
+
+/** Uma despesa: dados, arquivos, e, para o administrador, correção, dispensa do comprovante e exclusão. */
+export function DespesaDetalhe({ obraId, despesaId }: { obraId: string; despesaId: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const router = useRouter()
+  const [editando, setEditando] = useState(false)
+  if (!base || !usuario || !perfil) return null
+  if (!podeVerDespesas(base, usuario.id, obraId)) return <SemPermissao />
+  const despesa = base.despesas.find((item) => item.id === despesaId && item.obraId === obraId)
+  const lista = `/andamento/${obraId}/despesas`
+  if (!despesa) return <Tela titulo="Despesa"><Faixa tom="erro" texto="Despesa não encontrada." /></Tela>
+  const admin = podeCorrigirDespesa(base, usuario.id, obraId)
+  const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
+  const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
+  const etapa = base.etapas.find((item) => item.id === despesa.etapaId)
+
+  async function anexar(arquivos: ArquivoRevisao[]) {
+    await formulario.executar(anexarADespesa(base!, usuario!.id, despesaId, arquivos, relogio), 'ficar')
+  }
+  async function remover(anexoId: string) {
+    const sim = await confirmar('Remover este arquivo?', 'O arquivo deixa de ficar guardado nesta despesa.', 'Remover', 'Cancelar')
+    if (sim) await formulario.executar(removerAnexoDaDespesa(base!, usuario!.id, despesaId, anexoId), 'ficar')
+  }
+  async function dispensar(valor: boolean) {
+    await formulario.executar(dispensarComprovante(base!, usuario!.id, despesaId, valor, relogio), 'ficar')
+  }
+  async function excluir() {
+    const sim = await confirmar('Excluir esta despesa?', 'A despesa e os arquivos dela saem do aplicativo. Não dá para desfazer.', 'Excluir', 'Cancelar')
+    if (sim) await formulario.executar(excluirDespesa(base!, usuario!.id, despesaId), lista)
+  }
+
+  return (
+    <Tela titulo="Despesa" subtitulo={despesa.descricao}>
+      <RolarParaOTopoQuando quando={editando} />
+      <View style={{ gap: 12 }}>
+        {formulario.erro && !editando ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {editando ? (
+          <FormularioDespesa base={base} obraId={obraId} despesa={despesa} aoConcluir={() => setEditando(false)} aoCancelar={() => setEditando(false)} />
+        ) : (
+          <View style={estilos.painel}>
+            <Text style={estilos.total}>{formatarMoeda(despesa.valor)}</Text>
+            <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
+            <Text style={estilos.detalhe}>Data: {formatarDataIso(despesa.data)}</Text>
+            {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
+            <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text>
+            {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
+            <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
+            {admin ? <Botao rotulo="Corrigir" variante="secundario" onPress={() => setEditando(true)} /> : null}
+          </View>
+        )}
+        <View style={estilos.painel}>
+          <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
+          {despesa.anexos.length === 0 ? (
+            despesa.dispensaComprovanteEm
+              ? <Faixa texto={`Sem comprovante, dispensado por ${despesa.dispensaComprovantePorNome ?? 'o administrador'}.`} />
+              : <Faixa tom="alerta" texto="Sem comprovante. O administrador recebe um alerta até haver um arquivo." />
+          ) : null}
+          {despesa.anexos.map((anexo) => (
+            <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/despesas/anexo/${anexo.id}`)} onRemover={admin ? () => void remover(anexo.id) : undefined} />
+          ))}
+          {podeLancarDespesa(base, usuario.id, obraId) || admin ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(arquivos)} desabilitado={formulario.salvando} /> : null}
+          {admin && despesa.anexos.length === 0 ? (
+            <Botao rotulo={despesa.dispensaComprovanteEm ? 'Voltar a exigir o comprovante' : 'Sem comprovante, e está tudo certo'} variante="secundario" onPress={() => void dispensar(!despesa.dispensaComprovanteEm)} desabilitado={formulario.salvando} />
+          ) : null}
+        </View>
+        {admin && !editando ? <Botao rotulo="Excluir despesa" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
+      </View>
+    </Tela>
+  )
+}
+
+export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  const registro = base.despesas.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  return <VisorDeAnexo anexo={registro?.anexos.find((item) => item.id === anexoId)} subtitulo={registro?.descricao ?? ''} permitido={podeVerDespesas(base, usuario.id, obraId)} />
+}
+
+const estilos = StyleSheet.create({
+  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  total: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+})

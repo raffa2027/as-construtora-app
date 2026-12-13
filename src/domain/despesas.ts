@@ -1,0 +1,144 @@
+import { categoriasParaLancar } from '@/domain/categoriasDespesa'
+import { dataValida } from '@/domain/recebimentos'
+import type { Resultado } from '@/domain/operacoes'
+import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
+
+/**
+ * Despesas da obra, lançadas à mão e sempre com categoria. O engenheiro lança e acrescenta anexos; só o administrador corrige, exclui,
+ * remove anexo e dispensa o comprovante. É registro do que foi gasto fora do aplicativo.
+ */
+
+export const SEM_PERMISSAO_DESPESA = 'Você não tem permissão para lançar despesas nesta obra.'
+export const SO_ADMIN_CORRIGE_DESPESA = 'Só o administrador corrige ou exclui uma despesa lançada.'
+
+export const podeVerDespesas = podeVerPedido
+export const podeLancarDespesa = podeEditarPedido
+export const podeCorrigirDespesa = podeAprovarPedido
+
+const arredondar = (valor: number) => Math.round((valor + Number.EPSILON) * 100) / 100
+const ator = (base: BaseDados, usuarioId: string) => base.usuarios.find((item) => item.id === usuarioId) ?? null
+
+export type EntradaDespesa = {
+  categoriaId: string
+  descricao: string
+  valor: number
+  data: string
+  recebedor: string
+  etapaId: string | null
+  observacao: string
+  /** Só ao lançar: os arquivos já guardados no aparelho. */
+  anexos?: ArquivoRevisao[]
+}
+
+function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
+  return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
+}
+
+export function salvarDespesa(base: BaseDados, autorId: string, obraId: string, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
+  const autor = ator(base, autorId)
+  const corrige = podeCorrigirDespesa(base, autorId, obraId)
+  if (!autor || !(corrige || podeLancarDespesa(base, autorId, obraId))) return { ok: false, erro: SEM_PERMISSAO_DESPESA }
+  const atual = despesaId ? base.despesas.find((item) => item.id === despesaId && item.obraId === obraId) : null
+  if (despesaId && !atual) return { ok: false, erro: 'Despesa não encontrada.' }
+  if (atual && !corrige) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
+  const erros: Record<string, string> = {}
+  const permitidas = categoriasParaLancar(base, 'obra').some((item) => item.categoria.id === entrada.categoriaId)
+  if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
+  else if (!permitidas && entrada.categoriaId !== atual?.categoriaId) erros.categoriaId = 'Escolha uma categoria da lista.'
+  if (!entrada.descricao.trim()) erros.descricao = 'Descreva a despesa.'
+  if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
+  if (!dataValida(entrada.data)) erros.data = 'Informe a data da despesa.'
+  if (entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
+  const primeiro = Object.values(erros)[0]
+  if (primeiro) return { ok: false, erro: primeiro, erros }
+  const agora = relogio.agora()
+  const dados = {
+    categoriaId: entrada.categoriaId, descricao: entrada.descricao.trim(), valor: arredondar(entrada.valor), data: entrada.data, recebedor: entrada.recebedor.trim(),
+    etapaId: entrada.etapaId || null, observacao: entrada.observacao.trim(),
+  }
+  if (!atual) {
+    const despesa: Despesa = {
+      id: relogio.novoId(), obraId, ...dados, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)),
+      criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
+    }
+    return { ok: true, id: despesa.id, base: { ...base, despesas: [...base.despesas, despesa] } }
+  }
+  const novo: Despesa = { ...atual, ...dados, corrigidoEm: agora, corrigidoPorNome: autor.nome }
+  return { ok: true, id: novo.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) } }
+}
+
+export function excluirDespesa(base: BaseDados, autorId: string, despesaId: string): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  if (!ator(base, autorId) || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
+  return { ok: true, base: { ...base, despesas: base.despesas.filter((item) => item.id !== despesaId) } }
+}
+
+export function anexarADespesa(base: BaseDados, autorId: string, despesaId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  const autor = ator(base, autorId)
+  if (!autor || !despesa.obraId || !(podeCorrigirDespesa(base, autorId, despesa.obraId) || podeLancarDespesa(base, autorId, despesa.obraId))) return { ok: false, erro: SEM_PERMISSAO_DESPESA }
+  if (arquivos.length === 0) return { ok: false, erro: 'Escolha a foto ou o PDF.' }
+  const novos = arquivos.map((arquivo) => novoAnexo(arquivo, autor, relogio))
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, anexos: [...item.anexos, ...novos] } : item)) } }
+}
+
+export function removerAnexoDaDespesa(base: BaseDados, autorId: string, despesaId: string, anexoId: string): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  if (!ator(base, autorId) || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: 'Só o administrador remove um anexo da despesa.' }
+  if (!despesa.anexos.some((item) => item.id === anexoId)) return { ok: false, erro: 'Anexo não encontrado.' }
+  return { ok: true, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, anexos: item.anexos.filter((anexo) => anexo.id !== anexoId) } : item)) } }
+}
+
+/** O administrador diz que esta despesa não tem comprovante e está tudo certo: o alerta some. Ele pode desfazer. */
+export function dispensarComprovante(base: BaseDados, autorId: string, despesaId: string, dispensar: boolean, relogio: Relogio): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  const autor = ator(base, autorId)
+  if (!autor || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: 'Só o administrador dispensa o comprovante.' }
+  const { dispensaComprovanteEm: _a, dispensaComprovantePorNome: _b, ...resto } = despesa
+  const novo: Despesa = dispensar ? { ...resto, dispensaComprovanteEm: relogio.agora(), dispensaComprovantePorNome: autor.nome } : resto
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? novo : item)) } }
+}
+
+/** Despesas sem nenhum arquivo e sem dispensa, nas obras em que a pessoa corrige (o administrador). É o que gera o alerta. */
+export function despesasSemComprovante(base: BaseDados, usuarioId: string): Despesa[] {
+  return base.despesas
+    .filter((item) => item.obraId && item.anexos.length === 0 && !item.dispensaComprovanteEm && podeCorrigirDespesa(base, usuarioId, item.obraId))
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+}
+
+// ---------------------------------------------------------------- consulta
+
+export type LinhaDeDespesa = { despesa: Despesa; grupoId: string; grupo: string; categoria: string; etapa: string }
+
+export function despesasDaObra(base: BaseDados, obraId: string): LinhaDeDespesa[] {
+  return base.despesas.filter((item) => item.obraId === obraId).map((despesa) => {
+    const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
+    const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
+    return { despesa, grupoId: grupo?.id ?? '', grupo: grupo?.nome ?? '', categoria: categoria?.nome ?? '', etapa: base.etapas.find((item) => item.id === despesa.etapaId)?.nome ?? '' }
+  }).sort((a, b) => b.despesa.data.localeCompare(a.despesa.data) || b.despesa.criadoEm.localeCompare(a.despesa.criadoEm))
+}
+
+export type FiltroDeDespesas = { comprovante: 'todos' | 'com' | 'sem'; busca: string; grupoId: string; categoriaId: string; etapaId: string; de: string; ate: string }
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+
+export function filtrarDespesas(linhas: LinhaDeDespesa[], filtro: FiltroDeDespesas): LinhaDeDespesa[] {
+  const palavras = semAcento(filtro.busca).split(/\s+/).filter(Boolean)
+  return linhas.filter((linha) => {
+    const tem = linha.despesa.anexos.length > 0
+    if (filtro.comprovante === 'com' && !tem) return false
+    if (filtro.comprovante === 'sem' && tem) return false
+    if (filtro.grupoId && linha.grupoId !== filtro.grupoId) return false
+    if (filtro.categoriaId && linha.despesa.categoriaId !== filtro.categoriaId) return false
+    if (filtro.etapaId === 'geral' ? Boolean(linha.despesa.etapaId) : filtro.etapaId && linha.despesa.etapaId !== filtro.etapaId) return false
+    if (filtro.de && linha.despesa.data < filtro.de) return false
+    if (filtro.ate && linha.despesa.data > filtro.ate) return false
+    const texto = semAcento([linha.despesa.descricao, linha.despesa.recebedor, linha.despesa.observacao, linha.grupo, linha.categoria, linha.etapa].join(' '))
+    return palavras.every((palavra) => texto.includes(palavra))
+  })
+}

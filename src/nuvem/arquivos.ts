@@ -69,5 +69,16 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
     }
     pagamentosEmpreitada.push(anexos.some((anexo, i) => anexo !== pagamento.anexos[i]) ? { ...pagamento, anexos } : pagamento)
   }
-  return mudou ? { ...base, diarios, revisoes, recebimentos, contratosEmpreitada, pagamentosEmpreitada } : base
+  const despesas = []
+  for (const despesa of base.despesas) {
+    const anexos = []
+    for (const anexo of despesa.anexos) {
+      const pasta = despesa.obraId ? `obras/${despesa.obraId}/despesas/${despesa.id}` : `empresa/despesas/${despesa.id}`
+      const novo = await subir(anexo, `${pasta}/${anexo.id}-${nomeNoStorage(anexo.nomeArquivo)}`)
+      if (novo !== anexo) mudou = true
+      anexos.push(novo)
+    }
+    despesas.push(anexos.some((anexo, i) => anexo !== despesa.anexos[i]) ? { ...despesa, anexos } : despesa)
+  }
+  return mudou ? { ...base, diarios, revisoes, recebimentos, contratosEmpreitada, pagamentosEmpreitada, despesas } : base
 }

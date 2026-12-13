@@ -5,6 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { despesasSemComprovante } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
@@ -179,6 +180,14 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `pagamento-sem-comprovante-${pagamento.id}`, titulo: `Pagamento sem comprovante: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `${formatarMoeda(pagamento.valor)} em ${formatarDataIso(pagamento.data)}`].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
+    })
+  }
+
+  for (const despesa of despesasSemComprovante(base, usuario.id)) {
+    alertas.push({
+      id: `despesa-sem-comprovante-${despesa.id}`, titulo: `Despesa sem comprovante: ${despesa.descricao}`,
+      detalhe: [nomeDaObra(despesa.obraId ?? ''), `${formatarMoeda(despesa.valor)} em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${despesa.obraId}/despesas/${despesa.id}`, grave: true,
     })
   }
 

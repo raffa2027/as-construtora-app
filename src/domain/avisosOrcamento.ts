@@ -1,6 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { despesasSemComprovante } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
@@ -70,6 +71,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
       chave: `pagamento-sem-comprovante-${item.id}`,
       titulo: 'Pagamento sem comprovante',
       corpo: [nomeDaObra(item.obraId), base.contratosEmpreitada.find((contrato) => contrato.id === item.contratoId)?.atividade ?? ''].filter(Boolean).join(' · '),
+    })),
+    ...despesasSemComprovante(base, usuarioId).map((item) => ({
+      chave: `despesa-sem-comprovante-${item.id}`,
+      titulo: 'Despesa sem comprovante',
+      corpo: [nomeDaObra(item.obraId ?? ''), item.descricao].filter(Boolean).join(' · '),
     })),
     ...alteracoesNaoVistas(base, usuarioId).map((item) => ({
       chave: `parceiro-modificado-${item.id}`,

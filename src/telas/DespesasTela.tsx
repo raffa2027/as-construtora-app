@@ -70,7 +70,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     const numero = interpretarNumero(valor)
     const dia = interpretarData(data)
     const repetida = categoriaId ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
-    if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com referência a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
+    if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '', recebedor, etapaId, observacao, anexos,
     }, relogio)
@@ -86,14 +86,14 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       {grupoEscolhido ? (
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
-      {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · referência ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
+      {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
       <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
       <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
       <View style={{ gap: 6 }}>
         <Text style={estilos.rotuloMes}>Mês de referência</Text>
         <View style={estilos.navegadorMes}>
           <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => setMesEscolhido(somarMeses(mes, -1))} hitSlop={8} style={estilos.seta} testID="referencia-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
-          <Text style={[estilos.nomeMes, { flex: 1 }]}>{`Referência: ${nomeDoMes(mes)}`}</Text>
+          <Text style={[estilos.nomeMes, { flex: 1 }]}>{`Ref.: ${nomeDoMes(mes)}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => setMesEscolhido(somarMeses(mes, 1))} hitSlop={8} style={estilos.seta} testID="referencia-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
         </View>
         <Text style={estilos.detalhe}>O mês a que a despesa se refere, mesmo que o pagamento seja em outro. Sem mexer, acompanha a data.</Text>
@@ -183,7 +183,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={irParaOMesAnterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]} testID="mes-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={mes ? 'Ver todos os meses' : 'Todos os meses'} onPress={() => setMes('')} style={{ flex: 1 }}>
-              <Text style={estilos.nomeMes}>{mes ? `Referência: ${nomeDoMes(mes)}` : 'Referência: todos os meses'}</Text>
+              <Text style={estilos.nomeMes}>{mes ? `Ref.: ${nomeDoMes(mes)}` : 'Ref.: todos os meses'}</Text>
               {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={irParaOProximoMes} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]} testID="mes-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
@@ -272,7 +272,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
           <View style={estilos.painel}>
             <Text style={estilos.total}>{formatarMoeda(despesa.valor)}</Text>
             <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
-            <Text style={estilos.detalhe}>Referência: {nomeDoMes(mesDaDespesa(despesa))}</Text>
+            <Text style={estilos.detalhe}>Ref.: {nomeDoMes(mesDaDespesa(despesa))}</Text>
             <Text style={estilos.detalhe}>Pago em: {formatarDataIso(despesa.data)}</Text>
             {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
             {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}

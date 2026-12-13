@@ -7,7 +7,7 @@ import {
 import { relogioReal } from '@/domain/operacoes'
 import type { UsoGrupoDespesa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -85,6 +85,7 @@ export function CategoriasDespesaTela() {
 
   return (
     <Tela titulo="Categorias de despesa" subtitulo="Valem para todas as obras e para a empresa. Só o administrador cadastra.">
+      <RolarParaOTopoQuando quando={edicao} />
       <View style={{ gap: 12 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {edicao === null ? <Botao rotulo="Novo grupo" onPress={() => abrirGrupo('novo')} testID="novo-grupo" /> : (

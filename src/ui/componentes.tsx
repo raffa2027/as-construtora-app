@@ -25,6 +25,15 @@ const InterruptorNativo = Switch as ComponentType<ComponentProps<typeof Switch> 
 type InstanciaRolagem = ComponentRef<typeof ScrollView>
 const RolagemDaTela = createContext<RefObject<InstanciaRolagem | null> | null>(null)
 
+/** Fica dentro da Tela: toda vez que `quando` muda para algo preenchido, a tela rola até o topo. Serve para um formulário que abre lá em cima. */
+export function RolarParaOTopoQuando({ quando }: { quando: unknown }) {
+  const rolagem = useContext(RolagemDaTela)
+  useEffect(() => {
+    if (quando) rolagem?.current?.scrollTo({ y: 0, animated: true })
+  }, [quando, rolagem])
+  return null
+}
+
 export function Tela({
   titulo,
   subtitulo,

@@ -39,8 +39,8 @@ export type EntradaDespesa = {
   /** Conta a pagar (só o administrador): pede `vencimento` no lugar da data do pagamento. */
   aPagar?: boolean
   vencimento?: string
-  /** Só ao lançar uma conta a pagar: quantas parcelas (1 = uma só). Cada uma a cada 30 dias, com o mesmo valor. */
-  parcelas?: number
+  /** Só ao lançar uma conta a pagar em várias parcelas: o vencimento e o valor de cada uma, como a pessoa digitou. Uma só é um pagamento só. */
+  parcelasLista?: { vencimento: string; valor: number }[]
   valor: number
   data: string
   recebedor: string
@@ -59,12 +59,6 @@ export const DIAS_DE_AVISO_DA_CONTA = 5
 export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar são só do administrador.'
 
 export const contaAPagar = (despesa: Pick<Despesa, 'situacao'>) => despesa.situacao === 'a_pagar'
-
-function somarDiasIso(iso: string, dias: number): string {
-  const data = new Date(`${iso}T00:00:00Z`)
-  data.setUTCDate(data.getUTCDate() + dias)
-  return data.toISOString().slice(0, 10)
-}
 
 export function salvarDespesa(base: BaseDados, autorId: string, obraId: string | null, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
@@ -87,25 +81,36 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
   if (!dataValida(dataBase)) erros[aPagar ? 'vencimento' : 'data'] = aPagar ? 'Informe o vencimento.' : 'Informe a data da despesa.'
   if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
-  const quantidade = !atual && aPagar ? entrada.parcelas ?? 1 : 1
-  if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAXIMO_DE_PARCELAS) erros.parcelas = `Informe de 1 a ${MAXIMO_DE_PARCELAS} parcelas.`
+  const lista = !atual && aPagar && (entrada.parcelasLista?.length ?? 0) > 1 ? entrada.parcelasLista! : null
+  const quantidade = lista ? lista.length : 1
+  if (quantidade > MAXIMO_DE_PARCELAS) erros.parcelas = `No máximo ${MAXIMO_DE_PARCELAS} parcelas.`
+  if (lista) {
+    // Cada parcela tem a sua data e o seu valor; o mês de referência de cada uma é o do seu vencimento.
+    delete erros.valor
+    delete erros.vencimento
+    delete erros.mesReferencia
+    lista.forEach((parcela, i) => {
+      if (!dataValida(parcela.vencimento)) erros[`parcela${i}vencimento`] = `Informe o vencimento da parcela ${i + 1}.`
+      if (!Number.isFinite(parcela.valor) || !(parcela.valor > 0)) erros[`parcela${i}valor`] = `Informe o valor da parcela ${i + 1}.`
+    })
+  }
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const agora = relogio.agora()
   const detalhe = entrada.descricao.trim().replace(/\s+/g, ' ')
   const categoria = base.categoriasDespesa.find((item) => item.id === entrada.categoriaId)
   const comum = {
-    categoriaId: entrada.categoriaId, valor: arredondar(entrada.valor), recebedor: entrada.recebedor.trim(),
+    categoriaId: entrada.categoriaId, recebedor: entrada.recebedor.trim(),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
   }
   if (!atual) {
     const novas: Despesa[] = []
     for (let i = 0; i < quantidade; i++) {
-      const mesDaParcela = somarMeses(mes, i)
-      const vencimento = aPagar ? somarDiasIso(dataBase, 30 * i) : undefined
+      const vencimento = aPagar ? (lista ? lista[i].vencimento : dataBase) : undefined
+      const mesDaParcela = lista ? lista[i].vencimento.slice(0, 7) : mes
       const sufixo = quantidade > 1 ? ` (${i + 1}/${quantidade})` : ''
       novas.push({
-        id: relogio.novoId(), obraId, ...comum, descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
+        id: relogio.novoId(), obraId, ...comum, valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
         data: vencimento ?? entrada.data, mesReferencia: mesDaParcela,
         ...(aPagar ? { situacao: 'a_pagar' as const, vencimento, ...(quantidade > 1 ? { parcelaNumero: i + 1, parcelaTotal: quantidade } : {}) } : {}),
         anexos: i === 0 ? (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)) : [],
@@ -116,7 +121,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   }
   const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
   const novo: Despesa = {
-    ...atual, ...comum, descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
+    ...atual, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
     data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,
   }
   return { ok: true, id: novo.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) } }

@@ -143,18 +143,21 @@ describe('despesas da obra', () => {
     const conta = { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'boleto' }
     expect(salvarDespesa(base, eng, 'obra-1', null, conta, relogio).ok).toBe(false)
     expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelas: 0 }, relogio).ok).toBe(false)
-    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelas: 3, valor: 100 }, relogio)
+    const tres = [{ vencimento: '2026-12-20', valor: 100 }, { vencimento: '2027-01-25', valor: 150 }, { vencimento: '2027-03-10', valor: 80 }]
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: [tres[0], { vencimento: '', valor: 5 }] }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: [tres[0], { vencimento: '2027-01-25', valor: 0 }] }, relogio).ok).toBe(false)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: tres }, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const contas = lancada.base.despesas
-    expect(contas.map((c) => c.vencimento)).toEqual(['2026-12-20', '2027-01-19', '2027-02-18'])
-    expect(contas.map((c) => c.descricao)).toEqual(['ITBI · ref. dezembro de 2026 · boleto (1/3)', 'ITBI · ref. janeiro de 2027 · boleto (2/3)', 'ITBI · ref. fevereiro de 2027 · boleto (3/3)'])
+    expect(contas.map((c) => c.vencimento)).toEqual(['2026-12-20', '2027-01-25', '2027-03-10'])
+    expect(contas.map((c) => c.valor)).toEqual([100, 150, 80])
+    expect(contas.map((c) => c.descricao)).toEqual(['ITBI · ref. dezembro de 2026 · boleto (1/3)', 'ITBI · ref. janeiro de 2027 · boleto (2/3)', 'ITBI · ref. março de 2027 · boleto (3/3)'])
     expect(contas.every((c) => c.situacao === 'a_pagar' && c.data === c.vencimento)).toBe(true)
     // visibilidade: o engenheiro não vê; sem alerta de comprovante; a lista do administrador traz as três
     expect(contasAPagar(lancada.base, eng, '2026-12-15')).toHaveLength(0)
     expect(despesasDaObra(lancada.base, 'obra-1', false)).toHaveLength(0)
     expect(despesasSemComprovante(lancada.base, admin)).toHaveLength(0)
-    expect(contasAPagar(lancada.base, admin, '2026-12-15').map((c) => c.dias)).toEqual([5, 35, 65])
+    expect(contasAPagar(lancada.base, admin, '2026-12-15').map((c) => c.dias)).toEqual([5, 41, 85])
     expect(contasEmAtencao(lancada.base, admin, '2026-12-15')).toHaveLength(1)
     expect(contasEmAtencao(lancada.base, admin, '2026-12-14')).toHaveLength(0)
     expect(contasEmAtencao(lancada.base, admin, '2026-12-22')[0].dias).toBe(-2)

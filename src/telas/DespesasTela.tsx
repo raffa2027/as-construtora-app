@@ -39,6 +39,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [aPagar, setAPagar] = useState(despesa ? contaAPagar(despesa) : false)
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
   const [parcelas, setParcelas] = useState('1')
+  const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
   const [etapaId, setEtapaId] = useState<string | null>(despesa?.etapaId ?? null)
   const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
@@ -55,6 +56,18 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   }
 
   const podeContaAPagar = podeCorrigirDespesaEm(base, usuario.id, obraId)
+  const quantidadeDeParcelas = Number(parcelas) || 1
+  const varias = !despesa && aPagar && quantidadeDeParcelas > 1
+
+  function mudarParcelas(texto: string) {
+    const limpo = texto.replace(/\D/g, '').slice(0, 2)
+    setParcelas(limpo)
+    const n = Math.min(Number(limpo) || 1, 60)
+    setLinhasDeParcela((atual) => Array.from({ length: n }, (_, i) => atual[i] ?? { vencimento: '', valor: '' }))
+  }
+  function mudarLinha(indice: number, campo: 'vencimento' | 'valor', texto: string) {
+    setLinhasDeParcela((atual) => atual.map((linha, i) => (i === indice ? { ...linha, [campo]: texto } : linha)))
+  }
   const diaDigitado = interpretarData(aPagar ? vencimento : data)
   const mesDaData = diaDigitado && diaDigitado !== 'invalida' ? diaDigitado.slice(0, 7) : relogio.agora().slice(0, 7)
   const mes = mesEscolhido ?? mesDaData
@@ -75,12 +88,16 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     const numero = interpretarNumero(valor)
     const dia = interpretarData(data)
     const venc = interpretarData(vencimento)
-    const quantidade = Number(parcelas) || 0
-    const repetida = categoriaId && !(aPagar && quantidade > 1) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
+    const lista = aPagar && varias ? linhasDeParcela.map((linha) => {
+      const dia = interpretarData(linha.vencimento)
+      const numero = interpretarNumero(linha.valor)
+      return { vencimento: dia && dia !== 'invalida' ? dia : '', valor: typeof numero === 'number' ? numero : 0 }
+    }) : undefined
+    const repetida = categoriaId && !(aPagar && varias) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
-      aPagar, vencimento: venc && venc !== 'invalida' ? venc : '', parcelas: quantidade, recebedor, etapaId, observacao, anexos,
+      aPagar, vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, observacao, anexos,
     }, relogio)
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok && resultado.id) aoConcluir(resultado.id)
@@ -98,16 +115,28 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
       {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
-      <CampoValor semRolar rotulo={aPagar && Number(parcelas) > 1 ? 'Valor de cada parcela (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-      {aPagar ? (
-        <>
-          <CampoData semRolar rotulo={Number(parcelas) > 1 ? 'Vencimento da primeira parcela' : 'Vencimento'} valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
-          {!despesa ? <Campo semRolar rotulo="Parcelas (1 = uma só; as outras a cada 30 dias)" valor={parcelas} onChange={(texto) => setParcelas(texto.replace(/\D/g, '').slice(0, 2))} teclado="number-pad" erro={formulario.erros.parcelas} /> : null}
-        </>
+      {aPagar && !despesa ? (
+        <Campo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
+      ) : null}
+      {varias ? (
+        linhasDeParcela.map((linha, i) => (
+          <View key={i} style={estilos.parcela}>
+            <Text style={estilos.titulo}>Parcela {i + 1} de {linhasDeParcela.length}</Text>
+            <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
+            <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+          </View>
+        ))
       ) : (
-        <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
+        <>
+          <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+          {aPagar ? (
+            <CampoData semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+          ) : (
+            <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
+          )}
+        </>
       )}
-      <View style={{ gap: 6 }}>
+      {varias ? <Text style={estilos.detalhe}>O mês de referência de cada parcela é o mês do vencimento dela.</Text> : <View style={{ gap: 6 }}>
         <Text style={estilos.rotuloMes}>Mês de referência</Text>
         <View style={estilos.navegadorMes}>
           <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => setMesEscolhido(somarMeses(mes, -1))} hitSlop={8} style={estilos.seta} testID="referencia-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
@@ -116,7 +145,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         </View>
         <Text style={estilos.detalhe}>O mês a que a despesa se refere, mesmo que o pagamento seja em outro. Sem mexer, acompanha a data.</Text>
         {formulario.erros.mesReferencia ? <Text style={estilos.erroTexto}>{formulario.erros.mesReferencia}</Text> : null}
-      </View>
+      </View>}
       <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
       {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
       <Campo semRolar rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
@@ -381,6 +410,7 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },

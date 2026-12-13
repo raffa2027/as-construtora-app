@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { contaAPagar, contasAPagar, nomeDoMes, textoDoVencimento } from '@/domain/despesas'
+import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, textoDoVencimento } from '@/domain/despesas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import { relogioReal } from '@/domain/operacoes'
 import type { Despesa } from '@/domain/tipos'
@@ -87,7 +87,7 @@ export function ContasAPagarTela() {
         {filtradas.length > 0 ? (
           <View style={estilos.lista}>
             {filtradas.map((item, indice) => (
-              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`conta-${item.despesa.id}`}>
+              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador, aba !== 'pagas' && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, aba !== 'pagas' && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
@@ -117,7 +117,7 @@ const estilos = StyleSheet.create({
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda },
+  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

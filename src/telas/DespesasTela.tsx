@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
-  anexarADespesa, contaAPagar, darBaixa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
+  anexarADespesa, contaAPagar, darBaixa, destaqueDaConta, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -22,6 +22,13 @@ import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
+
+/** Fundo da linha de uma conta a pagar: amarelo claro perto do vencimento, vermelho claro se já venceu. */
+function fundoDaConta(despesa: Despesa, hoje: string) {
+  if (!contaAPagar(despesa)) return undefined
+  const destaque = destaqueDaConta(diasParaOPrazo(despesa.vencimento ?? despesa.data, hoje))
+  return destaque === 'vencida' ? { backgroundColor: tema.contaVencidaFundo } : destaque === 'proxima' ? { backgroundColor: tema.contaProximaFundo } : undefined
+}
 
 const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
 
@@ -279,7 +286,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
         {lista.length > 0 ? (
           <View style={estilos.lista}>
             {lista.map((linha, indice) => (
-              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`${raiz}/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`despesa-${linha.despesa.id}`}>
+              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`${raiz}/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador, fundoDaConta(linha.despesa, hoje)]} testID={`despesa-${linha.despesa.id}`}>
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, contaAPagar(linha.despesa) ? `vence em ${formatarDataIso(linha.despesa.vencimento ?? linha.despesa.data)}` : `pago em ${formatarDataIso(linha.despesa.data)}`, linha.despesa.recebedor].filter(Boolean).join(' · ')}</Text>
@@ -437,7 +444,7 @@ const estilos = StyleSheet.create({
   totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda },
+  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

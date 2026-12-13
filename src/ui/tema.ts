@@ -43,6 +43,9 @@ export const tema = {
   perigoFundo: '#F8E8E4',
   alerta: '#8A5A12',
   alertaFundo: '#F8EFD9',
+  /** Linha de conta a pagar perto do vencimento (amarelo claro) e já vencida (vermelho claro). */
+  contaProximaFundo: '#FFF3B8',
+  contaVencidaFundo: '#F9D3CE',
   info: '#1E3A4C',
   infoFundo: '#E7EEF4',
 }

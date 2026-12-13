@@ -4,7 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
+  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -216,6 +216,14 @@ describe('despesas da obra', () => {
     const paga = darBaixa(lancada.base, admin, lancada.id!, { data: '2026-12-21', valor: 1500, anexos: [arquivo] }, relogio)
     if (!paga.ok) throw new Error(paga.erro)
     expect(alertasDoUsuario(paga.base, usuarioAdmin, perfilAdmin, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
+  })
+
+  it('destaque da conta: vermelho se venceu, amarelo até 5 dias (inclusive hoje), nada se está longe', () => {
+    expect(destaqueDaConta(-1)).toBe('vencida')
+    expect(destaqueDaConta(-30)).toBe('vencida')
+    expect(destaqueDaConta(0)).toBe('proxima')
+    expect(destaqueDaConta(5)).toBe('proxima')
+    expect(destaqueDaConta(6)).toBeNull()
   })
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {

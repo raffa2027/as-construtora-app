@@ -299,6 +299,12 @@ export function contasAPagar(base: BaseDados, usuarioId: string, hoje: string): 
 export const contasEmAtencao = (base: BaseDados, usuarioId: string, hoje: string): ContaComPrazo[] =>
   contasAPagar(base, usuarioId, hoje).filter((item) => item.dias <= DIAS_DE_AVISO_DA_CONTA)
 
+/** Como destacar a conta na lista: vermelha se já venceu, amarela se vence em até 5 dias (inclusive hoje), nada se ainda está longe. */
+export function destaqueDaConta(dias: number): 'vencida' | 'proxima' | null {
+  if (dias < 0) return 'vencida'
+  return dias <= DIAS_DE_AVISO_DA_CONTA ? 'proxima' : null
+}
+
 /** "vence em 5 dias", "vence amanhã", "vence hoje", "vencida há 3 dias". */
 export function textoDoVencimento(dias: number): string {
   if (dias < 0) return `vencida há ${-dias} ${dias === -1 ? 'dia' : 'dias'}`

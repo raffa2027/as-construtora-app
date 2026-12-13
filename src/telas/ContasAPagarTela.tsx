@@ -100,6 +100,7 @@ export function ContasAPagarTela() {
                   </Text>
                 </View>
                 {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
                 <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
               </Pressable>
             ))}

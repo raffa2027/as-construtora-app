@@ -309,13 +309,17 @@ describe('despesa paga pelo engenheiro, limite e reembolso', () => {
   }
   const paga = { ...entrada, ...pago, valor: 100, data: '2026-12-05' }
 
-  it('o engenheiro não lança despesa paga pela empresa: só a pagar ou paga por ele, e a por ele pede o recibo', () => {
+  it('o engenheiro não lança despesa paga pela empresa: só a pagar ou paga por ele, e a por ele pede quem recebeu', () => {
     const { base, eng } = comLimite(500)
     const sem = salvarDespesa(base, eng, 'obra-1', null, { ...entrada, anexos: [arquivo] }, relogio)
     expect(sem.ok).toBe(false)
     expect(!sem.ok && sem.erros?.tipo).toBeTruthy()
-    const semRecibo = salvarDespesa(base, eng, 'obra-1', null, { ...paga, anexos: [] }, relogio)
-    expect(!semRecibo.ok && semRecibo.erros?.anexos).toBeTruthy()
+    // sem nota nem recibo vale, desde que diga quem recebeu; sem dizer quem recebeu, não
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...paga, anexos: [] }, relogio).ok).toBe(true)
+    const semQuem = salvarDespesa(base, eng, 'obra-1', null, { ...paga, anexos: [], recebedor: '  ' }, relogio)
+    expect(!semQuem.ok && semQuem.erros?.recebedor).toBeTruthy()
+    // a conta a pagar continua pedindo o arquivo
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, aPagar: true, vencimento: '2026-12-20', anexos: [] }, relogio).ok).toBe(false)
     expect(salvarDespesa(base, eng, null, null, { ...paga, categoriaId: 'c2' }, relogio).ok).toBe(false)
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...paga, aPagar: true, vencimento: '2026-12-20' }, relogio).ok).toBe(false)
   })
@@ -359,6 +363,10 @@ describe('despesa paga pelo engenheiro, limite e reembolso', () => {
     const id = a.id!
     expect(reembolsosPendentes(a.base, admin)).toHaveLength(1)
     expect(reembolsosPendentes(a.base, eng)).toHaveLength(0)
+    // sem arquivo, o administrador também recebe o alerta de despesa sem comprovante
+    const semArquivo = salvarDespesa(base, eng, 'obra-1', null, { ...paga, anexos: [] }, relogio)
+    if (!semArquivo.ok) throw new Error(semArquivo.erro)
+    expect(despesasSemComprovante(semArquivo.base, admin)).toHaveLength(1)
     const usuarioAdmin = base.usuarios.find((u) => u.id === admin)!
     const perfilAdmin = base.perfis.find((x) => x.id === usuarioAdmin.perfilId)!
     expect(alertasDoUsuario(a.base, usuarioAdmin, perfilAdmin, '2026-12-10').some((x) => x.id === `reembolso-${id}`)).toBe(true)

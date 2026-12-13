@@ -136,7 +136,9 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const mes = entrada.mesReferencia || dataBase.slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) erros.mesReferencia = 'Escolha o mês de referência.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
-  if (!atual && !corrige && (aPagar || pagador) && (entrada.anexos?.length ?? 0) === 0) erros.anexos = pagador ? 'Anexe a foto ou o PDF da nota ou do recibo.' : SEM_ANEXO_NA_CONTA
+  // Conta a pagar pede o arquivo da conta. Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
+  if (!atual && !corrige && aPagar && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
+  if (!atual && pagador && !entrada.recebedor.trim()) erros.recebedor = 'Diga quem recebeu o pagamento.'
   if (pagador && !corrige && obraId && dataValida(dataBase) && Number.isFinite(entrada.valor) && entrada.valor > 0 && !erros.tipo) {
     const limite = limiteMensalDoEngenheiro(base, obraId)
     const usado = usadoNoMes(base, obraId, pagador.id, dataBase.slice(0, 7))

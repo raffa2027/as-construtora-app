@@ -69,7 +69,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const podeContaAPagar = podeLancarDespesaEm(base, usuario.id, obraId)
   const precisaEscolher = !despesa && podeContaAPagar && !situacaoEscolhida
   const ehAdmin = podeCorrigirDespesaEm(base, usuario.id, obraId)
-  const exigeAnexo = (aPagar || pagoPeloEngenheiro) && !despesa && !ehAdmin
+  const exigeAnexo = aPagar && !despesa && !ehAdmin
   const engenheirosDaObra = obraId ? base.usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obraId)).map((item) => ({ valor: item.id, rotulo: item.nome })) : []
   const diaPago = interpretarData(data)
   const mesDoPagamento = diaPago && diaPago !== 'invalida' ? diaPago.slice(0, 7) : relogio.agora().slice(0, 7)
@@ -147,7 +147,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       ) : despesa && aPagar ? <Text style={estilos.detalhe}>Conta a pagar. A situação muda ao dar baixa.</Text> : null}
       {!despesa && situacaoEscolhida && pagoPeloEngenheiro ? (
         <>
-          {ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso, com a nota ou o recibo. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>}
+          {ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso. Anexe a nota ou o recibo, se houver, e diga quem recebeu. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>}
         </>
       ) : null}
       {precisaEscolher ? <Text style={estilos.detalhe}>Escolha acima como a despesa foi ou vai ser paga: pela empresa, a pagar ou pelo engenheiro. O resto do formulário aparece em seguida.</Text> : (
@@ -195,12 +195,12 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       </View>}
       <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
       {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
-      <Campo semRolar rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
+      <Campo semRolar rotulo={pagoPeloEngenheiro && !despesa ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
       {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
-          <Text style={estilos.titulo}>{exigeAnexo ? (pagoPeloEngenheiro ? 'Nota ou recibo (obrigatório)' : 'Conta (obrigatório)') : 'Notas, boletos e comprovantes'}</Text>
+          <Text style={estilos.titulo}>{exigeAnexo ? 'Conta (obrigatório)' : pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}</Text>
           {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
           <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa, feita pelo administrador.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
@@ -450,7 +450,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
         ) : null}
         {reembolsoPendente(despesa) && admin && !editando ? (
           <View style={estilos.painel}>
-            <Faixa tom="alerta" texto={`A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.`} />
+            <Faixa tom="alerta" texto={`A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.${despesa.anexos.length === 0 ? ' Sem nota nem recibo: confira com quem recebeu antes de reembolsar.' : ''}`} />
             {reembolsando ? (
               <>
                 <CampoData semRolar rotulo="Data do reembolso" valor={dataReembolso} onChange={setDataReembolso} erro={formulario.erros.data} />

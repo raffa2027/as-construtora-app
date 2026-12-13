@@ -63,7 +63,9 @@ export function Lista({ children }: { children: ReactNode }) {
   return <View style={estilos.lista}>{children}</View>
 }
 
-export function Linha({ titulo, detalhe, direita, primeira, onPress }: {
+export function Linha({ titulo, detalhe, direita, primeira, onPress, fundo }: {
+  /** Cor de fundo da linha, para chamar a atenção (conta perto do vencimento, vencida). */
+  fundo?: string
   titulo: string
   detalhe?: string
   direita?: ReactNode
@@ -76,7 +78,7 @@ export function Linha({ titulo, detalhe, direita, primeira, onPress }: {
       accessibilityLabel={titulo}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [estilos.linha, !primeira && estilos.separador, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [estilos.linha, !primeira && estilos.separador, fundo ? { backgroundColor: fundo } : null, pressed && { opacity: 0.7 }]}
     >
       <View style={{ flex: 1 }}>
         <Text style={estilos.linhaTitulo} numberOfLines={2}>{titulo}</Text>
@@ -143,7 +145,7 @@ const estilos = StyleSheet.create({
   filtro: { height: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
   filtroMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   filtroTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-  lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
+  lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, minHeight: 52 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },

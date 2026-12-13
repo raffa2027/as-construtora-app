@@ -1,3 +1,4 @@
+import { mesDaDespesa, tituloDaDespesa } from '@/domain/despesas'
 import { funcoesPadrao } from '@/domain/equipes'
 import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
@@ -59,7 +60,12 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     alteracoesParceiro: lido.alteracoesParceiro ?? [],
     gruposDespesa: lido.gruposDespesa ?? [],
     categoriasDespesa: lido.categoriasDespesa ?? [],
-    despesas: (lido.despesas ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
+    // O texto das despesas lançadas com mês de referência é remontado, para sair sempre no padrão atual ("Categoria · referência mês de ano").
+    despesas: (lido.despesas ?? []).map((item) => {
+      const categoria = (lido.categoriasDespesa ?? []).find((outra) => outra.id === item.categoriaId)
+      const descricao = item.detalhe !== undefined && categoria ? tituloDaDespesa(categoria.nome, mesDaDespesa(item), item.detalhe) : item.descricao
+      return { ...item, descricao, anexos: item.anexos ?? [] }
+    }),
     atividadesEmpreitada: lido.atividadesEmpreitada ?? [],
     contratosEmpreitada: (lido.contratosEmpreitada ?? []).map((item) => ({ ...item, atividadeId: item.atividadeId ?? null, detalhe: item.detalhe ?? '', dataFim: item.dataFim ?? null, concluidaEm: item.concluidaEm ?? null, concluidaPorNome: item.concluidaPorNome ?? null, avisos: item.avisos ?? [], parcelas: item.parcelas ?? [] })),
     // Pagamentos da primeira versão (presos a empreitada do orçamento, sem contrato) não valem mais.

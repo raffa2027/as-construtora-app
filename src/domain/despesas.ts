@@ -141,8 +141,8 @@ export function nomeDoMes(mes: string): string {
 /** O mês a que a despesa se refere. As antigas, sem mês de referência, valem pelo mês da data. */
 export const mesDaDespesa = (despesa: Pick<Despesa, 'mesReferencia' | 'data'>): string => despesa.mesReferencia || despesa.data.slice(0, 7)
 
-/** O texto padrão da despesa, igual todo mês: "Aluguel da sede · novembro de 2026", e o detalhe depois, se houver. */
-export const tituloDaDespesa = (categoria: string, mes: string, detalhe: string): string => [categoria, nomeDoMes(mes), detalhe].filter(Boolean).join(' · ')
+/** O texto padrão da despesa, igual todo mês: "Aluguel da sede · referência novembro de 2026", e o detalhe depois, se houver. */
+export const tituloDaDespesa = (categoria: string, mes: string, detalhe: string): string => [categoria, `referência ${nomeDoMes(mes)}`, detalhe].filter(Boolean).join(' · ')
 
 /** "2026-12" → "2027-01"; com `passo` -1, o mês anterior. */
 export function somarMeses(mes: string, passo: number): string {

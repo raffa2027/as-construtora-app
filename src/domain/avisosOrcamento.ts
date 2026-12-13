@@ -1,6 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, reembolsosPendentes } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
@@ -76,6 +77,16 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
       chave: `conta-a-pagar-${despesa.id}-${despesa.vencimento}-${dias < 0 ? 'vencida' : dias === 0 ? 'hoje' : 'proxima'}`,
       titulo: dias < 0 ? 'Conta vencida' : dias === 0 ? 'Conta vence hoje' : 'Conta perto do vencimento',
       corpo: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', despesa.descricao].filter(Boolean).join(' · '),
+    })),
+    ...parcelasDeServicoEmAtencao(base, usuarioId, hoje).map((item) => ({
+      chave: `servico-parcela-${item.contrato.id}-${item.parcela.id}-${item.parcela.data}-${item.dias < 0 ? 'atrasada' : 'proxima'}`,
+      titulo: item.dias < 0 ? 'Parcela da equipe técnica atrasada' : 'Parcela da equipe técnica perto do vencimento',
+      corpo: [nomeDaObra(item.contrato.obraId), nomeDoContratadoServico(base, item.contrato), item.parcela.rotulo].filter(Boolean).join(' · '),
+    })),
+    ...contratosServicoSemAnexo(base, usuarioId).map((item) => ({
+      chave: `servico-sem-contrato-${item.id}`,
+      titulo: 'Contrato da equipe técnica sem o assinado',
+      corpo: [nomeDaObra(item.obraId), nomeDoContratadoServico(base, item)].filter(Boolean).join(' · '),
     })),
     ...reembolsosPendentes(base, usuarioId).map((item) => ({
       chave: `reembolso-${item.id}`,

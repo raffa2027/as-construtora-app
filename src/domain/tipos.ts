@@ -528,6 +528,59 @@ export type Despesa = {
   corrigidoPorNome?: string
 }
 
+/** Pagamento de um contrato de equipe técnica (engenheiro ou encarregado). Só o administrador lança, vê e exclui. */
+export type PagamentoServico = {
+  id: string
+  data: string
+  valor: number
+  /** Parcela do contrato que este pagamento quita. Nulo: pagamento avulso. */
+  parcelaId: string | null
+  observacao: string
+  anexos: AnexoRecebimento[]
+  criadoEm: string
+  criadoPorNome: string
+}
+
+/** Bônus dado no fim da obra (ou quando o administrador quiser). Fica fora do valor contratado. */
+export type GratificacaoServico = {
+  id: string
+  data: string
+  valor: number
+  motivo: string
+  anexos: AnexoRecebimento[]
+  criadoEm: string
+  criadoPorNome: string
+}
+
+export type FuncaoServico = 'engenheiro' | 'encarregado'
+
+/**
+ * Contrato de prestação de serviço da equipe técnica (engenheiro e encarregado), por obra. Só o administrador vê: o engenheiro nem recebe
+ * estes dados do banco. Os pagamentos e as gratificações ficam dentro do contrato de quem os recebeu.
+ */
+export type ContratoServico = {
+  id: string
+  obraId: string
+  /** Número dentro da obra. */
+  numero: number
+  pessoaId: string
+  funcao: FuncaoServico
+  valorMensal: number
+  /** Valor combinado: a soma das parcelas. */
+  valor: number
+  inicio: string
+  fim: string
+  observacao: string
+  /** O contrato assinado (foto ou PDF). Sem ele, o administrador recebe um alerta. */
+  anexos: AnexoRecebimento[]
+  parcelas: ParcelaContrato[]
+  pagamentos: PagamentoServico[]
+  gratificacoes: GratificacaoServico[]
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
 /** Atividade de empreitada do banco geral da empresa (alvenaria, reboco, pintura…). Usada nos contratos e no cadastro dos empreiteiros. */
 export type AtividadeEmpreitada = {
   id: string
@@ -791,6 +844,7 @@ export type BaseDados = {
   atividadesEmpreitada: AtividadeEmpreitada[]
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]
+  contratosServico: ContratoServico[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

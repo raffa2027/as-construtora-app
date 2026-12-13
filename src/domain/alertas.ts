@@ -5,6 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
@@ -188,6 +189,21 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `conta-a-pagar-${despesa.id}`, titulo: `Conta ${textoDoVencimento(dias)}: ${despesa.descricao}`,
       detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', formatarMoeda(despesa.valor), `vencimento ${formatarDataIso(despesa.vencimento ?? despesa.data)}`].filter(Boolean).join(' · '),
       rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`, grave: dias <= 0, destaque: destaqueDaConta(dias) ?? undefined,
+    })
+  }
+  for (const item of parcelasDeServicoEmAtencao(base, usuario.id, hoje)) {
+    alertas.push({
+      id: `servico-parcela-${item.contrato.id}-${item.parcela.id}`,
+      titulo: `${item.dias < 0 ? 'Parcela atrasada' : 'Parcela da equipe técnica'}: ${nomeDoContratadoServico(base, item.contrato)}`,
+      detalhe: [nomeDaObra(item.contrato.obraId), tituloDoContratoServico(item.contrato.numero), item.parcela.rotulo, `${formatarMoeda(item.falta)} em ${formatarDataIso(item.parcela.data)}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, grave: item.dias < 0,
+    })
+  }
+  for (const contrato of contratosServicoSemAnexo(base, usuario.id)) {
+    alertas.push({
+      id: `servico-sem-contrato-${contrato.id}`, titulo: `Anexe o contrato assinado: ${nomeDoContratadoServico(base, contrato)}`,
+      detalhe: [nomeDaObra(contrato.obraId), tituloDoContratoServico(contrato.numero)].filter(Boolean).join(' · '),
+      rota: `/andamento/${contrato.obraId}/equipe/${contrato.id}`, grave: false,
     })
   }
   for (const despesa of reembolsosPendentes(base, usuario.id)) {

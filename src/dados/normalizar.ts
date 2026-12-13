@@ -69,6 +69,13 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     atividadesEmpreitada: lido.atividadesEmpreitada ?? [],
     contratosEmpreitada: (lido.contratosEmpreitada ?? []).map((item) => ({ ...item, atividadeId: item.atividadeId ?? null, detalhe: item.detalhe ?? '', dataFim: item.dataFim ?? null, concluidaEm: item.concluidaEm ?? null, concluidaPorNome: item.concluidaPorNome ?? null, avisos: item.avisos ?? [], parcelas: item.parcelas ?? [] })),
     // Pagamentos da primeira versão (presos a empreitada do orçamento, sem contrato) não valem mais.
+    contratosServico: (lido.contratosServico ?? []).map((item) => ({
+      ...item,
+      anexos: item.anexos ?? [],
+      parcelas: item.parcelas ?? [],
+      pagamentos: (item.pagamentos ?? []).map((pagamento) => ({ ...pagamento, anexos: pagamento.anexos ?? [] })),
+      gratificacoes: (item.gratificacoes ?? []).map((gratificacao) => ({ ...gratificacao, anexos: gratificacao.anexos ?? [] })),
+    })),
     pagamentosEmpreitada: (lido.pagamentosEmpreitada ?? []).filter((item) => Boolean(item.contratoId)).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
     // O destino era do pedido inteiro; agora é de cada item. Pedidos antigos passam o destino para os itens.
     pedidos: (lido.pedidos ?? []).map((pedido) => {

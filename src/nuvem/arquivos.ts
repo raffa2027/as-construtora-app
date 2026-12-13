@@ -1,6 +1,6 @@
 import { lembrarEnviado, lerBytesLocais } from '@/dados/arquivos'
 import { nomeNoStorage } from '@/dados/arquivosComum'
-import type { ArquivoRevisao, BaseDados } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados } from '@/domain/tipos'
 import { enviarBytes } from '@/nuvem/armazenamento'
 
 /** Envia o arquivo ao Storage, se ainda não foi, e devolve a cópia com o caminho da nuvem. Falha com texto claro. */
@@ -80,5 +80,25 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
     }
     despesas.push(anexos.some((anexo, i) => anexo !== despesa.anexos[i]) ? { ...despesa, anexos } : despesa)
   }
-  return mudou ? { ...base, diarios, revisoes, recebimentos, contratosEmpreitada, pagamentosEmpreitada, despesas } : base
+  // Equipe técnica: o contrato, os pagamentos e as gratificações vão para uma pasta que só o administrador lê.
+  const contratosServico = []
+  for (const contrato of base.contratosServico) {
+    const pasta = `empresa/servico/${contrato.id}`
+    const enviar = async (anexos: AnexoRecebimento[], sub: string) => {
+      const lista: AnexoRecebimento[] = []
+      for (const anexo of anexos) {
+        const novo = await subir(anexo, `${pasta}/${sub}/${anexo.id}-${nomeNoStorage(anexo.nomeArquivo)}`)
+        if (novo !== anexo) mudou = true
+        lista.push(novo)
+      }
+      return lista
+    }
+    contratosServico.push({
+      ...contrato,
+      anexos: await enviar(contrato.anexos, 'contrato'),
+      pagamentos: await Promise.all(contrato.pagamentos.map(async (pagamento) => ({ ...pagamento, anexos: await enviar(pagamento.anexos, `pagamentos/${pagamento.id}`) }))),
+      gratificacoes: await Promise.all(contrato.gratificacoes.map(async (item) => ({ ...item, anexos: await enviar(item.anexos, `gratificacoes/${item.id}`) }))),
+    })
+  }
+  return mudou ? { ...base, diarios, revisoes, recebimentos, contratosEmpreitada, pagamentosEmpreitada, despesas, contratosServico } : base
 }

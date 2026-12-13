@@ -1,13 +1,14 @@
 import { gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarMoeda } from '@/domain/datas'
 import { contaAPagar, mesDaDespesa, nomeDoMes } from '@/domain/despesas'
+import { lancamentosDaEquipe } from '@/domain/equipeTecnica'
 import { gruposDePedidos, itensComDesconto } from '@/domain/pedidos'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
 import type { BaseDados, RecebimentoCompra } from '@/domain/tipos'
 
 /**
  * Resumo do que foi gasto por grupo e categoria, de uma obra ou da empresa. Soma três fontes:
- * as despesas lançadas à mão (pelo mês de referência), a mão de obra paga nas empreitadas (pelo mês do pagamento) e o material
+ * as despesas lançadas à mão (pelo mês de referência), a mão de obra paga nas empreitadas e na equipe técnica, com as gratificações (pelo mês do pagamento) e o material
  * recebido (pelo mês da entrega, no valor do pedido com o desconto rateado). As contas a pagar entram numa coluna à parte.
  */
 
@@ -33,6 +34,7 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
     for (const pagamento of base.pagamentosEmpreitada.filter((item) => item.obraId === obraId)) {
       lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
     }
+    for (const item of lancamentosDaEquipe(base, obraId)) lista.push({ ...item, aPagar: false })
     for (const entrega of base.recebimentos.filter((item) => item.obraId === obraId && item.tipo === 'entrega')) {
       lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, valor: valorDaEntrega(base, entrega), mes: entrega.data.slice(0, 7), aPagar: false })
     }

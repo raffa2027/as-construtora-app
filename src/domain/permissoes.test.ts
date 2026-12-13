@@ -59,7 +59,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     despesas: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
-    pagamentosEmpreitada: [],
+    pagamentosEmpreitada: [], contratosServico: [],
     saidasEstoque: [],
     pedidos: [],
     avisos: avisosPadrao(),

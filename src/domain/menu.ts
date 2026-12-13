@@ -2,7 +2,7 @@ import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
 export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa'
-  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas'
+  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
 
@@ -50,6 +50,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'maodeobra', titulo: 'Mão de obra e contratos', curto: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
+  { id: 'equipe-tecnica', titulo: 'Equipe técnica', curto: 'Equipe', caminho: (id) => `/andamento/${id}/equipe`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'pagamentos', titulo: 'Pagamentos e comprovantes', curto: 'Pagamentos', caminho: (id) => `/andamento/${id}/pagamentos`, modulos: ['pedidos'] },
   { id: 'valores', titulo: 'Despesas da obra', curto: 'Despesas', caminho: (id) => `/andamento/${id}/despesas`, modulos: ['pedidos'] },
   { id: 'resumo-despesas', titulo: 'Resumo de despesas', curto: 'Resumo', caminho: (id) => `/andamento/${id}/resumo`, modulos: ['pedidos'], soAdministrador: true },

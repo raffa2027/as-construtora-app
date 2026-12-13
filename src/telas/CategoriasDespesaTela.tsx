@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import {
   categoriasDoGrupo, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, grupoTemCategoriaAutomatica, gruposOrdenados, podeGerirCategorias, ROTULO_USO_GRUPO,
   salvarCategoria, salvarGrupo,
@@ -7,7 +7,7 @@ import {
 import { relogioReal } from '@/domain/operacoes'
 import type { UsoGrupoDespesa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -24,6 +24,8 @@ export function CategoriasDespesaTela() {
   const [nome, setNome] = useState('')
   const [uso, setUso] = useState<UsoGrupoDespesa>('obra')
   const [grupoId, setGrupoId] = useState<string | null>(null)
+  // Os grupos abrem fechados; o que se está editando ou criando fica aberto.
+  const [abertos, setAbertos] = useState<string[]>([])
   if (!base || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
 
@@ -38,6 +40,8 @@ export function CategoriasDespesaTela() {
   function abrirCategoria(id: string | 'novo', doGrupo?: string) {
     const categoria = base!.categoriasDespesa.find((item) => item.id === id)
     setEdicao({ tipo: 'categoria', id, grupoId: doGrupo })
+    const dono = categoria?.grupoId ?? doGrupo
+    if (dono) setAbertos((atual) => (atual.includes(dono) ? atual : [...atual, dono]))
     setNome(categoria?.nome ?? '')
     setGrupoId(categoria?.grupoId ?? doGrupo ?? null)
     formulario.setErro(null)
@@ -106,28 +110,54 @@ export function CategoriasDespesaTela() {
           </View>
         )}
         {base.gruposDespesa.length === 0 ? <Faixa texto="Nenhum grupo cadastrado ainda. Rode a migração da lista inicial ou cadastre os grupos." /> : null}
-        {gruposOrdenados(base).map((grupo) => (
-          <View key={grupo.id} style={estilos.painel}>
-            <Cartao
-              titulo={grupo.nome}
-              detalhe={[grupo.inativo ? 'INATIVO' : '', ROTULO_USO_GRUPO[grupo.uso]].filter(Boolean).join(' · ')}
-              extra="Editar"
-              onPress={() => abrirGrupo(grupo.id)}
-              testID={`grupo-${grupo.id}`}
-            />
-            {categoriasDoGrupo(base, grupo.id).map((categoria) => (
-              <Cartao
-                key={categoria.id}
-                titulo={categoria.nome}
-                detalhe={[categoria.inativo ? 'INATIVA' : '', categoria.automatica ? 'Automática: vem dos pedidos e contratos' : ''].filter(Boolean).join(' · ') || undefined}
-                onPress={categoria.automatica ? undefined : () => abrirCategoria(categoria.id)}
-                testID={`categoria-${categoria.id}`}
-              />
-            ))}
-            {categoriasDoGrupo(base, grupo.id).length === 0 ? <Text style={estilos.nota}>Nenhuma categoria neste grupo.</Text> : null}
-            {edicao === null && !grupo.inativo ? <Botao pequeno rotulo="Nova categoria neste grupo" variante="secundario" onPress={() => abrirCategoria('novo', grupo.id)} testID={`nova-categoria-${grupo.id}`} /> : null}
-          </View>
-        ))}
+        {gruposOrdenados(base).map((grupo) => {
+          const categorias = categoriasDoGrupo(base, grupo.id)
+          const aberto = abertos.includes(grupo.id) || edicao?.grupoId === grupo.id || categorias.some((item) => edicao?.id === item.id)
+          return (
+            <View key={grupo.id} style={estilos.bloco}>
+              <View style={[estilos.cabecalho, grupo.inativo && estilos.cabecalhoInativo]}>
+                <Pressable
+                  accessibilityRole="button" accessibilityState={{ expanded: aberto }} accessibilityLabel={`${grupo.nome}, ${aberto ? 'fechar' : 'abrir'}`}
+                  onPress={() => setAbertos((atual) => (atual.includes(grupo.id) ? atual.filter((id) => id !== grupo.id) : [...atual, grupo.id]))}
+                  style={estilos.cabecalhoTexto} testID={`grupo-${grupo.id}`}
+                >
+                  <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={estilos.nomeGrupo}>{grupo.nome}</Text>
+                    <Text style={estilos.detalheGrupo}>
+                      {[grupo.inativo ? 'INATIVO' : '', ROTULO_USO_GRUPO[grupo.uso], `${categorias.length} ${categorias.length === 1 ? 'categoria' : 'categorias'}`].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                </Pressable>
+                {edicao === null ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Editar o grupo ${grupo.nome}`} hitSlop={8} onPress={() => abrirGrupo(grupo.id)}>
+                    <Text style={estilos.editar}>Editar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {aberto ? (
+                <View>
+                  {categorias.map((categoria) => (
+                    <Pressable
+                      key={categoria.id} accessibilityRole={categoria.automatica ? undefined : 'button'} disabled={Boolean(categoria.automatica) || edicao !== null}
+                      onPress={() => abrirCategoria(categoria.id)} style={estilos.linhaCategoria} testID={`categoria-${categoria.id}`}
+                    >
+                      <Text style={[estilos.nomeCategoria, categoria.inativo && estilos.inativa]}>{categoria.nome}</Text>
+                      {categoria.inativo ? <Text style={estilos.selo}>INATIVA</Text> : null}
+                      {categoria.automatica ? <Text style={estilos.selo}>Automática</Text> : null}
+                    </Pressable>
+                  ))}
+                  {categorias.length === 0 ? <Text style={[estilos.nota, { padding: 12 }]}>Nenhuma categoria neste grupo.</Text> : null}
+                  {edicao === null && !grupo.inativo ? (
+                    <Pressable accessibilityRole="button" onPress={() => abrirCategoria('novo', grupo.id)} style={estilos.nova} testID={`nova-categoria-${grupo.id}`}>
+                      <Text style={estilos.link}>+ Nova categoria neste grupo</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          )
+        })}
       </View>
     </Tela>
   )
@@ -137,4 +167,18 @@ const estilos = StyleSheet.create({
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  cabecalho: { backgroundColor: tema.tinta, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  cabecalhoInativo: { backgroundColor: tema.apagado },
+  cabecalhoTexto: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  seta: { ...tipografia.titulo, color: tema.branco, fontSize: 16, width: 16 },
+  nomeGrupo: { ...tipografia.titulo, color: tema.branco, fontSize: 16 },
+  detalheGrupo: { ...tipografia.texto, color: '#D9D9D9', fontSize: 12 },
+  editar: { ...tipografia.titulo, color: tema.branco, fontSize: 14, textDecorationLine: 'underline' },
+  linhaCategoria: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 38, paddingRight: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: tema.borda },
+  nomeCategoria: { ...tipografia.texto, color: tema.tinta, fontSize: 15, flexShrink: 1 },
+  inativa: { color: tema.apagado, textDecorationLine: 'line-through' },
+  selo: { ...tipografia.texto, color: tema.apagado, fontSize: 11, borderWidth: 1, borderColor: tema.borda, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  nova: { paddingLeft: 38, paddingRight: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: tema.borda },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
 })

@@ -123,7 +123,24 @@ export function despesasDaObra(base: BaseDados, obraId: string): LinhaDeDespesa[
   }).sort((a, b) => b.despesa.data.localeCompare(a.despesa.data) || b.despesa.criadoEm.localeCompare(a.despesa.criadoEm))
 }
 
-export type FiltroDeDespesas = { comprovante: 'todos' | 'com' | 'sem'; busca: string; grupoId: string; categoriaId: string; etapaId: string; de: string; ate: string }
+export type FiltroDeDespesas = {
+  comprovante: 'todos' | 'com' | 'sem'; busca: string; grupoId: string; categoriaId: string; etapaId: string; de: string; ate: string
+  /** aaaa-mm. Quando preenchido, vale no lugar de De e Até. */
+  mes?: string
+}
+
+const NOMES_DOS_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "2026-12" vira "dezembro de 2026". */
+export function nomeDoMes(mes: string): string {
+  const [ano, numero] = mes.split('-')
+  return `${NOMES_DOS_MESES[Number(numero) - 1] ?? ''} de ${ano}`
+}
+
+/** Os meses (aaaa-mm) que têm despesa, do mais antigo ao mais recente. */
+export function mesesComDespesa(linhas: LinhaDeDespesa[]): string[] {
+  return [...new Set(linhas.map((linha) => linha.despesa.data.slice(0, 7)))].sort()
+}
 
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
 
@@ -136,8 +153,12 @@ export function filtrarDespesas(linhas: LinhaDeDespesa[], filtro: FiltroDeDespes
     if (filtro.grupoId && linha.grupoId !== filtro.grupoId) return false
     if (filtro.categoriaId && linha.despesa.categoriaId !== filtro.categoriaId) return false
     if (filtro.etapaId === 'geral' ? Boolean(linha.despesa.etapaId) : filtro.etapaId && linha.despesa.etapaId !== filtro.etapaId) return false
-    if (filtro.de && linha.despesa.data < filtro.de) return false
-    if (filtro.ate && linha.despesa.data > filtro.ate) return false
+    if (filtro.mes) {
+      if (!linha.despesa.data.startsWith(filtro.mes)) return false
+    } else {
+      if (filtro.de && linha.despesa.data < filtro.de) return false
+      if (filtro.ate && linha.despesa.data > filtro.ate) return false
+    }
     const texto = semAcento([linha.despesa.descricao, linha.despesa.recebedor, linha.despesa.observacao, linha.grupo, linha.categoria, linha.etapa].join(' '))
     return palavras.every((palavra) => texto.includes(palavra))
   })

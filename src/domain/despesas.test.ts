@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, removerAnexoDaDespesa, salvarDespesa,
+  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -90,6 +90,10 @@ describe('despesas da obra', () => {
     expect(filtrarDespesas(linhas, { ...vazio, etapaId: 'geral' })).toHaveLength(2)
     expect(filtrarDespesas(linhas, { ...vazio, de: '2026-02-01' })).toHaveLength(1)
     expect(filtrarDespesas(linhas, { ...vazio, ate: '2026-02-01' })).toHaveLength(1)
+    expect(mesesComDespesa(linhas)).toEqual(['2026-01', '2026-03'])
+    expect(nomeDoMes('2026-03')).toBe('março de 2026')
+    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-03' }).map((l) => l.despesa.descricao)).toEqual(['Certidão'])
+    expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-01', de: '2026-03-01' })).toHaveLength(1)
   })
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {

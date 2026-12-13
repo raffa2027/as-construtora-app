@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import {
   anexarADespesa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesa, podeLancarDespesa, podeVerDespesas,
-  removerAnexoDaDespesa, salvarDespesa, type FiltroDeDespesas,
+  mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
@@ -99,6 +99,7 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const [mes, setMes] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
@@ -106,11 +107,16 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
   const todas = despesasDaObra(base, obraId)
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)
-  const lista = filtrarDespesas(todas, { comprovante, busca, grupoId, categoriaId, etapaId, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '' })
+  const lista = filtrarDespesas(todas, { comprovante, busca, grupoId, categoriaId, etapaId, mes, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '' })
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const total = lista.reduce((soma, item) => soma + item.despesa.valor, 0)
   const sem = todas.filter((item) => item.despesa.anexos.length === 0).length
-  const filtrosAtivos = [grupoId, categoriaId, etapaId, de, ate].filter(Boolean).length
+  const meses = mesesComDespesa(todas)
+  const posicao = meses.indexOf(mes)
+  const filtrosAtivos = [grupoId, categoriaId, etapaId, mes ? '' : de, mes ? '' : ate].filter(Boolean).length
+  // Das setas: com "todos os meses", ‹ vai ao mês mais recente e › ao mais antigo; no resto, anda um mês para trás ou para a frente.
+  const irParaOMesAnterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
+  const irParaOProximoMes = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1] : posicao === -1 ? (meses[0] ?? '') : mes)
   const grupos = gruposOrdenados(base)
   const categoriasDoFiltro = base.categoriasDespesa.filter((item) => !grupoId || item.grupoId === grupoId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
@@ -136,6 +142,16 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
           ]}
         />
         <Campo compacto rotulo="Buscar" valor={busca} onChange={setBusca} />
+        {meses.length > 0 ? (
+          <View style={estilos.navegadorMes}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={irParaOMesAnterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]} testID="mes-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={mes ? 'Ver todos os meses' : 'Todos os meses'} onPress={() => setMes('')} style={{ flex: 1 }}>
+              <Text style={estilos.nomeMes}>{mes ? nomeDoMes(mes).replace(/^./, (letra) => letra.toLocaleUpperCase('pt-BR')) : 'Todos os meses'}</Text>
+              {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={irParaOProximoMes} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]} testID="mes-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
+          </View>
+        ) : null}
         <View style={estilos.barraTotal}>
           <Text style={estilos.totalLinha}>{lista.length} {lista.length === 1 ? 'despesa' : 'despesas'} · {formatarMoeda(total)}</Text>
           <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-despesas">
@@ -147,6 +163,7 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
             <Seletor compacto rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
             <Seletor compacto rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
             <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+            {mes ? <Text style={estilos.detalhe}>Com um mês escolhido, De e Até não valem. Toque no mês para ver todos.</Text> : null}
             <CampoData compacto rotulo="De" valor={de} onChange={setDe} dica="" />
             <CampoData compacto rotulo="Até" valor={ate} onChange={setAte} dica="" />
           </View>
@@ -257,6 +274,12 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
+  seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  setaOff: { opacity: 0.25 },
+  setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
+  nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
+  mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
   barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },

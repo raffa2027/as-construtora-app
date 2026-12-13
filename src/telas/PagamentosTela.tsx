@@ -25,7 +25,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
   const [ate, setAte] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Pagamentos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!obra) return <Tela titulo="Pagamentos e comprovantes"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerContratos(base, usuario.id, obraId)) return <SemPermissao />
   const todos = pagamentosDaObra(base, obraId)
   const dataDe = interpretarData(de)
@@ -39,7 +39,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Pagamentos"
+      titulo="Pagamentos e comprovantes"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >

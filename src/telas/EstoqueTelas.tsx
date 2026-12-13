@@ -29,7 +29,7 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   const [observacao, setObservacao] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Estoque"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!obra) return <Tela titulo="Estoque da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerEstoque(base, usuario.id, obraId)) return <SemPermissao />
   const estoque = estoqueDaObra(base, obraId)
   const podeSair = podeMovimentarEstoque(base, usuario.id, obraId)
@@ -64,7 +64,7 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Estoque"
+      titulo="Estoque da obra"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >

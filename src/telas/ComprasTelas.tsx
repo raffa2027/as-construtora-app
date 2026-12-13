@@ -37,7 +37,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
   const router = useRouter()
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Compras"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!obra) return <Tela titulo="Pedidos de compra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
   // Os que pedem ação (em elaboração, aguardando, devolvido) vêm primeiro; os aprovados, depois.
   const pedidos = gruposDePedidos(base, obraId)
@@ -47,7 +47,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
   const aAprovar = pedidosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
   return (
     <Tela
-      titulo="Compras"
+      titulo="Pedidos de compra"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >

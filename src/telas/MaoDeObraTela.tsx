@@ -32,7 +32,7 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
   const router = useRouter()
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Mão de obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!obra) return <Tela titulo="Empreitadas"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerContratos(base, usuario.id, obraId)) return <SemPermissao />
   const podePropor = podeProporContrato(base, usuario.id, obraId) || podeAprovarContrato(base, usuario.id, obraId)
   const mao = maoDeObraDaObra(base, obraId)
@@ -41,7 +41,7 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Mão de obra"
+      titulo="Empreitadas"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >

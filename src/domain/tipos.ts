@@ -109,6 +109,8 @@ export type Obra = {
   diaAvanco?: number
   /** Visitas do engenheiro esperadas por semana. Sem valor, duas. */
   metaVisitas?: number
+  /** Quem pode ver as contas a pagar da obra além do administrador: o engenheiro vê todas ('todas', o padrão) ou só as que ele lançou ('lancadas'). */
+  contasAPagarDoEngenheiro?: 'todas' | 'lancadas'
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
 }

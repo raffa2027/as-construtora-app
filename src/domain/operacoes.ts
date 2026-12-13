@@ -367,6 +367,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       dataPesosDefinidos: atual?.dataPesosDefinidos ?? null,
       diaAvanco: atual?.diaAvanco,
       metaVisitas: atual?.metaVisitas,
+      ...(atual?.contasAPagarDoEngenheiro ? { contasAPagarDoEngenheiro: atual.contasAPagarDoEngenheiro } : {}),
       campos,
       estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },

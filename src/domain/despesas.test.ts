@@ -4,7 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
+  anexarADespesa, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -139,10 +139,10 @@ describe('despesas da obra', () => {
     expect(mesesComDespesa(linhas)).toEqual(['2026-11', '2027-01'])
   })
 
-  it('contas a pagar: só o administrador lança, parcela, aparece no alerta, e a baixa vira despesa paga', () => {
+  it('contas a pagar: o administrador lança, parcela, aparece no alerta, e a baixa vira despesa paga', () => {
     const { base, admin, eng } = cenario()
     const conta = { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'boleto' }
-    expect(salvarDespesa(base, eng, 'obra-1', null, conta, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...conta }, relogio).ok).toBe(false) // o engenheiro precisa anexar a conta
     expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
     const tres = [{ vencimento: '2026-12-20', valor: 100 }, { vencimento: '2027-01-25', valor: 150 }, { vencimento: '2027-03-10', valor: 80 }]
     expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 105, parcelasLista: [tres[0], { vencimento: '', valor: 5 }] }, relogio).ok).toBe(false)
@@ -156,8 +156,11 @@ describe('despesas da obra', () => {
     expect(contas.map((c) => c.valor)).toEqual([100, 150, 80])
     expect(contas.map((c) => c.descricao)).toEqual(['ITBI · ref. dezembro de 2026 · boleto (1/3)', 'ITBI · ref. janeiro de 2027 · boleto (2/3)', 'ITBI · ref. março de 2027 · boleto (3/3)'])
     expect(contas.every((c) => c.situacao === 'a_pagar' && c.data === c.vencimento)).toBe(true)
-    // visibilidade: o engenheiro não vê; sem alerta de comprovante; a lista do administrador traz as três
-    expect(contasAPagar(lancada.base, eng, '2026-12-15')).toHaveLength(0)
+    // visibilidade: com a opção padrão da obra o engenheiro vê as três, e com 'lancadas' não vê as do administrador
+    expect(contasAPagar(lancada.base, eng, '2026-12-15')).toHaveLength(3)
+    const soDele = definirVisaoDasContas(lancada.base, admin, 'obra-1', 'lancadas')
+    if (!soDele.ok) throw new Error(soDele.erro)
+    expect(contasAPagar(soDele.base, eng, '2026-12-15')).toHaveLength(0)
     expect(despesasDaObra(lancada.base, 'obra-1', false)).toHaveLength(0)
     expect(despesasSemComprovante(lancada.base, admin)).toHaveLength(0)
     expect(contasAPagar(lancada.base, admin, '2026-12-15').map((c) => c.dias)).toEqual([5, 41, 85])
@@ -197,7 +200,7 @@ describe('despesas da obra', () => {
     expect(daEmpresa.ok).toBe(true)
   })
 
-  it('alerta de conta a pagar: aparece 5 dias antes, no dia e vencida; some na baixa; o engenheiro não recebe', () => {
+  it('alerta de conta a pagar: aparece 5 dias antes, no dia e vencida; some na baixa; o engenheiro recebe conforme a opção da obra', () => {
     const { base, admin, eng } = cenario()
     const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'boleto' }, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
@@ -213,9 +216,15 @@ describe('despesas da obra', () => {
     expect(alertas('2026-12-20')[0].destaque).toBe('proxima')
     expect(alertas('2026-12-23')[0].destaque).toBe('vencida')
     expect(alertas('2026-12-23')[0]).toMatchObject({ titulo: expect.stringContaining('vencida há 3 dias'), grave: true })
-    expect(alertasDoUsuario(lancada.base, usuarioEng, perfilEng, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
+    // por padrão a obra mostra todas as contas ao engenheiro: ele recebe o alerta e a notificação
+    expect(alertasDoUsuario(lancada.base, usuarioEng, perfilEng, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(true)
     expect(avisosDeOrcamento(lancada.base, admin, '2026-12-23').some((a) => a.titulo === 'Conta vencida')).toBe(true)
-    expect(avisosDeOrcamento(lancada.base, eng, '2026-12-23').some((a) => a.titulo.startsWith('Conta'))).toBe(false)
+    expect(avisosDeOrcamento(lancada.base, eng, '2026-12-23').some((a) => a.titulo === 'Conta vencida')).toBe(true)
+    // com 'só as que ele lançou', a conta do administrador não chega ao engenheiro
+    const restrita = definirVisaoDasContas(lancada.base, admin, 'obra-1', 'lancadas')
+    if (!restrita.ok) throw new Error(restrita.erro)
+    expect(alertasDoUsuario(restrita.base, usuarioEng, perfilEng, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
+    expect(avisosDeOrcamento(restrita.base, eng, '2026-12-23').some((a) => a.titulo.startsWith('Conta'))).toBe(false)
     const paga = darBaixa(lancada.base, admin, lancada.id!, { data: '2026-12-21', valor: 1500, anexos: [arquivo] }, relogio)
     if (!paga.ok) throw new Error(paga.erro)
     expect(alertasDoUsuario(paga.base, usuarioAdmin, perfilAdmin, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
@@ -236,5 +245,56 @@ describe('despesas da obra', () => {
     expect(excluirCategoria(a.base, admin, 'c1').ok).toBe(false)
     expect(salvarGrupo(a.base, admin, { id: 'g1', nome: 'Terreno', uso: 'empresa' }, relogio.novoId).ok).toBe(false)
     expect(salvarGrupo(a.base, admin, { id: 'g1', nome: 'Terreno', uso: 'ambos' }, relogio.novoId).ok).toBe(true)
+  })
+})
+
+describe('contas a pagar lançadas pelo engenheiro', () => {
+  const conta = { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'conta de água', anexos: [arquivo] }
+
+  it('o engenheiro lança a conta da obra com valor, vencimento e o arquivo; sem o arquivo é recusada', () => {
+    const { base, eng } = cenario()
+    const lancada = salvarDespesa(base, eng, 'obra-1', null, conta, relogio)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    expect(lancada.base.despesas[0]).toMatchObject({ situacao: 'a_pagar', vencimento: '2026-12-20', criadoPorId: 'eng' })
+    expect(lancada.base.despesas[0].anexos).toHaveLength(1)
+    const sem = salvarDespesa(base, eng, 'obra-1', null, { ...conta, anexos: [] }, relogio)
+    expect(sem.ok).toBe(false)
+    expect(!sem.ok && sem.erros?.anexos).toBeTruthy()
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, eng, 'obra-1', null, { ...conta, valor: 0 }, relogio).ok).toBe(false)
+  })
+
+  it('baixa, correção e exclusão continuam só do administrador; a conta da empresa também', () => {
+    const { base, admin, eng } = cenario()
+    const lancada = salvarDespesa(base, eng, 'obra-1', null, conta, relogio)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    const id = lancada.id!
+    expect(darBaixa(lancada.base, eng, id, { data: '2026-12-18', valor: 1500 }, relogio).ok).toBe(false)
+    expect(salvarDespesa(lancada.base, eng, 'obra-1', id, { ...conta, valor: 1 }, relogio).ok).toBe(false)
+    expect(excluirDespesa(lancada.base, eng, id).ok).toBe(false)
+    expect(darBaixa(lancada.base, admin, id, { data: '2026-12-18', valor: 1500 }, relogio).ok).toBe(true)
+    expect(salvarDespesa(base, eng, null, null, { ...conta, categoriaId: 'c2' }, relogio).ok).toBe(false)
+  })
+
+  it('a opção da obra: o administrador escolhe, e o engenheiro vê todas ou só as que lançou', () => {
+    const { base, admin, eng } = cenario()
+    expect(visaoDasContas(base, 'obra-1')).toBe('todas')
+    expect(definirVisaoDasContas(base, eng, 'obra-1', 'lancadas').ok).toBe(false)
+    expect(definirVisaoDasContas(base, admin, 'obra-1', 'nenhuma' as never).ok).toBe(false)
+    expect(definirVisaoDasContas(base, admin, 'obra-x', 'lancadas').ok).toBe(false)
+    const doAdmin = salvarDespesa(base, admin, 'obra-1', null, { ...conta, descricao: 'do administrador' }, relogio)
+    if (!doAdmin.ok) throw new Error(doAdmin.erro)
+    const doEng = salvarDespesa(doAdmin.base, eng, 'obra-1', null, { ...conta, descricao: 'do engenheiro' }, relogio)
+    if (!doEng.ok) throw new Error(doEng.erro)
+    const [daqui, dele] = doEng.base.despesas
+    expect(podeVerContaAPagar(doEng.base, eng, daqui)).toBe(true)
+    expect(contasAPagar(doEng.base, eng, '2026-12-15')).toHaveLength(2)
+    const restrita = definirVisaoDasContas(doEng.base, admin, 'obra-1', 'lancadas')
+    if (!restrita.ok) throw new Error(restrita.erro)
+    expect(visaoDasContas(restrita.base, 'obra-1')).toBe('lancadas')
+    expect(podeVerContaAPagar(restrita.base, eng, daqui)).toBe(false)
+    expect(podeVerContaAPagar(restrita.base, eng, dele)).toBe(true)
+    expect(contasAPagar(restrita.base, eng, '2026-12-15').map((c) => c.despesa.id)).toEqual([dele.id])
+    expect(contasAPagar(restrita.base, admin, '2026-12-15')).toHaveLength(2)
   })
 })

@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
-  anexarADespesa, contaAPagar, darBaixa, destaqueDaConta, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
+  anexarADespesa, contaAPagar, darBaixa, definirVisaoDasContas, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -62,7 +62,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: atual.nome })
   }
 
-  const podeContaAPagar = podeCorrigirDespesaEm(base, usuario.id, obraId)
+  const podeContaAPagar = podeLancarDespesaEm(base, usuario.id, obraId)
+  const exigeAnexo = aPagar && !despesa && !podeCorrigirDespesaEm(base, usuario.id, obraId)
   const quantidadeDeParcelas = Number(parcelas) || 1
   const varias = !despesa && aPagar && quantidadeDeParcelas > 1
 
@@ -177,8 +178,9 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
-          <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
-          <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
+          <Text style={estilos.titulo}>{exigeAnexo ? 'Conta (obrigatório)' : 'Notas, boletos e comprovantes'}</Text>
+          {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
+          <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa, feita pelo administrador.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
         </View>
@@ -191,7 +193,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
 
 /** Lista das despesas da obra, com busca, filtros e total. */
 export function DespesasDaObra({ obraId }: { obraId: string | null }) {
-  const { base, usuario, perfil } = useFormulario()
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
   const router = useRouter()
   const [novo, setNovo] = useState(false)
   const [comprovante, setComprovante] = useState<FiltroDeDespesas['comprovante']>('todos')
@@ -211,7 +214,8 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
   const admin = podeCorrigirDespesaEm(base, usuario.id, obraId)
   const hoje = relogio.agora().slice(0, 10)
-  const todas = despesasDaObra(base, obraId, admin)
+  const todas = despesasDaObra(base, obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
+  const visao = obraId ? visaoDasContas(base, obraId) : 'todas'
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)
   const lista = filtrarDespesas(todas, { comprovante, busca, grupoId, categoriaId, etapaId, mes, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '' })
@@ -242,6 +246,17 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
         ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        {!novo && obraId && admin ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Contas a pagar desta obra: o engenheiro vê</Text>
+            <Filtros
+              valor={visao}
+              onChange={(valor) => void formulario.executar(definirVisaoDasContas(base, usuario.id, obraId, valor as VisaoDasContas), 'ficar')}
+              opcoes={[{ valor: 'todas', nome: 'Todas da obra' }, { valor: 'lancadas', nome: 'Só as que ele lançou' }]}
+            />
+            <Text style={estilos.detalhe}>{visao === 'todas' ? 'O engenheiro vê e recebe alertas de todas as contas a pagar desta obra. Baixa, correção e exclusão continuam só suas.' : 'O engenheiro vê e recebe alertas só das contas que ele mesmo lançou.'}</Text>
+          </View>
+        ) : null}
         {!novo ? (
           <>
         <Filtros
@@ -319,8 +334,8 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
   if (!base || !usuario || !perfil) return null
   if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
   const encontrada = base.despesas.find((item) => item.id === despesaId && item.obraId === obraId)
-  // Conta a pagar é só do administrador.
-  const despesa = encontrada && contaAPagar(encontrada) && !podeCorrigirDespesaEm(base, usuario.id, obraId) ? undefined : encontrada
+  // Conta a pagar: o administrador vê todas; o engenheiro, as da obra dele conforme a opção da obra.
+  const despesa = encontrada && contaAPagar(encontrada) && !podeVerContaAPagar(base, usuario.id, encontrada) ? undefined : encontrada
   const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
   const lista = raiz
   if (!despesa) return <Tela titulo="Despesa"><Faixa tom="erro" texto="Despesa não encontrada." /></Tela>

@@ -57,7 +57,29 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
 
 export const MAXIMO_DE_PARCELAS = 60
 export const DIAS_DE_AVISO_DA_CONTA = 5
-export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar são só do administrador.'
+export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar das obras são lançadas só por quem lança despesas na obra, e as da empresa são só do administrador.'
+export const SEM_ANEXO_NA_CONTA = 'Anexe a foto ou o PDF da conta.'
+
+export type VisaoDasContas = 'todas' | 'lancadas'
+
+/** O que o engenheiro vê das contas a pagar da obra: todas (padrão) ou só as que ele lançou. O administrador escolhe, obra a obra. */
+export const visaoDasContas = (base: Pick<BaseDados, 'obras'>, obraId: string): VisaoDasContas =>
+  base.obras.find((item) => item.id === obraId)?.contasAPagarDoEngenheiro ?? 'todas'
+
+/** Quem enxerga esta conta a pagar. O administrador vê todas; o engenheiro, as da obra em que atua, conforme a opção da obra. A da empresa é só do administrador. */
+export function podeVerContaAPagar(base: BaseDados, usuarioId: string, despesa: Despesa): boolean {
+  if (podeAdministrarDespesa(base, usuarioId, despesa)) return true
+  if (!despesa.obraId || !podeVerDespesas(base, usuarioId, despesa.obraId)) return false
+  return visaoDasContas(base, despesa.obraId) === 'todas' || despesa.criadoPorId === usuarioId
+}
+
+export function definirVisaoDasContas(base: BaseDados, autorId: string, obraId: string, visao: VisaoDasContas): Resultado {
+  if (!ator(base, autorId) || !podeGerirCategorias(base, autorId)) return { ok: false, erro: 'Só o administrador escolhe quem vê as contas a pagar.' }
+  if (!['todas', 'lancadas'].includes(visao)) return { ok: false, erro: 'Escolha uma opção.' }
+  const obra = base.obras.find((item) => item.id === obraId)
+  if (!obra) return { ok: false, erro: 'Obra não encontrada.' }
+  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, contasAPagarDoEngenheiro: visao } : item)) } }
+}
 
 export const contaAPagar = (despesa: Pick<Despesa, 'situacao'>) => despesa.situacao === 'a_pagar'
 
@@ -71,7 +93,8 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   if (atual && !corrige) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
   // Uma conta a pagar fica a pagar até a baixa; a situação não muda na correção.
   const aPagar = atual ? contaAPagar(atual) : Boolean(entrada.aPagar)
-  if (aPagar && !corrige) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
+  // Na obra, quem lança despesas também lança a conta a pagar (com o arquivo da conta). A baixa, a correção e a exclusão são do administrador.
+  if (aPagar && !corrige && (empresa || !podeLancarDespesa(base, autorId, obraId))) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
   const erros: Record<string, string> = {}
   const permitidas = categoriasParaLancar(base, empresa ? 'empresa' : 'obra').some((item) => item.categoria.id === entrada.categoriaId)
   if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
@@ -80,6 +103,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const mes = entrada.mesReferencia || dataBase.slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) erros.mesReferencia = 'Escolha o mês de referência.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
+  if (aPagar && !atual && !corrige && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
   if (!dataValida(dataBase)) erros[aPagar ? 'vencimento' : 'data'] = aPagar ? 'Informe o vencimento.' : 'Informe a data da despesa.'
   if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
   const lista = !atual && aPagar && (entrada.parcelasLista?.length ?? 0) > 1 ? entrada.parcelasLista! : null
@@ -287,10 +311,10 @@ export function filtrarDespesas(linhas: LinhaDeDespesa[], filtro: FiltroDeDespes
 
 export type ContaComPrazo = { despesa: Despesa; dias: number }
 
-/** As contas a pagar que a pessoa pode ver (só o administrador), das mais urgentes às mais distantes. */
+/** As contas a pagar que a pessoa pode ver (o administrador todas; o engenheiro, as da obra dele conforme a opção), das mais urgentes às mais distantes. */
 export function contasAPagar(base: BaseDados, usuarioId: string, hoje: string): ContaComPrazo[] {
   return base.despesas
-    .filter((item) => contaAPagar(item) && item.vencimento && podeAdministrarDespesa(base, usuarioId, item))
+    .filter((item) => contaAPagar(item) && item.vencimento && podeVerContaAPagar(base, usuarioId, item))
     .map((despesa) => ({ despesa, dias: diasParaOPrazo(despesa.vencimento!, hoje) }))
     .sort((a, b) => a.dias - b.dias || a.despesa.criadoEm.localeCompare(b.despesa.criadoEm))
 }

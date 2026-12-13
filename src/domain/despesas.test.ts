@@ -144,9 +144,11 @@ describe('despesas da obra', () => {
     expect(salvarDespesa(base, eng, 'obra-1', null, conta, relogio).ok).toBe(false)
     expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
     const tres = [{ vencimento: '2026-12-20', valor: 100 }, { vencimento: '2027-01-25', valor: 150 }, { vencimento: '2027-03-10', valor: 80 }]
-    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: [tres[0], { vencimento: '', valor: 5 }] }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: [tres[0], { vencimento: '2027-01-25', valor: 0 }] }, relogio).ok).toBe(false)
-    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelasLista: tres }, relogio)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 105, parcelasLista: [tres[0], { vencimento: '', valor: 5 }] }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 100, parcelasLista: [tres[0], { vencimento: '2027-01-25', valor: 0 }] }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 300, parcelasLista: tres }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 330, parcelasLista: tres }, relogio).ok).toBe(true)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 330, parcelasLista: tres }, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const contas = lancada.base.despesas
     expect(contas.map((c) => c.vencimento)).toEqual(['2026-12-20', '2027-01-25', '2027-03-10'])

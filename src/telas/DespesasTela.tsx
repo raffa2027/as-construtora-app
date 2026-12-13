@@ -59,6 +59,18 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const quantidadeDeParcelas = Number(parcelas) || 1
   const varias = !despesa && aPagar && quantidadeDeParcelas > 1
 
+  const totalDigitado = interpretarNumero(valor)
+  const somaDasParcelas = Math.round(linhasDeParcela.reduce((total, linha) => { const n = interpretarNumero(linha.valor); return total + (typeof n === 'number' ? n : 0) }, 0) * 100) / 100
+  const totalNumero = typeof totalDigitado === 'number' ? totalDigitado : 0
+  const diferenca = Math.round((totalNumero - somaDasParcelas) * 100) / 100
+  const conferencia = totalNumero <= 0
+    ? { bate: false, texto: 'Informe o valor total acima para conferir a soma das parcelas.' }
+    : diferenca === 0
+      ? { bate: true, texto: `Soma das parcelas: ${formatarMoeda(somaDasParcelas)}. Confere com o valor total.` }
+      : diferenca > 0
+        ? { bate: false, texto: `Soma das parcelas: ${formatarMoeda(somaDasParcelas)} de ${formatarMoeda(totalNumero)}. Faltam ${formatarMoeda(diferenca)}.` }
+        : { bate: false, texto: `Soma das parcelas: ${formatarMoeda(somaDasParcelas)} de ${formatarMoeda(totalNumero)}. Passou ${formatarMoeda(-diferenca)}.` }
+
   function mudarParcelas(texto: string) {
     const limpo = texto.replace(/\D/g, '').slice(0, 2)
     setParcelas(limpo)
@@ -115,32 +127,31 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
       {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
+      <CampoValor semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
       {aPagar && !despesa ? (
         <Campo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}
       {varias ? (
-        linhasDeParcela.map((linha, i) => (
-          <View key={i} style={estilos.parcela}>
-            <Text style={estilos.titulo}>Parcela {i + 1} de {linhasDeParcela.length}</Text>
-            <View style={estilos.parcelaLinha}>
-              <View style={{ flex: 1 }}>
-                <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+        <>
+          {linhasDeParcela.map((linha, i) => (
+            <View key={i} style={estilos.parcela}>
+              <Text style={estilos.titulo}>Parcela {i + 1} de {linhasDeParcela.length}</Text>
+              <View style={estilos.parcelaLinha}>
+                <View style={{ flex: 1 }}>
+                  <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+                </View>
               </View>
             </View>
-          </View>
-        ))
-      ) : (
-        <>
-          <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-          {aPagar ? (
-            <CampoData semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
-          ) : (
-            <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
-          )}
+          ))}
+          <Text style={[estilos.soma, conferencia.bate ? estilos.somaOk : estilos.somaErro]}>{conferencia.texto}</Text>
         </>
+      ) : aPagar ? (
+        <CampoData semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+      ) : (
+        <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
       )}
       {varias ? <Text style={estilos.detalhe}>O mês de referência de cada parcela é o mês do vencimento dela.</Text> : <View style={{ gap: 6 }}>
         <Text style={estilos.rotuloMes}>Mês de referência</Text>
@@ -416,6 +427,9 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  soma: { ...tipografia.titulo, fontSize: 13, lineHeight: 18 },
+  somaOk: { color: tema.sucesso },
+  somaErro: { color: tema.perigo },
   parcelaLinha: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

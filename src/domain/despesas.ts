@@ -1,4 +1,5 @@
 import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDespesa'
+import { formatarMoeda } from '@/domain/datas'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
@@ -39,7 +40,7 @@ export type EntradaDespesa = {
   /** Conta a pagar (só o administrador): pede `vencimento` no lugar da data do pagamento. */
   aPagar?: boolean
   vencimento?: string
-  /** Só ao lançar uma conta a pagar em várias parcelas: o vencimento e o valor de cada uma, como a pessoa digitou. Uma só é um pagamento só. */
+  /** Só ao lançar uma conta a pagar em várias parcelas: o vencimento e o valor de cada uma, como a pessoa digitou. A soma tem de bater com `valor`, que é o total. Uma só é um pagamento só. */
   parcelasLista?: { vencimento: string; valor: number }[]
   valor: number
   data: string
@@ -85,14 +86,15 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const quantidade = lista ? lista.length : 1
   if (quantidade > MAXIMO_DE_PARCELAS) erros.parcelas = `No máximo ${MAXIMO_DE_PARCELAS} parcelas.`
   if (lista) {
-    // Cada parcela tem a sua data e o seu valor; o mês de referência de cada uma é o do seu vencimento.
-    delete erros.valor
+    // Cada parcela tem a sua data e o seu valor; o mês de referência de cada uma é o do seu vencimento. A soma tem de bater com o valor total.
     delete erros.vencimento
     delete erros.mesReferencia
     lista.forEach((parcela, i) => {
       if (!dataValida(parcela.vencimento)) erros[`parcela${i}vencimento`] = `Informe o vencimento da parcela ${i + 1}.`
       if (!Number.isFinite(parcela.valor) || !(parcela.valor > 0)) erros[`parcela${i}valor`] = `Informe o valor da parcela ${i + 1}.`
     })
+    const soma = arredondar(lista.reduce((total, parcela) => total + (Number.isFinite(parcela.valor) ? parcela.valor : 0), 0))
+    if (!erros.valor && Math.abs(soma - arredondar(entrada.valor)) > 0.004) erros.valor = `A soma das parcelas (${formatarMoeda(soma)}) não bate com o valor total (${formatarMoeda(arredondar(entrada.valor))}).`
   }
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }

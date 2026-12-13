@@ -141,7 +141,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const [pagoObs, setPagoObs] = useState('')
   const [pagoAnexos, setPagoAnexos] = useState<ArquivoRevisao[]>([])
   const [gValor, setGValor] = useState('')
-  const [gData, setGData] = useState('')
+  const [gData, setGData] = useState(() => formatarDataIso(hojeLocal()))
   const [gMotivo, setGMotivo] = useState('')
   const [gAnexos, setGAnexos] = useState<ArquivoRevisao[]>([])
   if (!usuario) return null
@@ -171,7 +171,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   async function gratificar() {
     const resultado = registrarGratificacao(base, usuario!.id, contrato.id, { data: data(gData), valor: numero(gValor), motivo: gMotivo, anexos: gAnexos }, relogio)
     const salvou = await gratificacaoForm.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setGValor(''); setGData(''); setGMotivo(''); setGAnexos([]) }
+    if (salvou && resultado.ok) { setGValor(''); setGData(formatarDataIso(hojeLocal())); setGMotivo(''); setGAnexos([]) }
   }
   async function excluirPag(id: string) {
     const sim = await confirmar('Excluir este pagamento?', 'O valor deixa de contar como pago e sai do resumo da obra.', 'Excluir', 'Cancelar')

@@ -23,6 +23,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
   const [busca, setBusca] = useState('')
   const [etapaId, setEtapaId] = useState('')
   const [tipo, setTipo] = useState<TipoDePagamento | ''>('')
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   if (!base || !usuario || !perfil) return null
@@ -38,6 +39,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
   })
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const total = lista.reduce((soma, item) => soma + item.valor, 0)
+  const filtrosAtivos = [tipo, etapaId, de.trim(), ate.trim()].filter(Boolean).length
   const semComprovante = todos.filter((item) => item.anexos.length === 0).length
 
   return (
@@ -57,11 +59,20 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
             { valor: 'sem', nome: 'Sem comprovante', quantidade: semComprovante },
           ]}
         />
-        <Seletor rotulo="Tipo" valor={tipo || null} opcoes={(Object.keys(ROTULO_TIPO_DE_PAGAMENTO) as TipoDePagamento[]).filter((item) => item !== 'equipe' || incluirEquipe).map((item) => ({ valor: item, rotulo: ROTULO_TIPO_DE_PAGAMENTO[item] }))} onChange={(valor) => setTipo((valor ?? '') as TipoDePagamento | '')} permitirVazio rotuloVazio="Todos os tipos" />
-        <Campo rotulo="Buscar por nome, atividade, parcela…" valor={busca} onChange={setBusca} />
-        <Seletor rotulo="Etapa" valor={etapaId || null} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
-        <CampoData rotulo="De (opcional)" valor={de} onChange={setDe} />
-        <CampoData rotulo="Até (opcional)" valor={ate} onChange={setAte} />
+        <Campo compacto rotulo="Buscar por nome, atividade, parcela…" valor={busca} onChange={setBusca} />
+        <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-pagamentos">
+          <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
+        </Pressable>
+        {filtrosAbertos ? (
+          <View style={{ gap: 6 }}>
+            <Seletor compacto rotulo="Tipo" valor={tipo || null} opcoes={(Object.keys(ROTULO_TIPO_DE_PAGAMENTO) as TipoDePagamento[]).filter((item) => item !== 'equipe' || incluirEquipe).map((item) => ({ valor: item, rotulo: ROTULO_TIPO_DE_PAGAMENTO[item] }))} onChange={(valor) => setTipo((valor ?? '') as TipoDePagamento | '')} permitirVazio rotuloVazio="Todos os tipos" />
+            <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+            <View style={estilos.linha}>
+              <View style={{ flex: 1 }}><CampoData compacto rotulo="De" valor={de} onChange={setDe} dica="" /></View>
+              <View style={{ flex: 1 }}><CampoData compacto rotulo="Até" valor={ate} onChange={setAte} dica="" /></View>
+            </View>
+          </View>
+        ) : null}
         {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não tem pagamentos.' : 'Nada encontrado com esse filtro.'} /> : (
           <>
             <Text style={estilos.detalhe}>{lista.length} {lista.length === 1 ? 'pagamento' : 'pagamentos'} · {formatarMoeda(total)}</Text>
@@ -96,5 +107,6 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
 })

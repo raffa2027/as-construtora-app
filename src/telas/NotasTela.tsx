@@ -14,7 +14,7 @@ import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
-/** Consulta das notas fiscais, dos pedidos de venda e dos pedidos de compra da obra. */
+/** Consulta das notas fiscais e dos pedidos de venda que chegaram com as entregas da obra. Os pedidos de compra ficam em "Pedidos de compra". */
 export function NotasEPedidos({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useFormulario()
   const router = useRouter()
@@ -23,9 +23,9 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   const [destino, setDestino] = useState('')
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Notas e pedidos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!obra) return <Tela titulo="Notas e pedidos recebidos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
-  const todos = documentosDeCompra(base, obraId)
+  const todos = documentosDeCompra(base, obraId).filter((item) => item.tipo !== 'pedido_compra')
   const contar = (tipo: FiltroDeDocumentoDeCompra) => (tipo === 'todos' ? todos.length : todos.filter((item) => item.tipo === tipo).length)
   const lista = filtrarDocumentosDeCompra(todos, filtro, busca, destino)
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
@@ -34,12 +34,12 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Notas e pedidos"
+      titulo="Notas e pedidos recebidos"
       subtitulo={obra.nome}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
       <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>Só consulta. Toque num documento para abrir o pedido; os anexos podem ser abertos e enviados daqui.</Text>
+        <Text style={estilos.detalhe}>Só consulta, do que já chegou na obra. Toque num documento para abrir o pedido; os anexos podem ser abertos e enviados daqui.</Text>
         <Filtros
           valor={filtro}
           onChange={(valor) => setFiltro(valor as FiltroDeDocumentoDeCompra)}
@@ -47,7 +47,6 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
             { valor: 'todos', nome: 'Todos', quantidade: contar('todos') },
             { valor: 'nota_fiscal', nome: 'Notas fiscais', quantidade: contar('nota_fiscal') },
             { valor: 'pedido_venda', nome: 'Pedidos de venda', quantidade: contar('pedido_venda') },
-            { valor: 'pedido_compra', nome: 'Pedidos de compra', quantidade: contar('pedido_compra') },
           ]}
         />
         <Seletor
@@ -60,7 +59,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
           dica={destino ? `Mostra o que vai para ${nomeDoDestino}. O valor de cada documento é só a parte dela.` : undefined}
         />
         {todos.length > 5 ? <Campo rotulo="Buscar por número ou fornecedor" valor={busca} onChange={setBusca} /> : null}
-        {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não tem notas nem pedidos.' : 'Nada encontrado com esse filtro.'} /> : (
+        {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não recebeu notas fiscais nem pedidos de venda.' : 'Nada encontrado com esse filtro.'} /> : (
           <View style={estilos.lista}>
             {lista.map((item, indice) => (
               <View key={`${item.tipo}-${item.id}`} style={[estilos.documento, indice > 0 && estilos.separado]}>

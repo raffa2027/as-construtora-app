@@ -14,6 +14,7 @@ import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
+import { QuadroDePagamentoCompra } from '@/telas/PagamentosCompraTelas'
 import { QuadroDeRecebimento, TOM_DO_ESTADO } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -374,6 +375,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
           </View>
         ) : null}
         {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
+        {grupo?.vigente ? <QuadroDePagamentoCompra pedido={grupo.vigente} /> : null}
         {situacao === 'aprovado' && podeEditar && !grupo?.aberto && !pedidoJaRecebeu(base, obraId, pedido!.numero) ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
         {editavel && pedido ? <Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
       </View>

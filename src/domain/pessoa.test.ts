@@ -156,7 +156,7 @@ function baseComParceiro(): BaseDados {
     despesas: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
-    pagamentosEmpreitada: [], contratosServico: [],
+    pagamentosEmpreitada: [], contratosServico: [], pagamentosCompra: [],
     saidasEstoque: [],
     pedidos: [],
     avisos: avisosPadrao(),

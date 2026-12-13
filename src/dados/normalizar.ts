@@ -69,6 +69,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     atividadesEmpreitada: lido.atividadesEmpreitada ?? [],
     contratosEmpreitada: (lido.contratosEmpreitada ?? []).map((item) => ({ ...item, atividadeId: item.atividadeId ?? null, detalhe: item.detalhe ?? '', dataFim: item.dataFim ?? null, concluidaEm: item.concluidaEm ?? null, concluidaPorNome: item.concluidaPorNome ?? null, avisos: item.avisos ?? [], parcelas: item.parcelas ?? [] })),
     // Pagamentos da primeira versão (presos a empreitada do orçamento, sem contrato) não valem mais.
+    pagamentosCompra: (lido.pagamentosCompra ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
     contratosServico: (lido.contratosServico ?? []).map((item) => ({
       ...item,
       anexos: item.anexos ?? [],

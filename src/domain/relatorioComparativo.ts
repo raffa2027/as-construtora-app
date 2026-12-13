@@ -20,6 +20,7 @@ export function htmlDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string
     <div class="aviso">${escaparHtml(NOTA)}</div>
     <table><thead><tr><th>Etapa</th><th class="n">Orçado</th><th class="n">Realizado</th><th class="n">Diferença</th><th class="n">Gasto</th></tr></thead>
       <tbody>${linhas}<tr class="total"><td>Total da obra</td><td class="n">${formatarMoeda(c.orcado)}</td><td class="n">${formatarMoeda(c.realizado)}</td><td class="n">${diferenca(c.diferenca)}</td><td class="n">${percentual(c.percentual)}</td></tr></tbody></table>
+    <p class="fino">Material comprado (pedidos aprovados): ${formatarMoeda(c.compras.total)} · pago ao fornecedor ${formatarMoeda(c.compras.pago)} · falta pagar ${formatarMoeda(c.compras.aPagar)}.</p>
     <p class="fino">Em estoque, ainda não usado em etapa: ${formatarMoeda(c.emEstoque)}. Orçamento total aprovado da obra, com mão de obra e empreitadas: ${formatarMoeda(c.orcamentoTotal)}.</p>`
   return documento(`Orçado x realizado - ${obra.nome}`, corpo)
 }
@@ -30,6 +31,7 @@ export function textoDoComparativo(base: BaseDados, obra: Obra, emitidoEm: strin
   return [
     `Orçado × realizado: ${obra.nome}`, `Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, '', NOTA, '', ...linhas, '',
     `TOTAL: orçado ${formatarMoeda(c.orcado)} · realizado ${formatarMoeda(c.realizado)} · diferença ${diferenca(c.diferenca)} (${percentual(c.percentual)})`,
+    `Material comprado: ${formatarMoeda(c.compras.total)} · pago ${formatarMoeda(c.compras.pago)} · falta pagar ${formatarMoeda(c.compras.aPagar)}`,
     `Em estoque, ainda não usado: ${formatarMoeda(c.emEstoque)}`,
   ].join('\n')
 }

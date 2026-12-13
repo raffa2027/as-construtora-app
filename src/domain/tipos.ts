@@ -754,6 +754,25 @@ export type PedidoCompra = {
   baseadoNaRevisao: number | null
 }
 
+export type TipoPagamentoCompra = 'sinal' | 'contra_entrega' | 'a_vista'
+
+/** Pagamento feito ao fornecedor de um pedido de compra, registrado pelo administrador (o pagamento acontece fora do app). */
+export type PagamentoCompra = {
+  id: string
+  obraId: string
+  /** Pedido da obra a que o pagamento pertence. */
+  numeroPedido: number
+  tipo: TipoPagamentoCompra
+  /** aaaa-mm-dd */
+  data: string
+  valor: number
+  observacao: string
+  anexos: AnexoRecebimento[]
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
 export type DocumentoDoRecebimento = 'nota_fiscal' | 'pedido_venda'
 
 /**
@@ -845,6 +864,7 @@ export type BaseDados = {
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]
   contratosServico: ContratoServico[]
+  pagamentosCompra: PagamentoCompra[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

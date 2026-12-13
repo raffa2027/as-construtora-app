@@ -7,6 +7,8 @@ import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPenden
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import { darBaixaNaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { relogioReal } from '@/domain/operacoes'
+import { comprasAPagarNaEntrega, darBaixaNaCompra } from '@/domain/pagamentosCompra'
+import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
@@ -52,6 +54,19 @@ export function ContasAPagarTela() {
     const texto = semAcento([nomeDoContratadoServico(base, item.contrato), ROTULO_FUNCAO[item.contrato.funcao], item.parcela.rotulo, nomeDaObra(item.contrato.obraId), 'equipe técnica'].join(' '))
     return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
   })
+  // Material já recebido e ainda não pago: sem vencimento, só entra em "A pagar" e não aparece quando um mês está escolhido.
+  const comprasTodas = comprasAPagarNaEntrega(base, usuario.id)
+  const comprasDaAba = aba === 'abertas' && !mes ? comprasTodas : []
+  const nomeDoFornecedor = (item: (typeof comprasTodas)[number]) => {
+    const pessoa = base.pessoas.find((p) => p.id === item.pedido.fornecedorId)
+    return pessoa ? nomeDaPessoa(pessoa) : 'Fornecedor'
+  }
+  const comprasFiltradas = comprasDaAba.filter((item) => {
+    if (obraId === 'empresa' ? true : obraId && item.pedido.obraId !== obraId) return false
+    const texto = semAcento([nomeDoFornecedor(item), tituloDoPedido(item.pedido.numero), nomeDaObra(item.pedido.obraId), 'material pagar na entrega'].join(' '))
+    return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
+  })
+  const somaCompras = (itens: typeof comprasTodas) => itens.reduce((total, item) => total + item.aPagarNaEntrega, 0)
   const daAba = aba === 'abertas' ? abertas : aba === 'vencidas' ? vencidas : aba === 'reembolsar' ? reembolsos : pagas
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean)
   const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
@@ -69,6 +84,10 @@ export function ContasAPagarTela() {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.falta)}?`, `${nomeDoContratadoServico(base!, item.contrato)} · ${item.parcela.rotulo}. O pagamento é registrado com a data de hoje. Para anexar o comprovante, abra o contrato.`, 'Dar baixa', 'Cancelar')
     if (sim) await executar(darBaixaNaParcelaDeServico(base!, usuario!.id, item.contrato.id, item.parcela.id, hoje, relogio), 'ficar')
   }
+  async function baixaDaCompra(item: (typeof comprasTodas)[number]) {
+    const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.aPagarNaEntrega)}?`, `${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}. O pagamento do que já chegou é registrado com a data de hoje. Para anexar o comprovante, abra o pedido.`, 'Dar baixa', 'Cancelar')
+    if (sim) await executar(darBaixaNaCompra(base!, usuario!.id, item.pedido.obraId, item.pedido.numero, hoje, relogio), 'ficar')
+  }
   const rota = (despesa: Despesa) => (despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`)
 
   return (
@@ -77,7 +96,7 @@ export function ContasAPagarTela() {
         <View style={estilos.resumo}>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Vencidas</Text><Text style={[estilos.resumoValor, vencidas.length > 0 && { color: tema.perigo }]}>{formatarMoeda(soma(vencidas) + somaParcelas(parcelasVencidas))}</Text></View>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em 7 dias</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(emSeteDias) + somaParcelas(parcelasEmSeteDias))}</Text></View>
-          <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas) + somaParcelas(parcelasAbertas))}</Text></View>
+          <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas) + somaParcelas(parcelasAbertas) + somaCompras(comprasTodas))}</Text></View>
         </View>
         {reembolsos.length > 0 && aba !== 'reembolsar' ? (
           <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes('') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
@@ -88,7 +107,7 @@ export function ContasAPagarTela() {
           valor={aba}
           onChange={(valor) => { setAba(valor as Aba); setMes('') }}
           opcoes={[
-            { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length + parcelasAbertas.length },
+            { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length + parcelasAbertas.length + comprasTodas.length },
             { valor: 'vencidas', nome: 'Vencidas', quantidade: vencidas.length + parcelasVencidas.length },
             { valor: 'pagas', nome: 'Pagas', quantidade: pagas.length + parcelasPagas.length },
             ...(reembolsos.length > 0 || aba === 'reembolsar' ? [{ valor: 'reembolsar', nome: 'A reembolsar', quantidade: reembolsos.length }] : []),
@@ -109,10 +128,24 @@ export function ContasAPagarTela() {
             <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={proximo} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]}><Text style={estilos.setaTexto}>›</Text></Pressable>
           </View>
         ) : null}
-        <Text style={estilos.total}>{filtradas.length + parcelasFiltradas.length} {filtradas.length + parcelasFiltradas.length === 1 ? 'conta' : 'contas'} · {formatarMoeda(soma(filtradas) + somaParcelas(parcelasFiltradas))}</Text>
+        <Text style={estilos.total}>{filtradas.length + parcelasFiltradas.length + comprasFiltradas.length} {filtradas.length + parcelasFiltradas.length + comprasFiltradas.length === 1 ? 'conta' : 'contas'} · {formatarMoeda(soma(filtradas) + somaParcelas(parcelasFiltradas) + somaCompras(comprasFiltradas))}</Text>
         {erro ? <Faixa tom="erro" texto={erro} /> : null}
-        {daAba.length + parcelasDaAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'reembolsar' ? 'Nenhum reembolso pendente.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
-        {daAba.length + parcelasDaAba.length > 0 && filtradas.length + parcelasFiltradas.length === 0 ? <Faixa texto="Nenhuma conta com esses filtros." /> : null}
+        {daAba.length + parcelasDaAba.length + comprasDaAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'reembolsar' ? 'Nenhum reembolso pendente.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
+        {daAba.length + parcelasDaAba.length + comprasDaAba.length > 0 && filtradas.length + parcelasFiltradas.length + comprasFiltradas.length === 0 ? <Faixa texto="Nenhuma conta com esses filtros." /> : null}
+        {comprasFiltradas.length > 0 ? (
+          <View style={estilos.lista}>
+            {comprasFiltradas.map((item, indice) => (
+              <Pressable key={item.pedido.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
+                </View>
+                <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
+                <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {parcelasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
             {parcelasFiltradas.map((item, indice) => (

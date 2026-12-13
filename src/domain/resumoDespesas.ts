@@ -2,6 +2,7 @@ import { gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarMoeda } from '@/domain/datas'
 import { contaAPagar, mesDaDespesa, nomeDoMes } from '@/domain/despesas'
 import { lancamentosDaEquipe, SEPARADOR } from '@/domain/equipeTecnica'
+import { lancamentosDeMaterial } from '@/domain/pagamentosCompra'
 import { gruposDePedidos, itensComDesconto } from '@/domain/pedidos'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
 import type { BaseDados, RecebimentoCompra } from '@/domain/tipos'
@@ -35,9 +36,7 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
       lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
     }
     for (const item of lancamentosDaEquipe(base, obraId)) lista.push({ ...item, aPagar: false })
-    for (const entrega of base.recebimentos.filter((item) => item.obraId === obraId && item.tipo === 'entrega')) {
-      lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, valor: valorDaEntrega(base, entrega), mes: entrega.data.slice(0, 7), aPagar: false })
-    }
+    for (const item of lancamentosDeMaterial(base, obraId)) lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, ...item })
   }
   return lista.filter((item) => item.valor > 0)
 }

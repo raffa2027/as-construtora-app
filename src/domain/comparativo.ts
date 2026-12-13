@@ -1,5 +1,6 @@
 import { maoDeObraDaObra } from '@/domain/empreitadas'
 import { estoqueDaObra, gastoDaEtapa } from '@/domain/estoque'
+import { saldosDosPedidos } from '@/domain/pagamentosCompra'
 import { resumoDaObra, totaisDoOrcamento, totalDoItem } from '@/domain/orcamento'
 import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
 
@@ -61,6 +62,8 @@ export type ComparativoDaObra = {
   percentual: number | null
   /** Valor do que está no estoque e ainda não foi usado em etapa nenhuma. */
   emEstoque: number
+  /** Material comprado: o que valem os pedidos aprovados, quanto já foi pago ao fornecedor e quanto falta. */
+  compras: { total: number; pago: number; aPagar: number }
   /** Total aprovado do orçamento, com toda a mão de obra, equipamento e outros: só para referência. */
   orcamentoTotal: number
 }
@@ -71,6 +74,15 @@ export function situacaoDoGasto(orcado: number, realizado: number): SituacaoDoGa
   const razao = realizado / orcado
   if (razao > 1.00001) return 'estourou'
   return razao >= 0.9 ? 'atencao' : 'dentro'
+}
+
+function compras(base: BaseDados, obraId: string) {
+  const saldos = saldosDosPedidos(base, obraId)
+  return {
+    total: arredondar(saldos.reduce((soma, item) => soma + item.total, 0)),
+    pago: arredondar(saldos.reduce((soma, item) => soma + item.pago, 0)),
+    aPagar: arredondar(saldos.reduce((soma, item) => soma + item.aPagar, 0)),
+  }
 }
 
 export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoDaObra {
@@ -98,6 +110,7 @@ export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoD
     linhas, orcado, realizado, diferenca: arredondar(orcado - realizado),
     percentual: orcado > 0 ? Math.round((realizado / orcado) * 1000) / 10 : null,
     emEstoque: arredondar(estoqueDaObra(base, obraId).saldos.reduce((soma, saldo) => soma + Math.max(0, saldo.valor), 0)),
+    compras: compras(base, obraId),
     orcamentoTotal: resumo.totalAprovado,
   }
 }

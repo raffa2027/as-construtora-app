@@ -238,7 +238,14 @@ export function despesasDaObra(base: BaseDados, obraId: string | null, comContas
     const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
     const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
     return { despesa, grupoId: grupo?.id ?? '', grupo: grupo?.nome ?? '', categoria: categoria?.nome ?? '', etapa: base.etapas.find((item) => item.id === despesa.etapaId)?.nome ?? '' }
-  }).sort((a, b) => b.despesa.data.localeCompare(a.despesa.data) || b.despesa.criadoEm.localeCompare(a.despesa.criadoEm))
+  }).sort((a, b) => {
+    // Primeiro as contas a pagar, da que vence antes (as vencidas no alto) até a que vence mais longe; depois as já pagas, da mais recente para a mais antiga.
+    const abertaA = contaAPagar(a.despesa)
+    const abertaB = contaAPagar(b.despesa)
+    if (abertaA !== abertaB) return abertaA ? -1 : 1
+    if (abertaA) return (a.despesa.vencimento ?? a.despesa.data).localeCompare(b.despesa.vencimento ?? b.despesa.data) || a.despesa.criadoEm.localeCompare(b.despesa.criadoEm)
+    return b.despesa.data.localeCompare(a.despesa.data) || b.despesa.criadoEm.localeCompare(a.despesa.criadoEm)
+  })
 }
 
 export type FiltroDeDespesas = {

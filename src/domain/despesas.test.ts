@@ -174,6 +174,10 @@ describe('despesas da obra', () => {
     expect(paga.base.despesas[0].anexos).toHaveLength(1)
     expect(darBaixa(paga.base, admin, id, { data: '2026-12-18', valor: 1 }, relogio).ok).toBe(false)
     expect(contasAPagar(paga.base, admin, '2026-12-15')).toHaveLength(2)
+    // a lista traz as contas a pagar primeiro, da que vence antes à que vence depois, e as pagas por último
+    const paga2 = salvarDespesa(lancada.base, admin, 'obra-1', null, { ...entrada, descricao: 'paga', data: '2026-12-01' }, relogio)
+    if (!paga2.ok) throw new Error(paga2.erro)
+    expect(despesasDaObra(paga2.base, 'obra-1').map((l) => l.despesa.vencimento ?? 'paga')).toEqual(['2026-12-20', '2027-01-25', '2027-03-10', 'paga'])
     // sem comprovante conta só depois de paga
     const semArquivo = darBaixa(lancada.base, admin, contas[1].id, { data: '2026-12-18', valor: 100 }, relogio)
     if (!semArquivo.ok) throw new Error(semArquivo.erro)

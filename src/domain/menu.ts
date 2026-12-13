@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa' | 'contas-a-pagar'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -27,6 +27,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', rota: '/cadastros/atividades', modulo: 'pedidos' },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'despesas-empresa', titulo: 'Despesas da empresa', curto: 'Desp. empresa', rota: '/empresa/despesas', soAdministrador: true },
+  { id: 'contas-a-pagar', titulo: 'Contas a pagar', curto: 'A pagar', rota: '/contas-a-pagar', soAdministrador: true },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {

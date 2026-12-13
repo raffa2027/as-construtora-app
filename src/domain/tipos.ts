@@ -494,6 +494,17 @@ export type Despesa = {
   data: string
   /** aaaa-mm: o mês a que a despesa se refere (o aluguel de novembro pago em dezembro). Despesas antigas usam o mês da data. */
   mesReferencia?: string
+  /** Conta a pagar: ainda não foi paga. Sem este campo (ou `paga`), a despesa já foi paga. Só o administrador lança e vê contas a pagar. */
+  situacao?: 'a_pagar' | 'paga'
+  /** aaaa-mm-dd. Vencimento da conta. Enquanto a conta está a pagar, `data` repete o vencimento; na baixa, `data` vira a data do pagamento. */
+  vencimento?: string
+  /** Valor combinado, guardado quando o valor pago na baixa foi outro (juros, multa, desconto). */
+  valorOriginal?: number
+  /** Boleto parcelado: "2 de 3". */
+  parcelaNumero?: number
+  parcelaTotal?: number
+  baixaEm?: string
+  baixaPorNome?: string
   /** Quem recebeu, em texto livre. */
   recebedor: string
   etapaId: string | null

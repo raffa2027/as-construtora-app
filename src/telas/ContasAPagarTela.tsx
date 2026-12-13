@@ -1,0 +1,127 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { podeGerirCategorias } from '@/domain/categoriasDespesa'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
+import { contaAPagar, contasAPagar, nomeDoMes, textoDoVencimento } from '@/domain/despesas'
+import { diasParaOPrazo } from '@/domain/empreitadas'
+import { relogioReal } from '@/domain/operacoes'
+import type { Despesa } from '@/domain/tipos'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Filtros } from '@/ui/lista'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
+
+type Aba = 'abertas' | 'vencidas' | 'pagas'
+
+/** Todas as contas a pagar, das obras e da empresa. Só o administrador. */
+export function ContasAPagarTela() {
+  const { base, usuario } = useFormulario()
+  const router = useRouter()
+  const [aba, setAba] = useState<Aba>('abertas')
+  const [busca, setBusca] = useState('')
+  const [obraId, setObraId] = useState('')
+  const [mes, setMes] = useState('')
+  if (!base || !usuario) return null
+  if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
+  const hoje = relogio.agora().slice(0, 10)
+  const abertas = contasAPagar(base, usuario.id, hoje)
+  const pagas = base.despesas.filter((item) => !contaAPagar(item) && item.vencimento).map((despesa) => ({ despesa, dias: diasParaOPrazo(despesa.vencimento!, hoje) })).sort((a, b) => b.despesa.vencimento!.localeCompare(a.despesa.vencimento!))
+  const vencidas = abertas.filter((item) => item.dias < 0)
+  const emSeteDias = abertas.filter((item) => item.dias >= 0 && item.dias <= 7)
+  const soma = (itens: { despesa: Despesa }[]) => itens.reduce((total, item) => total + item.despesa.valor, 0)
+  const daAba = aba === 'abertas' ? abertas : aba === 'vencidas' ? vencidas : pagas
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean)
+  const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
+  const filtradas = daAba.filter((item) => {
+    if (obraId === 'empresa' ? item.despesa.obraId : obraId && item.despesa.obraId !== obraId) return false
+    if (mes && !(item.despesa.vencimento ?? '').startsWith(mes)) return false
+    const texto = semAcento([item.despesa.descricao, item.despesa.recebedor, item.despesa.observacao, nomeDoLugar(item.despesa)].join(' '))
+    return palavras.every((palavra) => texto.includes(palavra))
+  })
+  const meses = [...new Set(daAba.map((item) => (item.despesa.vencimento ?? '').slice(0, 7)))].filter(Boolean).sort()
+  const posicao = meses.indexOf(mes)
+  const anterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
+  const proximo = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1] : posicao === -1 ? (meses[0] ?? '') : mes)
+  const rota = (despesa: Despesa) => (despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`)
+
+  return (
+    <Tela titulo="Contas a pagar" subtitulo="Obras e empresa. Só o administrador vê.">
+      <View style={{ gap: 10 }}>
+        <View style={estilos.resumo}>
+          <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Vencidas</Text><Text style={[estilos.resumoValor, vencidas.length > 0 && { color: tema.perigo }]}>{formatarMoeda(soma(vencidas))}</Text></View>
+          <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em 7 dias</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(emSeteDias))}</Text></View>
+          <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas))}</Text></View>
+        </View>
+        <Filtros
+          valor={aba}
+          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
+          opcoes={[
+            { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length },
+            { valor: 'vencidas', nome: 'Vencidas', quantidade: vencidas.length },
+            { valor: 'pagas', nome: 'Pagas', quantidade: pagas.length },
+          ]}
+        />
+        <Campo rotulo="Buscar por descrição, obra, quem recebeu…" valor={busca} onChange={setBusca} />
+        <Seletor
+          compacto rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas e a empresa" comBusca onChange={(valor) => setObraId(valor ?? '')}
+          opcoes={[{ valor: 'empresa', rotulo: 'Empresa' }, ...base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))]}
+        />
+        {meses.length > 0 ? (
+          <View style={estilos.navegadorMes}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Todos os meses" onPress={() => setMes('')} style={{ flex: 1 }}>
+              <Text style={estilos.nomeMes}>{mes ? `Vencimento: ${nomeDoMes(mes)}` : 'Vencimento: todos os meses'}</Text>
+              {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={proximo} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]}><Text style={estilos.setaTexto}>›</Text></Pressable>
+          </View>
+        ) : null}
+        <Text style={estilos.total}>{filtradas.length} {filtradas.length === 1 ? 'conta' : 'contas'} · {formatarMoeda(soma(filtradas))}</Text>
+        {daAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
+        {daAba.length > 0 && filtradas.length === 0 ? <Faixa texto="Nenhuma conta com esses filtros." /> : null}
+        {filtradas.length > 0 ? (
+          <View style={estilos.lista}>
+            {filtradas.map((item, indice) => (
+              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`conta-${item.despesa.id}`}>
+                <View style={{ flex: 1 }}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.despesa.descricao}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>
+                    {[nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                {aba !== 'pagas' && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Tela>
+  )
+}
+
+const estilos = StyleSheet.create({
+  resumo: { flexDirection: 'row', gap: 8 },
+  resumoItem: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 2 },
+  resumoRotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
+  resumoValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
+  seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  setaOff: { opacity: 0.25 },
+  setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
+  nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
+  mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  total: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda },
+  linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  linhaDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  linhaValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  selo: { ...tipografia.texto, color: tema.perigo, fontSize: 11, borderWidth: 1, borderColor: tema.perigoBorda, backgroundColor: tema.perigoFundo, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+})

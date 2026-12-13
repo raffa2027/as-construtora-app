@@ -2,6 +2,7 @@ import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDe
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
+import { diasParaOPrazo, textoDoPrazo } from '@/domain/empreitadas'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
 
 /**
@@ -35,6 +36,11 @@ export type EntradaDespesa = {
   descricao: string
   /** aaaa-mm. Sem ele, vale o mês da data. */
   mesReferencia?: string
+  /** Conta a pagar (só o administrador): pede `vencimento` no lugar da data do pagamento. */
+  aPagar?: boolean
+  vencimento?: string
+  /** Só ao lançar uma conta a pagar: quantas parcelas (1 = uma só). Cada uma a cada 30 dias, com o mesmo valor. */
+  parcelas?: number
   valor: number
   data: string
   recebedor: string
@@ -48,6 +54,18 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
 }
 
+export const MAXIMO_DE_PARCELAS = 60
+export const DIAS_DE_AVISO_DA_CONTA = 5
+export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar são só do administrador.'
+
+export const contaAPagar = (despesa: Pick<Despesa, 'situacao'>) => despesa.situacao === 'a_pagar'
+
+function somarDiasIso(iso: string, dias: number): string {
+  const data = new Date(`${iso}T00:00:00Z`)
+  data.setUTCDate(data.getUTCDate() + dias)
+  return data.toISOString().slice(0, 10)
+}
+
 export function salvarDespesa(base: BaseDados, autorId: string, obraId: string | null, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
   const empresa = obraId === null
@@ -56,33 +74,73 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const atual = despesaId ? base.despesas.find((item) => item.id === despesaId && item.obraId === obraId) : null
   if (despesaId && !atual) return { ok: false, erro: 'Despesa não encontrada.' }
   if (atual && !corrige) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
+  // Uma conta a pagar fica a pagar até a baixa; a situação não muda na correção.
+  const aPagar = atual ? contaAPagar(atual) : Boolean(entrada.aPagar)
+  if (aPagar && !corrige) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
   const erros: Record<string, string> = {}
   const permitidas = categoriasParaLancar(base, empresa ? 'empresa' : 'obra').some((item) => item.categoria.id === entrada.categoriaId)
   if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
   else if (!permitidas && entrada.categoriaId !== atual?.categoriaId) erros.categoriaId = 'Escolha uma categoria da lista.'
-  const mes = entrada.mesReferencia || entrada.data.slice(0, 7)
+  const dataBase = aPagar ? entrada.vencimento ?? '' : entrada.data
+  const mes = entrada.mesReferencia || dataBase.slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) erros.mesReferencia = 'Escolha o mês de referência.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
-  if (!dataValida(entrada.data)) erros.data = 'Informe a data da despesa.'
+  if (!dataValida(dataBase)) erros[aPagar ? 'vencimento' : 'data'] = aPagar ? 'Informe o vencimento.' : 'Informe a data da despesa.'
   if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
+  const quantidade = !atual && aPagar ? entrada.parcelas ?? 1 : 1
+  if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAXIMO_DE_PARCELAS) erros.parcelas = `Informe de 1 a ${MAXIMO_DE_PARCELAS} parcelas.`
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const agora = relogio.agora()
   const detalhe = entrada.descricao.trim().replace(/\s+/g, ' ')
   const categoria = base.categoriasDespesa.find((item) => item.id === entrada.categoriaId)
-  const dados = {
-    categoriaId: entrada.categoriaId, descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe), detalhe, mesReferencia: mes, valor: arredondar(entrada.valor), data: entrada.data, recebedor: entrada.recebedor.trim(),
-    etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(),
+  const comum = {
+    categoriaId: entrada.categoriaId, valor: arredondar(entrada.valor), recebedor: entrada.recebedor.trim(),
+    etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
   }
   if (!atual) {
-    const despesa: Despesa = {
-      id: relogio.novoId(), obraId, ...dados, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)),
-      criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
+    const novas: Despesa[] = []
+    for (let i = 0; i < quantidade; i++) {
+      const mesDaParcela = somarMeses(mes, i)
+      const vencimento = aPagar ? somarDiasIso(dataBase, 30 * i) : undefined
+      const sufixo = quantidade > 1 ? ` (${i + 1}/${quantidade})` : ''
+      novas.push({
+        id: relogio.novoId(), obraId, ...comum, descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
+        data: vencimento ?? entrada.data, mesReferencia: mesDaParcela,
+        ...(aPagar ? { situacao: 'a_pagar' as const, vencimento, ...(quantidade > 1 ? { parcelaNumero: i + 1, parcelaTotal: quantidade } : {}) } : {}),
+        anexos: i === 0 ? (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)) : [],
+        criadoEm: agora, criadoPorId: autor.id, criadoPorNome: autor.nome,
+      })
     }
-    return { ok: true, id: despesa.id, base: { ...base, despesas: [...base.despesas, despesa] } }
+    return { ok: true, id: novas[0].id, base: { ...base, despesas: [...base.despesas, ...novas] } }
   }
-  const novo: Despesa = { ...atual, ...dados, corrigidoEm: agora, corrigidoPorNome: autor.nome }
+  const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
+  const novo: Despesa = {
+    ...atual, ...comum, descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
+    data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,
+  }
   return { ok: true, id: novo.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) } }
+}
+
+/** A baixa de uma conta a pagar: data e valor do pagamento, e o comprovante. Só o administrador. */
+export function darBaixa(base: BaseDados, autorId: string, despesaId: string, entrada: { data: string; valor: number; anexos?: ArquivoRevisao[] }, relogio: Relogio): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Conta não encontrada.' }
+  const autor = ator(base, autorId)
+  if (!autor || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
+  if (!contaAPagar(despesa)) return { ok: false, erro: 'Esta conta já foi paga.' }
+  const erros: Record<string, string> = {}
+  if (!dataValida(entrada.data)) erros.data = 'Informe a data do pagamento.'
+  if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor pago.'
+  const primeiro = Object.values(erros)[0]
+  if (primeiro) return { ok: false, erro: primeiro, erros }
+  const valor = arredondar(entrada.valor)
+  const { situacao: _situacao, ...resto } = despesa
+  const paga: Despesa = {
+    ...resto, situacao: 'paga', data: entrada.data, valor, ...(valor !== despesa.valor ? { valorOriginal: despesa.valor } : {}),
+    anexos: [...despesa.anexos, ...(entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))], baixaEm: relogio.agora(), baixaPorNome: autor.nome,
+  }
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? paga : item)) } }
 }
 
 export function excluirDespesa(base: BaseDados, autorId: string, despesaId: string): Resultado {
@@ -124,7 +182,7 @@ export function dispensarComprovante(base: BaseDados, autorId: string, despesaId
 /** Despesas sem nenhum arquivo e sem dispensa, nas obras em que a pessoa corrige e na empresa (o administrador). É o que gera o alerta. */
 export function despesasSemComprovante(base: BaseDados, usuarioId: string): Despesa[] {
   return base.despesas
-    .filter((item) => item.anexos.length === 0 && !item.dispensaComprovanteEm && podeAdministrarDespesa(base, usuarioId, item))
+    .filter((item) => !contaAPagar(item) && item.anexos.length === 0 && !item.dispensaComprovanteEm && podeAdministrarDespesa(base, usuarioId, item))
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
 }
 
@@ -168,8 +226,8 @@ export function despesaDoMesNaCategoria(base: BaseDados, obraId: string | null, 
 export type LinhaDeDespesa = { despesa: Despesa; grupoId: string; grupo: string; categoria: string; etapa: string }
 
 /** Da obra, ou da empresa quando `obraId` é nulo. */
-export function despesasDaObra(base: BaseDados, obraId: string | null): LinhaDeDespesa[] {
-  return base.despesas.filter((item) => item.obraId === obraId).map((despesa) => {
+export function despesasDaObra(base: BaseDados, obraId: string | null, comContasAPagar = true): LinhaDeDespesa[] {
+  return base.despesas.filter((item) => item.obraId === obraId && (comContasAPagar || !contaAPagar(item))).map((despesa) => {
     const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
     const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
     return { despesa, grupoId: grupo?.id ?? '', grupo: grupo?.nome ?? '', categoria: categoria?.nome ?? '', etapa: base.etapas.find((item) => item.id === despesa.etapaId)?.nome ?? '' }
@@ -177,7 +235,7 @@ export function despesasDaObra(base: BaseDados, obraId: string | null): LinhaDeD
 }
 
 export type FiltroDeDespesas = {
-  comprovante: 'todos' | 'com' | 'sem'; busca: string; grupoId: string; categoriaId: string; etapaId: string; de: string; ate: string
+  comprovante: 'todos' | 'com' | 'sem' | 'a_pagar'; busca: string; grupoId: string; categoriaId: string; etapaId: string; de: string; ate: string
   /** aaaa-mm, o mês de referência. Quando preenchido, vale no lugar de De e Até. */
   mes?: string
 }
@@ -193,8 +251,10 @@ export function filtrarDespesas(linhas: LinhaDeDespesa[], filtro: FiltroDeDespes
   const palavras = semAcento(filtro.busca).split(/\s+/).filter(Boolean)
   return linhas.filter((linha) => {
     const tem = linha.despesa.anexos.length > 0
-    if (filtro.comprovante === 'com' && !tem) return false
-    if (filtro.comprovante === 'sem' && tem) return false
+    const aberta = contaAPagar(linha.despesa)
+    if (filtro.comprovante === 'a_pagar' && !aberta) return false
+    if (filtro.comprovante === 'com' && (!tem || aberta)) return false
+    if (filtro.comprovante === 'sem' && (tem || aberta)) return false
     if (filtro.grupoId && linha.grupoId !== filtro.grupoId) return false
     if (filtro.categoriaId && linha.despesa.categoriaId !== filtro.categoriaId) return false
     if (filtro.etapaId === 'geral' ? Boolean(linha.despesa.etapaId) : filtro.etapaId && linha.despesa.etapaId !== filtro.etapaId) return false
@@ -208,3 +268,21 @@ export function filtrarDespesas(linhas: LinhaDeDespesa[], filtro: FiltroDeDespes
     return palavras.every((palavra) => texto.includes(palavra))
   })
 }
+
+// ---------------------------------------------------------------- contas a pagar
+
+export type ContaComPrazo = { despesa: Despesa; dias: number }
+
+/** As contas a pagar que a pessoa pode ver (só o administrador), das mais urgentes às mais distantes. */
+export function contasAPagar(base: BaseDados, usuarioId: string, hoje: string): ContaComPrazo[] {
+  return base.despesas
+    .filter((item) => contaAPagar(item) && item.vencimento && podeAdministrarDespesa(base, usuarioId, item))
+    .map((despesa) => ({ despesa, dias: diasParaOPrazo(despesa.vencimento!, hoje) }))
+    .sort((a, b) => a.dias - b.dias || a.despesa.criadoEm.localeCompare(b.despesa.criadoEm))
+}
+
+/** O que pede atenção: vencidas, que vencem hoje e as que vencem em até 5 dias. */
+export const contasEmAtencao = (base: BaseDados, usuarioId: string, hoje: string): ContaComPrazo[] =>
+  contasAPagar(base, usuarioId, hoje).filter((item) => item.dias <= DIAS_DE_AVISO_DA_CONTA)
+
+export const textoDoVencimento = (dias: number): string => textoDoPrazo(dias)

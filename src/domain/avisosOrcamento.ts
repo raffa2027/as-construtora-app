@@ -1,7 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { despesasSemComprovante } from '@/domain/despesas'
+import { contasEmAtencao, despesasSemComprovante } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
@@ -71,6 +71,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
       chave: `pagamento-sem-comprovante-${item.id}`,
       titulo: 'Pagamento sem comprovante',
       corpo: [nomeDaObra(item.obraId), base.contratosEmpreitada.find((contrato) => contrato.id === item.contratoId)?.atividade ?? ''].filter(Boolean).join(' · '),
+    })),
+    ...contasEmAtencao(base, usuarioId, hoje).map(({ despesa, dias }) => ({
+      chave: `conta-a-pagar-${despesa.id}-${despesa.vencimento}-${dias < 0 ? 'vencida' : dias === 0 ? 'hoje' : 'proxima'}`,
+      titulo: dias < 0 ? 'Conta vencida' : dias === 0 ? 'Conta vence hoje' : 'Conta perto do vencimento',
+      corpo: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', despesa.descricao].filter(Boolean).join(' · '),
     })),
     ...despesasSemComprovante(base, usuarioId).map((item) => ({
       chave: `despesa-sem-comprovante-${item.id}`,

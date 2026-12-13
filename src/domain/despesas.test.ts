@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
-  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
+  anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -136,6 +136,55 @@ describe('despesas da obra', () => {
     expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-11' })).toHaveLength(1)
     expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-12' })).toHaveLength(0)
     expect(mesesComDespesa(linhas)).toEqual(['2026-11', '2027-01'])
+  })
+
+  it('contas a pagar: só o administrador lança, parcela, aparece no alerta, e a baixa vira despesa paga', () => {
+    const { base, admin, eng } = cenario()
+    const conta = { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'boleto' }
+    expect(salvarDespesa(base, eng, 'obra-1', null, conta, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelas: 0 }, relogio).ok).toBe(false)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...conta, parcelas: 3, valor: 100 }, relogio)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    const contas = lancada.base.despesas
+    expect(contas.map((c) => c.vencimento)).toEqual(['2026-12-20', '2027-01-19', '2027-02-18'])
+    expect(contas.map((c) => c.descricao)).toEqual(['ITBI · ref. dezembro de 2026 · boleto (1/3)', 'ITBI · ref. janeiro de 2027 · boleto (2/3)', 'ITBI · ref. fevereiro de 2027 · boleto (3/3)'])
+    expect(contas.every((c) => c.situacao === 'a_pagar' && c.data === c.vencimento)).toBe(true)
+    // visibilidade: o engenheiro não vê; sem alerta de comprovante; a lista do administrador traz as três
+    expect(contasAPagar(lancada.base, eng, '2026-12-15')).toHaveLength(0)
+    expect(despesasDaObra(lancada.base, 'obra-1', false)).toHaveLength(0)
+    expect(despesasSemComprovante(lancada.base, admin)).toHaveLength(0)
+    expect(contasAPagar(lancada.base, admin, '2026-12-15').map((c) => c.dias)).toEqual([5, 35, 65])
+    expect(contasEmAtencao(lancada.base, admin, '2026-12-15')).toHaveLength(1)
+    expect(contasEmAtencao(lancada.base, admin, '2026-12-14')).toHaveLength(0)
+    expect(contasEmAtencao(lancada.base, admin, '2026-12-22')[0].dias).toBe(-2)
+    // baixa
+    const id = contas[0].id
+    expect(darBaixa(lancada.base, eng, id, { data: '2026-12-18', valor: 100 }, relogio).ok).toBe(false)
+    expect(darBaixa(lancada.base, admin, id, { data: '', valor: 100 }, relogio).ok).toBe(false)
+    const paga = darBaixa(lancada.base, admin, id, { data: '2026-12-18', valor: 105.5, anexos: [arquivo] }, relogio)
+    if (!paga.ok) throw new Error(paga.erro)
+    expect(paga.base.despesas[0]).toMatchObject({ valor: 105.5, valorOriginal: 100, data: '2026-12-18', vencimento: '2026-12-20' })
+    expect(paga.base.despesas[0].situacao).toBe('paga')
+    expect(paga.base.despesas[0].anexos).toHaveLength(1)
+    expect(darBaixa(paga.base, admin, id, { data: '2026-12-18', valor: 1 }, relogio).ok).toBe(false)
+    expect(contasAPagar(paga.base, admin, '2026-12-15')).toHaveLength(2)
+    // sem comprovante conta só depois de paga
+    const semArquivo = darBaixa(lancada.base, admin, contas[1].id, { data: '2026-12-18', valor: 100 }, relogio)
+    if (!semArquivo.ok) throw new Error(semArquivo.erro)
+    expect(despesasSemComprovante(semArquivo.base, admin)).toHaveLength(1)
+    // filtro de situação na lista
+    const vazio = { comprovante: 'todos', busca: '', grupoId: '', categoriaId: '', etapaId: '', de: '', ate: '' } as const
+    const linhas = despesasDaObra(lancada.base, 'obra-1')
+    expect(filtrarDespesas(linhas, { ...vazio, comprovante: 'a_pagar' })).toHaveLength(3)
+    expect(filtrarDespesas(linhas, { ...vazio, comprovante: 'sem' })).toHaveLength(0)
+    // a correção mantém a conta a pagar e o texto da parcela
+    const corrigida = salvarDespesa(lancada.base, admin, 'obra-1', id, { ...conta, vencimento: '2026-12-22', valor: 90 }, relogio)
+    if (!corrigida.ok) throw new Error(corrigida.erro)
+    expect(corrigida.base.despesas[0]).toMatchObject({ situacao: 'a_pagar', vencimento: '2026-12-22', data: '2026-12-22', descricao: 'ITBI · ref. dezembro de 2026 · boleto (1/3)' })
+    // empresa
+    const daEmpresa = salvarDespesa(base, admin, null, null, { ...entrada, categoriaId: 'c2', aPagar: true, vencimento: '2026-12-10' }, relogio)
+    expect(daEmpresa.ok).toBe(true)
   })
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {

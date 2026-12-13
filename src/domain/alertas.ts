@@ -186,8 +186,8 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   for (const despesa of despesasSemComprovante(base, usuario.id)) {
     alertas.push({
       id: `despesa-sem-comprovante-${despesa.id}`, titulo: `Despesa sem comprovante: ${despesa.descricao}`,
-      detalhe: [nomeDaObra(despesa.obraId ?? ''), `${formatarMoeda(despesa.valor)} em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
-      rota: `/andamento/${despesa.obraId}/despesas/${despesa.id}`, grave: true,
+      detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', `${formatarMoeda(despesa.valor)} em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
+      rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`, grave: true,
     })
   }
 

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import {
-  anexarADespesa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesa, podeLancarDespesa, podeVerDespesas,
+  anexarADespesa, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -25,7 +25,7 @@ const relogio = relogioReal()
 const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
 
 /** Formulário de despesa: serve para lançar (com anexos) e para o administrador corrigir. */
-function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string; despesa?: Despesa; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
+function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string | null; despesa?: Despesa; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
   const formulario = useFormulario()
   const usuario = formulario.usuario
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
@@ -40,7 +40,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   if (!usuario) return null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const grupos = gruposOrdenados(base)
-  const lancaveis = categoriasParaLancar(base, 'obra')
+  const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
   const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
   const opcoesCategoria = lancaveis.filter((item) => item.grupo.id === grupoEscolhido).map(({ categoria }) => ({ valor: categoria.id, rotulo: categoria.nome }))
   if (despesa && grupoEscolhido === base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.grupoId && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
@@ -70,7 +70,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <CampoValor semRolar rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
       <CampoData semRolar rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
       <Campo semRolar rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
-      <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
+      {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
@@ -87,7 +87,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
 }
 
 /** Lista das despesas da obra, com busca, filtros e total. */
-export function DespesasDaObra({ obraId }: { obraId: string }) {
+export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const { base, usuario, perfil } = useFormulario()
   const router = useRouter()
   const [novo, setNovo] = useState(false)
@@ -101,14 +101,16 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [mes, setMes] = useState('')
   if (!base || !usuario || !perfil) return null
-  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
-  if (!obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  if (!podeVerDespesas(base, usuario.id, obraId)) return <SemPermissao />
+  const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
+  const titulo = obraId ? 'Despesas da obra' : 'Despesas da empresa'
+  const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
+  if (obraId && !obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
   const todas = despesasDaObra(base, obraId)
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)
   const lista = filtrarDespesas(todas, { comprovante, busca, grupoId, categoriaId, etapaId, mes, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '' })
-  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const etapas = obraId ? base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem) : []
   const total = lista.reduce((soma, item) => soma + item.despesa.valor, 0)
   const sem = todas.filter((item) => item.despesa.anexos.length === 0).length
   const meses = mesesComDespesa(todas)
@@ -122,16 +124,16 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Despesas da obra"
-      subtitulo={obra.nome}
-      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+      titulo={titulo}
+      subtitulo={obra?.nome ?? 'Sem relação com uma obra'}
+      lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >
       <RolarParaOTopoQuando quando={novo} />
       <View style={{ gap: 10 }}>
-        {!novo ? <Text style={estilos.detalhe}>Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.</Text> : null}
+        {!novo ? <Text style={estilos.detalhe}>{obraId ? 'Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.' : 'Contabilidade, taxas e documentos da empresa e outras despesas que não são de uma obra. Só o administrador vê e lança.'}</Text> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
-        ) : podeLancarDespesa(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
         {!novo ? (
           <>
         <Filtros
@@ -164,18 +166,18 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
           <View style={estilos.filtros}>
             <Seletor compacto rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
             <Seletor compacto rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
-            <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+            {obraId ? <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" /> : null}
             {mes ? <Text style={estilos.detalhe}>Com um mês escolhido, De e Até não valem. Toque no mês para ver todos.</Text> : null}
             <CampoData compacto rotulo="De" valor={de} onChange={setDe} dica="" />
             <CampoData compacto rotulo="Até" valor={ate} onChange={setAte} dica="" />
           </View>
         ) : null}
-        {todas.length === 0 ? <Faixa texto="Nenhuma despesa lançada nesta obra ainda." /> : null}
+        {todas.length === 0 ? <Faixa texto={obraId ? 'Nenhuma despesa lançada nesta obra ainda.' : 'Nenhuma despesa da empresa lançada ainda.'} /> : null}
         {todas.length > 0 && lista.length === 0 ? <Faixa texto="Nenhuma despesa com esses filtros." /> : null}
         {lista.length > 0 ? (
           <View style={estilos.lista}>
             {lista.map((linha, indice) => (
-              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`despesa-${linha.despesa.id}`}>
+              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`${raiz}/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`despesa-${linha.despesa.id}`}>
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, formatarDataIso(linha.despesa.data), linha.despesa.recebedor].filter(Boolean).join(' · ')}</Text>
@@ -195,17 +197,18 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
 }
 
 /** Uma despesa: dados, arquivos, e, para o administrador, correção, dispensa do comprovante e exclusão. */
-export function DespesaDetalhe({ obraId, despesaId }: { obraId: string; despesaId: string }) {
+export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; despesaId: string }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const router = useRouter()
   const [editando, setEditando] = useState(false)
   if (!base || !usuario || !perfil) return null
-  if (!podeVerDespesas(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
   const despesa = base.despesas.find((item) => item.id === despesaId && item.obraId === obraId)
-  const lista = `/andamento/${obraId}/despesas`
+  const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
+  const lista = raiz
   if (!despesa) return <Tela titulo="Despesa"><Faixa tom="erro" texto="Despesa não encontrada." /></Tela>
-  const admin = podeCorrigirDespesa(base, usuario.id, obraId)
+  const admin = podeCorrigirDespesaEm(base, usuario.id, obraId)
   const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
   const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
   const etapa = base.etapas.find((item) => item.id === despesa.etapaId)
@@ -238,7 +241,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string; despesaI
             <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
             <Text style={estilos.detalhe}>Data: {formatarDataIso(despesa.data)}</Text>
             {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
-            <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text>
+            {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
             {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
             <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
             {admin ? <Botao rotulo="Corrigir" variante="secundario" onPress={() => setEditando(true)} /> : null}
@@ -252,9 +255,9 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string; despesaI
               : <Faixa tom="alerta" texto="Sem comprovante. O administrador recebe um alerta até haver um arquivo." />
           ) : null}
           {despesa.anexos.map((anexo) => (
-            <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/despesas/anexo/${anexo.id}`)} onRemover={admin ? () => void remover(anexo.id) : undefined} />
+            <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`${raiz}/anexo/${anexo.id}`)} onRemover={admin ? () => void remover(anexo.id) : undefined} />
           ))}
-          {podeLancarDespesa(base, usuario.id, obraId) || admin ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(arquivos)} desabilitado={formulario.salvando} /> : null}
+          {podeLancarDespesaEm(base, usuario.id, obraId) || admin ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(arquivos)} desabilitado={formulario.salvando} /> : null}
           {admin && despesa.anexos.length === 0 ? (
             <Botao rotulo={despesa.dispensaComprovanteEm ? 'Voltar a exigir o comprovante' : 'Sem comprovante, e está tudo certo'} variante="secundario" onPress={() => void dispensar(!despesa.dispensaComprovanteEm)} desabilitado={formulario.salvando} />
           ) : null}
@@ -265,11 +268,11 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string; despesaI
   )
 }
 
-export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string | null; anexoId: string }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
   const registro = base.despesas.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
-  return <VisorDeAnexo anexo={registro?.anexos.find((item) => item.id === anexoId)} subtitulo={registro?.descricao ?? ''} permitido={podeVerDespesas(base, usuario.id, obraId)} />
+  return <VisorDeAnexo anexo={registro?.anexos.find((item) => item.id === anexoId)} subtitulo={registro?.descricao ?? ''} permitido={podeVerDespesasEm(base, usuario.id, obraId)} />
 }
 
 const estilos = StyleSheet.create({

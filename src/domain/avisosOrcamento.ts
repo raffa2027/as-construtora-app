@@ -75,7 +75,7 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
     ...despesasSemComprovante(base, usuarioId).map((item) => ({
       chave: `despesa-sem-comprovante-${item.id}`,
       titulo: 'Despesa sem comprovante',
-      corpo: [nomeDaObra(item.obraId ?? ''), item.descricao].filter(Boolean).join(' · '),
+      corpo: [item.obraId ? nomeDaObra(item.obraId) : 'Empresa', item.descricao].filter(Boolean).join(' · '),
     })),
     ...alteracoesNaoVistas(base, usuarioId).map((item) => ({
       chave: `parceiro-modificado-${item.id}`,

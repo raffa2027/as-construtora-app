@@ -96,6 +96,27 @@ describe('despesas da obra', () => {
     expect(filtrarDespesas(linhas, { ...vazio, mes: '2026-01', de: '2026-03-01' })).toHaveLength(1)
   })
 
+  it('despesa da empresa: só o administrador, só categorias de empresa, sem etapa, e entra no alerta e nas categorias', () => {
+    const { base, admin, eng } = cenario()
+    const empresa = { ...entrada, categoriaId: 'c2', descricao: 'Contador', etapaId: 'qualquer' }
+    expect(salvarDespesa(base, eng, null, null, empresa, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, null, null, { ...empresa, categoriaId: 'c1' }, relogio).ok).toBe(false)
+    const lancada = salvarDespesa(base, admin, null, null, empresa, relogio)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    const id = lancada.id!
+    expect(lancada.base.despesas[0]).toMatchObject({ obraId: null, etapaId: null })
+    expect(despesasDaObra(lancada.base, null)).toHaveLength(1)
+    expect(despesasDaObra(lancada.base, 'obra-1')).toHaveLength(0)
+    expect(despesasSemComprovante(lancada.base, admin)).toHaveLength(1)
+    expect(despesasSemComprovante(lancada.base, eng)).toHaveLength(0)
+    expect(anexarADespesa(lancada.base, eng, id, [arquivo], relogio).ok).toBe(false)
+    expect(excluirDespesa(lancada.base, eng, id).ok).toBe(false)
+    expect(anexarADespesa(lancada.base, admin, id, [arquivo], relogio).ok).toBe(true)
+    expect(dispensarComprovante(lancada.base, admin, id, true, relogio).ok).toBe(true)
+    expect(salvarGrupo(lancada.base, admin, { id: 'g2', nome: 'Empresa', uso: 'obra' }, relogio.novoId).ok).toBe(false)
+    expect(excluirDespesa(lancada.base, admin, id).ok).toBe(true)
+  })
+
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {
     const { base, admin, eng } = cenario()
     const a = salvarDespesa(base, eng, 'obra-1', null, entrada, relogio)

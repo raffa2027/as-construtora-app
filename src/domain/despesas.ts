@@ -1,4 +1,4 @@
-import { categoriasParaLancar } from '@/domain/categoriasDespesa'
+import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
@@ -10,14 +10,24 @@ import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } fr
  */
 
 export const SEM_PERMISSAO_DESPESA = 'Você não tem permissão para lançar despesas nesta obra.'
+export const SO_ADMIN_DESPESA_EMPRESA = 'As despesas da empresa são só do administrador.'
 export const SO_ADMIN_CORRIGE_DESPESA = 'Só o administrador corrige ou exclui uma despesa lançada.'
 
 export const podeVerDespesas = podeVerPedido
 export const podeLancarDespesa = podeEditarPedido
 export const podeCorrigirDespesa = podeAprovarPedido
 
+/** As mesmas três perguntas para uma obra ou, com `obraId` nulo, para a empresa (só o administrador). */
+export const podeVerDespesasEm = (base: BaseDados, usuarioId: string, obraId: string | null) => (obraId ? podeVerDespesas(base, usuarioId, obraId) : podeGerirCategorias(base, usuarioId))
+export const podeLancarDespesaEm = (base: BaseDados, usuarioId: string, obraId: string | null) => (obraId ? podeLancarDespesa(base, usuarioId, obraId) : podeGerirCategorias(base, usuarioId))
+export const podeCorrigirDespesaEm = (base: BaseDados, usuarioId: string, obraId: string | null) => (obraId ? podeCorrigirDespesa(base, usuarioId, obraId) : podeGerirCategorias(base, usuarioId))
+
 const arredondar = (valor: number) => Math.round((valor + Number.EPSILON) * 100) / 100
 const ator = (base: BaseDados, usuarioId: string) => base.usuarios.find((item) => item.id === usuarioId) ?? null
+
+/** Quem corrige, exclui, remove anexo e dispensa o comprovante desta despesa: na obra, quem aprova; na empresa, o administrador. */
+const podeAdministrarDespesa = (base: BaseDados, usuarioId: string, despesa: Despesa) =>
+  despesa.obraId ? podeCorrigirDespesa(base, usuarioId, despesa.obraId) : podeGerirCategorias(base, usuarioId)
 
 export type EntradaDespesa = {
   categoriaId: string
@@ -35,27 +45,28 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
 }
 
-export function salvarDespesa(base: BaseDados, autorId: string, obraId: string, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
+export function salvarDespesa(base: BaseDados, autorId: string, obraId: string | null, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
-  const corrige = podeCorrigirDespesa(base, autorId, obraId)
-  if (!autor || !(corrige || podeLancarDespesa(base, autorId, obraId))) return { ok: false, erro: SEM_PERMISSAO_DESPESA }
+  const empresa = obraId === null
+  const corrige = empresa ? podeGerirCategorias(base, autorId) : podeCorrigirDespesa(base, autorId, obraId)
+  if (!autor || !(corrige || (!empresa && podeLancarDespesa(base, autorId, obraId)))) return { ok: false, erro: empresa ? SO_ADMIN_DESPESA_EMPRESA : SEM_PERMISSAO_DESPESA }
   const atual = despesaId ? base.despesas.find((item) => item.id === despesaId && item.obraId === obraId) : null
   if (despesaId && !atual) return { ok: false, erro: 'Despesa não encontrada.' }
   if (atual && !corrige) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
   const erros: Record<string, string> = {}
-  const permitidas = categoriasParaLancar(base, 'obra').some((item) => item.categoria.id === entrada.categoriaId)
+  const permitidas = categoriasParaLancar(base, empresa ? 'empresa' : 'obra').some((item) => item.categoria.id === entrada.categoriaId)
   if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
   else if (!permitidas && entrada.categoriaId !== atual?.categoriaId) erros.categoriaId = 'Escolha uma categoria da lista.'
   if (!entrada.descricao.trim()) erros.descricao = 'Descreva a despesa.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
   if (!dataValida(entrada.data)) erros.data = 'Informe a data da despesa.'
-  if (entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
+  if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const agora = relogio.agora()
   const dados = {
     categoriaId: entrada.categoriaId, descricao: entrada.descricao.trim(), valor: arredondar(entrada.valor), data: entrada.data, recebedor: entrada.recebedor.trim(),
-    etapaId: entrada.etapaId || null, observacao: entrada.observacao.trim(),
+    etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(),
   }
   if (!atual) {
     const despesa: Despesa = {
@@ -71,7 +82,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string, 
 export function excluirDespesa(base: BaseDados, autorId: string, despesaId: string): Resultado {
   const despesa = base.despesas.find((item) => item.id === despesaId)
   if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
-  if (!ator(base, autorId) || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
+  if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
   return { ok: true, base: { ...base, despesas: base.despesas.filter((item) => item.id !== despesaId) } }
 }
 
@@ -79,7 +90,7 @@ export function anexarADespesa(base: BaseDados, autorId: string, despesaId: stri
   const despesa = base.despesas.find((item) => item.id === despesaId)
   if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
   const autor = ator(base, autorId)
-  if (!autor || !despesa.obraId || !(podeCorrigirDespesa(base, autorId, despesa.obraId) || podeLancarDespesa(base, autorId, despesa.obraId))) return { ok: false, erro: SEM_PERMISSAO_DESPESA }
+  if (!autor || !(podeAdministrarDespesa(base, autorId, despesa) || (despesa.obraId && podeLancarDespesa(base, autorId, despesa.obraId)))) return { ok: false, erro: SEM_PERMISSAO_DESPESA }
   if (arquivos.length === 0) return { ok: false, erro: 'Escolha a foto ou o PDF.' }
   const novos = arquivos.map((arquivo) => novoAnexo(arquivo, autor, relogio))
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, anexos: [...item.anexos, ...novos] } : item)) } }
@@ -88,7 +99,7 @@ export function anexarADespesa(base: BaseDados, autorId: string, despesaId: stri
 export function removerAnexoDaDespesa(base: BaseDados, autorId: string, despesaId: string, anexoId: string): Resultado {
   const despesa = base.despesas.find((item) => item.id === despesaId)
   if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
-  if (!ator(base, autorId) || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: 'Só o administrador remove um anexo da despesa.' }
+  if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: 'Só o administrador remove um anexo da despesa.' }
   if (!despesa.anexos.some((item) => item.id === anexoId)) return { ok: false, erro: 'Anexo não encontrado.' }
   return { ok: true, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, anexos: item.anexos.filter((anexo) => anexo.id !== anexoId) } : item)) } }
 }
@@ -98,16 +109,16 @@ export function dispensarComprovante(base: BaseDados, autorId: string, despesaId
   const despesa = base.despesas.find((item) => item.id === despesaId)
   if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
   const autor = ator(base, autorId)
-  if (!autor || !despesa.obraId || !podeCorrigirDespesa(base, autorId, despesa.obraId)) return { ok: false, erro: 'Só o administrador dispensa o comprovante.' }
+  if (!autor || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: 'Só o administrador dispensa o comprovante.' }
   const { dispensaComprovanteEm: _a, dispensaComprovantePorNome: _b, ...resto } = despesa
   const novo: Despesa = dispensar ? { ...resto, dispensaComprovanteEm: relogio.agora(), dispensaComprovantePorNome: autor.nome } : resto
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? novo : item)) } }
 }
 
-/** Despesas sem nenhum arquivo e sem dispensa, nas obras em que a pessoa corrige (o administrador). É o que gera o alerta. */
+/** Despesas sem nenhum arquivo e sem dispensa, nas obras em que a pessoa corrige e na empresa (o administrador). É o que gera o alerta. */
 export function despesasSemComprovante(base: BaseDados, usuarioId: string): Despesa[] {
   return base.despesas
-    .filter((item) => item.obraId && item.anexos.length === 0 && !item.dispensaComprovanteEm && podeCorrigirDespesa(base, usuarioId, item.obraId))
+    .filter((item) => item.anexos.length === 0 && !item.dispensaComprovanteEm && podeAdministrarDespesa(base, usuarioId, item))
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
 }
 
@@ -115,7 +126,8 @@ export function despesasSemComprovante(base: BaseDados, usuarioId: string): Desp
 
 export type LinhaDeDespesa = { despesa: Despesa; grupoId: string; grupo: string; categoria: string; etapa: string }
 
-export function despesasDaObra(base: BaseDados, obraId: string): LinhaDeDespesa[] {
+/** Da obra, ou da empresa quando `obraId` é nulo. */
+export function despesasDaObra(base: BaseDados, obraId: string | null): LinhaDeDespesa[] {
   return base.despesas.filter((item) => item.obraId === obraId).map((despesa) => {
     const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
     const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)

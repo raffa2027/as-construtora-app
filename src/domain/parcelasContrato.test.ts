@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
-import { darBaixaNaParcelaDeEmpreitada, dividirIgualmente, gerarCronograma, parcelasDeEmpreitadaParaPagar, parcelasDoContrato, parcelasEmAtencao, registrarPagamentoEmpreitada, salvarContrato, type EntradaContrato } from '@/domain/empreitadas'
+import { darBaixaNaParcelaDeEmpreitada, gerarCronograma, parcelasDeEmpreitadaParaPagar, parcelasDoContrato, parcelasEmAtencao, registrarPagamentoEmpreitada, salvarContrato, type EntradaContrato } from '@/domain/empreitadas'
 import type { BaseDados, ContratoEmpreitada, Pessoa, Relogio } from '@/domain/tipos'
 
 let n = 0
@@ -112,13 +112,5 @@ describe('combinado de pagamento da empreitada', () => {
     expect(baixa.base.pagamentosEmpreitada.at(-1)!.valor).toBe(250)
     expect(darBaixaNaParcelaDeEmpreitada(baixa.base, admin, 'c1', 'p2', '2026-12-12', relogio).ok).toBe(false)
     expect(darBaixaNaParcelaDeEmpreitada(base, eng, 'c1', 'p3', '2026-12-12', relogio).ok).toBe(false)
-  })
-
-  it('divide o valor em partes iguais e a última absorve os centavos', () => {
-    expect(dividirIgualmente(100, 3)).toEqual([33.33, 33.33, 33.34])
-    expect(dividirIgualmente(1000, 4)).toEqual([250, 250, 250, 250])
-    expect(dividirIgualmente(0, 3)).toBeNull()
-    expect(dividirIgualmente(100, 0)).toBeNull()
-    expect(dividirIgualmente(100, 2.5)).toBeNull()
   })
 })

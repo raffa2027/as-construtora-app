@@ -61,6 +61,9 @@ function Icone({ nome, cor }: { nome: keyof typeof TRACOS; cor: string }) {
   )
 }
 
+/** No menu estreito do celular só cabem uns 10 caracteres: os nomes compridos usam a forma curta. */
+const NOME_CURTO_DO_GRUPO: Record<string, string> = { 'Compras e estoque': 'Compras', 'Mão de obra': 'Mão obra', 'Administração': 'Admin.', 'Aprovações': 'Aprovar' }
+
 function TituloDoGrupo({ nome, aberto, recolhido, onPress }: { nome: string; aberto: boolean; recolhido: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -71,7 +74,14 @@ function TituloDoGrupo({ nome, aberto, recolhido, onPress }: { nome: string; abe
       onPress={onPress}
       style={[estilos.grupo, recolhido && estilos.grupoRecolhido]}
     >
-      <Text style={[estilos.grupoTexto, recolhido && estilos.grupoTextoCurto]} numberOfLines={1}>{`${aberto ? '▾' : '▸'} ${nome}`}</Text>
+      {recolhido ? (
+        <>
+          <Text style={[estilos.grupoTexto, estilos.grupoTextoCurto]} numberOfLines={1}>{NOME_CURTO_DO_GRUPO[nome] ?? nome}</Text>
+          <Text style={estilos.grupoSeta}>{aberto ? '▾' : '▸'}</Text>
+        </>
+      ) : (
+        <Text style={estilos.grupoTexto} numberOfLines={1}>{`${aberto ? '▾' : '▸'} ${nome}`}</Text>
+      )}
     </Pressable>
   )
 }
@@ -107,7 +117,8 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
   const daRota = itens
     .filter((item) => (item.rota === '/' ? caminho === '/' : caminho === item.rota || caminho.startsWith(`${item.rota}/`)))
     .sort((a, b) => b.rota.length - a.rota.length)[0]
-  const grupoAtivo = (ativo ? itens.find((item) => item.id === ativo) : daRota)?.grupo
+  // Na tela da própria obra (que não é de nenhum grupo), abre o primeiro grupo para o menu não ficar só com títulos.
+  const grupoAtivo = (ativo ? itens.find((item) => item.id === ativo) : daRota)?.grupo ?? (escopo === 'obra' ? itens[0]?.grupo : undefined)
   const aberto = (grupo: string) => abertos[grupo] ?? grupo === grupoAtivo
   function alternarGrupo(grupo: string) {
     const novo = { ...abertos, [grupo]: !aberto(grupo) }
@@ -180,9 +191,10 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   curto: { ...tipografia.texto, color: tema.tinta, fontSize: 10, textAlign: 'center' },
   grupo: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: 1, borderTopColor: tema.borda, minHeight: 36, justifyContent: 'flex-end' },
-  grupoRecolhido: { paddingHorizontal: 2, alignItems: 'center' },
-  grupoTexto: { ...tipografia.titulo, color: tema.apagado, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 },
-  grupoTextoCurto: { fontSize: 8, letterSpacing: 0 },
+  grupoRecolhido: { paddingHorizontal: 2, paddingTop: 10, alignItems: 'center', minHeight: 40 },
+  grupoTexto: { ...tipografia.titulo, color: tema.apagado, fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.1 },
+  grupoTextoCurto: { fontSize: 9, letterSpacing: 0, textAlign: 'center' },
+  grupoSeta: { ...tipografia.titulo, color: tema.apagado, fontSize: 10, lineHeight: 11 },
   rodape: { borderTopWidth: 1, borderTopColor: tema.borda },
   contagem: { position: 'absolute', top: -6, right: -10, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   contagemTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },

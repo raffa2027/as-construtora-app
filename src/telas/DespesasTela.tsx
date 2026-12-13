@@ -44,6 +44,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [valor, setValor] = useState(despesa ? valorParaCampo(despesa.valor) : '')
   const [data, setData] = useState(despesa && !contaAPagar(despesa) ? formatarDataIso(despesa.data) : '')
   const [aPagar, setAPagar] = useState(despesa ? contaAPagar(despesa) : false)
+  // Ao lançar, nada vem marcado: quem lança tem de dizer se já pagou ou se é a pagar, para não registrar como paga uma conta que não foi.
+  const [situacaoEscolhida, setSituacaoEscolhida] = useState(Boolean(despesa))
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
   const [parcelas, setParcelas] = useState('1')
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
@@ -63,6 +65,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   }
 
   const podeContaAPagar = podeLancarDespesaEm(base, usuario.id, obraId)
+  const precisaEscolher = !despesa && podeContaAPagar && !situacaoEscolhida
   const exigeAnexo = aPagar && !despesa && !podeCorrigirDespesaEm(base, usuario.id, obraId)
   const quantidadeDeParcelas = Number(parcelas) || 1
   const varias = !despesa && aPagar && quantidadeDeParcelas > 1
@@ -128,8 +131,10 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {!despesa && podeContaAPagar ? (
-        <Filtros valor={aPagar ? 'a_pagar' : 'paga'} onChange={(valor) => setAPagar(valor === 'a_pagar')} opcoes={[{ valor: 'paga', nome: 'Já paguei' }, { valor: 'a_pagar', nome: 'A pagar' }]} />
+        <Filtros valor={situacaoEscolhida ? (aPagar ? 'a_pagar' : 'paga') : ''} onChange={(valor) => { setAPagar(valor === 'a_pagar'); setSituacaoEscolhida(true) }} opcoes={[{ valor: 'paga', nome: 'Já paguei' }, { valor: 'a_pagar', nome: 'A pagar' }]} />
       ) : despesa && aPagar ? <Text style={estilos.detalhe}>Conta a pagar. A situação muda ao dar baixa.</Text> : null}
+      {precisaEscolher ? <Text style={estilos.detalhe}>Escolha acima se a despesa já foi paga ou se ainda vai ser paga. O resto do formulário aparece em seguida.</Text> : (
+      <>
       <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
@@ -186,6 +191,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         </View>
       ) : null}
       <Botao rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" />
+      </>
+      )}
       <Botao rotulo="Cancelar" variante="fantasma" onPress={aoCancelar} />
     </View>
   )

@@ -151,6 +151,8 @@ function baseComParceiro(): BaseDados {
     materiais: [],
     recebimentos: [],
     alteracoesParceiro: [],
+    gruposDespesa: [],
+    categoriasDespesa: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
     pagamentosEmpreitada: [],

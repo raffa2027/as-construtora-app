@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -25,6 +25,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', rota: '/cadastros/sinapi', soAdministrador: true },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', rota: '/cadastros/materiais', modulo: 'pedidos' },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', rota: '/cadastros/atividades', modulo: 'pedidos' },
+  { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', rota: '/cadastros/categorias-despesa', soAdministrador: true },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
@@ -35,7 +36,7 @@ export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): 
 }
 
 /** Menu lateral de uma obra. Basta ver um dos módulos para o item aparecer. */
-const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[] })[] = [
+const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[]; soAdministrador?: boolean })[] = [
   { id: 'dados-obra', titulo: 'Dados da obra', curto: 'Dados', caminho: (id) => `/obras/${id}`, modulos: ['obras'] },
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
@@ -50,10 +51,12 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'valores', titulo: 'Valores e pagamentos', curto: 'Valores', caminho: (id) => `/andamento/${id}/em-breve/valores`, modulos: ['pagamento_compra', 'despesas', 'contas_pagar'] },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
+  { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', caminho: () => '/cadastros/categorias-despesa', modulos: ['pedidos'], soAdministrador: true },
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
   return ITENS_DA_OBRA
+    .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho }) => ({ id, titulo, curto, rota: caminho(obraId) }))
 }

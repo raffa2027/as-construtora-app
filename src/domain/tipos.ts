@@ -468,6 +468,15 @@ export type AlteracaoParceiro = {
   vistoPorNome: string | null
 }
 
+/** Onde um grupo de despesa vale: nas obras, na empresa ou nos dois. */
+export type UsoGrupoDespesa = 'obra' | 'empresa' | 'ambos'
+
+/** Grupo de despesa (Terreno, Concessionárias…). Cadastro do aplicativo, igual para todas as obras. Só o administrador mexe. */
+export type GrupoDespesa = { id: string; nome: string; uso: UsoGrupoDespesa; inativo?: boolean }
+
+/** Categoria de despesa, dentro de um grupo. As automáticas (pedidos de compra, empreitadas…) vêm dos módulos e não se editam. */
+export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inativo?: boolean; automatica?: boolean }
+
 /** Atividade de empreitada do banco geral da empresa (alvenaria, reboco, pintura…). Usada nos contratos e no cadastro dos empreiteiros. */
 export type AtividadeEmpreitada = {
   id: string
@@ -725,6 +734,8 @@ export type BaseDados = {
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
   alteracoesParceiro: AlteracaoParceiro[]
+  gruposDespesa: GrupoDespesa[]
+  categoriasDespesa: CategoriaDespesa[]
   atividadesEmpreitada: AtividadeEmpreitada[]
   contratosEmpreitada: ContratoEmpreitada[]
   pagamentosEmpreitada: PagamentoEmpreitada[]

@@ -35,6 +35,8 @@ function dados(): BaseDados {
     materiais: [],
     recebimentos: [],
     alteracoesParceiro: [],
+    gruposDespesa: [],
+    categoriasDespesa: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
     pagamentosEmpreitada: [],

@@ -128,10 +128,12 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
     >
       <RolarParaOTopoQuando quando={novo} />
       <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.</Text>
+        {!novo ? <Text style={estilos.detalhe}>Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.</Text> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
         ) : podeLancarDespesa(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        {!novo ? (
+          <>
         <Filtros
           valor={comprovante}
           onChange={(valor) => setComprovante(valor as FiltroDeDespesas['comprovante'])}
@@ -184,6 +186,8 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
               </Pressable>
             ))}
           </View>
+        ) : null}
+          </>
         ) : null}
       </View>
     </Tela>

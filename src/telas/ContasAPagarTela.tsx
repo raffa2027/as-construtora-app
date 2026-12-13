@@ -58,6 +58,11 @@ export function ContasAPagarTela() {
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em 7 dias</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(emSeteDias))}</Text></View>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas))}</Text></View>
         </View>
+        {reembolsos.length > 0 && aba !== 'reembolsar' ? (
+          <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes('') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
+            <Text style={estilos.avisoReembolsoTexto}>{`${reembolsos.length} ${reembolsos.length === 1 ? 'reembolso' : 'reembolsos'} a fazer a engenheiros · ${formatarMoeda(reembolsos.reduce((total, item) => total + item.despesa.valor, 0))}. Toque para ver.`}</Text>
+          </Pressable>
+        ) : null}
         <Filtros
           valor={aba}
           onChange={(valor) => { setAba(valor as Aba); setMes('') }}
@@ -112,6 +117,8 @@ export function ContasAPagarTela() {
 }
 
 const estilos = StyleSheet.create({
+  avisoReembolso: { backgroundColor: tema.contaProximaFundo, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10 },
+  avisoReembolsoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   resumo: { flexDirection: 'row', gap: 8 },
   resumoItem: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 2 },
   resumoRotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },

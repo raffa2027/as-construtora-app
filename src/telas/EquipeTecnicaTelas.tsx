@@ -136,7 +136,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const pagamentoForm = useFormulario()
   const gratificacaoForm = useFormulario()
   const [pagoValor, setPagoValor] = useState('')
-  const [pagoData, setPagoData] = useState('')
+  const [pagoData, setPagoData] = useState(() => formatarDataIso(hojeLocal()))
   const [pagoParcela, setPagoParcela] = useState('')
   const [pagoObs, setPagoObs] = useState('')
   const [pagoAnexos, setPagoAnexos] = useState<ArquivoRevisao[]>([])
@@ -166,7 +166,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   async function pagar() {
     const resultado = registrarPagamentoServico(base, usuario!.id, contrato.id, { data: data(pagoData), valor: numero(pagoValor), observacao: pagoObs, parcelaId: pagoParcela || null, anexos: pagoAnexos }, relogio)
     const salvou = await pagamentoForm.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setPagoValor(''); setPagoData(''); setPagoParcela(''); setPagoObs(''); setPagoAnexos([]) }
+    if (salvou && resultado.ok) { setPagoValor(''); setPagoData(formatarDataIso(hojeLocal())); setPagoParcela(''); setPagoObs(''); setPagoAnexos([]) }
   }
   async function gratificar() {
     const resultado = registrarGratificacao(base, usuario!.id, contrato.id, { data: data(gData), valor: numero(gValor), motivo: gMotivo, anexos: gAnexos }, relogio)

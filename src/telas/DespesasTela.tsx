@@ -15,7 +15,7 @@ import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosT
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Etiqueta, Filtros } from '@/ui/lista'
+import { Filtros } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -62,15 +62,15 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
+      <Seletor compacto rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
-        <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
+        <Seletor compacto rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
-      <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
-      <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-      <CampoData rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} />
-      <Campo rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
-      <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
+      <Campo compacto rotulo="Descrição" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      <CampoValor compacto rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      <CampoData compacto rotulo="Data da despesa" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />
+      <Campo compacto rotulo="Quem recebeu (opcional)" valor={recebedor} onChange={setRecebedor} />
+      <Seletor compacto rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} />
       <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (
         <View style={{ gap: 8 }}>
@@ -98,6 +98,7 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
   const [etapaId, setEtapaId] = useState('')
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
@@ -109,6 +110,7 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const total = lista.reduce((soma, item) => soma + item.despesa.valor, 0)
   const sem = todas.filter((item) => item.despesa.anexos.length === 0).length
+  const filtrosAtivos = [grupoId, categoriaId, etapaId, de, ate].filter(Boolean).length
   const grupos = gruposOrdenados(base)
   const categoriasDoFiltro = base.categoriasDespesa.filter((item) => !grupoId || item.grupoId === grupoId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
@@ -133,28 +135,39 @@ export function DespesasDaObra({ obraId }: { obraId: string }) {
             { valor: 'sem', nome: 'Sem comprovante', quantidade: sem },
           ]}
         />
-        <Campo rotulo="Buscar por descrição, quem recebeu, categoria…" valor={busca} onChange={setBusca} />
-        <Seletor rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
-        <Seletor rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
-        <Seletor rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
-        <CampoData rotulo="De (opcional)" valor={de} onChange={setDe} />
-        <CampoData rotulo="Até (opcional)" valor={ate} onChange={setAte} />
-        <Text style={estilos.total}>{lista.length} {lista.length === 1 ? 'despesa' : 'despesas'} · {formatarMoeda(total)}</Text>
+        <Campo compacto rotulo="Buscar" valor={busca} onChange={setBusca} />
+        <View style={estilos.barraTotal}>
+          <Text style={estilos.totalLinha}>{lista.length} {lista.length === 1 ? 'despesa' : 'despesas'} · {formatarMoeda(total)}</Text>
+          <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-despesas">
+            <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
+          </Pressable>
+        </View>
+        {filtrosAbertos ? (
+          <View style={estilos.filtros}>
+            <Seletor compacto rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
+            <Seletor compacto rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
+            <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+            <CampoData compacto rotulo="De" valor={de} onChange={setDe} dica="" />
+            <CampoData compacto rotulo="Até" valor={ate} onChange={setAte} dica="" />
+          </View>
+        ) : null}
         {todas.length === 0 ? <Faixa texto="Nenhuma despesa lançada nesta obra ainda." /> : null}
         {todas.length > 0 && lista.length === 0 ? <Faixa texto="Nenhuma despesa com esses filtros." /> : null}
-        {lista.map((linha) => (
-          <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/${linha.despesa.id}`)} style={estilos.cartao} testID={`despesa-${linha.despesa.id}`}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-              <Text style={[estilos.titulo, { flex: 1 }]}>{linha.despesa.descricao}</Text>
-              <Text style={estilos.titulo}>{formatarMoeda(linha.despesa.valor)}</Text>
-            </View>
-            <Text style={estilos.detalhe}>{[linha.grupo, linha.categoria].filter(Boolean).join(' · ')}</Text>
-            <Text style={estilos.detalhe}>{[formatarDataIso(linha.despesa.data), linha.despesa.recebedor, linha.etapa || 'Geral da obra'].filter(Boolean).join(' · ')}</Text>
-            {linha.despesa.anexos.length === 0 ? (
-              <View style={{ flexDirection: 'row' }}>{linha.despesa.dispensaComprovanteEm ? <Etiqueta texto="Sem comprovante, dispensado" tom="neutro" /> : <Etiqueta texto="Sem comprovante" tom="ruim" />}</View>
-            ) : <Text style={estilos.detalhe}>{linha.despesa.anexos.length} {linha.despesa.anexos.length === 1 ? 'arquivo' : 'arquivos'}</Text>}
-          </Pressable>
-        ))}
+        {lista.length > 0 ? (
+          <View style={estilos.lista}>
+            {lista.map((linha, indice) => (
+              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]} testID={`despesa-${linha.despesa.id}`}>
+                <View style={{ flex: 1 }}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, formatarDataIso(linha.despesa.data), linha.despesa.recebedor].filter(Boolean).join(' · ')}</Text>
+                </View>
+                {linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
+                {linha.despesa.anexos.length > 0 ? <Text style={estilos.linhaDetalhe}>{linha.despesa.anexos.length} 📎</Text> : null}
+                <Text style={estilos.linhaValor}>{formatarMoeda(linha.despesa.valor)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </View>
     </Tela>
   )
@@ -239,10 +252,21 @@ export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string; anexoId
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
+  filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },
+  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.borda },
+  linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  linhaDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  linhaValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  selo: { ...tipografia.texto, color: tema.perigo, fontSize: 11, borderWidth: 1, borderColor: tema.perigoBorda, backgroundColor: tema.perigoFundo, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
   erroTexto: { ...tipografia.texto, color: tema.perigo, fontSize: 13, lineHeight: 18 },
 })

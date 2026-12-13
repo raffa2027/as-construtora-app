@@ -122,8 +122,14 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         linhasDeParcela.map((linha, i) => (
           <View key={i} style={estilos.parcela}>
             <Text style={estilos.titulo}>Parcela {i + 1} de {linhasDeParcela.length}</Text>
-            <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
-            <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+            <View style={estilos.parcelaLinha}>
+              <View style={{ flex: 1 }}>
+                <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+              </View>
+            </View>
           </View>
         ))
       ) : (
@@ -410,6 +416,7 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  parcelaLinha: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

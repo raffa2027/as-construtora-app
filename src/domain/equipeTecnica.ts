@@ -14,6 +14,8 @@ import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ContratoServico, Func
 export const ID_CATEGORIA_ENGENHEIRO = 'cat-equipe-tecnica--engenheiro'
 export const ID_CATEGORIA_ENCARREGADO = 'cat-equipe-tecnica--encarregado'
 export const ID_CATEGORIA_GRATIFICACAO = 'cat-gratificacões'
+/** Separa, no id de uma linha do resumo, a categoria de base, a função e a pessoa. */
+export const SEPARADOR = '::'
 export const MAXIMO_DE_MESES = 60
 export const DIAS_DE_AVISO_DA_PARCELA_DE_SERVICO = 3
 export const SO_ADMIN_EQUIPE = 'A equipe técnica é só do administrador.'
@@ -252,11 +254,14 @@ export const contratosServicoSemAnexo = (base: BaseDados, usuarioId: string): Co
   podeGerirEquipeTecnica(base, usuarioId) ? base.contratosServico.filter((item) => item.anexos.length === 0).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)) : []
 
 /** O que a equipe técnica custou, por categoria e mês, para o resumo da obra. Pagamentos pelo mês do pagamento; gratificações pelo mês da data. */
-export function lancamentosDaEquipe(base: BaseDados, obraId: string): { categoriaId: string; valor: number; mes: string }[] {
-  const lista: { categoriaId: string; valor: number; mes: string }[] = []
+export function lancamentosDaEquipe(base: BaseDados, obraId: string): { categoriaId: string; valor: number; mes: string; nome?: string }[] {
+  const lista: { categoriaId: string; valor: number; mes: string; nome?: string }[] = []
   for (const contrato of base.contratosServico.filter((item) => item.obraId === obraId)) {
     for (const pagamento of contrato.pagamentos) lista.push({ categoriaId: categoriaDaFuncao(contrato.funcao), valor: pagamento.valor, mes: pagamento.data.slice(0, 7) })
-    for (const gratificacao of contrato.gratificacoes) lista.push({ categoriaId: ID_CATEGORIA_GRATIFICACAO, valor: gratificacao.valor, mes: gratificacao.data.slice(0, 7) })
+    // Cada pessoa tem a sua linha de gratificação, separada por função: "Gratificação · Engenheiro Yuri".
+    for (const gratificacao of contrato.gratificacoes) {
+      lista.push({ categoriaId: `${ID_CATEGORIA_GRATIFICACAO}${SEPARADOR}${contrato.funcao}${SEPARADOR}${contrato.pessoaId}`, valor: gratificacao.valor, mes: gratificacao.data.slice(0, 7), nome: `Gratificação · ${ROTULO_FUNCAO[contrato.funcao]} ${nomeDoContratadoServico(base, contrato)}` })
+    }
   }
   return lista
 }

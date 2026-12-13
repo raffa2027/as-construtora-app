@@ -65,12 +65,12 @@ describe('equipe técnica', () => {
     expect(atual.contratosServico[0]!.valor).toBe(1000)
     expect(lancamentosDaEquipe(atual, 'obra-1')).toEqual([
       { categoriaId: 'cat-equipe-tecnica--encarregado', valor: 500, mes: '2026-12' },
-      { categoriaId: 'cat-gratificacões', valor: 300, mes: '2027-02' },
+      { categoriaId: 'cat-gratificacões::encarregado::pe2', valor: 300, mes: '2027-02', nome: 'Gratificação · Encarregado Enc Bia' },
     ])
     expect(excluirContratoServico(atual, admin.id, contrato.id).ok).toBe(false)
     const resumo = resumoDeDespesas(atual, 'obra-1', '')
     expect(resumo.pago).toBe(800)
-    expect(resumo.grupos[0]!.categorias.map((c) => c.nome).sort()).toEqual(['Equipe técnica: Encarregado', 'Gratificações'])
+    expect(resumo.grupos[0]!.categorias.map((c) => c.nome).sort()).toEqual(['Equipe técnica: Encarregado', 'Gratificação · Encarregado Enc Bia'])
   })
 
   it('avisa o administrador de parcela perto, atrasada e de contrato sem anexo', () => {

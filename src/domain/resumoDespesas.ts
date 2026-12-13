@@ -1,7 +1,7 @@
 import { gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarMoeda } from '@/domain/datas'
 import { contaAPagar, mesDaDespesa, nomeDoMes } from '@/domain/despesas'
-import { lancamentosDaEquipe } from '@/domain/equipeTecnica'
+import { lancamentosDaEquipe, SEPARADOR } from '@/domain/equipeTecnica'
 import { gruposDePedidos, itensComDesconto } from '@/domain/pedidos'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
 import type { BaseDados, RecebimentoCompra } from '@/domain/tipos'
@@ -24,7 +24,7 @@ export function valorDaEntrega(base: BaseDados, entrega: RecebimentoCompra): num
   return arredondar(entrega.itens.reduce((soma, linha) => soma + linha.quantidade * (linha.precoLiquido ?? rateio.find((item) => item.item.id === linha.itemId)?.precoLiquido ?? 0), 0))
 }
 
-export type Lancamento = { categoriaId: string; valor: number; mes: string; aPagar: boolean }
+export type Lancamento = { categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
 
 export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lancamento[] {
   const lista: Lancamento[] = base.despesas
@@ -52,7 +52,9 @@ export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: st
   const meses = [...new Set(todos.map((item) => item.mes))].sort()
   const doMes = mes ? todos.filter((item) => item.mes === mes) : todos
   const porCategoria = new Map<string, { pago: number; aPagar: number }>()
+  const nomes = new Map<string, string>()
   for (const item of doMes) {
+    if (item.nome) nomes.set(item.categoriaId, item.nome)
     const atual = porCategoria.get(item.categoriaId) ?? { pago: 0, aPagar: 0 }
     if (item.aPagar) atual.aPagar += item.valor
     else atual.pago += item.valor
@@ -61,10 +63,13 @@ export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: st
   const grupos: GrupoDoResumo[] = []
   const semGrupo: LinhaDoResumo[] = []
   for (const grupo of gruposOrdenados(base)) {
-    const categorias = base.categoriasDespesa
-      .filter((item) => item.grupoId === grupo.id && porCategoria.has(item.id))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-      .map((item) => ({ categoriaId: item.id, nome: item.nome, pago: arredondar(porCategoria.get(item.id)!.pago), aPagar: arredondar(porCategoria.get(item.id)!.aPagar) }))
+    // Linhas por pessoa (gratificações) ficam no grupo da categoria de base.
+    const doCadastro = base.categoriasDespesa.filter((item) => item.grupoId === grupo.id)
+    const linhasDe = (id: string, nome: string) => ({ categoriaId: id, nome, pago: arredondar(porCategoria.get(id)!.pago), aPagar: arredondar(porCategoria.get(id)!.aPagar) })
+    const categorias = [
+      ...doCadastro.filter((item) => porCategoria.has(item.id)).map((item) => linhasDe(item.id, item.nome)),
+      ...[...porCategoria.keys()].filter((id) => id.includes(SEPARADOR) && doCadastro.some((item) => item.id === id.split(SEPARADOR)[0])).map((id) => linhasDe(id, nomes.get(id) ?? 'Gratificação')),
+    ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     if (categorias.length > 0) {
       grupos.push({ grupoId: grupo.id, nome: grupo.nome, pago: arredondar(categorias.reduce((s, c) => s + c.pago, 0)), aPagar: arredondar(categorias.reduce((s, c) => s + c.aPagar, 0)), categorias })
     }
@@ -72,7 +77,7 @@ export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: st
   // Valor numa categoria que não existe mais no cadastro não some: vai para "Sem categoria".
   const conhecidas = new Set(base.categoriasDespesa.map((item) => item.id))
   for (const [categoriaId, valores] of porCategoria) {
-    if (!conhecidas.has(categoriaId)) semGrupo.push({ categoriaId, nome: 'Categoria removida', pago: arredondar(valores.pago), aPagar: arredondar(valores.aPagar) })
+    if (!conhecidas.has(categoriaId.split(SEPARADOR)[0]!)) semGrupo.push({ categoriaId, nome: 'Categoria removida', pago: arredondar(valores.pago), aPagar: arredondar(valores.aPagar) })
   }
   if (semGrupo.length > 0) {
     grupos.push({ grupoId: 'sem-grupo', nome: 'Sem categoria', pago: arredondar(semGrupo.reduce((s, c) => s + c.pago, 0)), aPagar: arredondar(semGrupo.reduce((s, c) => s + c.aPagar, 0)), categorias: semGrupo })

@@ -528,7 +528,7 @@ export type ParcelaContrato = { id: string; rotulo: string; valor: number; /** D
 
 export type AvisoContrato = {
   id: string
-  tipo: 'prazo' | 'conclusao' | 'reabertura'
+  tipo: 'prazo' | 'cronograma' | 'conclusao' | 'reabertura'
   texto: string
   porId: string
   porNome: string
@@ -552,6 +552,8 @@ export type PagamentoEmpreitada = {
   criadoPorNome: string
   /** Parcela do combinado que este pagamento quita. Nulo: pagamento avulso. */
   parcelaId?: string | null
+  /** Comprovante do pagamento (foto ou PDF). Sem comprovante, o administrador é avisado até anexar. */
+  anexos: AnexoRecebimento[]
 }
 
 /**

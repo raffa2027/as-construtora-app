@@ -1,0 +1,96 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
+import { itensDoMenuDaObra } from '@/domain/menu'
+import { filtrarPagamentos, pagamentosDaObra, type FiltroDePagamentos } from '@/domain/pagamentosObra'
+import { podeVerContratos } from '@/domain/empreitadas'
+import { obrasVisiveis } from '@/domain/permissoes'
+import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Campo, CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Etiqueta, Filtros } from '@/ui/lista'
+import { MenuLateral } from '@/ui/menuLateral'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+/** Consulta dos pagamentos da obra e dos comprovantes. Hoje mão de obra; o material entra quando o pagamento dele existir. */
+export function PagamentosDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  const [comprovante, setComprovante] = useState<FiltroDePagamentos['comprovante']>('todos')
+  const [busca, setBusca] = useState('')
+  const [etapaId, setEtapaId] = useState('')
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Pagamentos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerContratos(base, usuario.id, obraId)) return <SemPermissao />
+  const todos = pagamentosDaObra(base, obraId)
+  const dataDe = interpretarData(de)
+  const dataAte = interpretarData(ate)
+  const lista = filtrarPagamentos(todos, {
+    comprovante, busca, etapaId, de: dataDe && dataDe !== 'invalida' ? dataDe : '', ate: dataAte && dataAte !== 'invalida' ? dataAte : '',
+  })
+  const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const total = lista.reduce((soma, item) => soma + item.valor, 0)
+  const semComprovante = todos.filter((item) => item.anexos.length === 0).length
+
+  return (
+    <Tela
+      titulo="Pagamentos"
+      subtitulo={obra.nome}
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
+      <View style={{ gap: 10 }}>
+        <Text style={estilos.detalhe}>Pagamentos de mão de obra e seus comprovantes. Toque num pagamento para abrir o contrato; o administrador anexa o comprovante lá.</Text>
+        <Filtros
+          valor={comprovante}
+          onChange={(valor) => setComprovante(valor as FiltroDePagamentos['comprovante'])}
+          opcoes={[
+            { valor: 'todos', nome: 'Todos', quantidade: todos.length },
+            { valor: 'com', nome: 'Com comprovante', quantidade: todos.length - semComprovante },
+            { valor: 'sem', nome: 'Sem comprovante', quantidade: semComprovante },
+          ]}
+        />
+        <Campo rotulo="Buscar por empreiteiro, atividade, parcela…" valor={busca} onChange={setBusca} />
+        <Seletor rotulo="Etapa" valor={etapaId || null} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" />
+        <CampoData rotulo="De (opcional)" valor={de} onChange={setDe} />
+        <CampoData rotulo="Até (opcional)" valor={ate} onChange={setAte} />
+        {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não tem pagamentos.' : 'Nada encontrado com esse filtro.'} /> : (
+          <>
+            <Text style={estilos.detalhe}>{lista.length} {lista.length === 1 ? 'pagamento' : 'pagamentos'} · {formatarMoeda(total)}</Text>
+            <View style={estilos.lista}>
+              {lista.map((item, indice) => (
+                <View key={item.id} style={[estilos.item, indice > 0 && estilos.separado]}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Abrir contrato de ${item.para}`} onPress={() => router.push(`/andamento/${obraId}/mao-de-obra/contrato/${item.contratoId}`)} style={{ gap: 3 }}>
+                    <Text style={estilos.nome}>{item.para || 'Empreiteiro'} · {item.atividade}</Text>
+                    <Text style={estilos.detalhe}>Mão de obra · {item.parcela} · {formatarDataIso(item.data)}{item.etapa ? ` · ${item.etapa}` : ''}</Text>
+                    <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
+                      <Text style={estilos.valor}>{formatarMoeda(item.valor)}</Text>
+                      {item.anexos.length === 0 ? <Etiqueta texto="Sem comprovante" tom="ruim" /> : null}
+                    </View>
+                  </Pressable>
+                  {item.anexos.map((anexo) => (
+                    <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/mao-de-obra/anexo/${anexo.id}`)} />
+                  ))}
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </View>
+    </Tela>
+  )
+}
+
+const estilos = StyleSheet.create({
+  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  item: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
+  separado: { borderTopWidth: 1, borderTopColor: tema.borda },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+})

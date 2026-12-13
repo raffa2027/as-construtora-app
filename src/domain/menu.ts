@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'atividades'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
@@ -46,6 +46,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'maodeobra', titulo: 'Mão de obra e contratos', curto: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
+  { id: 'pagamentos', titulo: 'Pagamentos e comprovantes', curto: 'Pagamentos', caminho: (id) => `/andamento/${id}/pagamentos`, modulos: ['pedidos'] },
   { id: 'valores', titulo: 'Valores e pagamentos', curto: 'Valores', caminho: (id) => `/andamento/${id}/em-breve/valores`, modulos: ['pagamento_compra', 'despesas', 'contas_pagar'] },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },

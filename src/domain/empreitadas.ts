@@ -285,7 +285,7 @@ export function removerAnexoContrato(base: BaseDados, autorId: string, contratoI
 
 // ---------------------------------------------------------------- pagamento
 
-export type EntradaPagamento = { contratoId: string; data: string; valor: number; observacao: string; parcelaId?: string | null }
+export type EntradaPagamento = { contratoId: string; data: string; valor: number; observacao: string; parcelaId?: string | null; /** Comprovante (foto ou PDF), opcional. */ anexos?: ArquivoRevisao[] }
 
 export function registrarPagamentoEmpreitada(base: BaseDados, autorId: string, obraId: string, entrada: EntradaPagamento, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
@@ -303,7 +303,7 @@ export function registrarPagamentoEmpreitada(base: BaseDados, autorId: string, o
     return { ok: false, erro: `Este pagamento passa do valor contratado. Saldo a pagar: ${formatarMoeda(Math.max(0, saldo))}.`, erros: { valor: 'Acima do saldo do contrato.' } }
   }
   const pagamento: PagamentoEmpreitada = {
-    id: relogio.novoId(), obraId, etapaId: contrato.etapaId, contratoId: contrato.id, parcelaId: entrada.parcelaId || null, data: entrada.data, valor: arredondar(entrada.valor),
+    id: relogio.novoId(), obraId, etapaId: contrato.etapaId, contratoId: contrato.id, parcelaId: entrada.parcelaId || null, anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)), data: entrada.data, valor: arredondar(entrada.valor),
     observacao: entrada.observacao.trim(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   return { ok: true, id: pagamento.id, base: { ...base, pagamentosEmpreitada: [...base.pagamentosEmpreitada, pagamento] } }
@@ -493,4 +493,97 @@ export function gerarCronograma(total: number, sinal: number, quantidade: number
     }
   }
   return { ok: true, parcelas }
+}
+
+// ---------------------------------------------------------------- comprovante do pagamento
+
+export const SO_ADMIN_ANEXA_COMPROVANTE = 'Só o administrador anexa ou remove o comprovante de um pagamento.'
+
+/** Acrescenta o comprovante (PDF ou foto) a um pagamento já registrado. */
+export function anexarAoPagamento(base: BaseDados, autorId: string, pagamentoId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const pagamento = base.pagamentosEmpreitada.find((item) => item.id === pagamentoId)
+  if (!pagamento) return { ok: false, erro: 'Pagamento não encontrado.' }
+  const autor = ator(base, autorId)
+  if (!autor || !podePagarEmpreitada(base, autorId, pagamento.obraId)) return { ok: false, erro: SO_ADMIN_ANEXA_COMPROVANTE }
+  if (arquivos.length === 0) return { ok: false, erro: 'Escolha a foto ou o PDF do comprovante.' }
+  const novos = arquivos.map((arquivo) => novoAnexo(arquivo, autor, relogio))
+  return { ok: true, id: pagamento.id, base: { ...base, pagamentosEmpreitada: base.pagamentosEmpreitada.map((item) => (item.id === pagamento.id ? { ...item, anexos: [...item.anexos, ...novos] } : item)) } }
+}
+
+export function removerAnexoDoPagamento(base: BaseDados, autorId: string, pagamentoId: string, anexoId: string): Resultado {
+  const pagamento = base.pagamentosEmpreitada.find((item) => item.id === pagamentoId)
+  if (!pagamento) return { ok: false, erro: 'Pagamento não encontrado.' }
+  if (!ator(base, autorId) || !podePagarEmpreitada(base, autorId, pagamento.obraId)) return { ok: false, erro: SO_ADMIN_ANEXA_COMPROVANTE }
+  if (!pagamento.anexos.some((item) => item.id === anexoId)) return { ok: false, erro: 'Anexo não encontrado.' }
+  return { ok: true, base: { ...base, pagamentosEmpreitada: base.pagamentosEmpreitada.map((item) => (item.id === pagamento.id ? { ...item, anexos: item.anexos.filter((anexo) => anexo.id !== anexoId) } : item)) } }
+}
+
+/** Pagamentos sem comprovante, nas obras em que a pessoa paga (o administrador). É o que gera o alerta. */
+export function pagamentosSemComprovante(base: BaseDados, usuarioId: string): PagamentoEmpreitada[] {
+  return base.pagamentosEmpreitada
+    .filter((item) => item.anexos.length === 0 && podePagarEmpreitada(base, usuarioId, item.obraId))
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+}
+
+// ---------------------------------------------------------------- reajuste do combinado
+
+/** Parcelas que já receberam algum pagamento: não se mexe nelas. */
+export function parcelasTravadas(base: BaseDados, contrato: ContratoEmpreitada): string[] {
+  return contrato.parcelas.filter((parcela) => base.pagamentosEmpreitada.some((item) => item.contratoId === contrato.id && item.parcelaId === parcela.id)).map((parcela) => parcela.id)
+}
+
+/**
+ * Reajusta data e valor das parcelas ainda não pagas e, se quiser, a data final, tudo numa gravação só (um aviso só ao administrador).
+ * Parcela com pagamento não muda. A soma continua igual ao valor do contrato. O motivo é obrigatório. Depois de concluída, só o administrador.
+ */
+export function reajustarCombinado(
+  base: BaseDados, autorId: string, contratoId: string, mudanca: { parcelas?: EntradaParcela[]; dataFim?: string }, motivo: string, relogio: Relogio,
+): Resultado {
+  const achado = contratoDoUsuario(base, autorId, contratoId)
+  if ('ok' in achado) return achado
+  const { contrato, autor, aprova } = achado
+  if (contrato.situacao !== 'aprovado') return { ok: false, erro: 'O combinado só é reajustado aqui depois de o contrato ser aprovado. Antes, corrija o contrato.' }
+  if (contrato.concluidaEm && !aprova) return { ok: false, erro: 'Empreitada concluída: só o administrador reajusta o combinado.' }
+  const partes: string[] = []
+  let parcelas = contrato.parcelas
+  if (mudanca.parcelas) {
+    const travadas = parcelasTravadas(base, contrato)
+    for (const id of travadas) {
+      const original = contrato.parcelas.find((item) => item.id === id)!
+      const nova = mudanca.parcelas.find((item) => item.id === id)
+      if (!nova || nova.rotulo !== original.rotulo || arredondar(nova.valor) !== original.valor || nova.data !== original.data) {
+        return { ok: false, erro: `${original.rotulo} já tem pagamento: não dá para alterá-la.`, erros: { parcelas: 'Parcela com pagamento.' } }
+      }
+    }
+    if (mudanca.parcelas.some((item) => !Number.isFinite(item.valor) || !(item.valor > 0))) return { ok: false, erro: 'Todas as parcelas precisam de valor.', erros: { parcelas: 'Informe os valores.' } }
+    if (mudanca.parcelas.some((item) => !dataValida(item.data))) return { ok: false, erro: 'Todas as parcelas precisam de uma data válida.', erros: { parcelas: 'Informe as datas.' } }
+    const soma = arredondar(mudanca.parcelas.reduce((total, item) => total + item.valor, 0))
+    if (mudanca.parcelas.length > 0 && Math.abs(soma - contrato.valor) > 0.004) {
+      return { ok: false, erro: `As parcelas somam ${formatarMoeda(soma)} e o contrato ${formatarMoeda(contrato.valor)}. Ajuste para fechar.`, erros: { parcelas: 'Não fecha o contrato.' } }
+    }
+    const novas: ParcelaContrato[] = mudanca.parcelas.map((item) => ({ id: item.id ?? relogio.novoId(), rotulo: item.rotulo, valor: arredondar(item.valor), data: item.data }))
+    for (const nova of novas) {
+      const antiga = contrato.parcelas.find((item) => item.id === nova.id)
+      if (!antiga) partes.push(`${nova.rotulo} incluída (${formatarMoeda(nova.valor)} em ${formatarDataIso(nova.data)})`)
+      else {
+        if (antiga.data !== nova.data) partes.push(`${nova.rotulo}: data de ${formatarDataIso(antiga.data)} para ${formatarDataIso(nova.data)}`)
+        if (antiga.valor !== nova.valor) partes.push(`${nova.rotulo}: valor de ${formatarMoeda(antiga.valor)} para ${formatarMoeda(nova.valor)}`)
+      }
+    }
+    for (const antiga of contrato.parcelas) if (!novas.some((item) => item.id === antiga.id)) partes.push(`${antiga.rotulo} retirada`)
+    parcelas = novas
+  }
+  let dataFim = contrato.dataFim
+  if (mudanca.dataFim && mudanca.dataFim !== contrato.dataFim) {
+    if (!dataValida(mudanca.dataFim)) return { ok: false, erro: 'Informe uma data final válida.', erros: { dataFim: 'Data inválida.' } }
+    if (mudanca.dataFim < contrato.data) return { ok: false, erro: 'A data final não pode ser antes do início do contrato.', erros: { dataFim: 'Antes do início.' } }
+    partes.push(contrato.dataFim ? `prazo de ${formatarDataIso(contrato.dataFim)} para ${formatarDataIso(mudanca.dataFim)}` : `prazo definido em ${formatarDataIso(mudanca.dataFim)}`)
+    dataFim = mudanca.dataFim
+  }
+  if (partes.length === 0) return { ok: false, erro: 'Nada mudou no combinado nem no prazo.' }
+  if (!motivo.trim()) return { ok: false, erro: 'Diga o motivo da mudança.', erros: { motivo: 'Informe o motivo.' } }
+  const mexeuNasParcelas = partes.some((texto) => !texto.startsWith('prazo'))
+  const aviso = novoAviso(`${partes.join('; ')}. Motivo: ${motivo.trim()}`, mexeuNasParcelas ? 'cronograma' : 'prazo', autor, relogio, aprova)
+  const novo: ContratoEmpreitada = { ...contrato, parcelas, dataFim, atualizadoEm: relogio.agora(), avisos: [...contrato.avisos, aviso] }
+  return { ok: true, id: contrato.id, base: trocar(base, novo) }
 }

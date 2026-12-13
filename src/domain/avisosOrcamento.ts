@@ -1,7 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { avisosDeContratoNaoVistos, contratosComPrazoProximo, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo } from '@/domain/recebimentos'
 import type { BaseDados } from '@/domain/tipos'
 
@@ -63,8 +63,13 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
     })),
     ...avisosDeContratoNaoVistos(base, usuarioId).map(({ contrato, aviso }) => ({
       chave: `contrato-aviso-${aviso.id}`,
-      titulo: aviso.tipo === 'conclusao' ? 'Empreitada concluída' : 'Prazo da empreitada alterado',
+      titulo: aviso.tipo === 'conclusao' ? 'Empreitada concluída' : aviso.tipo === 'cronograma' ? 'Cronograma de pagamento alterado' : 'Prazo da empreitada alterado',
       corpo: [nomeDaObra(contrato.obraId), tituloDoContrato(contrato.numero), `${aviso.porNome}: ${aviso.texto}`].filter(Boolean).join(' · '),
+    })),
+    ...pagamentosSemComprovante(base, usuarioId).map((item) => ({
+      chave: `pagamento-sem-comprovante-${item.id}`,
+      titulo: 'Pagamento sem comprovante',
+      corpo: [nomeDaObra(item.obraId), base.contratosEmpreitada.find((contrato) => contrato.id === item.contratoId)?.atividade ?? ''].filter(Boolean).join(' · '),
     })),
     ...alteracoesNaoVistas(base, usuarioId).map((item) => ({
       chave: `parceiro-modificado-${item.id}`,

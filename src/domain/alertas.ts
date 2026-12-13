@@ -5,7 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
-import { avisosDeContratoNaoVistos, contratosComPrazoProximo, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -166,9 +166,19 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   }
   for (const { contrato, aviso } of avisosDeContratoNaoVistos(base, usuario.id)) {
     alertas.push({
-      id: `contrato-aviso-${aviso.id}`, titulo: `${aviso.tipo === 'conclusao' ? 'Empreitada concluída' : 'Prazo da empreitada alterado'}: ${tituloDoContrato(contrato.numero)}`,
+      id: `contrato-aviso-${aviso.id}`, titulo: `${aviso.tipo === 'conclusao' ? 'Empreitada concluída' : aviso.tipo === 'cronograma' ? 'Cronograma de pagamento alterado' : 'Prazo da empreitada alterado'}: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `${aviso.porNome}: ${aviso.texto}`].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: false,
+    })
+  }
+
+  for (const pagamento of pagamentosSemComprovante(base, usuario.id)) {
+    const contrato = base.contratosEmpreitada.find((item) => item.id === pagamento.contratoId)
+    if (!contrato) continue
+    alertas.push({
+      id: `pagamento-sem-comprovante-${pagamento.id}`, titulo: `Pagamento sem comprovante: ${tituloDoContrato(contrato.numero)}`,
+      detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `${formatarMoeda(pagamento.valor)} em ${formatarDataIso(pagamento.data)}`].filter(Boolean).join(' · '),
+      rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
     })
   }
 

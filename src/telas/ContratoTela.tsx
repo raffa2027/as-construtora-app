@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import {
+  anexarAoPagamento, parcelasTravadas, reajustarCombinado, removerAnexoDoPagamento,
   gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
   alterarPrazoContrato, anexarAoContrato, aprovarContrato, avisosDeContratoNaoVistos, concluirContrato, contratosDaObra, diasParaOPrazo, marcarAvisoDeContratoVisto, reabrirContrato, textoDoPrazo, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
   podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
@@ -67,6 +68,11 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const [pagoData, setPagoData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [pagoObs, setPagoObs] = useState('')
   const [pagoParcela, setPagoParcela] = useState<string | null>(null)
+  const [pagoAnexos, setPagoAnexos] = useState<ArquivoRevisao[]>([])
+  const [reajustando, setReajustando] = useState(false)
+  const [reajuste, setReajuste] = useState<{ id: string; rotulo: string; valor: string; data: string; travada: boolean }[]>([])
+  const [reajusteFim, setReajusteFim] = useState('')
+  const [reajusteMotivo, setReajusteMotivo] = useState('')
   type LinhaForm = { id?: string; rotulo: string; valor: string; data: string }
   const [parcelas, setParcelas] = useState<LinhaForm[]>((contrato?.parcelas ?? []).map((item) => ({ id: item.id, rotulo: item.rotulo, valor: textoDoValor(item.valor), data: formatarDataIso(item.data) })))
   const [sinalValor, setSinalValor] = useState('')
@@ -250,7 +256,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const iso = interpretarData(pagoData)
     const numero = interpretarNumero(pagoValor)
     const resultado = registrarPagamentoEmpreitada(
-      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs, parcelaId: pagoParcela }, relogio,
+      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs, parcelaId: pagoParcela, anexos: pagoAnexos }, relogio,
     )
     await formulario.executar(resultado, 'ficar')
     if (resultado.ok) {
@@ -258,7 +264,47 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
       setPagoValor('')
       setPagoObs('')
       setPagoParcela(null)
+      setPagoAnexos([])
     }
+  }
+
+  function abrirReajuste() {
+    if (!contrato) return
+    const travadas = parcelasTravadas(base, contrato)
+    setReajuste(contrato.parcelas.map((item) => ({ id: item.id, rotulo: item.rotulo, valor: textoDoValor(item.valor), data: formatarDataIso(item.data), travada: travadas.includes(item.id) })))
+    setReajusteFim(formatarDataIso(contrato.dataFim))
+    setReajusteMotivo('')
+    setReajustando(true)
+    formulario.setErro(null)
+  }
+
+  async function salvarReajuste() {
+    if (!contrato) return
+    const fim = interpretarData(reajusteFim)
+    const resultado = reajustarCombinado(
+      base, usuario.id, contrato.id,
+      {
+        parcelas: reajuste.map((item) => {
+          const iso = interpretarData(item.data)
+          const numero = interpretarNumero(item.valor)
+          return { id: item.id, rotulo: item.rotulo, valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '' }
+        }),
+        dataFim: fim && fim !== 'invalida' ? fim : undefined,
+      },
+      reajusteMotivo, relogio,
+    )
+    await formulario.executar(resultado, 'ficar')
+    if (resultado.ok) setReajustando(false)
+  }
+
+  async function anexarComprovante(pagamentoId: string, arquivos: ArquivoRevisao[]) {
+    await formulario.executar(anexarAoPagamento(base, usuario.id, pagamentoId, arquivos, relogio), 'ficar')
+  }
+
+  async function removerComprovante(pagamentoId: string, anexoId: string) {
+    const sim = await confirmar('Remover este comprovante?', 'O arquivo deixa de ficar guardado neste pagamento.', 'Remover', 'Cancelar')
+    if (!sim) return
+    await formulario.executar(removerAnexoDoPagamento(base, usuario.id, pagamentoId, anexoId), 'ficar')
   }
 
   async function excluirPagamento(id: string) {
@@ -442,6 +488,38 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
           </View>
         ) : null}
 
+        {contrato && contrato.situacao === 'aprovado' && contrato.parcelas.length > 0 && (propoe || aprova) && (!contrato.concluidaEm || aprova) ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>Reajustar o combinado</Text>
+            {!reajustando ? (
+              <>
+                <Text style={estilos.detalhe}>Mude a data ou o valor das parcelas ainda não pagas, e a data final, se for o caso. O administrador é avisado de cada reajuste.</Text>
+                <Botao pequeno rotulo="Reajustar parcelas" variante="secundario" onPress={abrirReajuste} testID="reajustar-combinado" />
+              </>
+            ) : (
+              <View style={{ gap: 10 }}>
+                {reajuste.map((item, indice) => (
+                  <View key={item.id} style={estilos.pagamento}>
+                    <Text style={estilos.nomePagamento}>{item.rotulo}{item.travada ? ' · já tem pagamento, não muda' : ''}</Text>
+                    <CampoData rotulo="Data prevista" valor={item.data} onChange={(texto) => setReajuste((atual) => atual.map((linhaAtual, posicao) => (posicao === indice ? { ...linhaAtual, data: texto } : linhaAtual)))} editavel={!item.travada} />
+                    <CampoValor semRolar rotulo="Valor (R$)" valor={item.valor} onChange={(texto) => setReajuste((atual) => atual.map((linhaAtual, posicao) => (posicao === indice ? { ...linhaAtual, valor: texto } : linhaAtual)))} editavel={!item.travada} />
+                  </View>
+                ))}
+                {(() => {
+                  const soma = reajuste.reduce((total, item) => total + (typeof interpretarNumero(item.valor) === 'number' ? (interpretarNumero(item.valor) as number) : 0), 0)
+                  const fecha = Math.abs(soma - contrato.valor) < 0.005
+                  return <Faixa tom={fecha ? undefined : 'alerta'} texto={fecha ? `As parcelas somam ${formatarMoeda(soma)}, o valor do contrato.` : `As parcelas somam ${formatarMoeda(soma)} e o contrato ${formatarMoeda(contrato.valor)}: ${soma < contrato.valor ? 'faltam' : 'sobram'} ${formatarMoeda(Math.abs(contrato.valor - soma))}.`} />
+                })()}
+                <CampoData rotulo="Data final (opcional)" valor={reajusteFim} onChange={setReajusteFim} erro={formulario.erros.dataFim} />
+                <Campo rotulo="Motivo do reajuste" valor={reajusteMotivo} onChange={setReajusteMotivo} multilinha erro={formulario.erros.motivo} dica="Por exemplo: chuva, adiantamento combinado." />
+                {formulario.erros.parcelas ? <Text style={{ color: tema.perigo }}>{formulario.erros.parcelas}</Text> : null}
+                <Botao rotulo="Salvar reajuste" onPress={() => void salvarReajuste()} desabilitado={formulario.salvando} testID="salvar-reajuste" />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setReajustando(false)} />
+              </View>
+            )}
+          </View>
+        ) : null}
+
         {contrato && linha && contrato.situacao === 'aprovado' ? (
           <View style={estilos.painel}>
             <Text style={estilos.titulo}>Pagamentos</Text>
@@ -471,6 +549,11 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
                   {podePagarEmpreitada(base, usuario.id, obraId) ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir pagamento" hitSlop={8} onPress={() => void excluirPagamento(pagamento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable> : null}
                 </View>
                 <Text style={estilos.detalhe}>registrado por {pagamento.criadoPorNome}{pagamento.observacao ? ` · ${pagamento.observacao}` : ''}</Text>
+                {pagamento.anexos.length === 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Sem comprovante" tom="ruim" /></View> : null}
+                {pagamento.anexos.map((anexo) => (
+                  <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/mao-de-obra/anexo/${anexo.id}`)} onRemover={podePagarEmpreitada(base, usuario.id, obraId) ? () => void removerComprovante(pagamento.id, anexo.id) : undefined} />
+                ))}
+                {podePagarEmpreitada(base, usuario.id, obraId) ? <EscolherAnexo aoEscolher={(arquivos) => void anexarComprovante(pagamento.id, arquivos)} desabilitado={formulario.salvando} /> : null}
               </View>
             ))}
             {podePagarEmpreitada(base, usuario.id, obraId) && !pagando ? <Botao pequeno rotulo="Registrar pagamento" variante="secundario" onPress={() => { setPagando(true); formulario.setErro(null) }} testID="registrar-pagamento-abrir" /> : null}
@@ -490,6 +573,10 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
                 <CampoValor semRolar rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={formulario.erros.valor} />
                 <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={formulario.erros.data} />
                 <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} multilinha />
+                <Text style={estilos.titulo}>Comprovante do pagamento</Text>
+                <Text style={estilos.detalhe}>PDF ou foto do comprovante do banco. Se ainda não tiver, pode anexar depois: você receberá um alerta até anexar.</Text>
+                {pagoAnexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setPagoAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
+                <EscolherAnexo aoEscolher={(arquivos) => setPagoAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
                 <Botao rotulo="Registrar pagamento" onPress={() => void pagar()} desabilitado={formulario.salvando} testID="registrar-pagamento" />
                 <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPagando(false)} />
               </View>
@@ -510,10 +597,12 @@ export function VerAnexoDoContrato({ obraId, anexoId }: { obraId: string; anexoI
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
   const contrato = base.contratosEmpreitada.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  const pagamento = contrato ? undefined : base.pagamentosEmpreitada.find((item) => item.obraId === obraId && item.anexos.some((anexo) => anexo.id === anexoId))
+  const dono = contrato ?? base.contratosEmpreitada.find((item) => item.id === pagamento?.contratoId)
   return (
     <VisorDeAnexo
-      anexo={contrato?.anexos.find((item) => item.id === anexoId)}
-      subtitulo={contrato ? `${tituloDoContrato(contrato.numero)} · ${contrato.atividade}` : ''}
+      anexo={(contrato?.anexos ?? pagamento?.anexos)?.find((item) => item.id === anexoId)}
+      subtitulo={dono ? `${tituloDoContrato(dono.numero)} · ${dono.atividade}${pagamento ? ' · comprovante de pagamento' : ''}` : ''}
       permitido={podeVerContratos(base, usuario.id, obraId)}
     />
   )

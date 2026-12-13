@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { createElement, useState } from 'react'
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { WebView } from 'react-native-webview'
 import { gerarPdf } from '@/dados/pdf'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarMoeda } from '@/domain/datas'
@@ -11,6 +12,7 @@ import { htmlDoResumo, resumoDeDespesas } from '@/domain/resumoDespesas'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Tela } from '@/ui/componentes'
+import { Filtros } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -21,6 +23,8 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   const router = useRouter()
   const [mes, setMes] = useState('')
   const [gerando, setGerando] = useState(false)
+  const [visao, setVisao] = useState<'resumo' | 'relatorio'>('resumo')
+  const { height } = useWindowDimensions()
   const [erro, setErro] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
@@ -31,12 +35,13 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   const anterior = () => setMes(posicao > 0 ? resumo.meses[posicao - 1]! : posicao === -1 ? (resumo.meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < resumo.meses.length - 1 ? resumo.meses[posicao + 1]! : posicao === -1 ? (resumo.meses[0] ?? '') : mes)
   const comAPagar = resumo.aPagar > 0
+  const html = htmlDoResumo(base, obraId, mes, hojeLocal())
 
   async function gerar() {
     setErro(null)
     setGerando(true)
     try {
-      await gerarPdf(htmlDoResumo(base!, obraId, mes, hojeLocal()))
+      await gerarPdf(html)
     } catch {
       setErro('Não foi possível gerar o PDF neste aparelho.')
     } finally {
@@ -64,6 +69,15 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
             <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={proximo} disabled={posicao === resumo.meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === resumo.meses.length - 1 && estilos.setaOff]}><Text style={estilos.setaTexto}>›</Text></Pressable>
           </View>
         ) : null}
+        <Filtros valor={visao} onChange={(valor) => setVisao(valor as 'resumo' | 'relatorio')} opcoes={[{ valor: 'resumo', nome: 'Resumo' }, { valor: 'relatorio', nome: 'Relatório (como no PDF)' }]} />
+        {visao === 'relatorio' ? (
+          <View style={[estilos.folha, { height: Math.max(420, height - 420) }]}>
+            {Platform.OS === 'web'
+              ? createElement('iframe', { srcDoc: html, style: { width: '100%', height: '100%', border: 'none' }, title: 'Relatório de despesas' })
+              : <WebView originWhitelist={['*']} source={{ html }} style={{ flex: 1 }} scalesPageToFit />}
+          </View>
+        ) : (
+        <>
         <View style={estilos.cartoes}>
           <View style={estilos.cartao}><Text style={estilos.cartaoRotulo}>Pago</Text><Text style={estilos.cartaoValor}>{formatarMoeda(resumo.pago)}</Text></View>
           {comAPagar ? <View style={estilos.cartao}><Text style={estilos.cartaoRotulo}>A pagar</Text><Text style={estilos.cartaoValor}>{formatarMoeda(resumo.aPagar)}</Text></View> : null}
@@ -86,6 +100,8 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
           </View>
         ))}
         {comAPagar ? <Text style={estilos.detalhe}>Primeira coluna: pago. Segunda: a pagar (contas ainda sem baixa).</Text> : null}
+        </>
+        )}
         {erro ? <Faixa tom="erro" texto={erro} /> : null}
         <Botao rotulo={gerando ? 'Gerando…' : 'Gerar PDF do relatório'} onPress={() => void gerar()} desabilitado={gerando} testID="gerar-pdf-resumo" />
       </View>
@@ -101,6 +117,7 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  folha: { borderWidth: 1, borderColor: '#d8d8d8', borderRadius: 8, overflow: 'hidden', backgroundColor: '#ffffff' },
   cartoes: { flexDirection: 'row', gap: 8 },
   cartao: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, gap: 2 },
   cartaoRotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },

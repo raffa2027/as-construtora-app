@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
-import { diasParaOPrazo } from '@/domain/empreitadas'
+import { darBaixaNaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
 import { darBaixaNaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
-import { relogioReal } from '@/domain/operacoes'
+import { relogioReal, type Resultado } from '@/domain/operacoes'
 import { comprasAPagarNaEntrega, darBaixaNaCompra } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
@@ -18,6 +18,24 @@ import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
+
+/** Uma parcela de contrato (equipe técnica ou empreitada) na lista de Contas a pagar. */
+type ParcelaParaPagar = {
+  chave: string
+  titulo: string
+  /** "Fulano · Parcela 2", para a confirmação da baixa. */
+  quem: string
+  contrato: string
+  tipo: string
+  obraId: string
+  rota: string
+  data: string
+  valor: number
+  falta: number
+  situacao: SituacaoParcela
+  dias: number
+  baixar: () => Resultado
+}
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
 
 type Aba = 'abertas' | 'vencidas' | 'pagas' | 'reembolsar'
@@ -39,19 +57,37 @@ export function ContasAPagarTela() {
   const emSeteDias = abertas.filter((item) => item.dias >= 0 && item.dias <= 7)
   const soma = (itens: { despesa: Despesa }[]) => itens.reduce((total, item) => total + item.despesa.valor, 0)
   const reembolsos = reembolsosPendentes(base, usuario.id).map((despesa) => ({ despesa, dias: 0 }))
-  const todasAsParcelas = parcelasDeServicoParaPagar(base, usuario.id, hoje)
+  // Parcelas da equipe técnica e das empreitadas, numa lista só.
+  const nomeDaObra = (id: string) => base.obras.find((item) => item.id === id)?.nome ?? ''
+  const todasAsParcelas: ParcelaParaPagar[] = [
+    ...parcelasDeServicoParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => ({
+      chave: `servico-${item.contrato.id}-${item.parcela.id}`, titulo: `${nomeDoContratadoServico(base, item.contrato)} · ${ROTULO_FUNCAO[item.contrato.funcao]} · ${item.parcela.rotulo}`,
+      quem: `${nomeDoContratadoServico(base, item.contrato)} · ${item.parcela.rotulo}`, contrato: tituloDoContratoServico(item.contrato.numero), tipo: 'equipe técnica',
+      obraId: item.contrato.obraId, rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
+      baixar: () => darBaixaNaParcelaDeServico(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
+    })),
+    ...parcelasDeEmpreitadaParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => {
+      const empreiteiro = base.pessoas.find((p) => p.id === item.contrato.empreiteiroId)
+      const nome = empreiteiro ? nomeDaPessoa(empreiteiro) : 'Empreiteiro'
+      return {
+        chave: `empreitada-${item.contrato.id}-${item.parcela.id}`, titulo: `${nome} · ${item.contrato.atividade} · ${item.parcela.rotulo}`, quem: `${nome} · ${item.parcela.rotulo}`,
+        contrato: tituloDoContrato(item.contrato.numero), tipo: 'empreitada', obraId: item.contrato.obraId, rota: `/andamento/${item.contrato.obraId}/mao-de-obra/contrato/${item.contrato.id}`,
+        data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
+        baixar: () => darBaixaNaParcelaDeEmpreitada(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
+      }
+    }),
+  ].sort((a, b) => a.data.localeCompare(b.data))
   const parcelasAbertas = todasAsParcelas.filter((item) => item.situacao !== 'paga')
   const parcelasVencidas = parcelasAbertas.filter((item) => item.dias < 0)
   const parcelasPagas = todasAsParcelas.filter((item) => item.situacao === 'paga')
   const parcelasDaAba = aba === 'abertas' ? parcelasAbertas : aba === 'vencidas' ? parcelasVencidas : aba === 'pagas' ? parcelasPagas : []
-  const valorDaParcela = (item: (typeof todasAsParcelas)[number]) => (item.situacao === 'paga' ? item.parcela.valor : item.falta)
+  const valorDaParcela = (item: ParcelaParaPagar) => (item.situacao === 'paga' ? item.valor : item.falta)
   const somaParcelas = (itens: typeof todasAsParcelas) => itens.reduce((total, item) => total + valorDaParcela(item), 0)
   const parcelasEmSeteDias = parcelasAbertas.filter((item) => item.dias >= 0 && item.dias <= 7)
-  const nomeDaObra = (id: string) => base.obras.find((item) => item.id === id)?.nome ?? ''
   const parcelasFiltradas = parcelasDaAba.filter((item) => {
-    if (obraId === 'empresa' ? true : obraId && item.contrato.obraId !== obraId) return false
-    if (mes && !item.parcela.data.startsWith(mes)) return false
-    const texto = semAcento([nomeDoContratadoServico(base, item.contrato), ROTULO_FUNCAO[item.contrato.funcao], item.parcela.rotulo, nomeDaObra(item.contrato.obraId), 'equipe técnica'].join(' '))
+    if (obraId === 'empresa' ? true : obraId && item.obraId !== obraId) return false
+    if (mes && !item.data.startsWith(mes)) return false
+    const texto = semAcento([item.titulo, nomeDaObra(item.obraId), item.tipo].join(' '))
     return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
   })
   // Material já recebido e ainda não pago: sem vencimento, só entra em "A pagar" e não aparece quando um mês está escolhido.
@@ -76,13 +112,13 @@ export function ContasAPagarTela() {
     const texto = semAcento([item.despesa.descricao, item.despesa.recebedor, item.despesa.observacao, nomeDoLugar(item.despesa)].join(' '))
     return palavras.every((palavra) => texto.includes(palavra))
   })
-  const meses = [...new Set([...daAba.map((item) => (item.despesa.vencimento ?? '').slice(0, 7)), ...parcelasDaAba.map((item) => item.parcela.data.slice(0, 7))])].filter(Boolean).sort()
+  const meses = [...new Set([...daAba.map((item) => (item.despesa.vencimento ?? '').slice(0, 7)), ...parcelasDaAba.map((item) => item.data.slice(0, 7))])].filter(Boolean).sort()
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1] : posicao === -1 ? (meses[0] ?? '') : mes)
-  async function darBaixa(item: (typeof todasAsParcelas)[number]) {
-    const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.falta)}?`, `${nomeDoContratadoServico(base!, item.contrato)} · ${item.parcela.rotulo}. O pagamento é registrado com a data de hoje. Para anexar o comprovante, abra o contrato.`, 'Dar baixa', 'Cancelar')
-    if (sim) await executar(darBaixaNaParcelaDeServico(base!, usuario!.id, item.contrato.id, item.parcela.id, hoje, relogio), 'ficar')
+  async function darBaixa(item: ParcelaParaPagar) {
+    const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.falta)}?`, `${item.quem}. O pagamento é registrado com a data de hoje. Para anexar o comprovante, abra o contrato.`, 'Dar baixa', 'Cancelar')
+    if (sim) await executar(item.baixar(), 'ficar')
   }
   async function baixaDaCompra(item: (typeof comprasTodas)[number]) {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.aPagarNaEntrega)}?`, `${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}. O pagamento do que já chegou é registrado com a data de hoje. Para anexar o comprovante, abra o pedido.`, 'Dar baixa', 'Cancelar')
@@ -149,11 +185,11 @@ export function ContasAPagarTela() {
         {parcelasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
             {parcelasFiltradas.map((item, indice) => (
-              <Pressable key={`${item.contrato.id}-${item.parcela.id}`} accessibilityRole="button" onPress={() => router.push(`/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]}>
+              <Pressable key={item.chave} accessibilityRole="button" onPress={() => router.push(item.rota)} style={[estilos.linha, indice > 0 && estilos.separador]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{`${nomeDoContratadoServico(base, item.contrato)} · ${ROTULO_FUNCAO[item.contrato.funcao]} · ${item.parcela.rotulo}`}</Text>
+                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.titulo}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
-                    {[nomeDaObra(item.contrato.obraId), tituloDoContratoServico(item.contrato.numero), `vence ${formatarDataIso(item.parcela.data)}`, item.situacao === 'paga' ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
+                    {[nomeDaObra(item.obraId), item.contrato, `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}

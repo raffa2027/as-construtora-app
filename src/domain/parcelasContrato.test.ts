@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
-import { gerarCronograma, parcelasDoContrato, parcelasEmAtencao, registrarPagamentoEmpreitada, salvarContrato, type EntradaContrato } from '@/domain/empreitadas'
+import { darBaixaNaParcelaDeEmpreitada, gerarCronograma, parcelasDeEmpreitadaParaPagar, parcelasDoContrato, parcelasEmAtencao, registrarPagamentoEmpreitada, salvarContrato, type EntradaContrato } from '@/domain/empreitadas'
 import type { BaseDados, ContratoEmpreitada, Pessoa, Relogio } from '@/domain/tipos'
 
 let n = 0
@@ -97,5 +97,20 @@ describe('combinado de pagamento da empreitada', () => {
     const paga = pagar(base, admin, 200, 'p1')
     if (!paga.ok) throw new Error(paga.erro)
     expect(parcelasEmAtencao(paga.base, admin, hoje).map((p) => p.parcela.id)).toEqual(['p2'])
+  })
+
+  it('as parcelas aparecem em Contas a pagar só para o administrador, e a baixa quita só o que falta', () => {
+    const { base, admin, eng } = cenario()
+    expect(parcelasDeEmpreitadaParaPagar(base, eng, '2026-12-12')).toEqual([])
+    expect(parcelasDeEmpreitadaParaPagar(base, admin, '2026-12-12').map((l) => [l.parcela.id, l.situacao])).toEqual([['p1', 'atrasada'], ['p2', 'a_pagar'], ['p3', 'a_pagar']])
+    const parcial = pagar(base, admin, 150, 'p2')
+    if (!parcial.ok) throw new Error(parcial.erro)
+    const baixa = darBaixaNaParcelaDeEmpreitada(parcial.base, admin, 'c1', 'p2', '2026-12-12', relogio)
+    if (!baixa.ok) throw new Error(baixa.erro)
+    const linha = parcelasDeEmpreitadaParaPagar(baixa.base, admin, '2026-12-12').find((l) => l.parcela.id === 'p2')!
+    expect(linha).toMatchObject({ situacao: 'paga', pago: 400 })
+    expect(baixa.base.pagamentosEmpreitada.at(-1)!.valor).toBe(250)
+    expect(darBaixaNaParcelaDeEmpreitada(baixa.base, admin, 'c1', 'p2', '2026-12-12', relogio).ok).toBe(false)
+    expect(darBaixaNaParcelaDeEmpreitada(base, eng, 'c1', 'p3', '2026-12-12', relogio).ok).toBe(false)
   })
 })

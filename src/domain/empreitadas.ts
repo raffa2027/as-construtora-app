@@ -463,6 +463,25 @@ export function parcelasEmAtencao(base: BaseDados, usuarioId: string, hoje: stri
   return em.sort((a, b) => a.dias - b.dias)
 }
 
+/** Todas as parcelas dos contratos aprovados, para a tela de Contas a pagar. Só quem paga (o administrador). */
+export function parcelasDeEmpreitadaParaPagar(base: BaseDados, usuarioId: string, hoje: string): ParcelaEmAtencao[] {
+  const lista: ParcelaEmAtencao[] = []
+  for (const contrato of base.contratosEmpreitada) {
+    if (contrato.situacao !== 'aprovado' || !podePagarEmpreitada(base, usuarioId, contrato.obraId)) continue
+    for (const linha of parcelasDoContrato(base, contrato, hoje)) lista.push({ ...linha, contrato })
+  }
+  return lista
+}
+
+/** Dá a baixa na parcela pelo que falta, na data informada. */
+export function darBaixaNaParcelaDeEmpreitada(base: BaseDados, autorId: string, contratoId: string, parcelaId: string, data: string, relogio: Relogio): Resultado {
+  const contrato = base.contratosEmpreitada.find((item) => item.id === contratoId)
+  const linha = contrato ? parcelasDoContrato(base, contrato, data).find((item) => item.parcela.id === parcelaId) : undefined
+  if (!contrato || !linha) return { ok: false, erro: 'Parcela não encontrada.' }
+  if (linha.falta <= 0.004) return { ok: false, erro: 'Esta parcela já está paga.' }
+  return registrarPagamentoEmpreitada(base, autorId, contrato.obraId, { contratoId, data, valor: linha.falta, observacao: '', parcelaId }, relogio)
+}
+
 function somarDias(iso: string, dias: number): string {
   const data = new Date(`${iso}T00:00:00Z`)
   data.setUTCDate(data.getUTCDate() + dias)

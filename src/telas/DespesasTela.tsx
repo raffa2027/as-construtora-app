@@ -207,6 +207,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
         </View>
       ) : null}
+      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Botao rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" />
       </>
       )}

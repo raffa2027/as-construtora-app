@@ -119,8 +119,9 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   // Das setas: com "todos os meses", ‹ vai ao mês mais recente e › ao mais antigo; no resto, anda um mês para trás ou para a frente.
   const irParaOMesAnterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
   const irParaOProximoMes = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1] : posicao === -1 ? (meses[0] ?? '') : mes)
-  const grupos = gruposOrdenados(base)
-  const categoriasDoFiltro = base.categoriasDespesa.filter((item) => !grupoId || item.grupoId === grupoId).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  // Só os grupos de onde se está: da obra, ou da empresa.
+  const grupos = gruposOrdenados(base).filter((item) => item.uso === 'ambos' || item.uso === (obraId ? 'obra' : 'empresa'))
+  const categoriasDoFiltro = base.categoriasDespesa.filter((item) => (grupoId ? item.grupoId === grupoId : grupos.some((grupo) => grupo.id === item.grupoId))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
   return (
     <Tela
@@ -145,7 +146,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
             { valor: 'sem', nome: 'Sem comprovante', quantidade: sem },
           ]}
         />
-        <Campo compacto rotulo="Buscar" valor={busca} onChange={setBusca} />
+        <Campo rotulo="Buscar por descrição, categoria, quem recebeu…" valor={busca} onChange={setBusca} />
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={irParaOMesAnterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]} testID="mes-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
@@ -168,8 +169,8 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
             <Seletor compacto rotulo="Categoria" valor={categoriaId || null} opcoes={categoriasDoFiltro.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => setCategoriaId(valor ?? '')} permitirVazio rotuloVazio="Todas as categorias" />
             {obraId ? <Seletor compacto rotulo="Etapa" valor={etapaId || null} opcoes={[{ valor: 'geral', rotulo: 'Geral da obra' }, ...etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))]} onChange={(valor) => setEtapaId(valor ?? '')} permitirVazio rotuloVazio="Todas as etapas" /> : null}
             {mes ? <Text style={estilos.detalhe}>Com um mês escolhido, De e Até não valem. Toque no mês para ver todos.</Text> : null}
-            <CampoData compacto rotulo="De" valor={de} onChange={setDe} dica="" />
-            <CampoData compacto rotulo="Até" valor={ate} onChange={setAte} dica="" />
+            <CampoData rotulo="De" valor={de} onChange={setDe} dica="" />
+            <CampoData rotulo="Até" valor={ate} onChange={setAte} dica="" />
           </View>
         ) : null}
         {todas.length === 0 ? <Faixa texto={obraId ? 'Nenhuma despesa lançada nesta obra ainda.' : 'Nenhuma despesa da empresa lançada ainda.'} /> : null}

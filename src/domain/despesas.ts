@@ -3,7 +3,7 @@ import { formatarMoeda } from '@/domain/datas'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
-import { diasParaOPrazo, textoDoPrazo } from '@/domain/empreitadas'
+import { diasParaOPrazo } from '@/domain/empreitadas'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
 
 /**
@@ -299,4 +299,10 @@ export function contasAPagar(base: BaseDados, usuarioId: string, hoje: string): 
 export const contasEmAtencao = (base: BaseDados, usuarioId: string, hoje: string): ContaComPrazo[] =>
   contasAPagar(base, usuarioId, hoje).filter((item) => item.dias <= DIAS_DE_AVISO_DA_CONTA)
 
-export const textoDoVencimento = (dias: number): string => textoDoPrazo(dias)
+/** "vence em 5 dias", "vence amanhã", "vence hoje", "vencida há 3 dias". */
+export function textoDoVencimento(dias: number): string {
+  if (dias < 0) return `vencida há ${-dias} ${dias === -1 ? 'dia' : 'dias'}`
+  if (dias === 0) return 'vence hoje'
+  if (dias === 1) return 'vence amanhã'
+  return `vence em ${dias} dias`
+}

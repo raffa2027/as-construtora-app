@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
+import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
   anexarADespesa, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, contasAPagar, contasEmAtencao, darBaixa, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
@@ -194,6 +195,27 @@ describe('despesas da obra', () => {
     // empresa
     const daEmpresa = salvarDespesa(base, admin, null, null, { ...entrada, categoriaId: 'c2', aPagar: true, vencimento: '2026-12-10' }, relogio)
     expect(daEmpresa.ok).toBe(true)
+  })
+
+  it('alerta de conta a pagar: aparece 5 dias antes, no dia e vencida; some na baixa; o engenheiro não recebe', () => {
+    const { base, admin, eng } = cenario()
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'boleto' }, relogio)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    const usuarioAdmin = base.usuarios.find((u) => u.id === admin)!
+    const perfilAdmin = base.perfis.find((p) => p.id === usuarioAdmin.perfilId)!
+    const usuarioEng = base.usuarios.find((u) => u.id === eng)!
+    const perfilEng = base.perfis.find((p) => p.id === usuarioEng.perfilId)!
+    const alertas = (hoje: string) => alertasDoUsuario(lancada.base, usuarioAdmin, perfilAdmin, hoje).filter((a) => a.id.startsWith('conta-a-pagar-'))
+    expect(alertas('2026-12-14')).toHaveLength(0)
+    expect(alertas('2026-12-15')[0]).toMatchObject({ titulo: expect.stringContaining('vence em 5 dias'), grave: false })
+    expect(alertas('2026-12-20')[0]).toMatchObject({ titulo: expect.stringContaining('vence hoje'), grave: true })
+    expect(alertas('2026-12-23')[0]).toMatchObject({ titulo: expect.stringContaining('vencida há 3 dias'), grave: true })
+    expect(alertasDoUsuario(lancada.base, usuarioEng, perfilEng, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
+    expect(avisosDeOrcamento(lancada.base, admin, '2026-12-23').some((a) => a.titulo === 'Conta vencida')).toBe(true)
+    expect(avisosDeOrcamento(lancada.base, eng, '2026-12-23').some((a) => a.titulo.startsWith('Conta'))).toBe(false)
+    const paga = darBaixa(lancada.base, admin, lancada.id!, { data: '2026-12-21', valor: 1500, anexos: [arquivo] }, relogio)
+    if (!paga.ok) throw new Error(paga.erro)
+    expect(alertasDoUsuario(paga.base, usuarioAdmin, perfilAdmin, '2026-12-23').some((a) => a.id.startsWith('conta-a-pagar-'))).toBe(false)
   })
 
   it('categoria com despesa não se exclui, e o grupo em uso não muda para empresa', () => {

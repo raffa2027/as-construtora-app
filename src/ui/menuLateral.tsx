@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { usePathname } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,6 +9,7 @@ import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
 const CHAVE = 'as-obras.menu-recolhido.v1'
+const CHAVE_GRUPOS = 'as-obras.menu-grupos.v1'
 
 /** Desenhos em traço, numa grade de 24 por 24. */
 const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
@@ -59,6 +61,21 @@ function Icone({ nome, cor }: { nome: keyof typeof TRACOS; cor: string }) {
   )
 }
 
+function TituloDoGrupo({ nome, aberto, recolhido, onPress }: { nome: string; aberto: boolean; recolhido: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${nome}, ${aberto ? 'recolher' : 'abrir'}`}
+      accessibilityState={{ expanded: aberto }}
+      testID={`menu-grupo-${nome}`}
+      onPress={onPress}
+      style={[estilos.grupo, recolhido && estilos.grupoRecolhido]}
+    >
+      <Text style={[estilos.grupoTexto, recolhido && estilos.grupoTextoCurto]} numberOfLines={1}>{`${aberto ? '▾' : '▸'} ${nome}`}</Text>
+    </Pressable>
+  )
+}
+
 export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
   itens: ItemMenu[]
   ativo?: IconeMenu
@@ -78,6 +95,26 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
   // Sem escolha da pessoa, o celular começa recolhido para sobrar espaço para as obras.
   const recolhido = escolha ?? !largo
 
+  // Grupos: o da tela em que a pessoa está começa aberto; o que ela abrir ou fechar fica lembrado. O menu da obra e o inicial lembram à parte.
+  const caminho = usePathname()
+  const escopo = itens.some((item) => item.id === 'dados-obra') ? 'obra' : 'inicio'
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    void AsyncStorage.getItem(`${CHAVE_GRUPOS}.${escopo}`).then((valor) => {
+      if (valor) setAbertos(JSON.parse(valor) as Record<string, boolean>)
+    })
+  }, [escopo])
+  const daRota = itens
+    .filter((item) => (item.rota === '/' ? caminho === '/' : caminho === item.rota || caminho.startsWith(`${item.rota}/`)))
+    .sort((a, b) => b.rota.length - a.rota.length)[0]
+  const grupoAtivo = (ativo ? itens.find((item) => item.id === ativo) : daRota)?.grupo
+  const aberto = (grupo: string) => abertos[grupo] ?? grupo === grupoAtivo
+  function alternarGrupo(grupo: string) {
+    const novo = { ...abertos, [grupo]: !aberto(grupo) }
+    setAbertos(novo)
+    void AsyncStorage.setItem(`${CHAVE_GRUPOS}.${escopo}`, JSON.stringify(novo))
+  }
+
   function alternar() {
     setEscolha(!recolhido)
     void AsyncStorage.setItem(CHAVE, !recolhido ? 'sim' : 'nao')
@@ -86,13 +123,18 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
   return (
     <View style={[estilos.menu, { width: recolhido ? 76 : largo ? 240 : 168, paddingBottom: insets.bottom + 4 }]}>
       <ScrollView>
-        {itens.map((item) => {
+        {itens.map((item, indice) => {
+          const cabecalho = item.grupo && item.grupo !== itens[indice - 1]?.grupo ? item.grupo : null
+          if (item.grupo && !aberto(item.grupo)) {
+            return cabecalho ? <TituloDoGrupo key={`grupo-${cabecalho}`} nome={cabecalho} aberto={false} recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null
+          }
           const marcado = item.id === ativo
           const cor = marcado ? tema.sobrePrimaria : tema.tinta
           const contagem = item.id === 'alertas' && avisos > 0 ? avisos : 0
           return (
+            <View key={item.id}>
+            {cabecalho ? <TituloDoGrupo nome={cabecalho} aberto recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null}
             <Pressable
-              key={item.id}
               accessibilityRole="button"
               accessibilityLabel={contagem ? `${item.titulo}, ${contagem}` : item.titulo}
               testID={`menu-${item.id}`}
@@ -111,6 +153,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
                 {recolhido ? item.curto : item.titulo}
               </Text>
             </Pressable>
+            </View>
           )
         })}
       </ScrollView>
@@ -136,6 +179,10 @@ const estilos = StyleSheet.create({
   apertado: { opacity: 0.7 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   curto: { ...tipografia.texto, color: tema.tinta, fontSize: 10, textAlign: 'center' },
+  grupo: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: 1, borderTopColor: tema.borda, minHeight: 36, justifyContent: 'flex-end' },
+  grupoRecolhido: { paddingHorizontal: 2, alignItems: 'center' },
+  grupoTexto: { ...tipografia.titulo, color: tema.apagado, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 },
+  grupoTextoCurto: { fontSize: 8, letterSpacing: 0 },
   rodape: { borderTopWidth: 1, borderTopColor: tema.borda },
   contagem: { position: 'absolute', top: -6, right: -10, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   contagemTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },

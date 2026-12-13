@@ -10,9 +10,9 @@ const perfil = (codigo: string) => base.perfis.find((item) => item.codigo === co
 describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
-      'Início', 'Alertas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Conversas', 'Configurações', 'Usuários', 'Perfis', 'Cadastro de obras',
-      'Documentos da empresa', 'Documentos de obras', 'Cadastro de parceiros', 'Equipes e profissionais',
-      'Modelo de etapas', 'Tabela SINAPI', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Despesas da empresa', 'Contas a pagar', 'Resumo da empresa',
+      'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Despesas da empresa', 'Resumo da empresa', 'Categorias de despesa',
+      'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
+      'Documentos da empresa', 'Documentos de obras', 'Usuários', 'Perfis', 'Configurações',
     ])
   })
 
@@ -29,8 +29,18 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra', 'Orçado × realizado', 'Empreitadas', 'Equipe técnica', 'Pagamentos e comprovantes', 'Despesas da obra', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa',
+      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Orçado × realizado', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+      'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa',
     ])
+  })
+
+  it('os itens vêm agrupados, e o engenheiro não recebe o grupo que ficaria vazio', () => {
+    const grupos = (lista: { grupo?: string }[]) => [...new Set(lista.map((item) => item.grupo ?? ''))]
+    expect(grupos(itensDoMenu(base, admin, perfil('admin')))).toEqual(['', 'Aprovações', 'Financeiro', 'Cadastros', 'Documentos', 'Administração'])
+    expect(grupos(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1'))).toEqual(['Obra', 'Orçamento', 'Compras e estoque', 'Mão de obra', 'Financeiro', 'Cadastros'])
+    const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
+    expect(grupos(itensDoMenu(base, engenheiro, perfil('engenheiro')))).not.toContain('Administração')
+    expect(grupos(itensDoMenu(base, engenheiro, perfil('engenheiro')))).not.toContain('Financeiro')
   })
 
   it('sem obras nem documentos não há alertas', () => {

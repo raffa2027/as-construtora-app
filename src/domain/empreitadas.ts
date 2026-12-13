@@ -488,6 +488,13 @@ function somarDias(iso: string, dias: number): string {
   return data.toISOString().slice(0, 10)
 }
 
+/** Divide o total em partes iguais, em centavos; a última parcela absorve a diferença. Nulo se o total ou a quantidade não servem. */
+export function dividirIgualmente(total: number, quantidade: number): number[] | null {
+  if (!Number.isFinite(total) || !(total > 0) || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 104) return null
+  const cada = Math.floor((total / quantidade) * 100) / 100
+  return Array.from({ length: quantidade }, (_, i) => (i === quantidade - 1 ? arredondar(total - cada * (quantidade - 1)) : cada))
+}
+
 /**
  * Gera o sinal (opcional, na data do contrato) e as parcelas semanais: a primeira na data escolhida e as outras a cada 7 dias.
  * A última parcela absorve a diferença de centavos.

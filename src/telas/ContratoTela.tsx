@@ -5,7 +5,7 @@ import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interp
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import {
   anexarAoPagamento, parcelasTravadas, reajustarCombinado, removerAnexoDoPagamento,
-  gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
+  dividirIgualmente, gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
   alterarPrazoContrato, anexarAoContrato, aprovarContrato, avisosDeContratoNaoVistos, concluirContrato, contratosDaObra, diasParaOPrazo, marcarAvisoDeContratoVisto, reabrirContrato, textoDoPrazo, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
   podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
 } from '@/domain/empreitadas'
@@ -80,6 +80,8 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const [quantidade, setQuantidade] = useState('')
   const [primeira, setPrimeira] = useState('')
   const [erroCronograma, setErroCronograma] = useState<string | null>(null)
+  const [quantidadeManual, setQuantidadeManual] = useState('')
+  const [mostrarSemanal, setMostrarSemanal] = useState(false)
 
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const orcadas = empreitadasOrcadas(base, obraId).filter((item) => item.etapa.id === etapaId)
@@ -159,6 +161,37 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     setSinalPct(texto)
     const numero = interpretarNumero(texto)
     setSinalValor(typeof numero === 'number' && totalNumero > 0 ? mascararValor(String(Math.round(((numero / 100) * totalNumero) * 100))) : '')
+  }
+
+  /** Cria as linhas em branco para o administrador ou o engenheiro preencher a data e o valor de cada parcela combinada. */
+  async function criarParcelas() {
+    const total = Number(quantidadeManual)
+    if (!Number.isInteger(total) || total < 1 || total > 104) {
+      setErroCronograma('Informe o número de parcelas, de 1 a 104.')
+      return
+    }
+    if (parcelas.some((item) => item.valor || item.data)) {
+      const sim = await confirmar('Refazer as parcelas?', 'As parcelas que você já preencheu serão apagadas e entram linhas em branco.', 'Refazer', 'Cancelar')
+      if (!sim) return
+    }
+    setErroCronograma(null)
+    setParcelas(Array.from({ length: total }, (_, i) => ({ rotulo: `Parcela ${i + 1}`, valor: '', data: '' })))
+  }
+
+  function adicionarParcela() {
+    const proxima = parcelas.filter((item) => item.rotulo.startsWith('Parcela')).length + 1
+    setErroCronograma(null)
+    setParcelas((atual) => [...atual, { rotulo: `Parcela ${proxima}`, valor: '', data: '' }])
+  }
+
+  function dividir() {
+    const partes = dividirIgualmente(totalNumero, parcelas.length)
+    if (!partes) {
+      setErroCronograma(totalNumero > 0 ? 'Crie antes as parcelas.' : 'Informe antes o valor do contrato.')
+      return
+    }
+    setErroCronograma(null)
+    setParcelas((atual) => atual.map((linha, posicao) => ({ ...linha, valor: textoDoValor(partes[posicao]!) })))
   }
 
   function gerar() {
@@ -384,20 +417,36 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
           {editavel || parcelas.length > 0 ? (
             <View style={estilos.subpainel}>
               <Text style={estilos.titulo}>Combinado de pagamento (opcional)</Text>
-              <Text style={estilos.detalhe}>Sinal e parcelas semanais. Sem combinado, o contrato aceita pagamentos livres, até o valor do contrato.</Text>
+              <Text style={estilos.detalhe}>Diga quantas parcelas foram combinadas e preencha a data e o valor de cada uma. Sem combinado, o contrato aceita pagamentos livres, até o valor do contrato.</Text>
               {editavel && !jaTemPagamentoNaParcela ? (
                 <View style={{ gap: 8 }}>
-                  <CampoValor rotulo="Sinal (R$, opcional)" valor={sinalValor} onChange={mudarSinalValor} />
-                  <Campo rotulo="Sinal (% do contrato, opcional)" valor={sinalPct} onChange={mudarSinalPct} teclado="decimal-pad" dica="Preencha em reais ou em porcentagem: o outro é calculado." />
-                  <Campo rotulo="Número de parcelas semanais" valor={quantidade} onChange={(texto) => setQuantidade(texto.replace(/\D/g, '').slice(0, 3))} teclado="number-pad" />
-                  <CampoData rotulo="Data da primeira parcela" valor={primeira} onChange={setPrimeira} dica="As outras caem a cada 7 dias." />
+                  <Campo rotulo="Número de parcelas" valor={quantidadeManual} onChange={(texto) => setQuantidadeManual(texto.replace(/\D/g, '').slice(0, 3))} teclado="number-pad" dica="Cria as linhas em branco para você preencher a data e o valor de cada parcela." />
+                  <Botao pequeno rotulo={parcelas.length > 0 ? 'Refazer as parcelas' : 'Criar parcelas'} variante="secundario" onPress={() => void criarParcelas()} testID="criar-parcelas" />
+                  {parcelas.length > 0 ? (
+                    <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                      <Botao pequeno rotulo="Adicionar parcela" variante="secundario" onPress={adicionarParcela} />
+                      <Botao pequeno rotulo="Dividir igualmente" variante="secundario" onPress={dividir} testID="dividir-igualmente" />
+                    </View>
+                  ) : null}
                   {erroCronograma ? <Faixa tom="erro" texto={erroCronograma} /> : null}
-                  <Botao pequeno rotulo={parcelas.length > 0 ? 'Gerar o cronograma de novo' : 'Gerar cronograma'} variante="secundario" onPress={gerar} testID="gerar-cronograma" />
+                  <Botao pequeno rotulo={mostrarSemanal ? 'Esconder o cronograma semanal' : 'Gerar parcelas semanais (opcional)'} variante="fantasma" onPress={() => setMostrarSemanal((atual) => !atual)} />
+                  {mostrarSemanal ? (
+                    <View style={{ gap: 8 }}>
+                      <CampoValor rotulo="Sinal (R$, opcional)" valor={sinalValor} onChange={mudarSinalValor} />
+                      <Campo rotulo="Sinal (% do contrato, opcional)" valor={sinalPct} onChange={mudarSinalPct} teclado="decimal-pad" dica="Preencha em reais ou em porcentagem: o outro é calculado." />
+                      <Campo rotulo="Número de parcelas semanais" valor={quantidade} onChange={(texto) => setQuantidade(texto.replace(/\D/g, '').slice(0, 3))} teclado="number-pad" />
+                      <CampoData rotulo="Data da primeira parcela" valor={primeira} onChange={setPrimeira} dica="As outras caem a cada 7 dias." />
+                      <Botao pequeno rotulo={parcelas.length > 0 ? 'Gerar o cronograma de novo' : 'Gerar cronograma'} variante="secundario" onPress={gerar} testID="gerar-cronograma" />
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
               {parcelas.map((item, indice) => (
                 <View key={item.id ?? `${item.rotulo}-${indice}`} style={estilos.pagamento}>
-                  <Text style={estilos.nomePagamento}>{item.rotulo}</Text>
+                  <View style={estilos.linha}>
+                    <Text style={[estilos.nomePagamento, { flex: 1 }]}>{item.rotulo}</Text>
+                    {editavel && !jaTemPagamentoNaParcela ? <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.rotulo}`} hitSlop={8} onPress={() => setParcelas((atual) => atual.filter((_, posicao) => posicao !== indice))}><Text style={estilos.remover}>Remover</Text></Pressable> : null}
+                  </View>
                   <CampoData rotulo="Data prevista" valor={item.data} onChange={(texto) => setParcelas((atual) => atual.map((linha, posicao) => (posicao === indice ? { ...linha, data: texto } : linha)))} editavel={editavel} />
                   <CampoValor rotulo="Valor (R$)" valor={item.valor} onChange={(texto) => setParcelas((atual) => atual.map((linha, posicao) => (posicao === indice ? { ...linha, valor: texto } : linha)))} editavel={editavel} semRolar />
                 </View>

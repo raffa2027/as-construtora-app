@@ -1,8 +1,8 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa' | 'contas-a-pagar'
-  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa'
+  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas'
 
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string }
 
@@ -28,6 +28,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'despesas-empresa', titulo: 'Despesas da empresa', curto: 'Desp. empresa', rota: '/empresa/despesas', soAdministrador: true },
   { id: 'contas-a-pagar', titulo: 'Contas a pagar', curto: 'A pagar', rota: '/contas-a-pagar', soAdministrador: true },
+  { id: 'resumo-empresa', titulo: 'Resumo da empresa', curto: 'Resumo', rota: '/empresa/resumo', soAdministrador: true },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
@@ -51,6 +52,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'maodeobra', titulo: 'Mão de obra e contratos', curto: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
   { id: 'pagamentos', titulo: 'Pagamentos e comprovantes', curto: 'Pagamentos', caminho: (id) => `/andamento/${id}/pagamentos`, modulos: ['pedidos'] },
   { id: 'valores', titulo: 'Despesas da obra', curto: 'Despesas', caminho: (id) => `/andamento/${id}/despesas`, modulos: ['pedidos'] },
+  { id: 'resumo-despesas', titulo: 'Resumo de despesas', curto: 'Resumo', caminho: (id) => `/andamento/${id}/resumo`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', caminho: () => '/cadastros/categorias-despesa', modulos: ['pedidos'], soAdministrador: true },

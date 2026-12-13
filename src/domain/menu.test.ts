@@ -12,7 +12,7 @@ describe('menu lateral', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Conversas', 'Configurações', 'Usuários', 'Perfis', 'Cadastro de obras',
       'Documentos da empresa', 'Documentos de obras', 'Cadastro de parceiros', 'Equipes e profissionais',
-      'Modelo de etapas', 'Tabela SINAPI', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Despesas da empresa', 'Contas a pagar',
+      'Modelo de etapas', 'Tabela SINAPI', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Despesas da empresa', 'Contas a pagar', 'Resumo da empresa',
     ])
   })
 
@@ -29,7 +29,7 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Compras e estoque', 'Notas e pedidos', 'Estoque da obra', 'Orçado × realizado', 'Mão de obra e contratos', 'Pagamentos e comprovantes', 'Despesas da obra', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa',
+      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Compras e estoque', 'Notas e pedidos', 'Estoque da obra', 'Orçado × realizado', 'Mão de obra e contratos', 'Pagamentos e comprovantes', 'Despesas da obra', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa',
     ])
   })
 

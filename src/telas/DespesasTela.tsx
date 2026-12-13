@@ -282,7 +282,19 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
             />
             <CampoValor semRolar rotulo="Limite mensal que o engenheiro pode pagar do bolso (R$)" valor={limite ?? valorParaCampo(limiteMensalDoEngenheiro(base, obraId))} onChange={setLimite} />
             <Text style={estilos.detalhe}>Zero: o engenheiro não paga nada por conta própria. Vale para cada engenheiro desta obra, por mês, e não conta o que você lança em nome dele.</Text>
-            {limite !== null ? <Botao rotulo="Salvar o limite" variante="secundario" onPress={() => { const n = interpretarNumero(limite); void formulario.executar(definirLimiteMensal(base, usuario.id, obraId, typeof n === 'number' ? n : 0), 'ficar').then(() => setLimite(null)) }} testID="salvar-limite" /> : null}
+            <Text style={estilos.detalhe}>{`Limite que está valendo agora: ${formatarMoeda(limiteMensalDoEngenheiro(base, obraId))} por mês.`}</Text>
+            <Botao
+              rotulo="Salvar o limite"
+              variante="secundario"
+              onPress={async () => {
+                const n = interpretarNumero(limite ?? valorParaCampo(limiteMensalDoEngenheiro(base, obraId)))
+                const resultado = definirLimiteMensal(base, usuario.id, obraId, typeof n === 'number' ? n : 0)
+                await formulario.executar(resultado, 'ficar')
+                if (resultado.ok) setLimite(null)
+              }}
+              desabilitado={formulario.salvando}
+              testID="salvar-limite"
+            />
             <Text style={estilos.detalhe}>{visao === 'todas' ? 'O engenheiro vê e recebe alertas de todas as contas a pagar desta obra. Baixa, correção e exclusão continuam só suas.' : 'O engenheiro vê e recebe alertas só das contas que ele mesmo lançou.'}</Text>
           </View>
         ) : null}

@@ -10,7 +10,7 @@ const perfil = (codigo: string) => base.perfis.find((item) => item.codigo === co
 describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
-      'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Despesas da empresa', 'Resumo da empresa', 'Categorias de despesa',
+      'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Despesas da empresa', 'Resumo da empresa', 'Categorias de despesa', 'Condições de pagamento',
       'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
       'Documentos da empresa', 'Documentos de obras', 'Usuários', 'Perfis', 'Configurações',
     ])
@@ -30,7 +30,7 @@ describe('menu lateral', () => {
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
       'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Orçado × realizado', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
-      'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa',
+      'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Condições de pagamento',
     ])
   })
 

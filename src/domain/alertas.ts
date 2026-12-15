@@ -5,6 +5,7 @@ import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
@@ -197,6 +198,14 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       titulo: `${item.dias < 0 ? 'Parcela atrasada' : 'Parcela da equipe técnica'}: ${nomeDoContratadoServico(base, item.contrato)}`,
       detalhe: [nomeDaObra(item.contrato.obraId), tituloDoContratoServico(item.contrato.numero), item.parcela.rotulo, `${formatarMoeda(item.falta)} em ${formatarDataIso(item.parcela.data)}`].filter(Boolean).join(' · '),
       rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, grave: item.dias < 0,
+    })
+  }
+  for (const item of parcelasDeCompraEmAtencao(base, usuario.id, hoje)) {
+    alertas.push({
+      id: `compra-parcela-${item.plano.id}-${item.parcela.id}`,
+      titulo: `${item.situacao === 'atrasada' ? 'Parcela de material atrasada' : 'Parcela de material a pagar'}: ${nomeDoFornecedor(item.pedido.fornecedorId)}`,
+      detalhe: [nomeDaObra(item.plano.obraId), tituloDoPedido(item.plano.numeroPedido), item.parcela.rotulo, `${formatarMoeda(item.falta)}${item.parcela.naEntrega ? ' na entrega' : ` em ${formatarDataIso(item.parcela.data)}`}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${item.plano.obraId}/compras/${item.pedido.id}`, grave: item.situacao === 'atrasada',
     })
   }
   for (const contrato of contratosServicoSemAnexo(base, usuario.id)) {

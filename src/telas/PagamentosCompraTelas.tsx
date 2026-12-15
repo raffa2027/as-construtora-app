@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { ajustarParcelasDoPedido, aplicarCondicaoAoPedido, parcelasDoPlano, planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao } from '@/domain/condicoesPagamento'
+import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
   anexarAoPagamentoCompra, excluirPagamentoCompra, OPCOES_TIPO_PAGAMENTO, pagamentosDoPedido, podePagarCompra, registrarPagamentoCompra, ROTULO_TIPO_PAGAMENTO, saldoDoPedido,
 } from '@/domain/pagamentosCompra'
@@ -29,13 +31,57 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   const [data, setData] = useState(() => formatarDataIso(hojeLocal()))
   const [obs, setObs] = useState('')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  // Combinado: condição escolhida, ajustes ainda não gravados e parcela do pagamento (undefined = a primeira em aberto; null = avulso).
+  const [condicaoId, setCondicaoId] = useState<string | null>(null)
+  const [ajustes, setAjustes] = useState<Record<string, { valor?: string; data?: string }>>({})
+  const [parcelaEscolhida, setParcelaEscolhida] = useState<string | null | undefined>(undefined)
   if (!base || !usuario) return null
   const saldo = saldoDoPedido(base, pedido)
   const pagamentos = pagamentosDoPedido(base, pedido.obraId, pedido.numero)
   const paga = podePagarCompra(base, usuario.id, pedido.obraId)
-  const valor = valorDigitado ?? (saldo.aPagar > 0 ? mascararValor(String(Math.round(saldo.aPagar * 100))) : '')
+  const plano = planoDoPedido(base, pedido.obraId, pedido.numero)
+  const hoje = hojeLocal()
+  const linhasDoPlano = plano ? parcelasDoPlano(base, plano, hoje) : []
+  const emAberto = linhasDoPlano.filter((item) => item.falta > 0.004)
+  const parcelaAtual = parcelaEscolhida === undefined ? emAberto[0]?.parcela.id ?? null : parcelaEscolhida
+  const linhaAtual = linhasDoPlano.find((item) => item.parcela.id === parcelaAtual)
+  const faltaParaPagar = linhaAtual ? linhaAtual.falta : saldo.aPagar
+  const valor = valorDigitado ?? (faltaParaPagar > 0 ? mascararValor(String(Math.round(faltaParaPagar * 100))) : '')
+  const somaDoPlano = plano ? plano.parcelas.reduce((soma, item) => soma + item.valor, 0) : 0
+  const ajustesPendentes = Object.keys(ajustes).length > 0
   const abrir = (anexoId: string) => router.push(`/andamento/${pedido.obraId}/compras/pagamento/${anexoId}`)
 
+  const textoDoValor = (numero: number) => mascararValor(String(Math.round(numero * 100)))
+  function mudarAjuste(id: string, campo: 'valor' | 'data', texto: string) {
+    setAjustes((atual) => ({ ...atual, [id]: { ...atual[id], [campo]: texto } }))
+  }
+  async function aplicarCondicao() {
+    if (plano && !(await confirmar('Refazer o combinado?', 'As parcelas e os ajustes que você fez serão refeitos pela condição escolhida.', 'Refazer', 'Cancelar'))) return
+    const resultado = aplicarCondicaoAoPedido(base!, usuario!.id, pedido.obraId, pedido.numero, condicaoId ?? '', relogio)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) { setCondicaoId(null); setAjustes({}); setParcelaEscolhida(undefined); setValor(null) }
+  }
+  async function salvarAjustes() {
+    const edicoes = plano!.parcelas.map((parcela) => {
+      const mudou = ajustes[parcela.id]
+      const numero = interpretarNumero(mudou?.valor ?? textoDoValor(parcela.valor))
+      const iso = parcela.naEntrega ? '' : interpretarData(mudou?.data ?? formatarDataIso(parcela.data))
+      return { id: parcela.id, valor: typeof numero === 'number' ? numero : 0, data: iso && iso !== 'invalida' ? iso : '' }
+    })
+    const resultado = ajustarParcelasDoPedido(base!, usuario!.id, pedido.obraId, pedido.numero, edicoes)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) { setAjustes({}); setValor(null) }
+  }
+  async function removerCombinado() {
+    const sim = await confirmar('Remover o combinado?', 'As parcelas deste pedido somem. Os pagamentos avulsos continuam.', 'Remover', 'Cancelar')
+    if (!sim) return
+    const salvou = await formulario.executar(removerCombinadoDoPedido(base!, usuario!.id, pedido.obraId, pedido.numero), 'ficar')
+    if (salvou) { setAjustes({}); setParcelaEscolhida(undefined); setValor(null) }
+  }
+  function escolherParcela(id: string | null) {
+    setParcelaEscolhida(id)
+    setValor(null)
+  }
   function escolherTipo(novo: string | null) {
     setTipo((novo ?? 'contra_entrega') as TipoPagamentoCompra)
   }
@@ -43,10 +89,10 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
     const numero = interpretarNumero(valor)
     const iso = interpretarData(data)
     const resultado = registrarPagamentoCompra(
-      base!, usuario!.id, pedido.obraId, pedido.numero, { tipo, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: obs, anexos }, relogio,
+      base!, usuario!.id, pedido.obraId, pedido.numero, { tipo: parcelaAtual ? 'parcela' : tipo, parcelaId: parcelaAtual ?? undefined, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: obs, anexos }, relogio,
     )
     const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setValor(null); setObs(''); setAnexos([]); setData(formatarDataIso(hojeLocal())) }
+    if (salvou && resultado.ok) { setValor(null); setObs(''); setAnexos([]); setParcelaEscolhida(undefined); setData(formatarDataIso(hojeLocal())) }
   }
   async function excluir(id: string) {
     const sim = await confirmar('Excluir este pagamento?', 'O valor volta a ser contado como a pagar ao fornecedor.', 'Excluir', 'Cancelar')
@@ -60,10 +106,44 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
         {`${tituloDoPedido(pedido.numero)}: total ${formatarMoeda(saldo.total)} · pago ${formatarMoeda(saldo.pago)} · falta pagar ${formatarMoeda(saldo.aPagar)}`}
       </Text>
       {saldo.aPagarNaEntrega > 0.004 ? <Text style={estilos.detalhe}>{`Já recebido e não pago: ${formatarMoeda(saldo.aPagarNaEntrega)}.`}</Text> : null}
+      {plano || paga ? (
+        <View style={estilos.item}>
+          <Text style={estilos.nome}>{plano ? `Combinado: ${plano.condicaoNome}` : 'Combinado de pagamento'}</Text>
+          {!plano ? <Text style={estilos.detalhe}>{paga ? 'Escolha a condição negociada com o fornecedor. O total é dividido em parcelas e você ajusta as datas e os valores.' : 'Ainda não há combinado de pagamento.'}</Text> : null}
+          {plano && Math.abs(somaDoPlano - saldo.total) > 0.004 ? <Faixa tom="alerta" texto={`As parcelas somam ${formatarMoeda(somaDoPlano)} e o pedido ${formatarMoeda(saldo.total)}. ${paga ? 'Ajuste os valores ou refaça pela condição.' : ''}`} /> : null}
+          {linhasDoPlano.map((linha) => {
+            const editavel = paga
+            const pendente = ajustes[linha.parcela.id]
+            return (
+              <View key={linha.parcela.id} style={estilos.parcela}>
+                <Text style={estilos.nome}>{`${linha.parcela.rotulo} · ${ROTULO_SITUACAO_PARCELA[linha.situacao]}`}</Text>
+                {editavel ? (
+                  <>
+                    <CampoValor rotulo="Valor da parcela (R$)" valor={pendente?.valor ?? textoDoValor(linha.parcela.valor)} onChange={(texto) => mudarAjuste(linha.parcela.id, 'valor', texto)} erro={formulario.erros[linha.parcela.id]} />
+                    {linha.parcela.naEntrega ? <Text style={estilos.detalhe}>Vence na entrega do material.</Text> : <CampoData rotulo="Vencimento" valor={pendente?.data ?? formatarDataIso(linha.parcela.data)} onChange={(texto) => mudarAjuste(linha.parcela.id, 'data', texto)} />}
+                  </>
+                ) : <Text style={estilos.detalhe}>{`${formatarMoeda(linha.parcela.valor)} · ${linha.parcela.naEntrega ? 'na entrega' : formatarDataIso(linha.parcela.data)}`}</Text>}
+                {linha.pago > 0 ? <Text style={estilos.detalhe}>{`Pago ${formatarMoeda(linha.pago)}${linha.falta > 0.004 ? ` · falta ${formatarMoeda(linha.falta)}` : ''}`}</Text> : null}
+              </View>
+            )
+          })}
+          {plano && paga && ajustesPendentes ? <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar parcelas'} onPress={salvarAjustes} desabilitado={formulario.salvando} testID="salvar-parcelas-compra" /> : null}
+          {paga ? (
+            <>
+              <Seletor
+                rotulo={plano ? 'Refazer pela condição' : 'Condição de pagamento'} valor={condicaoId} onChange={setCondicaoId} permitirVazio rotuloVazio="Escolha a condição"
+                opcoes={base.condicoesPagamento.map((item) => ({ valor: item.id, rotulo: `${item.nome} (${resumoDaCondicao(item)})` }))} erro={formulario.erros.condicao}
+              />
+              {condicaoId ? <Botao pequeno rotulo={plano ? 'Refazer as parcelas' : 'Aplicar condição'} variante="secundario" onPress={aplicarCondicao} desabilitado={formulario.salvando} testID="aplicar-condicao" /> : null}
+              {plano ? <Pressable accessibilityRole="button" onPress={removerCombinado}><Text style={estilos.remover}>Remover o combinado</Text></Pressable> : null}
+            </>
+          ) : null}
+        </View>
+      ) : null}
       {pagamentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text> : null}
       {pagamentos.map((item) => (
         <View key={item.id} style={estilos.item}>
-          <Text style={estilos.nome}>{`${formatarMoeda(item.valor)} · ${formatarDataIso(item.data)} · ${ROTULO_TIPO_PAGAMENTO[item.tipo]}`}</Text>
+          <Text style={estilos.nome}>{`${formatarMoeda(item.valor)} · ${formatarDataIso(item.data)} · ${plano?.parcelas.find((parcela) => parcela.id === item.parcelaId)?.rotulo ?? ROTULO_TIPO_PAGAMENTO[item.tipo]}`}</Text>
           {item.observacao ? <Text style={estilos.detalhe}>{item.observacao}</Text> : null}
           {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
           {paga ? <EscolherAnexo aoEscolher={(arquivos) => formulario.executar(anexarAoPagamentoCompra(base, usuario.id, item.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} /> : null}
@@ -73,8 +153,14 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
       {paga && saldo.aPagar > 0.004 ? (
         <View style={estilos.item}>
           <Text style={estilos.nome}>Registrar pagamento</Text>
-          <Seletor rotulo="Tipo" valor={tipo} opcoes={OPCOES_TIPO_PAGAMENTO} onChange={escolherTipo} erro={formulario.erros.tipo} />
-          <CampoValor rotulo="Valor pago (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} dica={`Falta pagar ${formatarMoeda(saldo.aPagar)}.`} />
+          {plano ? (
+            <Seletor
+              rotulo="Parcela" valor={parcelaAtual} onChange={escolherParcela} permitirVazio rotuloVazio="Pagamento avulso (sem parcela)" erro={formulario.erros.parcela}
+              opcoes={emAberto.map((item) => ({ valor: item.parcela.id, rotulo: `${item.parcela.rotulo} · falta ${formatarMoeda(item.falta)}` }))}
+            />
+          ) : null}
+          {parcelaAtual ? null : <Seletor rotulo="Tipo" valor={tipo} opcoes={OPCOES_TIPO_PAGAMENTO} onChange={escolherTipo} erro={formulario.erros.tipo} />}
+          <CampoValor rotulo="Valor pago (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} dica={linhaAtual ? `Falta ${formatarMoeda(linhaAtual.falta)} nesta parcela.` : `Falta pagar ${formatarMoeda(saldo.aPagar)}.`} />
           <CampoData rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
           <Campo rotulo="Observação (opcional)" valor={obs} onChange={setObs} />
           {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
@@ -106,5 +192,6 @@ const estilos = StyleSheet.create({
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   item: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
+  parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
 })

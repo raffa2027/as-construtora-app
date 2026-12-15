@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -18,6 +18,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'despesas-empresa', titulo: 'Despesas da empresa', curto: 'Desp. empresa', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
   { id: 'resumo-empresa', titulo: 'Resumo da empresa', curto: 'Resumo', grupo: 'Financeiro', rota: '/empresa/resumo', soAdministrador: true },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Financeiro', rota: '/cadastros/categorias-despesa', soAdministrador: true },
+  { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Financeiro', rota: '/cadastros/condicoes-pagamento', soAdministrador: true },
   { id: 'obras', titulo: 'Cadastro de obras', curto: 'Obras', grupo: 'Cadastros', rota: '/obras', modulo: 'obras' },
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', grupo: 'Cadastros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', grupo: 'Cadastros', rota: '/cadastros/equipes', modulo: 'equipes' },
@@ -58,6 +59,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', grupo: 'Cadastros', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', grupo: 'Cadastros', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Cadastros', caminho: () => '/cadastros/categorias-despesa', modulos: ['pedidos'], soAdministrador: true },
+  { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Cadastros', caminho: () => '/cadastros/condicoes-pagamento', modulos: ['pedidos'], soAdministrador: true },
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {

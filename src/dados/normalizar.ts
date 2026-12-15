@@ -1,4 +1,5 @@
 import { mesDaDespesa, tituloDaDespesa } from '@/domain/despesas'
+import { CONDICOES_INICIAIS } from '@/domain/condicoesPagamento'
 import { funcoesPadrao } from '@/domain/equipes'
 import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
@@ -70,6 +71,8 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     contratosEmpreitada: (lido.contratosEmpreitada ?? []).map((item) => ({ ...item, atividadeId: item.atividadeId ?? null, detalhe: item.detalhe ?? '', dataFim: item.dataFim ?? null, concluidaEm: item.concluidaEm ?? null, concluidaPorNome: item.concluidaPorNome ?? null, avisos: item.avisos ?? [], parcelas: item.parcelas ?? [] })),
     // Pagamentos da primeira versão (presos a empreitada do orçamento, sem contrato) não valem mais.
     pagamentosCompra: (lido.pagamentosCompra ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
+    condicoesPagamento: lido.condicoesPagamento ?? CONDICOES_INICIAIS,
+    planosPagamentoCompra: lido.planosPagamentoCompra ?? [],
     contratosServico: (lido.contratosServico ?? []).map((item) => ({
       ...item,
       anexos: item.anexos ?? [],

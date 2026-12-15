@@ -1,6 +1,7 @@
 import { tituloDoOrcamento, orcamentosDevolvidos, orcamentosParaAprovar } from '@/domain/orcamento'
 import { nomeDaPessoa, pedidosDevolvidos, pedidosParaAprovar, tituloDoPedido } from '@/domain/pedidos'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
+import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, reembolsosPendentes } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
@@ -82,6 +83,11 @@ export function avisosDeOrcamento(base: BaseDados, usuarioId: string, hoje: stri
       chave: `servico-parcela-${item.contrato.id}-${item.parcela.id}-${item.parcela.data}-${item.dias < 0 ? 'atrasada' : 'proxima'}`,
       titulo: item.dias < 0 ? 'Parcela da equipe técnica atrasada' : 'Parcela da equipe técnica perto do vencimento',
       corpo: [nomeDaObra(item.contrato.obraId), nomeDoContratadoServico(base, item.contrato), item.parcela.rotulo].filter(Boolean).join(' · '),
+    })),
+    ...parcelasDeCompraEmAtencao(base, usuarioId, hoje).map((item) => ({
+      chave: `compra-parcela-${item.plano.id}-${item.parcela.id}-${item.parcela.data}-${item.situacao === 'atrasada' ? 'atrasada' : 'proxima'}`,
+      titulo: item.situacao === 'atrasada' ? 'Parcela de material atrasada' : 'Parcela de material a pagar',
+      corpo: [nomeDaObra(item.plano.obraId), nomeDoFornecedor(item.pedido.fornecedorId), item.parcela.rotulo].filter(Boolean).join(' · '),
     })),
     ...contratosServicoSemAnexo(base, usuarioId).map((item) => ({
       chave: `servico-sem-contrato-${item.id}`,

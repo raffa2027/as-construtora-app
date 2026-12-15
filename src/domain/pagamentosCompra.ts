@@ -1,4 +1,5 @@
 import { formatarMoeda } from '@/domain/datas'
+import { parcelasDoPlano, pedidoTemCombinado, planoDoPedido } from '@/domain/condicoesPagamento'
 import type { Resultado } from '@/domain/operacoes'
 import { gruposDePedidos, podeAprovarPedido, totaisDoPedido } from '@/domain/pedidos'
 import { dataValida, situacaoDoRecebimento } from '@/domain/recebimentos'
@@ -11,8 +12,9 @@ import type { AnexoRecebimento, ArquivoRevisao, BaseDados, PagamentoCompra, Pedi
  */
 
 export const SO_ADMIN_PAGA_COMPRA = 'Só o administrador registra ou exclui pagamento de compra.'
-export const ROTULO_TIPO_PAGAMENTO: Record<TipoPagamentoCompra, string> = { sinal: 'Sinal', contra_entrega: 'Contra a entrega', a_vista: 'À vista' }
-export const OPCOES_TIPO_PAGAMENTO = (Object.keys(ROTULO_TIPO_PAGAMENTO) as TipoPagamentoCompra[]).map((valor) => ({ valor, rotulo: ROTULO_TIPO_PAGAMENTO[valor] }))
+export const ROTULO_TIPO_PAGAMENTO: Record<TipoPagamentoCompra, string> = { sinal: 'Sinal', contra_entrega: 'Contra a entrega', a_vista: 'À vista', parcela: 'Parcela' }
+/** Tipos escolhidos à mão, quando o pedido não tem combinado de parcelas. */
+export const OPCOES_TIPO_PAGAMENTO = (Object.keys(ROTULO_TIPO_PAGAMENTO) as TipoPagamentoCompra[]).filter((valor) => valor !== 'parcela').map((valor) => ({ valor, rotulo: ROTULO_TIPO_PAGAMENTO[valor] }))
 
 export const podePagarCompra = podeAprovarPedido
 
@@ -61,7 +63,7 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
 }
 
-export type EntradaPagamentoCompra = { tipo: TipoPagamentoCompra; data: string; valor: number; observacao: string; anexos?: ArquivoRevisao[] }
+export type EntradaPagamentoCompra = { tipo: TipoPagamentoCompra; parcelaId?: string; data: string; valor: number; observacao: string; anexos?: ArquivoRevisao[] }
 
 export function registrarPagamentoCompra(base: BaseDados, autorId: string, obraId: string, numero: number, entrada: EntradaPagamentoCompra, relogio: Relogio): Resultado {
   const autor = base.usuarios.find((item) => item.id === autorId)
@@ -71,12 +73,20 @@ export function registrarPagamentoCompra(base: BaseDados, autorId: string, obraI
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) return { ok: false, erro: 'Informe o valor pago.', erros: { valor: 'Informe o valor.' } }
   if (!dataValida(entrada.data)) return { ok: false, erro: 'Informe a data do pagamento.', erros: { data: 'Informe a data.' } }
   if (!(entrada.tipo in ROTULO_TIPO_PAGAMENTO)) return { ok: false, erro: 'Escolha o tipo do pagamento.', erros: { tipo: 'Escolha o tipo.' } }
+  if (entrada.parcelaId) {
+    const plano = planoDoPedido(base, obraId, numero)
+    const linha = plano ? parcelasDoPlano(base, plano, entrada.data).find((item) => item.parcela.id === entrada.parcelaId) : undefined
+    if (!linha) return { ok: false, erro: 'Parcela não encontrada neste pedido.', erros: { parcela: 'Escolha a parcela.' } }
+    if (arredondar(entrada.valor) > linha.falta + 0.004) {
+      return { ok: false, erro: `Este pagamento passa do que falta na parcela. Falta ${formatarMoeda(linha.falta)}.`, erros: { valor: 'Acima do que falta na parcela.' } }
+    }
+  }
   const saldo = saldoDoPedido(base, vigente)
   if (arredondar(entrada.valor) > saldo.aPagar + 0.004) {
     return { ok: false, erro: `Este pagamento passa do valor do pedido. Falta pagar ${formatarMoeda(saldo.aPagar)}.`, erros: { valor: 'Acima do que falta pagar.' } }
   }
   const pagamento: PagamentoCompra = {
-    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: entrada.tipo, data: entrada.data, valor: arredondar(entrada.valor), observacao: entrada.observacao.trim(),
+    id: relogio.novoId(), obraId, numeroPedido: numero, tipo: entrada.parcelaId ? 'parcela' : entrada.tipo, ...(entrada.parcelaId ? { parcelaId: entrada.parcelaId } : {}), data: entrada.data, valor: arredondar(entrada.valor), observacao: entrada.observacao.trim(),
     anexos: (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio)), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   return { ok: true, id: pagamento.id, base: { ...base, pagamentosCompra: [...base.pagamentosCompra, pagamento] } }
@@ -102,7 +112,7 @@ export function anexarAoPagamentoCompra(base: BaseDados, autorId: string, pagame
 /** Pedidos com material já recebido e ainda não pago ao fornecedor. Só o administrador (é quem paga). */
 export function comprasAPagarNaEntrega(base: BaseDados, usuarioId: string): SaldoDoPedido[] {
   return saldosDosPedidos(base)
-    .filter((item) => item.aPagarNaEntrega > 0.004 && podePagarCompra(base, usuarioId, item.pedido.obraId))
+    .filter((item) => item.aPagarNaEntrega > 0.004 && podePagarCompra(base, usuarioId, item.pedido.obraId) && !pedidoTemCombinado(base, item.pedido.obraId, item.pedido.numero))
     .sort((a, b) => a.pedido.obraId.localeCompare(b.pedido.obraId) || a.pedido.numero - b.pedido.numero)
 }
 
@@ -113,6 +123,15 @@ export function darBaixaNaCompra(base: BaseDados, autorId: string, obraId: strin
   const saldo = saldoDoPedido(base, vigente)
   if (saldo.aPagarNaEntrega <= 0.004) return { ok: false, erro: 'Não há material recebido a pagar neste pedido.' }
   return registrarPagamentoCompra(base, autorId, obraId, numero, { tipo: 'contra_entrega', data, valor: saldo.aPagarNaEntrega, observacao: '' }, relogio)
+}
+
+/** Dá a baixa no que falta de uma parcela do combinado, na data informada. */
+export function darBaixaNaParcelaDeCompra(base: BaseDados, autorId: string, obraId: string, numero: number, parcelaId: string, data: string, relogio: Relogio): Resultado {
+  const plano = planoDoPedido(base, obraId, numero)
+  const linha = plano ? parcelasDoPlano(base, plano, data).find((item) => item.parcela.id === parcelaId) : undefined
+  if (!linha) return { ok: false, erro: 'Parcela não encontrada.' }
+  if (linha.falta <= 0.004) return { ok: false, erro: 'Esta parcela já está paga.' }
+  return registrarPagamentoCompra(base, autorId, obraId, numero, { tipo: 'parcela', parcelaId, data, valor: linha.falta, observacao: '' }, relogio)
 }
 
 /** O que o resumo e o comparativo mostram do material: pago por mês do pagamento, e a pagar (total do pedido − pago) no mês da aprovação. */

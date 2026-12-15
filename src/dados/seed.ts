@@ -1,3 +1,4 @@
+import { CONDICOES_INICIAIS } from '@/domain/condicoesPagamento'
 import { funcoesPadrao } from '@/domain/equipes'
 import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
@@ -76,6 +77,8 @@ export function criarBaseInicial(): BaseDados {
     pagamentosEmpreitada: [],
     contratosServico: [],
     pagamentosCompra: [],
+    condicoesPagamento: CONDICOES_INICIAIS,
+    planosPagamentoCompra: [],
     pedidos: [],
     documentos: [],
     revisoes: [],

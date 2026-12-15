@@ -7,7 +7,8 @@ import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPenden
 import { darBaixaNaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
 import { darBaixaNaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { relogioReal, type Resultado } from '@/domain/operacoes'
-import { comprasAPagarNaEntrega, darBaixaNaCompra } from '@/domain/pagamentosCompra'
+import { parcelasDeCompraParaPagar } from '@/domain/condicoesPagamento'
+import { comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -34,6 +35,8 @@ type ParcelaParaPagar = {
   falta: number
   situacao: SituacaoParcela
   dias: number
+  /** Parcela de material que vence na entrega: sem data. */
+  naEntrega?: boolean
   baixar: () => Resultado
 }
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
@@ -76,7 +79,17 @@ export function ContasAPagarTela() {
         baixar: () => darBaixaNaParcelaDeEmpreitada(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
       }
     }),
-  ].sort((a, b) => a.data.localeCompare(b.data))
+    ...parcelasDeCompraParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => {
+      const fornecedor = base.pessoas.find((p) => p.id === item.pedido.fornecedorId)
+      const nome = fornecedor ? nomeDaPessoa(fornecedor) : 'Fornecedor'
+      return {
+        chave: `compra-${item.plano.id}-${item.parcela.id}`, titulo: `${nome} · ${tituloDoPedido(item.plano.numeroPedido)} · ${item.parcela.rotulo}`, quem: `${nome} · ${tituloDoPedido(item.plano.numeroPedido)} · ${item.parcela.rotulo}`,
+        contrato: tituloDoPedido(item.plano.numeroPedido), tipo: 'material', obraId: item.plano.obraId, rota: `/andamento/${item.plano.obraId}/compras/${item.pedido.id}`,
+        data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias, naEntrega: item.parcela.naEntrega,
+        baixar: () => darBaixaNaParcelaDeCompra(base, usuario.id, item.plano.obraId, item.plano.numeroPedido, item.parcela.id, hoje, relogio),
+      }
+    }),
+  ].sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'))
   const parcelasAbertas = todasAsParcelas.filter((item) => item.situacao !== 'paga')
   const parcelasVencidas = parcelasAbertas.filter((item) => item.dias < 0)
   const parcelasPagas = todasAsParcelas.filter((item) => item.situacao === 'paga')
@@ -189,7 +202,7 @@ export function ContasAPagarTela() {
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.titulo}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
-                    {[nomeDaObra(item.obraId), item.contrato, `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
+                    {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}

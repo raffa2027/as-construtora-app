@@ -1,4 +1,5 @@
 import { ROTULO_FUNCAO } from '@/domain/equipeTecnica'
+import { planoDoPedido } from '@/domain/condicoesPagamento'
 import { ROTULO_TIPO_PAGAMENTO } from '@/domain/pagamentosCompra'
 import { gruposDePedidos, nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { AnexoRecebimento, BaseDados } from '@/domain/tipos'
@@ -45,7 +46,7 @@ export function pagamentosDaObra(base: BaseDados, obraId: string, incluirEquipe 
     const fornecedor = base.pessoas.find((item) => item.id === pedido?.fornecedorId)
     linhas.push({
       id: pagamento.id, tipo: 'material', rota: pedido ? `/andamento/${obraId}/compras/${pedido.id}` : `/andamento/${obraId}/compras`, rotaAnexo: `/andamento/${obraId}/compras/pagamento`, contratoId: '', etapaId: '', etapa: '',
-      para: fornecedor ? nomeDaPessoa(fornecedor) : '', atividade: tituloDoPedido(pagamento.numeroPedido), parcela: ROTULO_TIPO_PAGAMENTO[pagamento.tipo], data: pagamento.data, valor: pagamento.valor, anexos: pagamento.anexos,
+      para: fornecedor ? nomeDaPessoa(fornecedor) : '', atividade: tituloDoPedido(pagamento.numeroPedido), parcela: planoDoPedido(base, obraId, pagamento.numeroPedido)?.parcelas.find((item) => item.id === pagamento.parcelaId)?.rotulo ?? ROTULO_TIPO_PAGAMENTO[pagamento.tipo], data: pagamento.data, valor: pagamento.valor, anexos: pagamento.anexos,
     })
   }
   // Equipe técnica: pagamentos e gratificações. Só o administrador recebe esta parte.

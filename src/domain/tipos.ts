@@ -754,7 +754,19 @@ export type PedidoCompra = {
   baseadoNaRevisao: number | null
 }
 
-export type TipoPagamentoCompra = 'sinal' | 'contra_entrega' | 'a_vista'
+export type TipoPagamentoCompra = 'sinal' | 'contra_entrega' | 'a_vista' | 'parcela'
+
+/** Quando vence uma parcela da condição de pagamento: na aprovação do pedido (sinal ou à vista), na entrega, ou X dias depois da aprovação. */
+export type VencimentoDaParcelaCompra = { tipo: 'aprovacao' | 'entrega' | 'dias'; dias: number }
+
+/** Modelo de condição de pagamento ao fornecedor (cadastro da empresa, só o administrador cria). */
+export type CondicaoPagamento = { id: string; nome: string; parcelas: VencimentoDaParcelaCompra[] }
+
+/** Parcela do combinado de um pedido. Sem data = na entrega (vence quando o material chega). */
+export type ParcelaDeCompra = { id: string; rotulo: string; valor: number; data: string; naEntrega: boolean }
+
+/** Combinado de pagamento de um pedido de compra: a condição escolhida já dividida em parcelas, que o administrador ajusta. */
+export type PlanoPagamentoCompra = { id: string; obraId: string; numeroPedido: number; condicaoNome: string; parcelas: ParcelaDeCompra[] }
 
 /** Pagamento feito ao fornecedor de um pedido de compra, registrado pelo administrador (o pagamento acontece fora do app). */
 export type PagamentoCompra = {
@@ -763,6 +775,8 @@ export type PagamentoCompra = {
   /** Pedido da obra a que o pagamento pertence. */
   numeroPedido: number
   tipo: TipoPagamentoCompra
+  /** Parcela do combinado do pedido que este pagamento quita. Sem ela, é pagamento avulso. */
+  parcelaId?: string
   /** aaaa-mm-dd */
   data: string
   valor: number
@@ -865,6 +879,8 @@ export type BaseDados = {
   pagamentosEmpreitada: PagamentoEmpreitada[]
   contratosServico: ContratoServico[]
   pagamentosCompra: PagamentoCompra[]
+  condicoesPagamento: CondicaoPagamento[]
+  planosPagamentoCompra: PlanoPagamentoCompra[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]
   documentos: Documento[]

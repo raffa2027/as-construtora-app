@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CONDICOES_INICIAIS, pagamentoDaCondicao } from '@/domain/condicoesPagamento'
 import { normalizarBase } from '@/dados/normalizar'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
@@ -44,7 +45,11 @@ function comMaterial(base: BaseDados, autor: string, nome = 'Cimento CP II', uni
 }
 
 const linha = (materialId: string, quantidade: number, preco: number, destino: ItemPedido['destino'] = { tipo: 'estoque' }, nome = 'Cimento CP II'): ItemPedido => ({ id: `it-${++contador}`, materialId, nome, unidade: 'SC', quantidade, precoUnitario: preco, destino })
-const entrada = (itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}): EntradaPedido => ({ fornecedorId: 'forn', itens, desconto: 0, observacao: '', ...parcial })
+const entrada = (itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}): EntradaPedido => ({
+  fornecedorId: 'forn', itens, desconto: 0, observacao: '',
+  pagamento: pagamentoDaCondicao(CONDICOES_INICIAIS[0]!, Math.max(0, itens.reduce((soma, item) => soma + item.quantidade * item.precoUnitario, 0) - (parcial.desconto ?? 0)), '2026-12-01', () => 'par-1'),
+  ...parcial,
+})
 
 function pedidoSalvo(base: BaseDados, autor: string, itens: ItemPedido[], parcial: Partial<EntradaPedido> = {}, obraId = 'obra-1', numero: number | null = null): BaseDados {
   const r = salvarPedido(base, autor, obraId, numero, entrada(itens, parcial), relogio)
@@ -157,7 +162,7 @@ describe('pedido: montar, enviar e decidir', () => {
     const { base, eng } = cenario()
     const m = comMaterial(base, eng)
     const a = pedidoSalvo(m.base, eng, [linha(m.id, 0, 0, null)], { fornecedorId: null })
-    expect(problemasParaEnviarPedido(a.pedidos[0]!).length).toBe(4)
+    expect(problemasParaEnviarPedido(a.pedidos[0]!).length).toBe(5)
     expect(enviarPedido(a, eng, a.pedidos[0]!.id, relogio).ok).toBe(false)
   })
 

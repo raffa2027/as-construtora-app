@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  ajustarParcelasDoPedido, aplicarCondicaoAoPedido, dividirIgualmente, excluirCondicaoPagamento, parcelasDeCompraEmAtencao, parcelasDeCompraParaPagar, parcelasDoPlano,
+  ajustarParcelasDoPedido, aplicarCondicaoAoPedido, dividirIgualmente, pagamentoDaCondicao, excluirCondicaoPagamento, parcelasDeCompraEmAtencao, parcelasDeCompraParaPagar, parcelasDoPlano,
   planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao, salvarCondicaoPagamento,
 } from '@/domain/condicoesPagamento'
 import type { Resultado } from '@/domain/operacoes'
+import { abrirRevisaoPedido, aprovarPedidos, enviarPedido, problemasParaEnviarPedido, salvarMaterial, salvarPedido } from '@/domain/pedidos'
 import { comprasAPagarNaEntrega, darBaixaNaParcelaDeCompra, registrarPagamentoCompra, saldoDoPedido } from '@/domain/pagamentosCompra'
 import type { BaseDados, PedidoCompra, Pessoa, Relogio } from '@/domain/tipos'
 
@@ -82,5 +83,38 @@ describe('condições de pagamento', () => {
     // Sem material recebido, a parcela da entrega não entra em Contas a pagar.
     expect(parcelasDeCompraParaPagar(base, admin.id, '2026-12-13').map((l) => l.parcela.rotulo)).toEqual(['Sinal'])
     expect(aceita(removerCombinadoDoPedido(base, admin.id, 'obra-1', 1)).base.planosPagamentoCompra).toEqual([])
+  })
+
+  it('o pedido novo só grava com a condição; ao aprovar, as parcelas viram o combinado', () => {
+    const { base: inicial, admin } = cenario()
+    const material = aceita(salvarMaterial({ ...inicial, pedidos: [] }, admin.id, { nome: 'Cimento', unidade: 'SC', codigoSinapi: '' }, relogio))
+    const itens = [{ id: 'it1', materialId: material.id!, nome: 'Cimento', unidade: 'SC', quantidade: 10, precoUnitario: 100, destino: { tipo: 'estoque' as const } }]
+    const entrada = { fornecedorId: 'f1', itens, desconto: 0, observacao: '', pagamento: null }
+    const comFornecedor = { ...material.base, pessoas: inicial.pessoas }
+    const recusado = salvarPedido(comFornecedor, admin.id, 'obra-1', null, entrada, relogio)
+    expect(recusado.ok).toBe(false)
+    expect(recusado.ok === false && recusado.erros?.condicao).toBeTruthy()
+
+    const sinal30 = { id: 'cp-x', nome: 'Sinal + 30 dias', parcelas: [{ tipo: 'aprovacao' as const, dias: 0 }, { tipo: 'dias' as const, dias: 30 }] }
+    const pagamento = pagamentoDaCondicao(sinal30, 1000, '2026-12-01', () => relogio.novoId())
+    expect(pagamento.parcelas.map((p) => [p.rotulo, p.valor, p.data])).toEqual([['Sinal', 500, '2026-12-01'], ['30 dias', 500, '2026-12-31']])
+    // Data inválida não grava.
+    expect(salvarPedido(comFornecedor, admin.id, 'obra-1', null, { ...entrada, pagamento: { ...pagamento, parcelas: [{ ...pagamento.parcelas[0]!, data: 'x' }, pagamento.parcelas[1]!] } }, relogio).ok).toBe(false)
+
+    const gravado = aceita(salvarPedido(comFornecedor, admin.id, 'obra-1', null, { ...entrada, pagamento }, relogio))
+    // Soma diferente do total: grava como rascunho, mas não envia.
+    const torta = aceita(salvarPedido(gravado.base, admin.id, 'obra-1', 1, { ...entrada, pagamento: { ...pagamento, parcelas: [{ ...pagamento.parcelas[0]!, valor: 400 }, pagamento.parcelas[1]!] } }, relogio))
+    expect(problemasParaEnviarPedido(torta.base.pedidos[0]!, torta.base).some((x) => x.includes('somam'))).toBe(true)
+    expect(enviarPedido(torta.base, admin.id, gravado.id!, relogio).ok).toBe(false)
+
+    const enviado = aceita(enviarPedido(gravado.base, admin.id, gravado.id!, relogio))
+    const aprovado = aceita(aprovarPedidos(enviado.base, admin.id, [gravado.id!], relogio)).base
+    const plano = planoDoPedido(aprovado, 'obra-1', 1)!
+    expect(plano.condicaoNome).toBe('Sinal + 30 dias')
+    expect(plano.parcelas.map((p) => [p.valor, p.data])).toEqual([[500, '2026-12-01'], [500, '2026-12-31']])
+
+    // A revisão parte do combinado vigente.
+    const revisao = aceita(abrirRevisaoPedido(aprovado, admin.id, 'obra-1', 1, relogio))
+    expect(revisao.base.pedidos.find((p) => p.id === revisao.id)!.pagamento?.parcelas).toHaveLength(2)
   })
 })

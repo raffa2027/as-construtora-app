@@ -1,7 +1,8 @@
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import type { BaseDados, DestinoPedido, ItemPedido, Material, PedidoCompra, Perfil, Relogio, SituacaoOrcamento, Usuario } from '@/domain/tipos'
+import { formatarMoeda } from '@/domain/datas'
+import type { BaseDados, DestinoPedido, ItemPedido, Material, PagamentoPrevisto, PedidoCompra, Perfil, Relogio, SituacaoOrcamento, Usuario } from '@/domain/tipos'
 
 /**
  * Pedido de compra de uma obra, com o mesmo caminho do orçamento: o engenheiro monta e envia, o administrador aprova ou devolve,
@@ -235,6 +236,26 @@ export type EntradaPedido = {
   itens: ItemPedido[]
   desconto: number
   observacao: string
+  /** Condição e parcelas de pagamento já negociadas com o fornecedor. Obrigatório para gravar. */
+  pagamento: PagamentoPrevisto | null
+}
+
+const dataIsoValida = (iso: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [ano, mes, dia] = iso.split('-').map(Number) as [number, number, number]
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+}
+
+/** A condição é obrigatória e cada parcela precisa de data (menos a da entrega) e de valor. A soma só é cobrada ao enviar. */
+function erroNoPagamento(pagamento: PagamentoPrevisto | null): string | null {
+  if (!pagamento || !pagamento.condicaoNome.trim()) return 'Escolha a condição de pagamento.'
+  if (pagamento.parcelas.length === 0) return 'A condição de pagamento precisa de ao menos uma parcela.'
+  for (const parcela of pagamento.parcelas) {
+    if (!Number.isFinite(parcela.valor) || parcela.valor < 0) return `${parcela.rotulo}: o valor da parcela não pode ser negativo.`
+    if (!parcela.naEntrega && !dataIsoValida(parcela.data)) return `${parcela.rotulo}: informe a data de vencimento.`
+  }
+  return null
 }
 
 function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): string | null {
@@ -278,7 +299,7 @@ function erroComRecebido(base: BaseDados, obraId: string, numero: number, itens:
 }
 
 /** Enviar exige pedido completo: fornecedor, ao menos um item, e todos com destino, quantidade e preço. */
-export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens'>, base?: Pick<BaseDados, 'materiais'>): string[] {
+export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens' | 'desconto' | 'pagamento'>, base?: Pick<BaseDados, 'materiais'>): string[] {
   const problemas: string[] = []
   if (!pedido.fornecedorId) problemas.push('Escolha o fornecedor.')
   if (pedido.itens.length === 0) problemas.push('Inclua ao menos um item no pedido.')
@@ -287,6 +308,14 @@ export function problemasParaEnviarPedido(pedido: Pick<PedidoCompra, 'fornecedor
     if (!item.destino) problemas.push(`Item ${indice + 1} (${item.nome}): escolha o destino.`)
     if (!(item.quantidade > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe a quantidade.`)
     if (!(item.precoUnitario > 0)) problemas.push(`Item ${indice + 1} (${item.nome}): informe o preço.`)
+  }
+  const erroPagamento = erroNoPagamento(pedido.pagamento ?? null)
+  if (erroPagamento) problemas.push(erroPagamento)
+  else if (pedido.pagamento) {
+    const total = totaisDoPedido(pedido).total
+    const soma = Math.round(pedido.pagamento.parcelas.reduce((acumulado, parcela) => acumulado + parcela.valor, 0) * 100) / 100
+    if (pedido.pagamento.parcelas.some((parcela) => !(parcela.valor > 0))) problemas.push('Informe o valor de cada parcela do pagamento.')
+    else if (Math.abs(soma - total) > 0.004) problemas.push(`As parcelas do pagamento somam ${formatarMoeda(soma)} e o pedido ${formatarMoeda(total)}.`)
   }
   return problemas
 }
@@ -320,8 +349,10 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   if (!atual) return { ok: false, erro: SEM_PERMISSAO_PEDIDO }
   const erro = erroAoSalvar(base, obraId, entrada) ?? (numero === null ? null : erroComRecebido(base, obraId, numero, entrada.itens))
   if (erro) return { ok: false, erro }
+  const erroDoPagamento = erroNoPagamento(entrada.pagamento)
+  if (erroDoPagamento) return { ok: false, erro: erroDoPagamento, erros: { condicao: erroDoPagamento } }
   const agora = relogio.agora()
-  const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim() }
+  const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim(), pagamento: entrada.pagamento ?? undefined }
   if (numero === null) {
     const proximo = Math.max(0, ...revisoesDaObra(base, obraId).map((item) => item.numero)) + 1
     const novo = { ...revisaoNova(obraId, proximo, 1, atual.usuario.id, agora, relogio.novoId()), ...dados }
@@ -355,6 +386,12 @@ export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: str
     itens: grupo.vigente.itens.map((item) => ({ ...item, destino: item.destino ? { ...item.destino } : null })),
     desconto: grupo.vigente.desconto,
     observacao: grupo.vigente.observacao,
+    // O combinado vigente (com os ajustes do administrador) é o ponto de partida da revisão.
+    pagamento: (() => {
+      const plano = base.planosPagamentoCompra.find((item) => item.obraId === obraId && item.numeroPedido === numero)
+      const origem = plano ? { condicaoNome: plano.condicaoNome, parcelas: plano.parcelas } : grupo.vigente.pagamento
+      return origem ? { condicaoNome: origem.condicaoNome, parcelas: origem.parcelas.map((parcela) => ({ ...parcela })) } : undefined
+    })(),
     baseadoNaRevisao: grupo.vigente.revisao,
   }
   return { ok: true, id: novo.id, base: { ...base, pedidos: [...base.pedidos, novo] } }
@@ -420,6 +457,15 @@ export function aprovarPedidos(base: BaseDados, autorId: string, pedidoIds: stri
         if (item.obraId === pedido.obraId && item.numero === pedido.numero && item.situacao === 'aprovado') return { ...item, situacao: 'substituido' as const }
         return item
       }),
+    }
+    // O pagamento que o engenheiro negociou vira o combinado do pedido. Se uma parcela do combinado anterior já tem pagamento ligado, ele fica como está.
+    if (pedido.pagamento) {
+      const anterior = proxima.planosPagamentoCompra.find((item) => item.obraId === pedido.obraId && item.numeroPedido === pedido.numero)
+      const travado = anterior && proxima.pagamentosCompra.some((item) => item.obraId === pedido.obraId && item.numeroPedido === pedido.numero && item.parcelaId)
+      if (!travado) {
+        const plano = { id: anterior?.id ?? relogio.novoId(), obraId: pedido.obraId, numeroPedido: pedido.numero, condicaoNome: pedido.pagamento.condicaoNome, parcelas: pedido.pagamento.parcelas.map((parcela) => ({ ...parcela })) }
+        proxima = { ...proxima, planosPagamentoCompra: anterior ? proxima.planosPagamentoCompra.map((item) => (item.id === anterior.id ? plano : item)) : [...proxima.planosPagamentoCompra, plano] }
+      }
     }
   }
   return { ok: true, base: proxima }

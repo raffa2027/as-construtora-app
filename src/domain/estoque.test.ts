@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CONDICOES_INICIAIS, pagamentoDaCondicao } from '@/domain/condicoesPagamento'
 import { estruturaVazia } from '@/domain/estrutura'
 import { criarBaseInicial } from '@/dados/seed'
 import { estoqueDaObra, excluirSaida, gastoDaEtapa, registrarSaida } from '@/domain/estoque'
@@ -37,7 +38,7 @@ function pedidoAprovado() {
     { id: 'a', materialId: m.id!, nome: 'Cimento', unidade: 'SC', quantidade: 50, precoUnitario: 32, destino: { tipo: 'estoque' } },
     { id: 'b', materialId: m.id!, nome: 'Areia', unidade: 'M3', quantidade: 10, precoUnitario: 10, destino: { tipo: 'etapa', etapaId: 'fund' } },
   ]
-  const s = salvarPedido(m.base, eng, 'obra-1', null, { fornecedorId: 'forn', itens, desconto: 0, observacao: '' }, relogio)
+  const s = salvarPedido(m.base, eng, 'obra-1', null, { fornecedorId: 'forn', itens, desconto: 0, observacao: '', pagamento: pagamentoDaCondicao(CONDICOES_INICIAIS[0]!, 1700, '2026-12-01', () => 'par-1') }, relogio)
   if (!s.ok) throw new Error(s.erro)
   const e = enviarPedido(s.base, eng, s.id!, relogio)
   if (!e.ok) throw new Error(e.erro)

@@ -732,6 +732,8 @@ export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoqu
 export type PedidoCompra = {
   id: string
   obraId: string
+  /** Condição e parcelas de pagamento previstas. Pedidos antigos não têm. */
+  pagamento?: PagamentoPrevisto
   /** Número do pedido dentro da obra. */
   numero: number
   revisao: number
@@ -764,6 +766,9 @@ export type CondicaoPagamento = { id: string; nome: string; parcelas: Vencimento
 
 /** Parcela do combinado de um pedido. Sem data = na entrega (vence quando o material chega). */
 export type ParcelaDeCompra = { id: string; rotulo: string; valor: number; data: string; naEntrega: boolean }
+
+/** O pagamento combinado no pedido, informado por quem o monta (já negociado com o fornecedor). Ao aprovar, vira o combinado do pedido. */
+export type PagamentoPrevisto = { condicaoNome: string; parcelas: ParcelaDeCompra[] }
 
 /** Combinado de pagamento de um pedido de compra: a condição escolhida já dividida em parcelas, que o administrador ajusta. */
 export type PlanoPagamentoCompra = { id: string; obraId: string; numeroPedido: number; condicaoNome: string; parcelas: ParcelaDeCompra[] }

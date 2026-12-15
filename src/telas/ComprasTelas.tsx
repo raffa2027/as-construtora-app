@@ -1,7 +1,8 @@
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
@@ -12,12 +13,13 @@ import {
 } from '@/domain/pedidos'
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { BaseDados, DestinoPedido, ItemPedido, PedidoCompra } from '@/domain/tipos'
+import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
+import { hojeLocal } from '@/telas/hoje'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
 import { QuadroDePagamentoCompra } from '@/telas/PagamentosCompraTelas'
 import { QuadroDeRecebimento, TOM_DO_ESTADO } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoQuantidade, CampoReaisLivre, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
@@ -106,7 +108,18 @@ export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId:
   return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} />
 }
 
-type Conteudo = { fornecedorId: string | null; itens: ItemPedido[]; desconto: number; observacao: string }
+/** Parcela do pagamento no formulário. Valor nulo = automático: acompanha a divisão igual do total do pedido. */
+type ParcelaForm = { id: string; rotulo: string; naEntrega: boolean; data: string; valor: string | null }
+type PagamentoForm = { condicaoId: string | null; condicaoNome: string; parcelas: ParcelaForm[] }
+type Conteudo = { fornecedorId: string | null; itens: ItemPedido[]; desconto: number; observacao: string; pagamento: PagamentoForm | null }
+
+function pagamentoParaOFormulario(base: BaseDados | null, pagamento: PagamentoPrevisto | undefined): PagamentoForm | null {
+  if (!pagamento) return null
+  return {
+    condicaoId: base?.condicoesPagamento.find((item) => item.nome === pagamento.condicaoNome)?.id ?? null, condicaoNome: pagamento.condicaoNome,
+    parcelas: pagamento.parcelas.map((parcela) => ({ id: parcela.id, rotulo: parcela.rotulo, naEntrega: parcela.naEntrega, data: parcela.naEntrega ? '' : formatarDataIso(parcela.data), valor: mascararValor(String(Math.round(parcela.valor * 100))) })),
+  }
+}
 
 function chaveDoDestino(destino: DestinoPedido | null): string {
   if (!destino) return ''
@@ -128,6 +141,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     itens: pedido?.itens ?? [],
     desconto: pedido?.desconto ?? 0,
     observacao: pedido?.observacao ?? '',
+    pagamento: pagamentoParaOFormulario(base, pedido?.pagamento),
   }
   const [conteudo, setConteudo] = useState<Conteudo>(inicial)
   const [devolvendo, setDevolvendo] = useState(false)
@@ -159,12 +173,40 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const totais = totaisDoPedido({ itens: conteudo.itens, desconto: descontoEmReais })
   const rateio = itensComDesconto({ itens: conteudo.itens, desconto: descontoEmReais })
-  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao }
+  const automaticos = dividirIgualmente(totais.total, conteudo.pagamento?.parcelas.length ?? 0)
+  const valorDaParcela = (parcela: ParcelaForm, indice: number) => parcela.valor ?? mascararValor(String(Math.round((automaticos[indice] ?? 0) * 100)))
+  const pagamentoDoPedido: PagamentoPrevisto | null = conteudo.pagamento ? {
+    condicaoNome: conteudo.pagamento.condicaoNome,
+    parcelas: conteudo.pagamento.parcelas.map((parcela, indice) => {
+      const iso = parcela.naEntrega ? '' : interpretarData(parcela.data)
+      const numero = interpretarNumero(valorDaParcela(parcela, indice))
+      return { id: parcela.id, rotulo: parcela.rotulo, naEntrega: parcela.naEntrega, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0 }
+    }),
+  } : null
+  const somaDoPagamento = pagamentoDoPedido ? Math.round(pagamentoDoPedido.parcelas.reduce((soma, parcela) => soma + parcela.valor, 0) * 100) / 100 : 0
+  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao, pagamento: pagamentoDoPedido }
   const materiais = materiaisOrdenados(base).filter((material) => !material.inativo)
   const opcoesDeDestino = [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
 
   function mudar(parcial: Partial<Conteudo>) {
     setConteudo((atual) => ({ ...atual, ...parcial }))
+  }
+
+  function escolherCondicao(id: string | null) {
+    const condicao = base!.condicoesPagamento.find((item) => item.id === id)
+    if (!condicao) return mudar({ pagamento: null })
+    const parcelas = esqueletoDaCondicao(condicao, hojeLocal(), () => relogio.novoId()).map((parcela): ParcelaForm => ({
+      id: parcela.id, rotulo: parcela.rotulo, naEntrega: parcela.naEntrega, data: parcela.naEntrega ? '' : formatarDataIso(parcela.data), valor: null,
+    }))
+    mudar({ pagamento: { condicaoId: condicao.id, condicaoNome: condicao.nome, parcelas } })
+  }
+
+  function mudarParcela(id: string, parcial: Partial<ParcelaForm>) {
+    setConteudo((atual) => (atual.pagamento ? { ...atual, pagamento: { ...atual.pagamento, parcelas: atual.pagamento.parcelas.map((parcela) => (parcela.id === id ? { ...parcela, ...parcial } : parcela)) } } : atual))
+  }
+
+  function dividirDeNovo() {
+    setConteudo((atual) => (atual.pagamento ? { ...atual, pagamento: { ...atual.pagamento, parcelas: atual.pagamento.parcelas.map((parcela) => ({ ...parcela, valor: null })) } } : atual))
   }
 
   function mudarItem(id: string, parcial: Partial<ItemPedido>) {
@@ -232,7 +274,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     await formulario.executar(resultado, resultado.ok ? `/andamento/${obraId}/compras/${resultado.id}` : undefined)
   }
 
-  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens }, base) : []
+  const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, pagamento: pagamentoDoPedido ?? undefined }, base) : []
 
   return (
     <Tela
@@ -360,6 +402,41 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
           <LinhaDeTotal rotulo="Total do pedido" valor={totais.total} forte />
         </View>
 
+        {editavel || (pedido?.pagamento && situacao !== 'aprovado') ? (
+          <View style={estilos.cartao}>
+            <Text style={estilos.nome}>Pagamento ao fornecedor</Text>
+            {editavel ? (
+              <>
+                <Seletor
+                  rotulo="Condição de pagamento" valor={conteudo.pagamento?.condicaoId ?? null} onChange={escolherCondicao} erro={formulario.erros.condicao}
+                  opcoes={base.condicoesPagamento.map((item) => ({ valor: item.id, rotulo: `${item.nome} (${resumoDaCondicao(item)})` }))}
+                  dica={conteudo.pagamento && !conteudo.pagamento.condicaoId ? `Condição atual: ${conteudo.pagamento.condicaoNome}. Escolha outra para refazer as parcelas.` : base.condicoesPagamento.length === 0 ? 'Peça ao administrador para cadastrar as condições de pagamento.' : 'Obrigatório. Informe como foi negociado com o fornecedor; as datas e os valores podem ser ajustados.'}
+                />
+                {conteudo.pagamento?.parcelas.map((parcela, indice) => (
+                  <View key={parcela.id} style={estilos.parcelaDoPagamento}>
+                    <Text style={estilos.nome}>{parcela.rotulo}</Text>
+                    <CampoValor rotulo="Valor da parcela (R$)" valor={valorDaParcela(parcela, indice)} onChange={(texto) => mudarParcela(parcela.id, { valor: texto })} />
+                    {parcela.naEntrega ? <Text style={estilos.detalhe}>Vence na entrega do material.</Text> : <CampoData rotulo="Vencimento" valor={parcela.data} onChange={(texto) => mudarParcela(parcela.id, { data: texto })} />}
+                  </View>
+                ))}
+                {conteudo.pagamento && totais.total > 0 && Math.abs(somaDoPagamento - totais.total) > 0.004 ? (
+                  <>
+                    <Faixa tom="alerta" texto={`As parcelas somam ${formatarMoeda(somaDoPagamento)} e o pedido ${formatarMoeda(totais.total)}. Ajuste os valores para fechar.`} />
+                    <Botao pequeno rotulo="Dividir igualmente" variante="secundario" onPress={dividirDeNovo} testID="dividir-pagamento" />
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Text style={estilos.detalhe}>{pedido?.pagamento?.condicaoNome}</Text>
+                {pedido?.pagamento?.parcelas.map((parcela) => (
+                  <Text key={parcela.id} style={estilos.detalhe}>{`${parcela.rotulo}: ${formatarMoeda(parcela.valor)} · ${parcela.naEntrega ? 'na entrega' : formatarDataIso(parcela.data)}`}</Text>
+                ))}
+              </>
+            )}
+          </View>
+        ) : null}
+
         {situacao === 'aguardando' && podeEditar && pedido?.enviadoPorId === usuario.id ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
         {situacao === 'aguardando' && podeAprovar ? (
           <View style={estilos.painel}>
@@ -393,6 +470,7 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 }
 
 const estilos = StyleSheet.create({
+  parcelaDoPagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   listaDePedidos: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   pedido: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },

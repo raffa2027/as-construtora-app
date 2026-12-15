@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CONDICOES_INICIAIS, pagamentoDaCondicao } from '@/domain/condicoesPagamento'
 import { criarBaseInicial } from '@/dados/seed'
 import { documentosDeCompra, filtrarDocumentosDeCompra } from '@/domain/documentosCompra'
 import { registrarSaida } from '@/domain/estoque'
@@ -32,11 +33,13 @@ function cenario() {
 
 const item = (id: string, materialId: string, quantidade: number, preco: number, nome = 'Cimento'): ItemPedido => ({ id, materialId, nome, unidade: 'SC', quantidade, precoUnitario: preco, destino: { tipo: 'estoque' } })
 
+const avista = (itens: ItemPedido[], desconto = 0) => pagamentoDaCondicao(CONDICOES_INICIAIS[0]!, Math.max(0, itens.reduce((soma, item) => soma + item.quantidade * item.precoUnitario, 0) - desconto), '2026-12-01', () => 'par-1')
+
 function pedidoAprovado(desconto = 0) {
   const { base, eng, admin } = cenario()
   const m = salvarMaterial(base, eng, { nome: 'Cimento', unidade: 'SC', codigoSinapi: '' }, relogio)
   if (!m.ok) throw new Error(m.erro)
-  const entrada: EntradaPedido = { fornecedorId: 'forn', itens: [item('a', m.id!, 50, 32), item('b', m.id!, 10, 10, 'Areia')], desconto, observacao: '' }
+  const entrada: EntradaPedido = { fornecedorId: 'forn', itens: [item('a', m.id!, 50, 32), item('b', m.id!, 10, 10, 'Areia')], desconto, observacao: '', pagamento: avista([item('a', m.id!, 50, 32), item('b', m.id!, 10, 10, 'Areia')], desconto) }
   const s = salvarPedido(m.base, eng, 'obra-1', null, entrada, relogio)
   if (!s.ok) throw new Error(s.erro)
   const e = enviarPedido(s.base, eng, s.id!, relogio)
@@ -125,7 +128,7 @@ describe('recebimento de pedido aprovado', () => {
     const rev = { ok: true as const, base: um, id: aberta0.id }
     const aberta = rev.base.pedidos.find((p) => p.id === rev.id)!
     const itens = (qtd: number | null) => aberta.itens.filter((i) => qtd !== null || i.id !== 'a').map((i) => (i.id === 'a' && qtd !== null ? { ...i, quantidade: qtd } : i))
-    const dados = (lista: ItemPedido[]): EntradaPedido => ({ fornecedorId: 'forn', itens: lista, desconto: 0, observacao: '' })
+    const dados = (lista: ItemPedido[]): EntradaPedido => ({ fornecedorId: 'forn', itens: lista, desconto: 0, observacao: '', pagamento: avista(lista) })
     expect(salvarPedido(rev.base, eng, 'obra-1', 1, dados(itens(20)), relogio).ok).toBe(false)
     expect(salvarPedido(rev.base, eng, 'obra-1', 1, dados(itens(null)), relogio).ok).toBe(false)
     expect(salvarPedido(rev.base, admin, 'obra-1', 1, dados(itens(40)), relogio).ok).toBe(true)

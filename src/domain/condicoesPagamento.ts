@@ -4,7 +4,7 @@ import { diasParaOPrazo, type LinhaDeParcela, type SituacaoParcela } from '@/dom
 import type { Resultado } from '@/domain/operacoes'
 import { gruposDePedidos, podeAprovarPedido, totaisDoPedido } from '@/domain/pedidos'
 import { dataValida, situacaoDoRecebimento } from '@/domain/recebimentos'
-import type { BaseDados, CondicaoPagamento, ParcelaDeCompra, PedidoCompra, PlanoPagamentoCompra, Relogio, VencimentoDaParcelaCompra } from '@/domain/tipos'
+import type { BaseDados, CondicaoPagamento, PagamentoPrevisto, ParcelaDeCompra, PedidoCompra, PlanoPagamentoCompra, Relogio, VencimentoDaParcelaCompra } from '@/domain/tipos'
 
 /**
  * Condições de pagamento ao fornecedor. O administrador cadastra os modelos (quantas parcelas e quando cada uma vence); no pedido aprovado
@@ -110,15 +110,29 @@ export function aplicarCondicaoAoPedido(base: BaseDados, autorId: string, obraId
   }
   const total = totalDoPedido(base, pedido)
   if (!(total > 0)) return { ok: false, erro: 'O pedido ainda não tem valor para dividir.' }
-  const aprovacao = (pedido.decididoEm ?? pedido.criadoEm).slice(0, 10)
-  const valores = dividirIgualmente(total, condicao.parcelas.length)
-  const parcelas: ParcelaDeCompra[] = condicao.parcelas.map((vencimento, i) => ({
-    id: relogio.novoId(), rotulo: rotuloDaParcela(vencimento, i, condicao.parcelas.length), valor: valores[i]!,
-    data: vencimento.tipo === 'entrega' ? '' : somarDias(aprovacao, vencimento.tipo === 'dias' ? vencimento.dias : 0), naEntrega: vencimento.tipo === 'entrega',
-  }))
+  const parcelas = parcelasDaCondicao(condicao, total, (pedido.decididoEm ?? pedido.criadoEm).slice(0, 10), () => relogio.novoId())
   const plano: PlanoPagamentoCompra = { id: atual?.id ?? relogio.novoId(), obraId, numeroPedido: numero, condicaoNome: condicao.nome, parcelas }
   const planos = atual ? base.planosPagamentoCompra.map((item) => (item.id === atual.id ? plano : item)) : [...base.planosPagamentoCompra, plano]
   return { ok: true, id: plano.id, base: { ...base, planosPagamentoCompra: planos } }
+}
+
+/** As parcelas de uma condição sem o valor: rótulo, se vence na entrega e a data (a partir de `dataBase`). */
+export function esqueletoDaCondicao(condicao: CondicaoPagamento, dataBase: string, novoId: () => string): Omit<ParcelaDeCompra, 'valor'>[] {
+  return condicao.parcelas.map((vencimento, i) => ({
+    id: novoId(), rotulo: rotuloDaParcela(vencimento, i, condicao.parcelas.length),
+    data: vencimento.tipo === 'entrega' ? '' : somarDias(dataBase, vencimento.tipo === 'dias' ? vencimento.dias : 0), naEntrega: vencimento.tipo === 'entrega',
+  }))
+}
+
+/** A condição aplicada ao total: parcelas com valores iguais (a última absorve os centavos) e datas a partir de `dataBase`. */
+export function parcelasDaCondicao(condicao: CondicaoPagamento, total: number, dataBase: string, novoId: () => string): ParcelaDeCompra[] {
+  const valores = dividirIgualmente(total, condicao.parcelas.length)
+  return esqueletoDaCondicao(condicao, dataBase, novoId).map((parcela, i) => ({ ...parcela, valor: valores[i] ?? 0 }))
+}
+
+/** O pagamento previsto de um pedido pela condição escolhida. */
+export function pagamentoDaCondicao(condicao: CondicaoPagamento, total: number, dataBase: string, novoId: () => string): PagamentoPrevisto {
+  return { condicaoNome: condicao.nome, parcelas: parcelasDaCondicao(condicao, total, dataBase, novoId) }
 }
 
 export type EdicaoDeParcela = { id: string; valor: number; data: string }

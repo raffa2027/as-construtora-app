@@ -136,7 +136,7 @@ export function Botao({
 }: {
   rotulo: string
   onPress: () => void
-  /** `suave`: botão em cinza-escuro, para uma ação que existe mas não deve chamar atenção (ex.: desfazer). */
+  /** `suave`: só o contorno e o texto em cinza, sem fundo, para uma ação que existe mas não deve chamar atenção (ex.: desfazer). */
   variante?: 'primario' | 'secundario' | 'perigo' | 'fantasma' | 'suave'
   desabilitado?: boolean
   testID?: string
@@ -166,7 +166,8 @@ export function Botao({
         style={[
           estilos.botaoTexto,
           pequeno && estilos.botaoTextoPequeno,
-          (variante === 'primario' || variante === 'suave') && estilos.botaoTextoClaro,
+          variante === 'primario' && estilos.botaoTextoClaro,
+          variante === 'suave' && estilos.botaoTextoSuave,
           variante === 'secundario' && estilos.botaoTextoPrimario,
           variante === 'perigo' && estilos.botaoTextoPerigo,
           variante === 'fantasma' && estilos.botaoTextoPrimario,
@@ -604,7 +605,8 @@ const estilos = StyleSheet.create({
   botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
   botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: tema.perigoBorda },
   botaoFantasma: { backgroundColor: 'transparent' },
-  botaoSuave: { backgroundColor: tema.apagado },
+  botaoSuave: { backgroundColor: 'transparent', borderWidth: 1, borderColor: tema.apagado },
+  botaoTextoSuave: { color: tema.apagado },
   botaoTexto: { ...tipografia.titulo, fontSize: 16 },
   botaoTextoClaro: { color: tema.sobrePrimaria },
   botaoTextoPrimario: { color: tema.primaria },

@@ -9,7 +9,7 @@ import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
-import { diferencaDaNota, entregasComDiferenca, entregasSemAnexo, ROTULO_DOCUMENTO } from '@/domain/recebimentos'
+import { diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
@@ -131,6 +131,17 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `recebimento-diferenca-${entrega.id}`,
       titulo: `Nota com valor diferente: ${tituloDoPedido(entrega.numeroPedido)}`,
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${formatarMoeda(Math.abs(diferenca))} a ${diferenca > 0 ? 'mais' : 'menos'} que o pedido`].filter(Boolean).join(' · '),
+      rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
+      grave: false,
+    })
+  }
+
+  for (const entrega of entregasParaConferirOValorDigitado(base, usuario.id)) {
+    const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
+    alertas.push({
+      id: `recebimento-valor-digitado-${entrega.id}`,
+      titulo: `Confira o valor da nota: ${tituloDoPedido(entrega.numeroPedido)}`,
+      detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `você digitou ${formatarMoeda(entrega.valorDocumento ?? 0)} e o pedido manda ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}`].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: false,
     })

@@ -10,7 +10,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
-  conferirDiferencaDaNota, diferencaDaNota,
+  conferirDiferencaDaNota, corrigirValorDaNota, diferencaDaNota, podeCorrigirValorDaNota,
   rotuloDoRecebimento, situacaoDoRecebimento, valorPeloPedidoDaEntrega, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra, RecebimentoCompra } from '@/domain/tipos'
@@ -87,6 +87,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const router = useRouter()
+  const [novosValores, setNovosValores] = useState<Record<string, string>>({})
   if (!base || !usuario) return null
   const situacao = situacaoDoRecebimento(base, pedido)
   const entregas = recebimentosDoPedido(base, pedido.obraId, pedido.numero).filter((item) => item.tipo === 'entrega')
@@ -115,6 +116,11 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     await formulario.executar(removerAnexoRecebimento(base!, usuario!.id, recebimentoId, anexoId), 'ficar')
   }
 
+  async function salvarValorDaNota(id: string) {
+    const numero = interpretarNumero(novosValores[id] ?? '')
+    const resultado = corrigirValorDaNota(base!, usuario!.id, id, typeof numero === 'number' ? numero : null, relogio)
+    if (await formulario.executar(resultado, 'ficar')) setNovosValores((atual) => ({ ...atual, [id]: '' }))
+  }
   async function conferir(id: string) {
     const sim = await confirmar('Aceitar a diferença?', 'A nota veio com valor diferente do pedido. Ao confirmar, o alerta some e fica registrado que você conferiu. As parcelas e o gasto continuam pelo valor do pedido.', 'Conferi', 'Cancelar')
     if (sim) await formulario.executar(conferirDiferencaDaNota(base!, usuario!.id, id, relogio), 'ficar')
@@ -177,6 +183,12 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
                   texto={`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}. Pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}: a nota veio ${formatarMoeda(Math.abs(diferencaDaNota(entrega)))} a ${diferencaDaNota(entrega) > 0 ? 'mais' : 'menos'}.${entrega.diferencaConferida ? ` Conferida por ${entrega.diferencaConferida.porNome} em ${formatarDataIso(entrega.diferencaConferida.em.slice(0, 10))}.` : ''}`}
                 />
               )}
+              {podeCorrigirValorDaNota(base, usuario.id, entrega) ? (
+                <View style={{ gap: 6 }}>
+                  <CampoValor semRolar rotulo="Digitou errado? Informe o valor correto da nota (R$)" valor={novosValores[entrega.id] ?? ''} onChange={(texto) => setNovosValores((atual) => ({ ...atual, [entrega.id]: texto }))} erro={formulario.erros.valorDocumento} />
+                  <Botao pequeno rotulo="Salvar o valor da nota" variante="secundario" onPress={() => void salvarValorDaNota(entrega.id)} desabilitado={formulario.salvando || !(novosValores[entrega.id] ?? '').trim()} testID="salvar-valor-nota" />
+                </View>
+              ) : null}
               {diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && podeDesfazer ? (
                 <Botao rotulo="Conferi, está certo" variante="secundario" onPress={() => void conferir(entrega.id)} desabilitado={formulario.salvando} testID="conferir-diferenca" />
               ) : null}

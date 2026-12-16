@@ -261,6 +261,31 @@ export function entregasComDiferenca(base: BaseDados, usuarioId: string): Recebi
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
 }
 
+/** Quem registrou a entrega (ou o administrador) pode acertar o valor da nota enquanto a diferença está aberta. */
+export function podeCorrigirValorDaNota(base: BaseDados, usuarioId: string, registro: RecebimentoCompra): boolean {
+  if (registro.tipo !== 'entrega' || diferencaDaNota(registro) === 0 || registro.diferencaConferida) return false
+  return podeDesfazerRecebimento(base, usuarioId, registro.obraId) || (registro.criadoPorId === usuarioId && podeReceber(base, usuarioId, registro.obraId))
+}
+
+/** Entregas com diferença aberta que o próprio usuário registrou, para ele conferir o valor que digitou. Quem aprova pedido já recebe o outro alerta. */
+export function entregasParaConferirOValorDigitado(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
+  return base.recebimentos
+    .filter((item) => item.criadoPorId === usuarioId && diferencaDaNota(item) !== 0 && !item.diferencaConferida && podeReceber(base, usuarioId, item.obraId) && !podeDesfazerRecebimento(base, usuarioId, item.obraId))
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+}
+
+/** Acerta só o valor da nota (ou o tira), sem mexer em quantidades nem no estoque. Vale enquanto a diferença está aberta. */
+export function corrigirValorDaNota(base: BaseDados, autorId: string, recebimentoId: string, valor: number | null, relogio: Relogio): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
+  const autor = base.usuarios.find((item) => item.id === autorId)
+  if (!autor || !podeCorrigirValorDaNota(base, autorId, registro)) return { ok: false, erro: 'O valor da nota só pode ser acertado por quem registrou a entrega, ou pelo administrador, enquanto há diferença a conferir.' }
+  if (valor != null && !(Number.isFinite(valor) && valor >= 0)) return { ok: false, erro: 'Valor da nota inválido.', erros: { valorDocumento: 'Valor inválido.' } }
+  const { valorDocumento: _antigo, ...resto } = registro
+  const novo: RecebimentoCompra = { ...resto, ...(valor && valor > 0 ? { valorDocumento: arredondar(valor, 2) } : {}), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome }
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? novo : item)) } }
+}
+
 /** O administrador confere a diferença e aceita: o alerta some. Se a entrega for corrigida, a conferência volta a ser pedida. */
 export function conferirDiferencaDaNota(base: BaseDados, autorId: string, recebimentoId: string, relogio: Relogio): Resultado {
   const registro = base.recebimentos.find((item) => item.id === recebimentoId)

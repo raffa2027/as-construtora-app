@@ -6,7 +6,7 @@ import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, conferirDiferencaDaNota, corrigirRecebimento, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, conferirDiferencaDaNota, corrigirRecebimento, corrigirValorDaNota, entregasParaConferirOValorDigitado, podeCorrigirValorDaNota, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -293,5 +293,24 @@ describe('recebimento de pedido aprovado', () => {
     if (!bate.ok) throw new Error(bate.erro)
     expect(entregasComDiferenca(bate.base, admin.id)).toHaveLength(0)
     expect(conferirDiferencaDaNota(bate.base, admin.id, bate.base.recebimentos[0]!.id, relogio).ok).toBe(false)
+  })
+  it('quem registrou acerta só o valor da nota enquanto há diferença, mesmo em outro dia; o alerta vai para ele', () => {
+    const { base, eng } = pedidoAprovado()
+    const admin = base.usuarios.find((u) => u.administradorGeral)!
+    const r = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-20'), valorDocumento: 3200 }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const registro = r.base.recebimentos[0]!
+    const outroDia: Relogio = { agora: () => '2026-12-20T10:00:00Z', novoId: relogio.novoId }
+    expect(entregasParaConferirOValorDigitado(r.base, eng)).toHaveLength(1)
+    expect(entregasParaConferirOValorDigitado(r.base, admin.id)).toHaveLength(0)
+    expect(podeCorrigirValorDaNota(r.base, eng, registro)).toBe(true)
+    expect(corrigirValorDaNota(r.base, 'outro-usuario', registro.id, 320, outroDia).ok).toBe(false)
+    const certa = corrigirValorDaNota(r.base, eng, registro.id, 320, outroDia)
+    if (!certa.ok) throw new Error(certa.erro)
+    expect(certa.base.recebimentos[0]!.valorDocumento).toBe(320)
+    expect(certa.base.recebimentos[0]!.itens).toEqual(registro.itens)
+    expect(entregasParaConferirOValorDigitado(certa.base, eng)).toHaveLength(0)
+    expect(entregasComDiferenca(certa.base, admin.id)).toHaveLength(0)
+    expect(corrigirValorDaNota(certa.base, eng, registro.id, 999, outroDia).ok).toBe(false)
   })
 })

@@ -227,6 +227,27 @@ export function reembolsar(base: BaseDados, autorId: string, despesaId: string, 
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, reembolso } : item)) } }
 }
 
+/** Desfaz a baixa de uma conta: ela volta a ficar a pagar, com o valor e o vencimento combinados. Os arquivos anexados ficam. Só o administrador. */
+export function desfazerBaixa(base: BaseDados, autorId: string, despesaId: string): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Conta não encontrada.' }
+  if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
+  if (contaAPagar(despesa) || !despesa.vencimento) return { ok: false, erro: 'Só uma conta que estava a pagar volta a ficar em aberto.' }
+  const { valorOriginal, baixaEm: _baixaEm, baixaPorNome: _baixaPorNome, ...resto } = despesa
+  const aberta: Despesa = { ...resto, situacao: 'a_pagar', data: despesa.vencimento, valor: valorOriginal ?? despesa.valor }
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? aberta : item)) } }
+}
+
+/** Desfaz a baixa do reembolso: a empresa volta a dever ao engenheiro. O comprovante do reembolso fica guardado. Só o administrador. */
+export function desfazerReembolso(base: BaseDados, autorId: string, despesaId: string): Resultado {
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
+  if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: 'Só o administrador desfaz a baixa do reembolso.' }
+  if (despesa.reembolso?.situacao !== 'reembolsada') return { ok: false, erro: 'Esta despesa não foi reembolsada.' }
+  const reembolso = { situacao: 'a_reembolsar' as const, ...(despesa.reembolso.anexos?.length ? { anexos: despesa.reembolso.anexos } : {}) }
+  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? { ...item, reembolso } : item)) } }
+}
+
 export const reembolsoPendente = (despesa: Pick<Despesa, 'reembolso'>) => despesa.reembolso?.situacao === 'a_reembolsar'
 
 /** O que a empresa deve a engenheiros por contas que eles pagaram. Só o administrador. Das mais antigas às mais novas. */

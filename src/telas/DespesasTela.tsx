@@ -5,7 +5,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
-  anexarADespesa, contaAPagar, darBaixa, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsar, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
+  anexarADespesa, contaAPagar, darBaixa, desfazerBaixa, desfazerReembolso, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsar, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -419,6 +419,14 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou) { setReembolsando(false); setComprovantesReembolso([]) }
   }
+  async function desfazerAPagar() {
+    const sim = await confirmar('Desfazer a baixa?', `A conta volta a ficar a pagar, vencendo em ${formatarDataIso(despesa!.vencimento ?? despesa!.data)}${despesa!.valorOriginal ? `, com o valor combinado de ${formatarMoeda(despesa!.valorOriginal)}` : ''}. Os arquivos anexados ficam.`, 'Desfazer a baixa', 'Cancelar')
+    if (sim) await formulario.executar(desfazerBaixa(base!, usuario!.id, despesaId), 'ficar')
+  }
+  async function desfazerODoReembolso() {
+    const sim = await confirmar('Desfazer a baixa do reembolso?', `A empresa volta a dever ${formatarMoeda(despesa!.valor)} a ${despesa!.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.`, 'Desfazer a baixa', 'Cancelar')
+    if (sim) await formulario.executar(desfazerReembolso(base!, usuario!.id, despesaId), 'ficar')
+  }
   async function dispensar(valor: boolean) {
     await formulario.executar(dispensarComprovante(base!, usuario!.id, despesaId, valor, relogio), 'ficar')
   }
@@ -479,6 +487,8 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
             ) : <Botao rotulo="Dar baixa no reembolso" onPress={() => setReembolsando(true)} testID="dar-baixa-reembolso" />}
           </View>
         ) : null}
+        {admin && !editando && !aberta && despesa.vencimento ? <Botao rotulo="Desfazer a baixa (voltar a ficar a pagar)" variante="secundario" onPress={() => void desfazerAPagar()} desabilitado={formulario.salvando} testID="desfazer-baixa" /> : null}
+        {admin && !editando && despesa.reembolso?.situacao === 'reembolsada' ? <Botao rotulo="Desfazer a baixa do reembolso" variante="secundario" onPress={() => void desfazerODoReembolso()} desabilitado={formulario.salvando} testID="desfazer-reembolso" /> : null}
         <View style={estilos.painel}>
           <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
           {despesa.anexos.length === 0 && !aberta ? (

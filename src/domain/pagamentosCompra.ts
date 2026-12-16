@@ -134,6 +134,14 @@ export function darBaixaNaParcelaDeCompra(base: BaseDados, autorId: string, obra
   return registrarPagamentoCompra(base, autorId, obraId, numero, { tipo: 'parcela', parcelaId, data, valor: linha.falta, observacao: '' }, relogio)
 }
 
+/** Desfaz a baixa da parcela do combinado: apaga o pagamento ligado a ela, e a parcela volta a ficar em aberto. */
+export function desfazerBaixaDaParcelaDeCompra(base: BaseDados, autorId: string, obraId: string, numero: number, parcelaId: string): Resultado {
+  if (!podePagarCompra(base, autorId, obraId)) return { ok: false, erro: SO_ADMIN_PAGA_COMPRA }
+  const ligados = (item: PagamentoCompra) => item.obraId === obraId && item.numeroPedido === numero && item.parcelaId === parcelaId
+  if (!base.pagamentosCompra.some(ligados)) return { ok: false, erro: 'Esta parcela não tem pagamento ligado a ela. Abra o pedido para ver os pagamentos.' }
+  return { ok: true, base: { ...base, pagamentosCompra: base.pagamentosCompra.filter((item) => !ligados(item)) } }
+}
+
 /**
  * O que o resumo e o comparativo mostram do material: o pago no mês do pagamento e o a pagar (total do pedido − pago).
  * Com combinado de parcelas, o a pagar cai no mês do vencimento de cada parcela; a "na entrega" cai no mês da primeira entrega (ou da aprovação, se nada chegou).

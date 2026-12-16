@@ -278,6 +278,15 @@ export function darBaixaNaParcelaDeServico(base: BaseDados, autorId: string, con
   return registrarPagamentoServico(base, autorId, contratoId, { data, valor: linha.falta, observacao: '', parcelaId }, relogio)
 }
 
+/** Desfaz a baixa da parcela: apaga o pagamento ligado a ela, e a parcela volta a ficar em aberto. */
+export function desfazerBaixaDaParcelaDeServico(base: BaseDados, autorId: string, contratoId: string, parcelaId: string): Resultado {
+  const achado = achar(base, autorId, contratoId)
+  if (falhou(achado)) return achado
+  const { contrato } = achado
+  if (!contrato.pagamentos.some((item) => item.parcelaId === parcelaId)) return { ok: false, erro: 'Esta parcela não tem pagamento ligado a ela. Abra o contrato para ver os pagamentos.' }
+  return { ok: true, base: trocar(base, { ...contrato, pagamentos: contrato.pagamentos.filter((item) => item.parcelaId !== parcelaId) }) }
+}
+
 export function anexarAoPagamentoServico(base: BaseDados, autorId: string, contratoId: string, pagamentoId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
   const achado = achar(base, autorId, contratoId)
   if (falhou(achado)) return achado

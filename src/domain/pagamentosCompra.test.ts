@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  anexarAoPagamentoCompra, comprasAPagarNaEntrega, darBaixaNaCompra, excluirPagamentoCompra, lancamentosDeMaterial, registrarPagamentoCompra, saldoDoPedido, saldosDosPedidos,
+  anexarAoPagamentoCompra, comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra, desfazerBaixaDaParcelaDeCompra, excluirPagamentoCompra, lancamentosDeMaterial, registrarPagamentoCompra, saldoDoPedido, saldosDosPedidos,
 } from '@/domain/pagamentosCompra'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
@@ -79,5 +79,20 @@ describe('pagamento de compra', () => {
     expect(lancamentosDeMaterial(comPlano, 'obra-1')).toEqual([{ valor: 80, mes: '2027-01', aPagar: true }, { valor: 120, mes: '2026-11', aPagar: true }])
     const comEntrega: BaseDados = { ...comPlano, recebimentos: [entrega(5)] }
     expect(lancamentosDeMaterial(comEntrega, 'obra-1')[1]).toEqual({ valor: 120, mes: '2026-12', aPagar: true })
+  })
+  it('desfazer a baixa da parcela apaga só o pagamento ligado a ela; só o administrador', () => {
+    const { base, admin } = cenario()
+    const plano = { id: 'pl1', obraId: 'obra-1', numeroPedido: 1, condicaoNome: 'Duas', parcelas: [
+      { id: 'p1', rotulo: 'Sinal', valor: 80, data: '2026-11-15', naEntrega: false },
+      { id: 'p2', rotulo: 'Parcela 2', valor: 120, data: '2026-12-15', naEntrega: false },
+    ] }
+    const comPlano: BaseDados = { ...base, planosPagamentoCompra: [plano] }
+    const paga = aceita(darBaixaNaParcelaDeCompra(comPlano, admin.id, 'obra-1', 1, 'p1', '2026-12-13', relogio)).base
+    expect(paga.pagamentosCompra).toHaveLength(1)
+    const outro = base.usuarios.find((u) => u.id !== admin.id)
+    if (outro) expect(desfazerBaixaDaParcelaDeCompra(paga, outro.id, 'obra-1', 1, 'p1').ok).toBe(false)
+    expect(desfazerBaixaDaParcelaDeCompra(paga, admin.id, 'obra-1', 1, 'p2').ok).toBe(false)
+    const desfeita = aceita(desfazerBaixaDaParcelaDeCompra(paga, admin.id, 'obra-1', 1, 'p1')).base
+    expect(desfeita.pagamentosCompra).toHaveLength(0)
   })
 })

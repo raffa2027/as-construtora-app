@@ -482,6 +482,15 @@ export function darBaixaNaParcelaDeEmpreitada(base: BaseDados, autorId: string, 
   return registrarPagamentoEmpreitada(base, autorId, contrato.obraId, { contratoId, data, valor: linha.falta, observacao: '', parcelaId }, relogio)
 }
 
+/** Desfaz a baixa da parcela: apaga o pagamento ligado a ela, e a parcela volta a ficar em aberto. */
+export function desfazerBaixaDaParcelaDeEmpreitada(base: BaseDados, autorId: string, contratoId: string, parcelaId: string): Resultado {
+  const contrato = base.contratosEmpreitada.find((item) => item.id === contratoId)
+  if (!contrato) return { ok: false, erro: 'Contrato não encontrado.' }
+  if (!ator(base, autorId) || !podePagarEmpreitada(base, autorId, contrato.obraId)) return { ok: false, erro: SO_ADMIN_PAGA_EMPREITADA }
+  if (!base.pagamentosEmpreitada.some((item) => item.contratoId === contratoId && item.parcelaId === parcelaId)) return { ok: false, erro: 'Esta parcela não tem pagamento ligado a ela. Abra o contrato para ver os pagamentos.' }
+  return { ok: true, base: { ...base, pagamentosEmpreitada: base.pagamentosEmpreitada.filter((item) => !(item.contratoId === contratoId && item.parcelaId === parcelaId)) } }
+}
+
 function somarDias(iso: string, dias: number): string {
   const data = new Date(`${iso}T00:00:00Z`)
   data.setUTCDate(data.getUTCDate() + dias)

@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
-import { darBaixaNaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
-import { darBaixaNaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
+import { darBaixaNaParcelaDeEmpreitada, desfazerBaixaDaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
+import { darBaixaNaParcelaDeServico, desfazerBaixaDaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { relogioReal, type Resultado } from '@/domain/operacoes'
 import { parcelasDeCompraParaPagar } from '@/domain/condicoesPagamento'
-import { comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra } from '@/domain/pagamentosCompra'
+import { comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra, desfazerBaixaDaParcelaDeCompra } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -40,6 +40,7 @@ type ParcelaParaPagar = {
   /** Data em que a parcela foi paga (aaaa-mm-dd); vazio se ainda não foi. */
   pagoEm: string
   baixar: () => Resultado
+  desfazer: () => Resultado
 }
 const ultimaData = (datas: string[]) => datas.sort().at(-1) ?? ''
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
@@ -72,6 +73,7 @@ export function ContasAPagarTela() {
       obraId: item.contrato.obraId, rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
       pagoEm: ultimaData(item.contrato.pagamentos.filter((pagamento) => pagamento.parcelaId === item.parcela.id).map((pagamento) => pagamento.data)),
       baixar: () => darBaixaNaParcelaDeServico(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
+      desfazer: () => desfazerBaixaDaParcelaDeServico(base, usuario.id, item.contrato.id, item.parcela.id),
     })),
     ...parcelasDeEmpreitadaParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => {
       const empreiteiro = base.pessoas.find((p) => p.id === item.contrato.empreiteiroId)
@@ -82,6 +84,7 @@ export function ContasAPagarTela() {
         data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
         pagoEm: ultimaData(base.pagamentosEmpreitada.filter((pagamento) => pagamento.contratoId === item.contrato.id && pagamento.parcelaId === item.parcela.id).map((pagamento) => pagamento.data)),
         baixar: () => darBaixaNaParcelaDeEmpreitada(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
+        desfazer: () => desfazerBaixaDaParcelaDeEmpreitada(base, usuario.id, item.contrato.id, item.parcela.id),
       }
     }),
     ...parcelasDeCompraParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => {
@@ -94,6 +97,7 @@ export function ContasAPagarTela() {
         // Pagamento sem parcela (anterior ao combinado) quita na ordem: vale a data do último pagamento do pedido.
         pagoEm: ultimaData(base.pagamentosCompra.filter((pagamento) => pagamento.obraId === item.plano.obraId && pagamento.numeroPedido === item.plano.numeroPedido && (pagamento.parcelaId === item.parcela.id || !pagamento.parcelaId)).map((pagamento) => pagamento.data)),
         baixar: () => darBaixaNaParcelaDeCompra(base, usuario.id, item.plano.obraId, item.plano.numeroPedido, item.parcela.id, hoje, relogio),
+        desfazer: () => desfazerBaixaDaParcelaDeCompra(base, usuario.id, item.plano.obraId, item.plano.numeroPedido, item.parcela.id),
       }
     }),
   ].sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'))
@@ -141,6 +145,10 @@ export function ContasAPagarTela() {
   async function darBaixa(item: ParcelaParaPagar) {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.falta)}?`, `${item.quem}. O pagamento é registrado com a data de hoje. Para anexar o comprovante, abra o contrato.`, 'Dar baixa', 'Cancelar')
     if (sim) await executar(item.baixar(), 'ficar')
+  }
+  async function desfazerBaixa(item: ParcelaParaPagar) {
+    const sim = await confirmar('Desfazer a baixa?', `${item.quem} volta a ficar em aberto, e o pagamento de ${formatarMoeda(item.valor)} registrado nela é apagado. Os comprovantes desse pagamento também saem.`, 'Desfazer a baixa', 'Cancelar')
+    if (sim) await executar(item.desfazer(), 'ficar')
   }
   async function baixaDaCompra(item: (typeof comprasTodas)[number]) {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.aPagarNaEntrega)}?`, `${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}. O pagamento do que já chegou é registrado com a data de hoje. Para anexar o comprovante, abra o pedido.`, 'Dar baixa', 'Cancelar')
@@ -215,7 +223,7 @@ export function ContasAPagarTela() {
                   </Text>
                 </Pressable>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
-                {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
+                {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} />}
                 <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
               </View>
             ))}

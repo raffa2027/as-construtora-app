@@ -808,6 +808,8 @@ export type RecebimentoCompra = {
   numeroDocumento: string
   /** Valor impresso na nota ou no pedido de venda (opcional), para conferir com o que o pedido manda cobrar pelo que chegou. */
   valorDocumento?: number
+  /** O administrador viu a diferença entre o valor da nota e o do pedido e aceitou. Sai quando a entrega é corrigida. */
+  diferencaConferida?: { em: string; porNome: string }
   /** Data do documento, aaaa-mm-dd. */
   data: string
   itens: LinhaRecebida[]

@@ -10,6 +10,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
+  conferirDiferencaDaNota, diferencaDaNota,
   rotuloDoRecebimento, situacaoDoRecebimento, valorPeloPedidoDaEntrega, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra, RecebimentoCompra } from '@/domain/tipos'
@@ -114,6 +115,10 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     await formulario.executar(removerAnexoRecebimento(base!, usuario!.id, recebimentoId, anexoId), 'ficar')
   }
 
+  async function conferir(id: string) {
+    const sim = await confirmar('Aceitar a diferença?', 'A nota veio com valor diferente do pedido. Ao confirmar, o alerta some e fica registrado que você conferiu. As parcelas e o gasto continuam pelo valor do pedido.', 'Conferi', 'Cancelar')
+    if (sim) await formulario.executar(conferirDiferencaDaNota(base!, usuario!.id, id, relogio), 'ficar')
+  }
   async function excluir(id: string, encerramento: boolean) {
     const sim = await confirmar(encerramento ? 'Desfazer o encerramento?' : 'Excluir este recebimento?', encerramento ? 'O pedido volta a esperar o que falta chegar.' : 'O que chegou nesta entrega deixa de contar no pedido.', encerramento ? 'Desfazer' : 'Excluir', 'Cancelar')
     if (!sim) return
@@ -165,9 +170,15 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
           })}
           {entrega.valorDocumento ? (
-            <Text style={[estilos.detalhe, Math.abs(entrega.valorDocumento - valorPeloPedidoDaEntrega(entrega)) >= 0.005 && { color: tema.alerta }]}>
-              {`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}`}{Math.abs(entrega.valorDocumento - valorPeloPedidoDaEntrega(entrega)) >= 0.005 ? ` · pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}` : ' · confere com o pedido'}
-            </Text>
+            <View style={{ gap: 6 }}>
+              <Text style={[estilos.detalhe, diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && { color: tema.alerta }]}>
+                {`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}`}{diferencaDaNota(entrega) !== 0 ? ` · pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))} (${formatarMoeda(Math.abs(diferencaDaNota(entrega)))} a ${diferencaDaNota(entrega) > 0 ? 'mais' : 'menos'})` : ' · confere com o pedido'}
+              </Text>
+              {diferencaDaNota(entrega) !== 0 && entrega.diferencaConferida ? <Text style={estilos.detalhe}>Diferença conferida por {entrega.diferencaConferida.porNome} em {formatarDataIso(entrega.diferencaConferida.em.slice(0, 10))}.</Text> : null}
+              {diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && podeDesfazer ? (
+                <View style={estilos.linha}><Botao pequeno rotulo="Conferi, está certo" variante="suave" onPress={() => void conferir(entrega.id)} desabilitado={formulario.salvando} /></View>
+              ) : null}
+            </View>
           ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}
           {entrega.anexos.length === 0 ? <View style={estilos.linha}><Etiqueta texto="Sem documento anexado" tom="ruim" /></View> : null}

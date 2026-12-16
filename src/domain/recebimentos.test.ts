@@ -6,7 +6,7 @@ import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, conferirDiferencaDaNota, corrigirRecebimento, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -271,5 +271,27 @@ describe('recebimento de pedido aprovado', () => {
     const corrigida = corrigirRecebimento(com.base, eng, registro.id, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-2'), valorDocumento: null }, relogio)
     if (!corrigida.ok) throw new Error(corrigida.erro)
     expect(corrigida.base.recebimentos[0]!.valorDocumento).toBeUndefined()
+  })
+  it('nota com valor diferente gera pendência de conferência para o administrador, e a correção a reabre', () => {
+    const { base, eng } = pedidoAprovado()
+    const admin = base.usuarios.find((u) => u.administradorGeral)!
+    const r = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-9'), valorDocumento: 400 }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const registro = r.base.recebimentos[0]!
+    expect(diferencaDaNota(registro)).toBe(80)
+    expect(entregasComDiferenca(r.base, eng)).toHaveLength(0)
+    expect(entregasComDiferenca(r.base, admin.id)).toHaveLength(1)
+    expect(conferirDiferencaDaNota(r.base, eng, registro.id, relogio).ok).toBe(false)
+    const conferida = conferirDiferencaDaNota(r.base, admin.id, registro.id, relogio)
+    if (!conferida.ok) throw new Error(conferida.erro)
+    expect(entregasComDiferenca(conferida.base, admin.id)).toHaveLength(0)
+    expect(conferida.base.recebimentos[0]!.diferencaConferida?.porNome).toBe(admin.nome)
+    const refeita = corrigirRecebimento(conferida.base, admin.id, registro.id, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-9'), valorDocumento: 410 }, relogio)
+    if (!refeita.ok) throw new Error(refeita.erro)
+    expect(entregasComDiferenca(refeita.base, admin.id)).toHaveLength(1)
+    const bate = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-10'), valorDocumento: 320 }, relogio)
+    if (!bate.ok) throw new Error(bate.erro)
+    expect(entregasComDiferenca(bate.base, admin.id)).toHaveLength(0)
+    expect(conferirDiferencaDaNota(bate.base, admin.id, bate.base.recebimentos[0]!.id, relogio).ok).toBe(false)
   })
 })

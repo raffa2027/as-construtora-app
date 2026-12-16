@@ -1,6 +1,6 @@
 import { linhasDeCompra } from '@/domain/estoque'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, pedidoMostrado, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
-import { ROTULO_DOCUMENTO, situacaoDoRecebimento, type SituacaoDoRecebimento } from '@/domain/recebimentos'
+import { diferencaDaNota, ROTULO_DOCUMENTO, situacaoDoRecebimento, type SituacaoDoRecebimento } from '@/domain/recebimentos'
 import type { AnexoRecebimento, BaseDados, DestinoPedido, SituacaoOrcamento } from '@/domain/tipos'
 
 /**
@@ -44,6 +44,10 @@ export type DocumentoDeCompra = {
   recebimento?: SituacaoDoRecebimento
   /** Só nas notas e pedidos de venda: a entrega ainda está sem foto ou PDF. */
   semAnexo: boolean
+  /** Só nas notas e pedidos de venda com valor informado: quanto a nota veio a mais (+) ou a menos (−) que o pedido. Ausente se bate. */
+  diferenca?: number
+  /** A diferença já foi conferida pelo administrador. */
+  diferencaConferida?: boolean
 }
 
 function partesDoPedido(pedido: Parameters<typeof itensComDesconto>[0]): { destino: string; valor: number }[] {
@@ -75,6 +79,7 @@ export function documentosDeCompra(base: BaseDados, obraId: string): DocumentoDe
       id: entrega.id, tipo: entrega.documento, titulo: `${ROTULO_DOCUMENTO[entrega.documento]} ${entrega.numeroDocumento}`, fornecedor: fornecedorDe(pedido?.fornecedorId ?? null),
       data: entrega.data, partes: emLista(partesDaEntrega.get(entrega.id)), valor: 0, numeroPedido: entrega.numeroPedido, pedidoId: pedido?.id ?? null,
       anexos: entrega.anexos, semAnexo: entrega.anexos.length === 0,
+      ...(diferencaDaNota(entrega) !== 0 ? { diferenca: diferencaDaNota(entrega), diferencaConferida: Boolean(entrega.diferencaConferida) } : {}),
     })
   }
   for (const grupo of grupos) {

@@ -71,6 +71,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
                   <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
                     <Text style={estilos.valor}>{formatarMoeda(item.valor)}</Text>
                     {item.semAnexo ? <Etiqueta texto="Sem anexo" tom="ruim" /> : null}
+                    {item.diferenca ? <Etiqueta texto={item.diferencaConferida ? 'Diferença conferida' : `Nota ${item.diferenca > 0 ? '+' : '−'}${formatarMoeda(Math.abs(item.diferenca))}`} tom={item.diferencaConferida ? 'neutro' : 'atencao'} /> : null}
                   </View>
                 </Pressable>
                 {item.anexos.map((anexo) => (

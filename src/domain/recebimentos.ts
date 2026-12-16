@@ -207,7 +207,7 @@ export function corrigirRecebimento(base: BaseDados, autorId: string, recebiment
   const preparada = prepararEntrega(base, registro.obraId, pedido, entrada, registro)
   if (!preparada.ok) return preparada
   const nova: RecebimentoCompra = {
-    ...registro, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, valorDocumento: valorDoDocumento(entrada).valorDocumento, data: entrada.data, itens: preparada.itens,
+    ...registro, diferencaConferida: undefined, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, valorDocumento: valorDoDocumento(entrada).valorDocumento, data: entrada.data, itens: preparada.itens,
     observacao: entrada.observacao.trim(), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome,
   }
   const alterada = { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? nova : item)) }
@@ -245,6 +245,31 @@ export function entregasSemAnexo(base: BaseDados, usuarioId: string): Recebiment
   return base.recebimentos
     .filter((item) => item.tipo === 'entrega' && item.anexos.length === 0 && podeReceber(base, usuarioId, item.obraId))
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+}
+
+/** Diferença entre o valor da nota e o que o pedido manda cobrar pelo que chegou (positiva: a nota veio a mais). Zero se não há valor de nota ou se bate. */
+export function diferencaDaNota(registro: Pick<RecebimentoCompra, 'itens' | 'valorDocumento' | 'tipo'>): number {
+  if (registro.tipo !== 'entrega' || !registro.valorDocumento) return 0
+  const diferenca = arredondar(registro.valorDocumento - valorPeloPedidoDaEntrega(registro), 2)
+  return Math.abs(diferenca) < 0.005 ? 0 : diferenca
+}
+
+/** Entregas com nota de valor diferente do pedido e ainda não conferidas, para quem aprova pedido (o administrador). */
+export function entregasComDiferenca(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
+  return base.recebimentos
+    .filter((item) => diferencaDaNota(item) !== 0 && !item.diferencaConferida && podeDesfazerRecebimento(base, usuarioId, item.obraId))
+    .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
+}
+
+/** O administrador confere a diferença e aceita: o alerta some. Se a entrega for corrigida, a conferência volta a ser pedida. */
+export function conferirDiferencaDaNota(base: BaseDados, autorId: string, recebimentoId: string, relogio: Relogio): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
+  const autor = base.usuarios.find((item) => item.id === autorId)
+  if (!autor || !podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: 'Só quem aprova pedido confere a diferença da nota.' }
+  if (diferencaDaNota(registro) === 0) return { ok: false, erro: 'Esta nota não tem diferença com o pedido.' }
+  const novo: RecebimentoCompra = { ...registro, diferencaConferida: { em: relogio.agora(), porNome: autor.nome } }
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? novo : item)) } }
 }
 
 /** Fecha o pedido com o que chegou. O que faltava não será mais esperado. */

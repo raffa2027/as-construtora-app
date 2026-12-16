@@ -37,8 +37,11 @@ type ParcelaParaPagar = {
   dias: number
   /** Parcela de material que vence na entrega: sem data. */
   naEntrega?: boolean
+  /** Data em que a parcela foi paga (aaaa-mm-dd); vazio se ainda não foi. */
+  pagoEm: string
   baixar: () => Resultado
 }
+const ultimaData = (datas: string[]) => datas.sort().at(-1) ?? ''
 const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
 
 type Aba = 'abertas' | 'vencidas' | 'pagas' | 'reembolsar'
@@ -55,7 +58,7 @@ export function ContasAPagarTela() {
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   const hoje = relogio.agora().slice(0, 10)
   const abertas = contasAPagar(base, usuario.id, hoje)
-  const pagas = base.despesas.filter((item) => !contaAPagar(item) && item.vencimento).map((despesa) => ({ despesa, dias: diasParaOPrazo(despesa.vencimento!, hoje) })).sort((a, b) => b.despesa.vencimento!.localeCompare(a.despesa.vencimento!))
+  const pagas = base.despesas.filter((item) => !contaAPagar(item) && item.vencimento).map((despesa) => ({ despesa, dias: diasParaOPrazo(despesa.vencimento!, hoje) })).sort((a, b) => b.despesa.data.localeCompare(a.despesa.data))
   const vencidas = abertas.filter((item) => item.dias < 0)
   const emSeteDias = abertas.filter((item) => item.dias >= 0 && item.dias <= 7)
   const soma = (itens: { despesa: Despesa }[]) => itens.reduce((total, item) => total + item.despesa.valor, 0)
@@ -67,6 +70,7 @@ export function ContasAPagarTela() {
       chave: `servico-${item.contrato.id}-${item.parcela.id}`, titulo: `${nomeDoContratadoServico(base, item.contrato)} · ${ROTULO_FUNCAO[item.contrato.funcao]} · ${item.parcela.rotulo}`,
       quem: `${nomeDoContratadoServico(base, item.contrato)} · ${item.parcela.rotulo}`, contrato: tituloDoContratoServico(item.contrato.numero), tipo: 'equipe técnica',
       obraId: item.contrato.obraId, rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
+      pagoEm: ultimaData(item.contrato.pagamentos.filter((pagamento) => pagamento.parcelaId === item.parcela.id).map((pagamento) => pagamento.data)),
       baixar: () => darBaixaNaParcelaDeServico(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
     })),
     ...parcelasDeEmpreitadaParaPagar(base, usuario.id, hoje).map((item): ParcelaParaPagar => {
@@ -76,6 +80,7 @@ export function ContasAPagarTela() {
         chave: `empreitada-${item.contrato.id}-${item.parcela.id}`, titulo: `${nome} · ${item.contrato.atividade} · ${item.parcela.rotulo}`, quem: `${nome} · ${item.parcela.rotulo}`,
         contrato: tituloDoContrato(item.contrato.numero), tipo: 'empreitada', obraId: item.contrato.obraId, rota: `/andamento/${item.contrato.obraId}/mao-de-obra/contrato/${item.contrato.id}`,
         data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias,
+        pagoEm: ultimaData(base.pagamentosEmpreitada.filter((pagamento) => pagamento.contratoId === item.contrato.id && pagamento.parcelaId === item.parcela.id).map((pagamento) => pagamento.data)),
         baixar: () => darBaixaNaParcelaDeEmpreitada(base, usuario.id, item.contrato.id, item.parcela.id, hoje, relogio),
       }
     }),
@@ -86,6 +91,8 @@ export function ContasAPagarTela() {
         chave: `compra-${item.plano.id}-${item.parcela.id}`, titulo: `${nome} · ${tituloDoPedido(item.plano.numeroPedido)} · ${item.parcela.rotulo}`, quem: `${nome} · ${tituloDoPedido(item.plano.numeroPedido)} · ${item.parcela.rotulo}`,
         contrato: tituloDoPedido(item.plano.numeroPedido), tipo: 'material', obraId: item.plano.obraId, rota: `/andamento/${item.plano.obraId}/compras/${item.pedido.id}`,
         data: item.parcela.data, valor: item.parcela.valor, falta: item.falta, situacao: item.situacao, dias: item.dias, naEntrega: item.parcela.naEntrega,
+        // Pagamento sem parcela (anterior ao combinado) quita na ordem: vale a data do último pagamento do pedido.
+        pagoEm: ultimaData(base.pagamentosCompra.filter((pagamento) => pagamento.obraId === item.plano.obraId && pagamento.numeroPedido === item.plano.numeroPedido && (pagamento.parcelaId === item.parcela.id || !pagamento.parcelaId)).map((pagamento) => pagamento.data)),
         baixar: () => darBaixaNaParcelaDeCompra(base, usuario.id, item.plano.obraId, item.plano.numeroPedido, item.parcela.id, hoje, relogio),
       }
     }),
@@ -97,9 +104,10 @@ export function ContasAPagarTela() {
   const valorDaParcela = (item: ParcelaParaPagar) => (item.situacao === 'paga' ? item.valor : item.falta)
   const somaParcelas = (itens: typeof todasAsParcelas) => itens.reduce((total, item) => total + valorDaParcela(item), 0)
   const parcelasEmSeteDias = parcelasAbertas.filter((item) => item.dias >= 0 && item.dias <= 7)
+  if (aba === 'pagas') parcelasDaAba.sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
   const parcelasFiltradas = parcelasDaAba.filter((item) => {
     if (obraId === 'empresa' ? true : obraId && item.obraId !== obraId) return false
-    if (mes && !item.data.startsWith(mes)) return false
+    if (mes && !(aba === 'pagas' ? item.pagoEm : item.data).startsWith(mes)) return false
     const texto = semAcento([item.titulo, nomeDaObra(item.obraId), item.tipo].join(' '))
     return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
   })
@@ -121,11 +129,12 @@ export function ContasAPagarTela() {
   const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
   const filtradas = daAba.filter((item) => {
     if (obraId === 'empresa' ? item.despesa.obraId : obraId && item.despesa.obraId !== obraId) return false
-    if (mes && !(item.despesa.vencimento ?? '').startsWith(mes)) return false
+    if (mes && !(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '').startsWith(mes)) return false
     const texto = semAcento([item.despesa.descricao, item.despesa.recebedor, item.despesa.observacao, nomeDoLugar(item.despesa)].join(' '))
     return palavras.every((palavra) => texto.includes(palavra))
   })
-  const meses = [...new Set([...daAba.map((item) => (item.despesa.vencimento ?? '').slice(0, 7)), ...parcelasDaAba.map((item) => item.data.slice(0, 7))])].filter(Boolean).sort()
+  const meses = [...new Set([...daAba.map((item) => (aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '').slice(0, 7)), ...parcelasDaAba.map((item) => (aba === 'pagas' ? item.pagoEm : item.data).slice(0, 7))])].filter(Boolean).sort()
+  const rotuloDoMes = aba === 'pagas' ? 'Pagamento' : 'Vencimento'
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1] : posicao === -1 ? (meses[0] ?? '') : mes)
@@ -171,7 +180,7 @@ export function ContasAPagarTela() {
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Todos os meses" onPress={() => setMes('')} style={{ flex: 1 }}>
-              <Text style={estilos.nomeMes}>{mes ? `Vencimento: ${nomeDoMes(mes)}` : 'Vencimento: todos os meses'}</Text>
+              <Text style={estilos.nomeMes}>{mes ? `${rotuloDoMes}: ${nomeDoMes(mes)}` : `${rotuloDoMes}: todos os meses`}</Text>
               {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={proximo} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]}><Text style={estilos.setaTexto}>›</Text></Pressable>
@@ -202,7 +211,7 @@ export function ContasAPagarTela() {
                 <Pressable accessibilityRole="button" onPress={() => router.push(item.rota)} style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.titulo}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
-                    {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
+                    {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : '', item.situacao === 'paga' && item.pagoEm ? `pago em ${formatarDataIso(item.pagoEm)}` : ''].filter(Boolean).join(' · ')}
                   </Text>
                 </Pressable>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}

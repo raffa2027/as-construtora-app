@@ -184,31 +184,31 @@ export function ContasAPagarTela() {
         {comprasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
             {comprasFiltradas.map((item, indice) => (
-              <Pressable key={item.pedido.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <View style={{ flex: 1 }}>
+              <View key={item.pedido.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                <Pressable accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
-                </View>
+                </Pressable>
                 <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
                 <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
-              </Pressable>
+              </View>
             ))}
           </View>
         ) : null}
         {parcelasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
             {parcelasFiltradas.map((item, indice) => (
-              <Pressable key={item.chave} accessibilityRole="button" onPress={() => router.push(item.rota)} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <View style={{ flex: 1 }}>
+              <View key={item.chave} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                <Pressable accessibilityRole="button" onPress={() => router.push(item.rota)} style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.titulo}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
                     {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : ''].filter(Boolean).join(' · ')}
                   </Text>
-                </View>
+                </Pressable>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
                 {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
                 <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
-              </Pressable>
+              </View>
             ))}
           </View>
         ) : null}

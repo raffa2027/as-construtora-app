@@ -170,14 +170,18 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
           })}
           {entrega.valorDocumento ? (
-            <View style={{ gap: 6 }}>
-              <Text style={[estilos.detalhe, diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && { color: tema.alerta }]}>
-                {`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}`}{diferencaDaNota(entrega) !== 0 ? ` · pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))} (${formatarMoeda(Math.abs(diferencaDaNota(entrega)))} a ${diferencaDaNota(entrega) > 0 ? 'mais' : 'menos'})` : ' · confere com o pedido'}
-              </Text>
-              {diferencaDaNota(entrega) !== 0 && entrega.diferencaConferida ? <Text style={estilos.detalhe}>Diferença conferida por {entrega.diferencaConferida.porNome} em {formatarDataIso(entrega.diferencaConferida.em.slice(0, 10))}.</Text> : null}
+            <View style={{ gap: 8 }}>
+              {diferencaDaNota(entrega) === 0 ? <Text style={estilos.detalhe}>{`Valor da nota: ${formatarMoeda(entrega.valorDocumento)} · confere com o pedido`}</Text> : (
+                <Faixa
+                  tom={entrega.diferencaConferida ? undefined : 'alerta'}
+                  texto={`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}. Pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}: a nota veio ${formatarMoeda(Math.abs(diferencaDaNota(entrega)))} a ${diferencaDaNota(entrega) > 0 ? 'mais' : 'menos'}.${entrega.diferencaConferida ? ` Conferida por ${entrega.diferencaConferida.porNome} em ${formatarDataIso(entrega.diferencaConferida.em.slice(0, 10))}.` : ''}`}
+                />
+              )}
               {diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && podeDesfazer ? (
-                <View style={estilos.linha}><Botao pequeno rotulo="Conferi, está certo" variante="suave" onPress={() => void conferir(entrega.id)} desabilitado={formulario.salvando} /></View>
+                <Botao rotulo="Conferi, está certo" variante="secundario" onPress={() => void conferir(entrega.id)} desabilitado={formulario.salvando} testID="conferir-diferenca" />
               ) : null}
+            </View>
+          ) : null}
             </View>
           ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}

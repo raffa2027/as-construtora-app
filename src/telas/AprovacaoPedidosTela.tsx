@@ -84,6 +84,17 @@ export function AprovacaoDePedidos() {
                     <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
                   </Pressable>
                   <Text style={estilos.detalhe}>{pedido.itens.length} {pedido.itens.length === 1 ? 'item' : 'itens'}{pedido.desconto > 0 ? ` · desconto de ${formatarMoeda(pedido.desconto)}` : ''}</Text>
+                  {pedido.pagamento ? (
+                    <View style={estilos.pagamento}>
+                      <Text style={estilos.nome}>Pagamento: {pedido.pagamento.condicaoNome}</Text>
+                      {pedido.pagamento.parcelas.map((parcela) => (
+                        <View key={parcela.id} style={estilos.parcela}>
+                          <Text style={[estilos.detalhe, { flex: 1 }]}>{parcela.rotulo} · {parcela.naEntrega || !parcela.data ? 'na entrega' : formatarDataIso(parcela.data)}</Text>
+                          <Text style={estilos.detalhe}>{formatarMoeda(parcela.valor)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : <Faixa tom="alerta" texto="Pedido sem condição de pagamento (anterior à regra nova)." />}
                   <View style={estilos.linha}>
                     <View style={{ flex: 1 }}><Botao rotulo="Ver os itens" variante="secundario" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/${pedido.id}`)} /></View>
                     <View style={{ flex: 1 }}><Botao rotulo={devolvendo === pedido.id ? 'Cancelar' : 'Devolver'} variante="fantasma" onPress={() => { setDevolvendo(devolvendo === pedido.id ? null : pedido.id); setMotivo('') }} /></View>
@@ -107,6 +118,8 @@ export function AprovacaoDePedidos() {
 const estilos = StyleSheet.create({
   obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  pagamento: { gap: 2, backgroundColor: tema.fundo, borderRadius: 8, padding: 8 },
+  parcela: { flexDirection: 'row', gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },

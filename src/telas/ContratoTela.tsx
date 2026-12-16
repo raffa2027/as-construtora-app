@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
+import { dividirIgualmente } from '@/domain/condicoesPagamento'
 import {
   anexarAoPagamento, parcelasTravadas, reajustarCombinado, removerAnexoDoPagamento,
   gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
@@ -159,6 +160,13 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     setSinalPct(texto)
     const numero = interpretarNumero(texto)
     setSinalValor(typeof numero === 'number' && totalNumero > 0 ? mascararValor(String(Math.round(((numero / 100) * totalNumero) * 100))) : '')
+  }
+
+  /** Reparte o valor do contrato igualmente entre as parcelas (a última leva os centavos), mantendo as datas. */
+  function dividirIgual() {
+    const partes = dividirIgualmente(totalNumero, parcelas.length)
+    if (partes.length === 0) return
+    setParcelas((atual) => atual.map((linha, posicao) => ({ ...linha, valor: textoDoValor(partes[posicao]!) })))
   }
 
   function gerar() {
@@ -408,6 +416,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
                   texto={Math.abs(somaParcelas - totalNumero) < 0.005 ? `As parcelas somam ${formatarMoeda(somaParcelas)}, o valor do contrato.` : `As parcelas somam ${formatarMoeda(somaParcelas)} e o contrato ${formatarMoeda(totalNumero)}: ${somaParcelas < totalNumero ? 'faltam' : 'sobram'} ${formatarMoeda(Math.abs(totalNumero - somaParcelas))}.`}
                 />
               ) : null}
+              {editavel && parcelas.length > 1 && !jaTemPagamentoNaParcela ? <Botao pequeno rotulo="Dividir igualmente" variante="secundario" onPress={dividirIgual} testID="dividir-igualmente" /> : null}
               {editavel && parcelas.length > 0 && !jaTemPagamentoNaParcela ? <Botao pequeno rotulo="Tirar o combinado" variante="fantasma" onPress={() => setParcelas([])} /> : null}
               {formulario.erros.parcelas ? <Text style={{ color: tema.perigo }}>{formulario.erros.parcelas}</Text> : null}
             </View>

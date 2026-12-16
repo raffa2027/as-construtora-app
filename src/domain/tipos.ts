@@ -806,6 +806,8 @@ export type RecebimentoCompra = {
   tipo: 'entrega' | 'encerramento'
   documento: DocumentoDoRecebimento | null
   numeroDocumento: string
+  /** Valor impresso na nota ou no pedido de venda (opcional), para conferir com o que o pedido manda cobrar pelo que chegou. */
+  valorDocumento?: number
   /** Data do documento, aaaa-mm-dd. */
   data: string
   itens: LinhaRecebida[]

@@ -5,17 +5,17 @@ import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'reac
 import { arquivoPodeSerAberto, guardarArquivo, visualizarArquivo } from '@/dados/arquivos'
 import type { Visualizacao } from '@/dados/arquivosComum'
 import { escolherFotos } from '@/dados/fotos'
-import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
-import { gruposDePedidos, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
+import { gruposDePedidos, itensComDesconto, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
-  rotuloDoRecebimento, situacaoDoRecebimento, type EstadoDoRecebimento,
+  rotuloDoRecebimento, situacaoDoRecebimento, valorPeloPedidoDaEntrega, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra, RecebimentoCompra } from '@/domain/tipos'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoQuantidade, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
 import { Visualizador } from '@/ui/visualizador'
@@ -164,6 +164,11 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             const item = pedido.itens.find((outro) => outro.id === linha.itemId)
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
           })}
+          {entrega.valorDocumento ? (
+            <Text style={[estilos.detalhe, Math.abs(entrega.valorDocumento - valorPeloPedidoDaEntrega(entrega)) >= 0.005 && { color: tema.alerta }]}>
+              {`Valor da nota: ${formatarMoeda(entrega.valorDocumento)}`}{Math.abs(entrega.valorDocumento - valorPeloPedidoDaEntrega(entrega)) >= 0.005 ? ` · pelo pedido seriam ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}` : ' · confere com o pedido'}
+            </Text>
+          ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}
           {entrega.anexos.length === 0 ? <View style={estilos.linha}><Etiqueta texto="Sem documento anexado" tom="ruim" /></View> : null}
           {entrega.anexos.map((anexo) => (
@@ -204,11 +209,19 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
   const [data, setData] = useState(formatarDataIso(corrigindo?.data ?? relogio.agora().slice(0, 10)))
   const [quantidades, setQuantidades] = useState<Record<string, number>>(Object.fromEntries((corrigindo?.itens ?? []).map((linha) => [linha.itemId, linha.quantidade])))
   const [observacao, setObservacao] = useState(corrigindo?.observacao ?? '')
+  const [valorNota, setValorNota] = useState(corrigindo?.valorDocumento ? mascararValor(String(Math.round(corrigindo.valorDocumento * 100))) : '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   // Ao corrigir, o que esta entrega já trouxe não conta como recebido: ela mesma pode ser refeita.
   const situacao = situacaoDoRecebimento({ recebimentos: base.recebimentos.filter((item) => item.id !== corrigindo?.id) }, pedido)
   const faltam = situacao.itens.filter((linha) => linha.pendente > 0)
   const fornecedor = base.pessoas.find((item) => item.id === pedido.fornecedorId)
+  // Quanto o pedido manda cobrar pelo que está sendo marcado como recebido, para conferir com o valor da nota.
+  const rateio = itensComDesconto(pedido)
+  const valorPeloPedido = valorPeloPedidoDaEntrega({
+    itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0, precoLiquido: rateio[pedido.itens.findIndex((item) => item.id === linha.item.id)]?.precoLiquido ?? linha.item.precoUnitario })),
+  })
+  const numeroDaNota = interpretarNumero(valorNota)
+  const valorDaNota = typeof numeroDaNota === 'number' ? numeroDaNota : 0
 
   async function salvar() {
     if (!corrigindo && anexos.length === 0) {
@@ -222,7 +235,7 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
     const iso = interpretarData(data)
     const entrada = {
       documento, numeroDocumento, data: iso && iso !== 'invalida' ? iso : '',
-      itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao, anexos,
+      itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0 })), observacao, anexos, valorDocumento: valorDaNota > 0 ? valorDaNota : null,
     }
     const resultado = corrigindo
       ? corrigirRecebimento(base, usuario!.id, corrigindo.id, entrada, relogio)
@@ -243,6 +256,13 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
         <Seletor rotulo="Documento do fornecedor" valor={documento} opcoes={OPCOES_DOCUMENTO} onChange={(valor) => setDocumento(valor as DocumentoDoRecebimento | null)} erro={formulario.erros.documento} />
         <Campo rotulo={documento === 'pedido_venda' ? 'Número do pedido de venda' : 'Número da nota fiscal'} valor={numeroDocumento} onChange={setNumeroDocumento} erro={formulario.erros.numeroDocumento} />
         <CampoData rotulo="Data do documento" valor={data} onChange={setData} erro={formulario.erros.data} />
+        <CampoValor rotulo="Valor da nota (R$, opcional)" valor={valorNota} onChange={setValorNota} erro={formulario.erros.valorDocumento} />
+        {valorDaNota > 0 && valorPeloPedido > 0 ? (
+          <Faixa
+            tom={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? undefined : 'alerta'}
+            texto={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? `A nota bate com o pedido: ${formatarMoeda(valorPeloPedido)}.` : `Pelo pedido, o que chegou vale ${formatarMoeda(valorPeloPedido)}. A nota vem com ${formatarMoeda(Math.abs(valorDaNota - valorPeloPedido))} a ${valorDaNota > valorPeloPedido ? 'mais' : 'menos'}.`}
+          />
+        ) : null}
         <View style={estilos.linha}>
           <Text style={[estilos.secao, { flex: 1 }]}>Quanto chegou</Text>
           <Pressable accessibilityRole="button" onPress={() => setQuantidades(Object.fromEntries(faltam.map((linha) => [linha.item.id, linha.pendente])))}>

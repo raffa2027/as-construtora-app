@@ -6,7 +6,7 @@ import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -256,5 +256,20 @@ describe('recebimento de pedido aprovado', () => {
     expect(filtrarDocumentosDeCompra(todos, 'nota_fiscal', '', 'estoque')[0]!.valor).toBe(320)
     expect(filtrarDocumentosDeCompra(todos, 'todos', '', 'etapa:fund').some((d) => d.tipo === 'pedido_compra')).toBe(true)
     expect(filtrarDocumentosDeCompra(todos, 'todos', '', 'etapa:alv')).toHaveLength(0)
+  })
+  it('o valor da nota é opcional, guardado só se maior que zero, e dá para conferir com o pedido', () => {
+    const { base, eng } = pedidoAprovado()
+    const sem = registrarRecebimento(base, eng, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }], 'NF-1'), relogio)
+    if (!sem.ok) throw new Error(sem.erro)
+    expect(sem.base.recebimentos[0]!.valorDocumento).toBeUndefined()
+    const com = registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-2'), valorDocumento: 330.5 }, relogio)
+    if (!com.ok) throw new Error(com.erro)
+    const registro = com.base.recebimentos[0]!
+    expect(registro.valorDocumento).toBe(330.5)
+    expect(valorPeloPedidoDaEntrega(registro)).toBe(320)
+    expect(registrarRecebimento(base, eng, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-3'), valorDocumento: -5 }, relogio).ok).toBe(false)
+    const corrigida = corrigirRecebimento(com.base, eng, registro.id, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-2'), valorDocumento: null }, relogio)
+    if (!corrigida.ok) throw new Error(corrigida.erro)
+    expect(corrigida.base.recebimentos[0]!.valorDocumento).toBeUndefined()
   })
 })

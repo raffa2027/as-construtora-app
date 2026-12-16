@@ -84,6 +84,8 @@ export type EntradaRecebimento = {
   data: string
   itens: { itemId: string; quantidade: number }[]
   observacao: string
+  /** Valor da nota ou do pedido de venda (opcional). */
+  valorDocumento?: number | null
   /** Fotos ou PDFs do documento, já guardados no aparelho. */
   anexos?: ArquivoRevisao[]
 }
@@ -117,6 +119,7 @@ function prepararEntrega(base: BaseDados, obraId: string, pedido: PedidoCompra, 
   const numeroDocumento = entrada.numeroDocumento.trim()
   if (!numeroDocumento) erros.numeroDocumento = 'Informe o número do documento.'
   if (!dataValida(entrada.data)) erros.data = 'Informe a data do documento.'
+  if (entrada.valorDocumento != null && !(Number.isFinite(entrada.valorDocumento) && entrada.valorDocumento >= 0)) erros.valorDocumento = 'Valor da nota inválido.'
   if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
   const jaRegistrado = base.recebimentos.some((item) => (
     item.id !== existente?.id && item.tipo === 'entrega' && item.obraId === obraId && item.documento === entrada.documento && item.numeroDocumento.toLowerCase() === numeroDocumento.toLowerCase()
@@ -146,6 +149,16 @@ function prepararEntrega(base: BaseDados, obraId: string, pedido: PedidoCompra, 
   return { ok: true, numeroDocumento, itens }
 }
 
+/** O valor da nota só é guardado quando foi informado e é maior que zero. */
+function valorDoDocumento(entrada: Pick<EntradaRecebimento, 'valorDocumento'>): { valorDocumento?: number } {
+  return entrada.valorDocumento && entrada.valorDocumento > 0 ? { valorDocumento: arredondar(entrada.valorDocumento, 2) } : {}
+}
+
+/** O que o pedido manda cobrar pelo que chegou nesta entrega: quantidade × preço líquido (já com o desconto do pedido). */
+export function valorPeloPedidoDaEntrega(registro: Pick<RecebimentoCompra, 'itens'>): number {
+  return arredondar(registro.itens.reduce((soma, linha) => soma + linha.quantidade * (linha.precoLiquido ?? 0), 0), 2)
+}
+
 /** Registra uma entrega. Só vale para pedido aprovado e aberto, e nunca além do que falta chegar. */
 export function registrarRecebimento(base: BaseDados, autorId: string, obraId: string, numero: number, entrada: EntradaRecebimento, relogio: Relogio): Resultado {
   const autor = atorQueRecebe(base, autorId, obraId)
@@ -159,7 +172,7 @@ export function registrarRecebimento(base: BaseDados, autorId: string, obraId: s
   if (!preparada.ok) return preparada
   const registro: RecebimentoCompra = {
     id: relogio.novoId(), obraId, numeroPedido: numero, tipo: 'entrega', documento: entrada.documento, numeroDocumento: preparada.numeroDocumento,
-    data: entrada.data, itens: preparada.itens, observacao: entrada.observacao.trim(), anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
+    ...valorDoDocumento(entrada), data: entrada.data, itens: preparada.itens, observacao: entrada.observacao.trim(), anexos: [], criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome,
   }
   registro.anexos = (entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))
   return { ok: true, id: registro.id, base: { ...base, recebimentos: [...base.recebimentos, registro] } }
@@ -194,7 +207,7 @@ export function corrigirRecebimento(base: BaseDados, autorId: string, recebiment
   const preparada = prepararEntrega(base, registro.obraId, pedido, entrada, registro)
   if (!preparada.ok) return preparada
   const nova: RecebimentoCompra = {
-    ...registro, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, data: entrada.data, itens: preparada.itens,
+    ...registro, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, valorDocumento: valorDoDocumento(entrada).valorDocumento, data: entrada.data, itens: preparada.itens,
     observacao: entrada.observacao.trim(), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome,
   }
   const alterada = { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? nova : item)) }

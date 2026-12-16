@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { contaAPagar, contasAPagar, destaqueDaConta, nomeDoMes, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
+import { contaAPagar, contasAPagar, desfazerBaixa as desfazerBaixaDaConta, destaqueDaConta, nomeDoMes, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { darBaixaNaParcelaDeEmpreitada, desfazerBaixaDaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
 import { darBaixaNaParcelaDeServico, desfazerBaixaDaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { relogioReal, type Resultado } from '@/domain/operacoes'
@@ -150,6 +150,10 @@ export function ContasAPagarTela() {
     const sim = await confirmar('Desfazer a baixa?', `${item.quem} volta a ficar em aberto, e o pagamento de ${formatarMoeda(item.valor)} registrado nela é apagado. Os comprovantes desse pagamento também saem.`, 'Desfazer a baixa', 'Cancelar')
     if (sim) await executar(item.desfazer(), 'ficar')
   }
+  async function desfazerBaixaDaDespesa(despesa: Despesa) {
+    const sim = await confirmar('Desfazer a baixa?', `${despesa.descricao} volta a ficar a pagar, vencendo em ${formatarDataIso(despesa.vencimento ?? despesa.data)}${despesa.valorOriginal ? `, com o valor combinado de ${formatarMoeda(despesa.valorOriginal)}` : ''}. Os arquivos anexados ficam.`, 'Desfazer a baixa', 'Cancelar')
+    if (sim) await executar(desfazerBaixaDaConta(base!, usuario!.id, despesa.id), 'ficar')
+  }
   async function baixaDaCompra(item: (typeof comprasTodas)[number]) {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.aPagarNaEntrega)}?`, `${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}. O pagamento do que já chegou é registrado com a data de hoje. Para anexar o comprovante, abra o pedido.`, 'Dar baixa', 'Cancelar')
     if (sim) await executar(darBaixaNaCompra(base!, usuario!.id, item.pedido.obraId, item.pedido.numero, hoje, relogio), 'ficar')
@@ -232,8 +236,8 @@ export function ContasAPagarTela() {
         {filtradas.length > 0 ? (
           <View style={estilos.lista}>
             {filtradas.map((item, indice) => (
-              <Pressable key={item.despesa.id} accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
-                <View style={{ flex: 1 }}>
+              <View key={item.despesa.id} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
+                <Pressable accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={{ flex: 1 }}>
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>
                     {(aba === 'reembolsar'
@@ -241,11 +245,12 @@ export function ContasAPagarTela() {
                       : [nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)]
                     ).filter(Boolean).join(' · ')}
                   </Text>
-                </View>
+                </Pressable>
                 {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
                 {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
+                {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
                 <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
-              </Pressable>
+              </View>
             ))}
           </View>
         ) : null}

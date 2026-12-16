@@ -182,8 +182,6 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
               ) : null}
             </View>
           ) : null}
-            </View>
-          ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}
           {entrega.anexos.length === 0 ? <View style={estilos.linha}><Etiqueta texto="Sem documento anexado" tom="ruim" /></View> : null}
           {entrega.anexos.map((anexo) => (

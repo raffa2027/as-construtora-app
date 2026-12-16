@@ -134,12 +134,32 @@ export function darBaixaNaParcelaDeCompra(base: BaseDados, autorId: string, obra
   return registrarPagamentoCompra(base, autorId, obraId, numero, { tipo: 'parcela', parcelaId, data, valor: linha.falta, observacao: '' }, relogio)
 }
 
-/** O que o resumo e o comparativo mostram do material: pago por mês do pagamento, e a pagar (total do pedido − pago) no mês da aprovação. */
+/**
+ * O que o resumo e o comparativo mostram do material: o pago no mês do pagamento e o a pagar (total do pedido − pago).
+ * Com combinado de parcelas, o a pagar cai no mês do vencimento de cada parcela; a "na entrega" cai no mês da primeira entrega (ou da aprovação, se nada chegou).
+ * Sem combinado (pedido antigo), tudo no mês da aprovação.
+ */
 export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean }[] {
   const lista: { valor: number; mes: string; aPagar: boolean }[] = []
   for (const pagamento of base.pagamentosCompra.filter((item) => item.obraId === obraId)) lista.push({ valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
   for (const saldo of saldosDosPedidos(base, obraId)) {
-    if (saldo.aPagar > 0.004) lista.push({ valor: saldo.aPagar, mes: (saldo.pedido.decididoEm ?? saldo.pedido.criadoEm).slice(0, 7), aPagar: true })
+    if (saldo.aPagar <= 0.004) continue
+    const mesDaAprovacao = (saldo.pedido.decididoEm ?? saldo.pedido.criadoEm).slice(0, 7)
+    const plano = planoDoPedido(base, obraId, saldo.pedido.numero)
+    if (!plano) {
+      lista.push({ valor: saldo.aPagar, mes: mesDaAprovacao, aPagar: true })
+      continue
+    }
+    const primeiraEntrega = base.recebimentos.filter((item) => item.obraId === obraId && item.numeroPedido === saldo.pedido.numero && item.tipo === 'entrega').map((item) => item.data).sort()[0]
+    let restante = saldo.aPagar
+    for (const linha of parcelasDoPlano(base, plano, '2000-01-01')) {
+      const valor = Math.min(restante, linha.falta)
+      if (valor <= 0.004) continue
+      restante = Math.round((restante - valor) * 100) / 100
+      const mes = linha.parcela.naEntrega || !linha.parcela.data ? (primeiraEntrega ?? saldo.pedido.decididoEm ?? saldo.pedido.criadoEm).slice(0, 7) : linha.parcela.data.slice(0, 7)
+      lista.push({ valor, mes, aPagar: true })
+    }
+    if (restante > 0.004) lista.push({ valor: restante, mes: mesDaAprovacao, aPagar: true })
   }
   return lista
 }

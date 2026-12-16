@@ -69,4 +69,15 @@ describe('pagamento de compra', () => {
     const sem = aceita(excluirPagamentoCompra(atual.base, admin.id, atual.id!))
     expect(saldoDoPedido(sem.base, sem.base.pedidos[0]!).aPagar).toBe(200)
   })
+  it('com combinado, o a pagar cai no mês de cada parcela; a da entrega, no mês da primeira entrega', () => {
+    const { base } = cenario()
+    const plano = { id: 'pl1', obraId: 'obra-1', numeroPedido: 1, condicaoNome: 'Sinal + entrega', parcelas: [
+      { id: 'p1', rotulo: 'Sinal', valor: 80, data: '2027-01-15', naEntrega: false },
+      { id: 'p2', rotulo: 'Na entrega', valor: 120, data: '', naEntrega: true },
+    ] }
+    const comPlano: BaseDados = { ...base, planosPagamentoCompra: [plano] }
+    expect(lancamentosDeMaterial(comPlano, 'obra-1')).toEqual([{ valor: 80, mes: '2027-01', aPagar: true }, { valor: 120, mes: '2026-11', aPagar: true }])
+    const comEntrega: BaseDados = { ...comPlano, recebimentos: [entrega(5)] }
+    expect(lancamentosDeMaterial(comEntrega, 'obra-1')[1]).toEqual({ valor: 120, mes: '2026-12', aPagar: true })
+  })
 })

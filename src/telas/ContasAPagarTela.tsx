@@ -227,7 +227,7 @@ export function ContasAPagarTela() {
                   </Text>
                 </Pressable>
                 {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
-                {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} />}
+                {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} />}
                 <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
               </View>
             ))}
@@ -248,7 +248,7 @@ export function ContasAPagarTela() {
                 </Pressable>
                 {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
                 {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
-                {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
+                {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
                 <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
               </View>
             ))}

@@ -487,8 +487,8 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
             ) : <Botao rotulo="Dar baixa no reembolso" onPress={() => setReembolsando(true)} testID="dar-baixa-reembolso" />}
           </View>
         ) : null}
-        {admin && !editando && !aberta && despesa.vencimento ? <Botao rotulo="Desfazer a baixa (voltar a ficar a pagar)" variante="secundario" onPress={() => void desfazerAPagar()} desabilitado={formulario.salvando} testID="desfazer-baixa" /> : null}
-        {admin && !editando && despesa.reembolso?.situacao === 'reembolsada' ? <Botao rotulo="Desfazer a baixa do reembolso" variante="secundario" onPress={() => void desfazerODoReembolso()} desabilitado={formulario.salvando} testID="desfazer-reembolso" /> : null}
+        {admin && !editando && !aberta && despesa.vencimento ? <Botao rotulo="Desfazer a baixa (voltar a ficar a pagar)" variante="suave" onPress={() => void desfazerAPagar()} desabilitado={formulario.salvando} testID="desfazer-baixa" /> : null}
+        {admin && !editando && despesa.reembolso?.situacao === 'reembolsada' ? <Botao rotulo="Desfazer a baixa do reembolso" variante="suave" onPress={() => void desfazerODoReembolso()} desabilitado={formulario.salvando} testID="desfazer-reembolso" /> : null}
         <View style={estilos.painel}>
           <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
           {despesa.anexos.length === 0 && !aberta ? (

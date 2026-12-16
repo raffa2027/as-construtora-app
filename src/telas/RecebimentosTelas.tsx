@@ -149,7 +149,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
       {situacao.encerramento ? (
         <View style={estilos.linha}>
           <Text style={[estilos.detalhe, { flex: 1 }]}>Encerrado por {situacao.encerramento.criadoPorNome} em {formatarDataIso(situacao.encerramento.data)}.</Text>
-          {podeDesfazer ? <Pressable accessibilityRole="button" onPress={() => void excluir(situacao.encerramento!.id, true)}><Text style={estilos.link}>Desfazer</Text></Pressable> : null}
+          {podeDesfazer ? <Botao pequeno rotulo="Desfazer o encerramento" variante="secundario" onPress={() => void excluir(situacao.encerramento!.id, true)} desabilitado={formulario.salvando} /> : null}
         </View>
       ) : null}
       {podeLancar && aguardando ? (
@@ -165,12 +165,16 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             <Text style={[estilos.nomeItem, { flex: 1, fontWeight: '700' }]}>
               {entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} {entrega.numeroDocumento}
             </Text>
-            {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Corrigir recebimento" hitSlop={8} onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}?recebimentoId=${entrega.id}`)}><Text style={estilos.link}>Corrigir</Text></Pressable>
-            ) : null}
-            {podeDesfazer ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir recebimento" hitSlop={8} onPress={() => void excluir(entrega.id, false)}><Text style={estilos.remover}>Excluir</Text></Pressable> : null}
           </View>
           <Text style={estilos.detalhe}>{formatarDataIso(entrega.data)} · registrado por {entrega.criadoPorNome}{entrega.corrigidoPorNome ? ` · corrigido por ${entrega.corrigidoPorNome}` : ''}</Text>
+          {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) || podeDesfazer ? (
+            <View style={estilos.linha}>
+              {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) ? (
+                <View style={{ flex: 1 }}><Botao pequeno rotulo="Corrigir entrega" variante="secundario" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}?recebimentoId=${entrega.id}`)} testID="corrigir-recebimento" /></View>
+              ) : null}
+              {podeDesfazer ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Excluir entrega" variante="perigo" onPress={() => void excluir(entrega.id, false)} desabilitado={formulario.salvando} testID="excluir-recebimento" /></View> : null}
+            </View>
+          ) : null}
           {entrega.itens.map((linha) => {
             const item = pedido.itens.find((outro) => outro.id === linha.itemId)
             return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>

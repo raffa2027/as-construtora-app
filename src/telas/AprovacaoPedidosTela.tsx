@@ -89,7 +89,7 @@ export function AprovacaoDePedidos() {
                       <Text style={estilos.nome}>Pagamento: {pedido.pagamento.condicaoNome}</Text>
                       {pedido.pagamento.parcelas.map((parcela) => (
                         <View key={parcela.id} style={estilos.parcela}>
-                          <Text style={[estilos.detalhe, { flex: 1 }]}>{parcela.rotulo} · {parcela.naEntrega || !parcela.data ? 'na entrega' : formatarDataIso(parcela.data)}</Text>
+                          <Text style={[estilos.detalhe, { flex: 1 }]}>{parcela.naEntrega || !parcela.data ? parcela.rotulo : `${parcela.rotulo} · ${formatarDataIso(parcela.data)}`}</Text>
                           <Text style={estilos.detalhe}>{formatarMoeda(parcela.valor)}</Text>
                         </View>
                       ))}

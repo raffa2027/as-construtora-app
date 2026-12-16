@@ -220,6 +220,7 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
   const valorPeloPedido = valorPeloPedidoDaEntrega({
     itens: faltam.map((linha) => ({ itemId: linha.item.id, quantidade: quantidades[linha.item.id] ?? 0, precoLiquido: rateio[pedido.itens.findIndex((item) => item.id === linha.item.id)]?.precoLiquido ?? linha.item.precoUnitario })),
   })
+  const precoDoItem = (itemId: string, padrao: number) => rateio[pedido.itens.findIndex((item) => item.id === itemId)]?.precoLiquido ?? padrao
   const numeroDaNota = interpretarNumero(valorNota)
   const valorDaNota = typeof numeroDaNota === 'number' ? numeroDaNota : 0
 
@@ -256,13 +257,6 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
         <Seletor rotulo="Documento do fornecedor" valor={documento} opcoes={OPCOES_DOCUMENTO} onChange={(valor) => setDocumento(valor as DocumentoDoRecebimento | null)} erro={formulario.erros.documento} />
         <Campo rotulo={documento === 'pedido_venda' ? 'Número do pedido de venda' : 'Número da nota fiscal'} valor={numeroDocumento} onChange={setNumeroDocumento} erro={formulario.erros.numeroDocumento} />
         <CampoData rotulo="Data do documento" valor={data} onChange={setData} erro={formulario.erros.data} />
-        <CampoValor rotulo="Valor da nota (R$, opcional)" valor={valorNota} onChange={setValorNota} erro={formulario.erros.valorDocumento} />
-        {valorDaNota > 0 && valorPeloPedido > 0 ? (
-          <Faixa
-            tom={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? undefined : 'alerta'}
-            texto={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? `A nota bate com o pedido: ${formatarMoeda(valorPeloPedido)}.` : `Pelo pedido, o que chegou vale ${formatarMoeda(valorPeloPedido)}. A nota vem com ${formatarMoeda(Math.abs(valorDaNota - valorPeloPedido))} a ${valorDaNota > valorPeloPedido ? 'mais' : 'menos'}.`}
-          />
-        ) : null}
         <View style={estilos.linha}>
           <Text style={[estilos.secao, { flex: 1 }]}>Quanto chegou</Text>
           <Pressable accessibilityRole="button" onPress={() => setQuantidades(Object.fromEntries(faltam.map((linha) => [linha.item.id, linha.pendente])))}>
@@ -273,6 +267,7 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
           <View key={linha.item.id} style={estilos.painel}>
             <Text style={estilos.nomeItem}>{linha.item.nome}</Text>
             <Text style={estilos.detalhe}>Faltam {formatarNumero(linha.pendente)} {unidade(linha.item.unidade)} (já chegaram {formatarNumero(linha.recebido)} de {formatarNumero(linha.pedido)})</Text>
+            <Text style={estilos.detalhe}>Preço no pedido: {formatarMoeda(precoDoItem(linha.item.id, linha.item.precoUnitario))} por {unidade(linha.item.unidade)}</Text>
             <CampoQuantidade
               semRolar
               rotulo={`Recebido agora (${unidade(linha.item.unidade)})`}
@@ -281,6 +276,20 @@ function FormularioDeRecebimento({ base, pedido, corrigindo }: { base: BaseDados
             />
           </View>
         ))}
+        {faltam.length > 0 ? (
+          <View style={estilos.painel}>
+            <Text style={estilos.secao}>Conferência com o pedido</Text>
+            <Text style={estilos.nomeItem}>{valorPeloPedido > 0 ? `Pelo pedido, o que está chegando vale ${formatarMoeda(valorPeloPedido)}` : 'Digite as quantidades que chegaram para ver quanto o pedido manda cobrar.'}</Text>
+            <CampoValor semRolar rotulo="Valor da nota (R$, opcional)" valor={valorNota} onChange={setValorNota} erro={formulario.erros.valorDocumento} />
+            {valorDaNota > 0 && valorPeloPedido > 0 ? (
+              <Faixa
+                tom={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? undefined : 'alerta'}
+                texto={Math.abs(valorDaNota - valorPeloPedido) < 0.005 ? `A nota bate com o pedido: ${formatarMoeda(valorPeloPedido)}.` : `A nota vem com ${formatarMoeda(Math.abs(valorDaNota - valorPeloPedido))} a ${valorDaNota > valorPeloPedido ? 'mais' : 'menos'} que o pedido (${formatarMoeda(valorPeloPedido)}).`}
+              />
+            ) : null}
+            {valorDaNota > 0 && valorPeloPedido === 0 ? <Faixa tom="alerta" texto="Informe as quantidades recebidas para conferir a nota com o pedido." /> : null}
+          </View>
+        ) : null}
         {!corrigindo ? (
           <>
         <Text style={estilos.secao}>Documento (nota fiscal ou pedido de venda)</Text>

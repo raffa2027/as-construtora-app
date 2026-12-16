@@ -810,6 +810,8 @@ export type RecebimentoCompra = {
   valorDocumento?: number
   /** O administrador viu a diferença entre o valor da nota e o do pedido e aceitou. Sai quando a entrega é corrigida. */
   diferencaConferida?: { em: string; porNome: string }
+  /** O administrador pediu ao engenheiro da obra que corrija a entrega. Some quando a entrega é corrigida ou o pedido é cancelado. */
+  correcaoPedida?: { em: string; porNome: string; recado: string; /** O engenheiro respondeu que não há erro. */ semErro?: { em: string; porNome: string; texto: string } }
   /** Data do documento, aaaa-mm-dd. */
   data: string
   itens: LinhaRecebida[]

@@ -10,7 +10,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
-  conferirDiferencaDaNota, corrigirValorDaNota, diferencaDaNota, podeCorrigirValorDaNota,
+  cancelarPedidoDeCorrecao, conferirDiferencaDaNota, corrigirValorDaNota, correcaoEmAberto, diferencaDaNota, pedirCorrecaoDaEntrega, podeCorrigirValorDaNota, responderQueNaoHaErro,
   rotuloDoRecebimento, situacaoDoRecebimento, valorPeloPedidoDaEntrega, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, PedidoCompra, RecebimentoCompra } from '@/domain/tipos'
@@ -88,6 +88,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
   const { base, usuario } = formulario
   const router = useRouter()
   const [novosValores, setNovosValores] = useState<Record<string, string>>({})
+  const [textos, setTextos] = useState<Record<string, string>>({})
   if (!base || !usuario) return null
   const situacao = situacaoDoRecebimento(base, pedido)
   const entregas = recebimentosDoPedido(base, pedido.obraId, pedido.numero).filter((item) => item.tipo === 'entrega')
@@ -120,6 +121,20 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     const numero = interpretarNumero(novosValores[id] ?? '')
     const resultado = corrigirValorDaNota(base!, usuario!.id, id, typeof numero === 'number' ? numero : null, relogio)
     if (await formulario.executar(resultado, 'ficar')) setNovosValores((atual) => ({ ...atual, [id]: '' }))
+  }
+  const texto = (chave: string) => textos[chave] ?? ''
+  const mudarTexto = (chave: string, valor: string) => setTextos((atual) => ({ ...atual, [chave]: valor }))
+  async function pedirCorrecao(id: string) {
+    const resultado = pedirCorrecaoDaEntrega(base!, usuario!.id, id, texto(`recado-${id}`), relogio)
+    if (await formulario.executar(resultado, 'ficar')) mudarTexto(`recado-${id}`, '')
+  }
+  async function cancelarCorrecao(id: string) {
+    const sim = await confirmar('Cancelar o pedido de correção?', 'O engenheiro deixa de receber o alerta. A diferença da nota continua para você conferir.', 'Cancelar o pedido', 'Voltar')
+    if (sim) await formulario.executar(cancelarPedidoDeCorrecao(base!, usuario!.id, id), 'ficar')
+  }
+  async function responderSemErro(id: string) {
+    const resultado = responderQueNaoHaErro(base!, usuario!.id, id, texto(`resposta-${id}`), relogio)
+    if (await formulario.executar(resultado, 'ficar')) mudarTexto(`resposta-${id}`, '')
   }
   async function conferir(id: string) {
     const sim = await confirmar('Aceitar a diferença?', 'A nota veio com valor diferente do pedido. Ao confirmar, o alerta some e fica registrado que você conferiu. As parcelas e o gasto continuam pelo valor do pedido.', 'Conferi', 'Cancelar')
@@ -196,6 +211,25 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
               {diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida && podeDesfazer ? (
                 <Botao rotulo="Conferi, está certo" variante="secundario" onPress={() => void conferir(entrega.id)} desabilitado={formulario.salvando} testID="conferir-diferenca" />
               ) : null}
+            </View>
+          ) : null}
+          {entrega.correcaoPedida ? (
+            <View style={{ gap: 8 }}>
+              <Faixa tom="alerta" texto={`${entrega.correcaoPedida.porNome} pediu a correção em ${formatarDataIso(entrega.correcaoPedida.em.slice(0, 10))}: ${entrega.correcaoPedida.recado}`} />
+              {entrega.correcaoPedida.semErro ? <Faixa texto={`${entrega.correcaoPedida.semErro.porNome} respondeu que não há erro: ${entrega.correcaoPedida.semErro.texto}`} /> : null}
+              {correcaoEmAberto(entrega) && !podeDesfazer && podeLancar ? (
+                <View style={{ gap: 6 }}>
+                  <Campo rotulo="Está certo? Explique para o administrador" valor={texto(`resposta-${entrega.id}`)} onChange={(valor) => mudarTexto(`resposta-${entrega.id}`, valor)} multilinha erro={formulario.erros.resposta} />
+                  <Botao pequeno rotulo="Responder que não há erro" variante="secundario" onPress={() => void responderSemErro(entrega.id)} desabilitado={formulario.salvando || !texto(`resposta-${entrega.id}`).trim()} testID="responder-sem-erro" />
+                </View>
+              ) : null}
+              {podeDesfazer ? <Botao pequeno rotulo="Cancelar o pedido de correção" variante="secundario" onPress={() => void cancelarCorrecao(entrega.id)} desabilitado={formulario.salvando} testID="cancelar-correcao" /> : null}
+            </View>
+          ) : null}
+          {podeDesfazer && !entrega.correcaoPedida && diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida ? (
+            <View style={{ gap: 6 }}>
+              <Campo rotulo="Recado para o engenheiro corrigir" valor={texto(`recado-${entrega.id}`)} onChange={(valor) => mudarTexto(`recado-${entrega.id}`, valor)} multilinha erro={formulario.erros.recado} dica="Ele recebe um alerta com este recado e pode corrigir a entrega." />
+              <Botao pequeno rotulo="Pedir correção ao engenheiro" variante="secundario" onPress={() => void pedirCorrecao(entrega.id)} desabilitado={formulario.salvando || !texto(`recado-${entrega.id}`).trim()} testID="pedir-correcao" />
             </View>
           ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}

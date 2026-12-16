@@ -9,7 +9,7 @@ import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
-import { diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
+import { correcoesPedidasAoEngenheiro, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
@@ -129,10 +129,25 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const diferenca = diferencaDaNota(entrega)
     alertas.push({
       id: `recebimento-diferenca-${entrega.id}`,
-      titulo: `Nota com valor diferente: ${tituloDoPedido(entrega.numeroPedido)}`,
-      detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${formatarMoeda(Math.abs(diferenca))} a ${diferenca > 0 ? 'mais' : 'menos'} que o pedido`].filter(Boolean).join(' · '),
+      titulo: entrega.correcaoPedida?.semErro ? `Engenheiro diz que a nota está certa: ${tituloDoPedido(entrega.numeroPedido)}` : `Nota com valor diferente: ${tituloDoPedido(entrega.numeroPedido)}`,
+      detalhe: [
+        base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`,
+        `${formatarMoeda(Math.abs(diferenca))} a ${diferenca > 0 ? 'mais' : 'menos'} que o pedido`,
+        entrega.correcaoPedida?.semErro ? `${entrega.correcaoPedida.semErro.porNome}: ${entrega.correcaoPedida.semErro.texto}` : entrega.correcaoPedida ? 'correção pedida, aguardando o engenheiro' : '',
+      ].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: false,
+    })
+  }
+
+  for (const entrega of correcoesPedidasAoEngenheiro(base, usuario.id)) {
+    const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
+    alertas.push({
+      id: `recebimento-correcao-pedida-${entrega.id}`,
+      titulo: `Correção pedida: ${tituloDoPedido(entrega.numeroPedido)}`,
+      detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${entrega.correcaoPedida!.porNome}: ${entrega.correcaoPedida!.recado}`].filter(Boolean).join(' · '),
+      rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
+      grave: true,
     })
   }
 

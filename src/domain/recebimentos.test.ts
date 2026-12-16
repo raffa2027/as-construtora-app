@@ -6,7 +6,7 @@ import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { anexarAoRecebimento, conferirDiferencaDaNota, corrigirRecebimento, corrigirValorDaNota, entregasParaConferirOValorDigitado, podeCorrigirValorDaNota, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
+import { anexarAoRecebimento, cancelarPedidoDeCorrecao, conferirDiferencaDaNota, correcoesPedidasAoEngenheiro, pedirCorrecaoDaEntrega, responderQueNaoHaErro, corrigirRecebimento, corrigirValorDaNota, entregasParaConferirOValorDigitado, podeCorrigirValorDaNota, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 let contador = 0
@@ -312,5 +312,39 @@ describe('recebimento de pedido aprovado', () => {
     expect(entregasParaConferirOValorDigitado(certa.base, eng)).toHaveLength(0)
     expect(entregasComDiferenca(certa.base, admin.id)).toHaveLength(0)
     expect(corrigirValorDaNota(certa.base, eng, registro.id, 999, outroDia).ok).toBe(false)
+  })
+  it('o administrador pede a correção; o engenheiro é alertado, corrige em qualquer dia ou responde que não há erro', () => {
+    const { base, eng } = pedidoAprovado()
+    const admin = base.usuarios.find((u) => u.administradorGeral)!
+    const r = registrarRecebimento(base, admin.id, 'obra-1', 1, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-30'), valorDocumento: 400 }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const id = r.base.recebimentos[0]!.id
+    const outroDia: Relogio = { agora: () => '2026-12-25T10:00:00Z', novoId: relogio.novoId }
+    expect(podeCorrigirRecebimento(r.base, eng, r.base.recebimentos[0]!, outroDia.agora())).toBe(false)
+    expect(pedirCorrecaoDaEntrega(r.base, eng, id, 'confira', relogio).ok).toBe(false)
+    expect(pedirCorrecaoDaEntrega(r.base, admin.id, id, '   ', relogio).ok).toBe(false)
+    const pedida = pedirCorrecaoDaEntrega(r.base, admin.id, id, 'Confira o valor da nota', relogio)
+    if (!pedida.ok) throw new Error(pedida.erro)
+    expect(pedirCorrecaoDaEntrega(pedida.base, admin.id, id, 'de novo', relogio).ok).toBe(false)
+    expect(correcoesPedidasAoEngenheiro(pedida.base, eng)).toHaveLength(1)
+    expect(correcoesPedidasAoEngenheiro(pedida.base, admin.id)).toHaveLength(0)
+    expect(podeCorrigirRecebimento(pedida.base, eng, pedida.base.recebimentos[0]!, outroDia.agora())).toBe(true)
+    // corrigir encerra o pedido de correção
+    const corrigida = corrigirRecebimento(pedida.base, eng, id, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-30'), valorDocumento: 320 }, outroDia)
+    if (!corrigida.ok) throw new Error(corrigida.erro)
+    expect(corrigida.base.recebimentos[0]!.correcaoPedida).toBeUndefined()
+    expect(correcoesPedidasAoEngenheiro(corrigida.base, eng)).toHaveLength(0)
+    // responder que não há erro tira o alerta do engenheiro e deixa o pedido registrado
+    expect(responderQueNaoHaErro(pedida.base, eng, id, '', relogio).ok).toBe(false)
+    const resposta = responderQueNaoHaErro(pedida.base, eng, id, 'A nota inclui o frete', relogio)
+    if (!resposta.ok) throw new Error(resposta.erro)
+    expect(correcoesPedidasAoEngenheiro(resposta.base, eng)).toHaveLength(0)
+    expect(resposta.base.recebimentos[0]!.correcaoPedida?.semErro?.texto).toBe('A nota inclui o frete')
+    expect(responderQueNaoHaErro(resposta.base, eng, id, 'outra', relogio).ok).toBe(false)
+    // cancelar
+    expect(cancelarPedidoDeCorrecao(pedida.base, eng, id).ok).toBe(false)
+    const cancelada = cancelarPedidoDeCorrecao(resposta.base, admin.id, id)
+    if (!cancelada.ok) throw new Error(cancelada.erro)
+    expect(cancelada.base.recebimentos[0]!.correcaoPedida).toBeUndefined()
   })
 })

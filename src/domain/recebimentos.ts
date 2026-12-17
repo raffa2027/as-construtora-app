@@ -1,6 +1,7 @@
 import { estoqueDaObra, materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
-import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
+import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
 
 /**
@@ -34,7 +35,17 @@ function arredondar(valor: number, casas = 2): number {
   return Math.round((valor + Number.EPSILON) * fator) / fator
 }
 
-export const podeReceber = podeEditarPedido
+/**
+ * Dar entrada no material de um pedido é uma permissão própria (recebimento), separada de criar ou editar pedido: o encarregado
+ * recebe sem poder mexer nos pedidos. Precisa também ver os pedidos da obra, para escolher a qual dar entrada.
+ */
+export function podeReceber(base: BaseDados, usuarioId: string, obraId: string): boolean {
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  const perfil = usuario ? base.perfis.find((item) => item.id === usuario.perfilId) : undefined
+  if (!usuario || !perfil) return false
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'recebimento', 'lancar')) return false
+  return podeVerPedido(base, usuarioId, obraId) && obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
+}
 export const podeDesfazerRecebimento = podeAprovarPedido
 
 export function recebimentosDoPedido(base: Pick<BaseDados, 'recebimentos'>, obraId: string, numero: number): RecebimentoCompra[] {

@@ -4,7 +4,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { documentosDeCompra, filtrarDocumentosDeCompra } from '@/domain/documentosCompra'
 import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
-import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
+import { aprovarPedidos, enviarPedido, podeAprovarPedido, podeEditarPedido, podeVerPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { anexarAoRecebimento, cancelarPedidoDeCorrecao, conferirDiferencaDaNota, correcoesPedidasAoEngenheiro, pedirCorrecaoDaEntrega, responderQueNaoHaErro, corrigirRecebimento, corrigirValorDaNota, entregasParaConferirOValorDigitado, podeCorrigirValorDaNota, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
@@ -369,5 +369,32 @@ describe('recebimento de pedido aprovado', () => {
     expect(doEngenheiro?.rotulo).toBe('Corrigir')
     expect(alertasDe(pedida.base, eng)[0]!.id).toBe(doEngenheiro!.id)
     expect(alertasDe(pedida.base, admin).some((a) => a.id.startsWith('recebimento-correcao-pedida-'))).toBe(false)
+  })
+})
+
+describe('encarregado que só dá entrada no material', () => {
+  function comEncarregado(recebimentoLigado = true) {
+    const { base, admin, pedidoId } = pedidoAprovado()
+    const perfil = base.perfis.find((x) => x.codigo === 'encarregado')!
+    const enc = { ...base.usuarios.find((u) => u.administradorGeral)!, id: 'enc', administradorGeral: false, perfilId: perfil.id, obraIds: ['obra-1'] }
+    const perfis = base.perfis.map((x) => (x.id === perfil.id ? { ...x, permissoes: { ...x.permissoes, recebimento: { ...x.permissoes.recebimento, lancar: recebimentoLigado } } } : x))
+    return { base: { ...base, perfis, usuarios: [...base.usuarios, enc] }, enc: 'enc', admin, pedidoId }
+  }
+
+  it('recebe o material de um pedido sem poder criar, editar nem aprovar pedido', () => {
+    const { base, enc } = comEncarregado()
+    expect(registrarRecebimento(base, enc, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }]), relogio).ok).toBe(true)
+    expect(podeEditarPedido(base, enc, 'obra-1')).toBe(false)
+    expect(podeAprovarPedido(base, enc, 'obra-1')).toBe(false)
+    expect(podeVerPedido(base, enc, 'obra-1')).toBe(true)
+    const entrada: EntradaPedido = { fornecedorId: 'forn', itens: [item('z', base.pedidos[0]!.itens[0]!.materialId, 1, 1)], desconto: 0, observacao: '', pagamento: avista([item('z', base.pedidos[0]!.itens[0]!.materialId, 1, 1)]) }
+    expect(salvarPedido(base, enc, 'obra-1', null, entrada, relogio).ok).toBe(false)
+    expect(salvarPedido(base, enc, 'obra-1', 1, entrada, relogio).ok).toBe(false)
+  })
+
+  it('com o recebimento desligado, vê o pedido mas não dá entrada', () => {
+    const { base, enc } = comEncarregado(false)
+    expect(podeVerPedido(base, enc, 'obra-1')).toBe(true)
+    expect(registrarRecebimento(base, enc, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }]), relogio).ok).toBe(false)
   })
 })

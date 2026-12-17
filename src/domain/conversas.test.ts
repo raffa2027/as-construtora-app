@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { criarBaseInicial } from '@/dados/seed'
+import { alertasDoUsuario } from '@/domain/alertas'
+import { apagarMensagem, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { estruturaVazia } from '@/domain/estrutura'
+import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
+
+let n = 0
+let hora = 0
+const relogio: Relogio = { agora: () => `2026-12-10T12:${String(++hora).padStart(2, '0')}:00.000Z`, novoId: () => `id-${++n}` } as Relogio
+const foto: ArquivoRevisao = { nomeArquivo: 'foto.jpg', mime: 'image/jpeg', tamanho: 10, uri: 'file:///foto.jpg' } as ArquivoRevisao
+
+function cenario() {
+  const inicial = criarBaseInicial()
+  const admin = inicial.usuarios.find((u) => u.administradorGeral)!
+  const obra = (id: string) => ({
+    id, nome: `Obra ${id}`, endereco: '', cidade: '', uf: '', status: 'EM EXECUÇÃO' as const, inicio: null, previsaoTermino: null, dataRealTermino: null,
+    dataFinalizacaoEmpreendimento: null, dataInicioVendas: null, areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '',
+    dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
+  })
+  const usuario = (id: string, codigo: 'engenheiro' | 'encarregado', obraIds: string[]) => ({ ...admin, id, nome: id, administradorGeral: false, perfilId: inicial.perfis.find((x) => x.codigo === codigo)!.id, obraIds })
+  const base: BaseDados = {
+    ...inicial,
+    obras: [obra('o1'), obra('o2')],
+    usuarios: [...inicial.usuarios, usuario('yuri', 'engenheiro', ['o1']), usuario('enc', 'encarregado', ['o1']), usuario('outro', 'engenheiro', ['o2'])],
+  }
+  return { base, admin: admin.id }
+}
+
+describe('conversas da obra', () => {
+  it('participam o administrador e quem atua na obra, não quem é de outra', () => {
+    const { base } = cenario()
+    expect(participantesDaObra(base, 'o1').map((u) => u.id).sort()).toEqual([base.usuarios.find((u) => u.administradorGeral)!.id, 'enc', 'yuri'].sort())
+    expect(conversaDaChave(base, 'outro', 'o1', 'grupo')).toBeNull()
+    expect(conversaDaChave(base, 'yuri', 'o1', 'enc')?.id).toBe(conversaIdDireta('o1', 'enc', 'yuri'))
+    expect(conversaDaChave(base, 'yuri', 'o1', 'outro')).toBeNull()
+  })
+
+  it('envia texto e foto; precisa de um dos dois; quem é de fora não envia', () => {
+    const { base } = cenario()
+    expect(enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: '  ' }, relogio).ok).toBe(false)
+    expect(enviarMensagem(base, 'outro', 'o1', 'grupo', { texto: 'oi' }, relogio).ok).toBe(false)
+    const ok = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: ' Cimento chegou ', anexos: [foto] }, relogio)
+    expect(ok.ok && ok.base.mensagens[0]).toMatchObject({ texto: 'Cimento chegou', tipo: 'grupo', remetenteNome: 'yuri' })
+    expect(ok.ok && ok.base.mensagens[0]!.anexos).toHaveLength(1)
+  })
+
+  it('conta mensagens novas por obra, some ao ler, e só a conversa direta dos dois aparece para eles', () => {
+    const { base, admin } = cenario()
+    const a = enviarMensagem(base, admin, 'o1', 'grupo', { texto: 'Bom dia' }, relogio)
+    const b = enviarMensagem(a.ok ? a.base : base, admin, 'o1', 'yuri', { texto: 'Só para você' }, relogio)
+    if (!a.ok || !b.ok) throw new Error('falhou')
+    expect(totalDeNaoLidas(b.base, 'yuri')).toBe(2)
+    expect(totalDeNaoLidas(b.base, 'enc')).toBe(1)
+    expect(totalDeNaoLidas(b.base, 'outro')).toBe(0)
+    expect(totalDeNaoLidas(b.base, admin)).toBe(0)
+    const lida = marcarComoLida(b.base, 'yuri', 'o1', 'grupo')
+    expect(totalDeNaoLidas(lida, 'yuri')).toBe(1)
+    expect(marcarComoLida(lida, 'yuri', 'o1', 'grupo')).toBe(lida)
+    const resumo = resumosDasConversas(b.base, 'yuri', 'o1')
+    expect(resumo[0]).toMatchObject({ tipo: 'direta', chave: admin, naoLidas: 1 })
+    expect(resumo.find((item) => item.tipo === 'grupo')).toMatchObject({ naoLidas: 1 })
+    expect(naoLidasPorObra(b.base, 'yuri')).toEqual([{ obraId: 'o1', total: 2, remetentes: [base.usuarios.find((u) => u.id === admin)!.nome] }])
+  })
+
+  it('apagar esconde o conteúdo de todos, menos do administrador, que mantém o original', () => {
+    const { base, admin } = cenario()
+    const a = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'Combinei errado', anexos: [foto] }, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    expect(apagarMensagem(a.base, 'enc', a.id!, relogio).ok).toBe(false)
+    const b = apagarMensagem(a.base, 'yuri', a.id!, relogio)
+    if (!b.ok) throw new Error(b.erro)
+    expect(apagarMensagem(b.base, 'yuri', a.id!, relogio).ok).toBe(false)
+    const guardada = b.base.mensagens[0]!
+    expect(guardada).toMatchObject({ texto: '', anexos: [] })
+    expect(mensagemParaOLeitor(b.base, 'enc', guardada)).toMatchObject({ texto: '', apagadaPor: 'yuri', conteudoMantido: false })
+    expect(mensagemParaOLeitor(b.base, admin, guardada)).toMatchObject({ texto: 'Combinei errado', apagadaPor: 'yuri', conteudoMantido: true })
+    expect(mensagemParaOLeitor(b.base, admin, guardada).anexos).toHaveLength(1)
+    // O administrador também apaga a de outro; apagada não conta como nova.
+    const c = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'x' }, relogio)
+    if (!c.ok) throw new Error(c.erro)
+    expect(apagarMensagem(c.base, admin, c.id!, relogio).ok).toBe(true)
+  })
+
+  it('o administrador é avisado na lista de Alertas, com o nome da obra', () => {
+    const { base, admin } = cenario()
+    const a = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'Chegou o material' }, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    const usuario = a.base.usuarios.find((u) => u.id === admin)!
+    const alerta = alertasDoUsuario(a.base, usuario, a.base.perfis.find((p) => p.id === usuario.perfilId)!, '2026-12-10').find((x) => x.id === 'conversa-o1')
+    expect(alerta).toMatchObject({ titulo: '1 mensagem nova', rota: '/andamento/o1/conversas' })
+    expect(alerta?.detalhe).toContain('Obra o1')
+    expect(mensagensDaConversa(a.base, 'o1:grupo')).toHaveLength(1)
+  })
+})

@@ -6,6 +6,7 @@ import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas 
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
+import { naoLidasDaObra } from '@/domain/conversas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
@@ -96,7 +97,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
     <Tela
       titulo={obra.nome}
       subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}
-      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} onAbrir={(item) => router.push(item.rota)} />}
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} conversas={naoLidasDaObra(base, usuario.id, obra.id)} onAbrir={(item) => router.push(item.rota)} />}
     >
       <Selo texto={obra.status} />
       {alertas ? <Faixa tom="alerta" texto={alertas} /> : null}

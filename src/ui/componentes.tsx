@@ -34,6 +34,16 @@ export function RolarParaOTopoQuando({ quando }: { quando: unknown }) {
   return null
 }
 
+/** Fica dentro da Tela: toda vez que `quando` muda, a tela rola até o fim. Serve para uma conversa, onde o mais novo fica embaixo. */
+export function RolarParaOFimQuando({ quando }: { quando: unknown }) {
+  const rolagem = useContext(RolagemDaTela)
+  useEffect(() => {
+    const espera = setTimeout(() => rolagem?.current?.scrollToEnd({ animated: false }), 80)
+    return () => clearTimeout(espera)
+  }, [quando, rolagem])
+  return null
+}
+
 export function Tela({
   titulo,
   subtitulo,

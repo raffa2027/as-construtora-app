@@ -47,6 +47,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', grupo: 'Obra', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', grupo: 'Obra', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', grupo: 'Obra', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
+  { id: 'conversas', titulo: 'Conversas da obra', curto: 'Conversas', grupo: 'Obra', caminho: (id) => `/andamento/${id}/conversas`, modulos: [] },
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'compras', titulo: 'Pedidos de compra', curto: 'Pedidos', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
@@ -66,6 +67,6 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
   return ITENS_DA_OBRA
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
-    .filter((item) => item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', { obraId })))
+    .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho, grupo }) => ({ id, titulo, curto, rota: caminho(obraId), grupo }))
 }

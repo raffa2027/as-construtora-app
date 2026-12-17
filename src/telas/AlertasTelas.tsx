@@ -147,10 +147,3 @@ function AvisosNesteAparelho() {
   )
 }
 
-export function Conversas() {
-  return (
-    <Tela titulo="Conversas" subtitulo="Em breve">
-      <Faixa texto="A troca de mensagens depende dos dados na nuvem, para chegar ao aparelho da outra pessoa. Por enquanto esta tela não envia nada." />
-    </Tela>
-  )
-}

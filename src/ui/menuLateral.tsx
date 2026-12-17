@@ -88,11 +88,13 @@ function TituloDoGrupo({ nome, aberto, recolhido, onPress }: { nome: string; abe
   )
 }
 
-export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
+export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }: {
   itens: ItemMenu[]
   ativo?: IconeMenu
   /** Quantidade mostrada sobre o item Alertas. */
   avisos?: number
+  /** Mensagens novas, mostradas sobre o item Conversas. */
+  conversas?: number
   onAbrir: (item: ItemMenu) => void
 }) {
   const { width } = useWindowDimensions()
@@ -152,7 +154,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, onAbrir }: {
           }
           const marcado = item.id === ativo
           const cor = marcado ? tema.sobrePrimaria : tema.tinta
-          const contagem = item.id === 'alertas' && avisos > 0 ? avisos : 0
+          const contagem = item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0
           return (
             <View key={item.id}>
             {cabecalho ? <TituloDoGrupo nome={cabecalho} aberto recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null}

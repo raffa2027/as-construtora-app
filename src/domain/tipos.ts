@@ -763,6 +763,29 @@ export type TipoPagamentoCompra = 'sinal' | 'contra_entrega' | 'a_vista' | 'parc
 /** Quando vence uma parcela da condição de pagamento: na aprovação do pedido (sinal ou à vista), na entrega, ou X dias depois da aprovação. */
 export type VencimentoDaParcelaCompra = { tipo: 'aprovacao' | 'entrega' | 'dias'; dias: number }
 
+/** Mensagem de uma conversa da obra: no grupo da obra ou direta entre duas pessoas. Apagada, perde o texto e os anexos; o original fica em `MensagemApagada`, que só o administrador lê. */
+export type MensagemConversa = {
+  id: string
+  obraId: string
+  /** `obraId:grupo` ou `obraId:dm:idMenor:idMaior`. */
+  conversaId: string
+  tipo: 'grupo' | 'direta'
+  /** Só na conversa direta: os dois usuários. */
+  participantes: string[]
+  remetenteId: string
+  remetenteNome: string
+  texto: string
+  anexos: AnexoRecebimento[]
+  criadaEm: string
+  apagada?: { em: string; porId: string; porNome: string }
+}
+
+/** O conteúdo original de uma mensagem apagada. Só o administrador (e quem a escreveu) lê. */
+export type MensagemApagada = { id: string; obraId: string; remetenteId: string; texto: string; anexos: AnexoRecebimento[] }
+
+/** Até quando uma pessoa já leu uma conversa. */
+export type LeituraConversa = { id: string; conversaId: string; obraId: string; usuarioId: string; ate: string }
+
 /** Conta que se repete todo mês (contabilidade, aluguel): o app cria a conta a pagar de cada mês. `obraId` nulo é despesa da empresa. */
 export type ContaRecorrente = {
   id: string
@@ -913,6 +936,9 @@ export type BaseDados = {
   pagamentosCompra: PagamentoCompra[]
   condicoesPagamento: CondicaoPagamento[]
   contasRecorrentes: ContaRecorrente[]
+  mensagens: MensagemConversa[]
+  mensagensApagadas: MensagemApagada[]
+  leiturasConversa: LeituraConversa[]
   planosPagamentoCompra: PlanoPagamentoCompra[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]

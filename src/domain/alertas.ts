@@ -1,4 +1,5 @@
 import { ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
+import { naoLidasPorObra } from '@/domain/conversas'
 import { DIAS_AVISO_PRAZO, pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
@@ -280,6 +281,14 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     alertas.push({
       id: `parceiro-modificado-${alteracao.id}`, titulo: `Parceiro modificado: ${alteracao.pessoaNome}`,
       detalhe: `${alteracao.porNome} alterou: ${alteracao.mudancas.join('; ')}`, rota: `/cadastros/pessoas/${alteracao.pessoaId}`, grave: false,
+    })
+  }
+
+  for (const item of naoLidasPorObra(base, usuario.id)) {
+    alertas.push({
+      id: `conversa-${item.obraId}`, titulo: `${item.total} ${item.total === 1 ? 'mensagem nova' : 'mensagens novas'}`,
+      detalhe: [base.obras.find((obra) => obra.id === item.obraId)?.nome, item.remetentes.join(', ')].filter(Boolean).join(' · '),
+      rota: `/andamento/${item.obraId}/conversas`, grave: false,
     })
   }
 

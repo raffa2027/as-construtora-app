@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRouter } from 'expo-router'
 import { Pressable } from 'react-native'
 import { alertasDoUsuario } from '@/domain/alertas'
+import { totalDeNaoLidas } from '@/domain/conversas'
 import { itensDoMenu } from '@/domain/menu'
 import { pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
@@ -34,6 +35,7 @@ export function InicioTela() {
           itens={itensDoMenu(base, usuario, perfil)}
           ativo="inicio"
           avisos={alertasDoUsuario(base, usuario, perfil, hojeLocal()).length}
+          conversas={totalDeNaoLidas(base, usuario.id)}
           onAbrir={(item) => {
             if (item.id !== 'inicio') router.push(item.rota)
           }}

@@ -1,5 +1,5 @@
-import { Conversas } from '@/telas/AlertasTelas'
+import { ConversasDasObras } from '@/telas/ConversasTelas'
 
 export default function Pagina() {
-  return <Conversas />
+  return <ConversasDasObras />
 }

@@ -4,7 +4,7 @@ import type { StatusEmpreendimento } from '@/domain/tipos'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
-export type Tom = 'info' | 'bom' | 'ruim' | 'atencao' | 'neutro'
+export type Tom = 'info' | 'bom' | 'ruim' | 'atencao' | 'neutro' | 'lilas'
 
 const TONS: Record<Tom, { texto: string; fundo: string }> = {
   info: { texto: tema.info, fundo: tema.infoFundo },
@@ -12,6 +12,7 @@ const TONS: Record<Tom, { texto: string; fundo: string }> = {
   ruim: { texto: tema.perigo, fundo: tema.perigoFundo },
   atencao: { texto: tema.alerta, fundo: tema.alertaFundo },
   neutro: { texto: tema.tinta, fundo: tema.suave },
+  lilas: { texto: tema.lilas, fundo: tema.lilasFundo },
 }
 
 export const STATUS_DA_OBRA: Record<StatusEmpreendimento, { nome: string; tom: Tom }> = {

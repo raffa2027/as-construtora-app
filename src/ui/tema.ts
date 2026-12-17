@@ -46,6 +46,9 @@ export const tema = {
   /** Linha de conta a pagar perto do vencimento (amarelo claro) e já vencida (vermelho claro). */
   contaProximaFundo: '#FFF9DC',
   contaVencidaFundo: '#FCE9E7',
+  /** Pedido de uma pessoa a outra (correção, conferência): etiqueta lilás, para não se confundir com atraso. */
+  lilas: '#4B3B7A',
+  lilasFundo: '#ECE6F7',
   info: '#1E3A4C',
   infoFundo: '#E7EEF4',
 }

@@ -347,4 +347,18 @@ describe('recebimento de pedido aprovado', () => {
     if (!cancelada.ok) throw new Error(cancelada.erro)
     expect(cancelada.base.recebimentos[0]!.correcaoPedida).toBeUndefined()
   })
+  it('o alerta de correção pedida aparece na lista de alertas do engenheiro, mesmo com a entrega registrada pelo administrador', () => {
+    const { base, eng, admin } = pedidoAprovado()
+    const r = receber(base, admin, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-40'), valorDocumento: 400 })
+    const pedida = pedirCorrecaoDaEntrega(r, admin, r.recebimentos[0]!.id, 'CORRIGIR O VALOR', relogio)
+    if (!pedida.ok) throw new Error(pedida.erro)
+    const alertasDe = (b: BaseDados, id: string) => {
+      const usuario = b.usuarios.find((u) => u.id === id)!
+      return alertasDoUsuario(b, usuario, b.perfis.find((x) => x.id === usuario.perfilId)!, '2026-12-10')
+    }
+    const doEngenheiro = alertasDe(pedida.base, eng).find((a) => a.id.startsWith('recebimento-correcao-pedida-'))
+    expect(doEngenheiro?.titulo).toContain('Correção pedida')
+    expect(doEngenheiro?.detalhe).toContain('CORRIGIR O VALOR')
+    expect(alertasDe(pedida.base, admin).some((a) => a.id.startsWith('recebimento-correcao-pedida-'))).toBe(false)
+  })
 })

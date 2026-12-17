@@ -1,6 +1,6 @@
 import { estoqueDaObra, materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
-import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, tituloDoPedido } from '@/domain/pedidos'
+import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeEditarPedido, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
 
 /**
@@ -279,10 +279,10 @@ export function entregasParaConferirOValorDigitado(base: BaseDados, usuarioId: s
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
 }
 
-/** Pedidos de correção esperando o engenheiro da obra (quem pode receber e não é o administrador). */
+/** Pedidos de correção esperando o engenheiro da obra: quem vê os pedidos da obra e não é quem aprova. */
 export function correcoesPedidasAoEngenheiro(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
   return base.recebimentos
-    .filter((item) => item.tipo === 'entrega' && correcaoEmAberto(item) && podeReceber(base, usuarioId, item.obraId) && !podeDesfazerRecebimento(base, usuarioId, item.obraId))
+    .filter((item) => item.tipo === 'entrega' && correcaoEmAberto(item) && podeVerPedido(base, usuarioId, item.obraId) && !podeDesfazerRecebimento(base, usuarioId, item.obraId))
     .sort((a, b) => (a.correcaoPedida!.em).localeCompare(b.correcaoPedida!.em))
 }
 

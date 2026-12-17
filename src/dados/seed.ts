@@ -78,6 +78,7 @@ export function criarBaseInicial(): BaseDados {
     contratosServico: [],
     pagamentosCompra: [],
     condicoesPagamento: CONDICOES_INICIAIS,
+    contasRecorrentes: [],
     planosPagamentoCompra: [],
     pedidos: [],
     documentos: [],

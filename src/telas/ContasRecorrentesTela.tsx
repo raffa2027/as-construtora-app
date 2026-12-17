@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { categoriasParaLancar } from '@/domain/categoriasDespesa'
+import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { definirContaRecorrenteAtiva, excluirContaRecorrente, podeGerirContasRecorrentes, salvarContaRecorrente, vencimentoNoMes } from '@/domain/contasRecorrentes'
+import { nomeDoMes } from '@/domain/despesas'
+import { relogioReal } from '@/domain/operacoes'
+import { hojeLocal } from '@/telas/hoje'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
+
+/** Contas que se repetem todo mês (contabilidade, aluguel). O app cria a conta a pagar de cada mês; luz e água, que mudam de valor, ficam fora. */
+export function ContasRecorrentesTela() {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const [edicao, setEdicao] = useState<string | null>(null)
+  const [obraId, setObraId] = useState<string | null>(null)
+  const [categoriaId, setCategoriaId] = useState<string | null>(null)
+  const [detalhe, setDetalhe] = useState('')
+  const [valor, setValor] = useState('')
+  const [primeiro, setPrimeiro] = useState('')
+  const [dia, setDia] = useState('')
+  if (!base || !usuario) return null
+  if (!podeGerirContasRecorrentes(base, usuario.id)) return <SemPermissao />
+
+  const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
+  const opcoesCategoria = lancaveis.map((item) => ({ valor: item.categoria.id, rotulo: `${item.grupo.nome} · ${item.categoria.nome}` }))
+  const hoje = hojeLocal()
+
+  function abrir(id: string | 'novo') {
+    const conta = base!.contasRecorrentes.find((item) => item.id === id)
+    setEdicao(id)
+    setObraId(conta?.obraId ?? null)
+    setCategoriaId(conta?.categoriaId ?? null)
+    setDetalhe(conta?.detalhe ?? '')
+    setValor(conta ? valorParaCampo(conta.valor) : '')
+    setPrimeiro('')
+    setDia(conta ? String(conta.dia) : '')
+    formulario.setErro(null)
+  }
+
+  async function salvar() {
+    const editando = edicao && edicao !== 'novo' ? edicao : null
+    const numero = interpretarNumero(valor)
+    const data = interpretarData(primeiro)
+    const resultado = salvarContaRecorrente(base!, usuario!.id, {
+      id: editando, obraId, categoriaId: categoriaId ?? '', detalhe, valor: typeof numero === 'number' ? numero : 0,
+      ...(editando ? { dia: Number(dia) } : { primeiroVencimento: data && data !== 'invalida' ? data : '' }),
+    }, hoje, relogio)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEdicao(null)
+  }
+
+  async function excluir(id: string, titulo: string) {
+    const sim = await confirmar(`Excluir "${titulo}"?`, 'Deixa de criar as contas dos próximos meses. As contas a pagar que já foram criadas continuam.', 'Excluir', 'Cancelar')
+    if (sim) await formulario.executar(excluirContaRecorrente(base!, usuario!.id, id), 'ficar')
+  }
+
+  async function alternar(id: string, ativa: boolean) {
+    await formulario.executar(definirContaRecorrenteAtiva(base!, usuario!.id, id, ativa, hoje), 'ficar')
+  }
+
+  const editando = edicao !== null && edicao !== 'novo'
+  return (
+    <Tela titulo="Contas recorrentes" subtitulo="Contas que se repetem todo mês com o mesmo valor, como a contabilidade. O app cria a conta a pagar de cada mês. Luz e água, que variam, continuam lançadas à mão.">
+      <RolarParaOTopoQuando quando={edicao} />
+      <View style={{ gap: 12 }}>
+        {formulario.erro && edicao === null ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {edicao === null ? <Botao rotulo="Nova conta recorrente" onPress={() => abrir('novo')} testID="nova-recorrente" /> : (
+          <View style={estilos.painel}>
+            <Text style={estilos.titulo}>{editando ? 'Editar conta recorrente' : 'Nova conta recorrente'}</Text>
+            <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
+            <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
+            <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: o nome do escritório." />
+            <CampoValor semRolar rotulo="Valor de todo mês (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+            {editando
+              ? <Campo rotulo="Dia do vencimento" valor={dia} onChange={(texto) => setDia(texto.replace(/\D/g, '').slice(0, 2))} teclado="number-pad" erro={formulario.erros.dia} dica="Vale para as contas dos próximos meses." />
+              : <CampoData semRolar rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} erro={formulario.erros.primeiroVencimento} dica="O dia desta data vira o dia de todos os meses." />}
+            <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar conta recorrente'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-recorrente" />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
+          </View>
+        )}
+        {base.contasRecorrentes.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
+        <View style={{ gap: 8 }}>
+          {base.contasRecorrentes.map((conta) => {
+            const categoria = base.categoriasDespesa.find((item) => item.id === conta.categoriaId)
+            const obra = conta.obraId ? base.obras.find((item) => item.id === conta.obraId) : null
+            const titulo = [categoria?.nome ?? 'Categoria removida', conta.detalhe].filter(Boolean).join(' · ')
+            return (
+              <View key={conta.id} style={[estilos.item, !conta.ativa ? { opacity: 0.6 } : null]}>
+                <Text style={estilos.nome}>{titulo}</Text>
+                <Text style={estilos.detalhe}>{`${formatarMoeda(conta.valor)} · todo dia ${conta.dia} · ${obra ? obra.nome : 'Empresa'}`}</Text>
+                <Text style={estilos.detalhe}>
+                  {conta.ativa
+                    ? `Desde ${nomeDoMes(conta.inicio)}${conta.geradaAte ? ` · última conta criada: ${formatarDataIso(vencimentoNoMes(conta.geradaAte, conta.dia))}` : ''}`
+                    : 'Pausada: não cria contas novas.'}
+                </Text>
+                {edicao === null ? (
+                  <View style={estilos.linha}>
+                    <Pressable accessibilityRole="button" onPress={() => abrir(conta.id)}><Text style={estilos.link}>Editar</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => alternar(conta.id, !conta.ativa)}><Text style={estilos.link}>{conta.ativa ? 'Pausar' : 'Retomar'}</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => excluir(conta.id, titulo)}><Text style={estilos.remover}>Excluir</Text></Pressable>
+                  </View>
+                ) : null}
+              </View>
+            )
+          })}
+        </View>
+      </View>
+    </Tela>
+  )
+}
+
+const estilos = StyleSheet.create({
+  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  item: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
+  linha: { flexDirection: 'row', gap: 18, marginTop: 4 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
+  remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+})

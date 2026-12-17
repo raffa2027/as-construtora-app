@@ -72,6 +72,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     // Pagamentos da primeira versão (presos a empreitada do orçamento, sem contrato) não valem mais.
     pagamentosCompra: (lido.pagamentosCompra ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
     condicoesPagamento: lido.condicoesPagamento ?? CONDICOES_INICIAIS,
+    contasRecorrentes: lido.contasRecorrentes ?? [],
     planosPagamentoCompra: lido.planosPagamentoCompra ?? [],
     contratosServico: (lido.contratosServico ?? []).map((item) => ({
       ...item,

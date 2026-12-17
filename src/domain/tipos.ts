@@ -504,6 +504,8 @@ export type Despesa = {
   vencimento?: string
   /** Valor combinado, guardado quando o valor pago na baixa foi outro (juros, multa, desconto). */
   valorOriginal?: number
+  /** Criada sozinha por uma conta recorrente. */
+  recorrenciaId?: string
   /** Boleto parcelado: "2 de 3". */
   parcelaNumero?: number
   parcelaTotal?: number
@@ -761,6 +763,25 @@ export type TipoPagamentoCompra = 'sinal' | 'contra_entrega' | 'a_vista' | 'parc
 /** Quando vence uma parcela da condição de pagamento: na aprovação do pedido (sinal ou à vista), na entrega, ou X dias depois da aprovação. */
 export type VencimentoDaParcelaCompra = { tipo: 'aprovacao' | 'entrega' | 'dias'; dias: number }
 
+/** Conta que se repete todo mês (contabilidade, aluguel): o app cria a conta a pagar de cada mês. `obraId` nulo é despesa da empresa. */
+export type ContaRecorrente = {
+  id: string
+  obraId: string | null
+  categoriaId: string
+  detalhe: string
+  valor: number
+  /** Dia do vencimento (1 a 31); em mês mais curto vale o último dia. */
+  dia: number
+  /** aaaa-mm do primeiro vencimento. */
+  inicio: string
+  ativa: boolean
+  /** aaaa-mm do último mês cuja conta já foi criada. */
+  geradaAte?: string
+  criadaEm: string
+  criadaPorId: string
+  criadaPorNome: string
+}
+
 /** Modelo de condição de pagamento ao fornecedor (cadastro da empresa, só o administrador cria). */
 export type CondicaoPagamento = { id: string; nome: string; parcelas: VencimentoDaParcelaCompra[] }
 
@@ -891,6 +912,7 @@ export type BaseDados = {
   contratosServico: ContratoServico[]
   pagamentosCompra: PagamentoCompra[]
   condicoesPagamento: CondicaoPagamento[]
+  contasRecorrentes: ContaRecorrente[]
   planosPagamentoCompra: PlanoPagamentoCompra[]
   /** Pedidos de compra: uma linha por revisão. */
   pedidos: PedidoCompra[]

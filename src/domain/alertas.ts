@@ -14,7 +14,7 @@ import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestin
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type Alerta = { id: string; titulo: string; detalhe: string; rota: string; grave: boolean; /** Conta a pagar: pinta a linha de amarelo (perto do vencimento) ou de vermelho (vencida). */ destaque?: 'proxima' | 'vencida' }
+export type Alerta = { id: string; titulo: string; detalhe: string; rota: string; grave: boolean; /** Texto da etiqueta, no lugar de "Atrasado" ou "Atenção". */ rotulo?: string; /** Aparece antes de todos os outros, para o que alguém pediu a esta pessoa. */ topo?: boolean; /** Conta a pagar: pinta a linha de amarelo (perto do vencimento) ou de vermelho (vencida). */ destaque?: 'proxima' | 'vencida' }
 
 /** O que pede atenção hoje, só no que a pessoa tem permissão de ver. */
 export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perfil, hoje: string): Alerta[] {
@@ -129,6 +129,8 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const diferenca = diferencaDaNota(entrega)
     alertas.push({
       id: `recebimento-diferenca-${entrega.id}`,
+      rotulo: entrega.correcaoPedida && !entrega.correcaoPedida.semErro ? 'Aguardando' : 'Conferir',
+      topo: !entrega.correcaoPedida || Boolean(entrega.correcaoPedida.semErro),
       titulo: entrega.correcaoPedida?.semErro ? `Engenheiro diz que a nota está certa: ${tituloDoPedido(entrega.numeroPedido)}` : `Nota com valor diferente: ${tituloDoPedido(entrega.numeroPedido)}`,
       detalhe: [
         base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`,
@@ -144,6 +146,8 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
     alertas.push({
       id: `recebimento-correcao-pedida-${entrega.id}`,
+      rotulo: 'Corrigir',
+      topo: true,
       titulo: `Correção pedida: ${tituloDoPedido(entrega.numeroPedido)}`,
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${entrega.correcaoPedida!.porNome}: ${entrega.correcaoPedida!.recado}`].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
@@ -155,6 +159,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
     alertas.push({
       id: `recebimento-valor-digitado-${entrega.id}`,
+      rotulo: 'Conferir',
       titulo: `Confira o valor da nota: ${tituloDoPedido(entrega.numeroPedido)}`,
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `você digitou ${formatarMoeda(entrega.valorDocumento ?? 0)} e o pedido manda ${formatarMoeda(valorPeloPedidoDaEntrega(entrega))}`].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
@@ -275,5 +280,5 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     })
   }
 
-  return alertas.sort((a, b) => Number(b.grave) - Number(a.grave))
+  return alertas.sort((a, b) => Number(Boolean(b.topo)) - Number(Boolean(a.topo)) || Number(b.grave) - Number(a.grave))
 }

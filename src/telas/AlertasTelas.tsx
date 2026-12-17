@@ -66,7 +66,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
                   titulo={alerta.titulo}
                   fundo={alerta.destaque === 'vencida' ? tema.contaVencidaFundo : alerta.destaque === 'proxima' ? tema.contaProximaFundo : undefined}
                   detalhe={alerta.detalhe}
-                  direita={alerta.grave ? <Etiqueta texto="Atrasado" tom="ruim" /> : <Etiqueta texto="Atenção" tom="atencao" />}
+                  direita={alerta.grave ? <Etiqueta texto={alerta.rotulo ?? 'Atrasado'} tom="ruim" /> : <Etiqueta texto={alerta.rotulo ?? 'Atenção'} tom="atencao" />}
                   onPress={() => router.push(alerta.rota)}
                 />
               ))}

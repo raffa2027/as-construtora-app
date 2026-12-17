@@ -359,6 +359,8 @@ describe('recebimento de pedido aprovado', () => {
     const doEngenheiro = alertasDe(pedida.base, eng).find((a) => a.id.startsWith('recebimento-correcao-pedida-'))
     expect(doEngenheiro?.titulo).toContain('Correção pedida')
     expect(doEngenheiro?.detalhe).toContain('CORRIGIR O VALOR')
+    expect(doEngenheiro?.rotulo).toBe('Corrigir')
+    expect(alertasDe(pedida.base, eng)[0]!.id).toBe(doEngenheiro!.id)
     expect(alertasDe(pedida.base, admin).some((a) => a.id.startsWith('recebimento-correcao-pedida-'))).toBe(false)
   })
 })

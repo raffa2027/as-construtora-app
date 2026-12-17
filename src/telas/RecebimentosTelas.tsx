@@ -226,10 +226,10 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
               {podeDesfazer ? <Botao pequeno rotulo="Cancelar o pedido de correção" variante="secundario" onPress={() => void cancelarCorrecao(entrega.id)} desabilitado={formulario.salvando} testID="cancelar-correcao" /> : null}
             </View>
           ) : null}
-          {podeDesfazer && !entrega.correcaoPedida && diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida ? (
+          {podeDesfazer && (!entrega.correcaoPedida || entrega.correcaoPedida.semErro) && diferencaDaNota(entrega) !== 0 && !entrega.diferencaConferida ? (
             <View style={{ gap: 6 }}>
               <Campo rotulo="Recado para o engenheiro corrigir" valor={texto(`recado-${entrega.id}`)} onChange={(valor) => mudarTexto(`recado-${entrega.id}`, valor)} multilinha erro={formulario.erros.recado} dica="Ele recebe um alerta com este recado e pode corrigir a entrega." />
-              <Botao pequeno rotulo="Pedir correção ao engenheiro" variante="secundario" onPress={() => void pedirCorrecao(entrega.id)} desabilitado={formulario.salvando || !texto(`recado-${entrega.id}`).trim()} testID="pedir-correcao" />
+              <Botao pequeno rotulo={entrega.correcaoPedida ? 'Pedir a correção de novo' : 'Pedir correção ao engenheiro'} variante="secundario" onPress={() => void pedirCorrecao(entrega.id)} desabilitado={formulario.salvando || !texto(`recado-${entrega.id}`).trim()} testID="pedir-correcao" />
             </View>
           ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}

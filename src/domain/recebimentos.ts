@@ -286,13 +286,13 @@ export function correcoesPedidasAoEngenheiro(base: BaseDados, usuarioId: string)
     .sort((a, b) => (a.correcaoPedida!.em).localeCompare(b.correcaoPedida!.em))
 }
 
-/** O administrador pede ao engenheiro que corrija a entrega, com um recado. Vale uma vez por entrega até ser corrigida ou cancelada. */
+/** O administrador pede ao engenheiro que corrija a entrega, com um recado. Só um pedido aberto por vez; depois da resposta "não há erro", dá para pedir de novo. */
 export function pedirCorrecaoDaEntrega(base: BaseDados, autorId: string, recebimentoId: string, recado: string, relogio: Relogio): Resultado {
   const registro = base.recebimentos.find((item) => item.id === recebimentoId)
   if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
   const autor = base.usuarios.find((item) => item.id === autorId)
   if (!autor || !podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: 'Só quem aprova pedido pede a correção de uma entrega.' }
-  if (registro.correcaoPedida) return { ok: false, erro: 'Já há um pedido de correção para esta entrega.' }
+  if (registro.correcaoPedida && !registro.correcaoPedida.semErro) return { ok: false, erro: 'Já há um pedido de correção aguardando o engenheiro.' }
   const texto = recado.trim().replace(/\s+/g, ' ')
   if (!texto) return { ok: false, erro: 'Escreva o que o engenheiro deve corrigir.', erros: { recado: 'Escreva o recado.' } }
   const novo: RecebimentoCompra = { ...registro, correcaoPedida: { em: relogio.agora(), porNome: autor.nome, recado: texto } }

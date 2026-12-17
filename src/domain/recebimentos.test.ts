@@ -341,6 +341,13 @@ describe('recebimento de pedido aprovado', () => {
     expect(correcoesPedidasAoEngenheiro(resposta.base, eng)).toHaveLength(0)
     expect(resposta.base.recebimentos[0]!.correcaoPedida?.semErro?.texto).toBe('A nota inclui o frete')
     expect(responderQueNaoHaErro(resposta.base, eng, id, 'outra', relogio).ok).toBe(false)
+    // depois da resposta, o administrador pode pedir de novo, e o engenheiro volta a ser alertado
+    const denovo = pedirCorrecaoDaEntrega(resposta.base, admin.id, id, 'Mesmo assim, confira com a nota', relogio)
+    if (!denovo.ok) throw new Error(denovo.erro)
+    expect(denovo.base.recebimentos[0]!.correcaoPedida?.semErro).toBeUndefined()
+    expect(denovo.base.recebimentos[0]!.correcaoPedida?.recado).toBe('Mesmo assim, confira com a nota')
+    expect(correcoesPedidasAoEngenheiro(denovo.base, eng)).toHaveLength(1)
+    expect(pedirCorrecaoDaEntrega(denovo.base, admin.id, id, 'e outra', relogio).ok).toBe(false)
     // cancelar
     expect(cancelarPedidoDeCorrecao(pedida.base, eng, id).ok).toBe(false)
     const cancelada = cancelarPedidoDeCorrecao(resposta.base, admin.id, id)

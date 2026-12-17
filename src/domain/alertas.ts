@@ -82,7 +82,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const etapa = base.etapas.find((item) => item.id === orcamento.etapaId)
     const obra = base.obras.find((item) => item.id === orcamento.obraId)
     alertas.push({
-      id: `orcamento-devolvido-${orcamento.id}`,
+      id: `orcamento-devolvido-${orcamento.id}`, rotulo: 'Corrigir', tom: 'lilas',
       titulo: `Orçamento devolvido: ${etapa?.nome ?? 'etapa'}`,
       detalhe: [obra?.nome, tituloDoOrcamento(orcamento.numero), orcamento.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: `/andamento/${orcamento.obraId}/orcamento/${orcamento.etapaId}/${orcamento.numero}`,
@@ -105,7 +105,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   }
   for (const pedido of pedidosDevolvidos(base, usuario.id)) {
     alertas.push({
-      id: `pedido-devolvido-${pedido.id}`,
+      id: `pedido-devolvido-${pedido.id}`, rotulo: 'Corrigir', tom: 'lilas',
       titulo: `Pedido de compra devolvido: ${tituloDoPedido(pedido.numero)}`,
       detalhe: [base.obras.find((item) => item.id === pedido.obraId)?.nome, resumoDosDestinos(base, pedido.itens), pedido.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: `/andamento/${pedido.obraId}/compras/${pedido.id}`,
@@ -116,7 +116,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   for (const entrega of entregasSemAnexo(base, usuario.id)) {
     const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
     alertas.push({
-      id: `recebimento-sem-anexo-${entrega.id}`,
+      id: `recebimento-sem-anexo-${entrega.id}`, rotulo: 'Anexar', tom: 'lilas',
       titulo: `Anexe o documento do recebimento: ${tituloDoPedido(entrega.numeroPedido)}`,
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
@@ -185,14 +185,14 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   }
   for (const contrato of contratosDevolvidos(base, usuario.id)) {
     alertas.push({
-      id: `contrato-devolvido-${contrato.id}`, titulo: `Contrato de empreitada devolvido: ${tituloDoContrato(contrato.numero)}`,
+      id: `contrato-devolvido-${contrato.id}`, rotulo: 'Corrigir', tom: 'lilas', titulo: `Contrato de empreitada devolvido: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, contrato.motivoDevolucao ?? ''].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
     })
   }
   for (const contrato of contratosSemAnexo(base, usuario.id)) {
     alertas.push({
-      id: `contrato-sem-anexo-${contrato.id}`, titulo: `Anexe o contrato assinado: ${tituloDoContrato(contrato.numero)}`,
+      id: `contrato-sem-anexo-${contrato.id}`, rotulo: 'Anexar', tom: 'lilas', titulo: `Anexe o contrato assinado: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), 'sem foto nem PDF anexado'].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
     })
@@ -225,7 +225,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     const contrato = base.contratosEmpreitada.find((item) => item.id === pagamento.contratoId)
     if (!contrato) continue
     alertas.push({
-      id: `pagamento-sem-comprovante-${pagamento.id}`, titulo: `Pagamento sem comprovante: ${tituloDoContrato(contrato.numero)}`,
+      id: `pagamento-sem-comprovante-${pagamento.id}`, rotulo: 'Anexar', tom: 'lilas', titulo: `Pagamento sem comprovante: ${tituloDoContrato(contrato.numero)}`,
       detalhe: [nomeDaObra(contrato.obraId), contrato.atividade, nomeDoEmpreiteiro(contrato.empreiteiroId), `${formatarMoeda(pagamento.valor)} em ${formatarDataIso(pagamento.data)}`].filter(Boolean).join(' · '),
       rota: rotaDoContrato(contrato.obraId, contrato.id), grave: true,
     })
@@ -256,7 +256,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   }
   for (const contrato of contratosServicoSemAnexo(base, usuario.id)) {
     alertas.push({
-      id: `servico-sem-contrato-${contrato.id}`, titulo: `Anexe o contrato assinado: ${nomeDoContratadoServico(base, contrato)}`,
+      id: `servico-sem-contrato-${contrato.id}`, rotulo: 'Anexar', tom: 'lilas', titulo: `Anexe o contrato assinado: ${nomeDoContratadoServico(base, contrato)}`,
       detalhe: [nomeDaObra(contrato.obraId), tituloDoContratoServico(contrato.numero)].filter(Boolean).join(' · '),
       rota: `/andamento/${contrato.obraId}/equipe/${contrato.id}`, grave: false,
     })
@@ -270,7 +270,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
   }
   for (const despesa of despesasSemComprovante(base, usuario.id)) {
     alertas.push({
-      id: `despesa-sem-comprovante-${despesa.id}`, titulo: `Despesa sem comprovante: ${despesa.descricao}`,
+      id: `despesa-sem-comprovante-${despesa.id}`, rotulo: 'Anexar', tom: 'lilas', titulo: `Despesa sem comprovante: ${despesa.descricao}`,
       detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', `${formatarMoeda(despesa.valor)} em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
       rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`, grave: true,
     })

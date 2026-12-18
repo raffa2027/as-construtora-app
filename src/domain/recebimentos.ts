@@ -199,12 +199,49 @@ function diaLocal(iso: string): string {
 /** Há um pedido de correção do administrador esperando o engenheiro. */
 export const correcaoEmAberto = (registro: Pick<RecebimentoCompra, 'correcaoPedida'>) => Boolean(registro.correcaoPedida && !registro.correcaoPedida.semErro)
 
+export const ENTREGA_TRAVADA = 'Esta entrega já tem pagamento do pedido ou saída de estoque do material. Só o administrador pode corrigir.'
+
+/** Já houve pagamento do pedido, ou saída de estoque de algum material desta entrega: daí em diante só o administrador mexe. */
+export function entregaTravada(base: Pick<BaseDados, 'pagamentosCompra' | 'saidasEstoque'>, registro: RecebimentoCompra): boolean {
+  if (base.pagamentosCompra.some((pagamento) => pagamento.obraId === registro.obraId && pagamento.numeroPedido === registro.numeroPedido)) return true
+  const materiais = new Set(registro.itens.map((linha) => linha.materialId).filter(Boolean))
+  return base.saidasEstoque.some((saida) => saida.obraId === registro.obraId && materiais.has(saida.materialId))
+}
+
+/** Guarda o que a entrega era antes da correção. A feita pelo administrador já nasce conferida. */
+function registrarCorrecao(base: BaseDados, registro: RecebimentoCompra, autor: { id: string; nome: string }, agora: string): RecebimentoCompra['correcoes'] {
+  const { documento, numeroDocumento, valorDocumento, data, itens, observacao } = registro
+  return [...(registro.correcoes ?? []), {
+    em: agora, porId: autor.id, porNome: autor.nome,
+    antes: { documento, numeroDocumento, ...(valorDocumento !== undefined ? { valorDocumento } : {}), data, itens, observacao },
+    ...(podeDesfazerRecebimento(base, autor.id, registro.obraId) ? { conferidaEm: agora } : {}),
+  }]
+}
+
+/** Entregas corrigidas por outra pessoa que o administrador ainda não conferiu. É o que gera o alerta. */
+export function entregasComCorrecaoParaConferir(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
+  return base.recebimentos
+    .filter((item) => item.tipo === 'entrega' && podeDesfazerRecebimento(base, usuarioId, item.obraId) && (item.correcoes ?? []).some((correcao) => !correcao.conferidaEm && correcao.porId !== usuarioId))
+    .sort((a, b) => (a.corrigidoEm ?? '').localeCompare(b.corrigidoEm ?? ''))
+}
+
+/** O administrador viu o que mudou nas correções e aceita: o alerta some. */
+export function conferirCorrecoes(base: BaseDados, autorId: string, recebimentoId: string, relogio: Relogio): Resultado {
+  const registro = base.recebimentos.find((item) => item.id === recebimentoId)
+  if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
+  if (!podeDesfazerRecebimento(base, autorId, registro.obraId)) return { ok: false, erro: 'Só quem aprova pedido confere as correções.' }
+  const agora = relogio.agora()
+  const novo: RecebimentoCompra = { ...registro, correcoes: (registro.correcoes ?? []).map((correcao) => (correcao.conferidaEm ? correcao : { ...correcao, conferidaEm: agora })) }
+  return { ok: true, id: registro.id, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? novo : item)) } }
+}
+
 /** O administrador corrige sempre; o engenheiro corrige a própria entrega no mesmo dia, ou qualquer uma que o administrador pediu para corrigir. */
 export function podeCorrigirRecebimento(base: BaseDados, usuarioId: string, registro: RecebimentoCompra, agora: string): boolean {
   if (registro.tipo !== 'entrega') return false
   if (podeDesfazerRecebimento(base, usuarioId, registro.obraId)) return true
   if (!podeReceber(base, usuarioId, registro.obraId)) return false
   if (correcaoEmAberto(registro)) return true
+  if (entregaTravada(base, registro)) return false
   return registro.criadoPorId === usuarioId && diaLocal(registro.criadoEm) === diaLocal(agora)
 }
 
@@ -217,14 +254,14 @@ export function corrigirRecebimento(base: BaseDados, autorId: string, recebiment
   if (!registro || registro.tipo !== 'entrega') return { ok: false, erro: 'Recebimento não encontrado.' }
   const autor = atorQueRecebe(base, autorId, registro.obraId)
   if (!autor) return { ok: false, erro: SEM_PERMISSAO_RECEBER }
-  if (!podeCorrigirRecebimento(base, autorId, registro, relogio.agora())) return { ok: false, erro: 'Esta entrega só pode ser corrigida por quem a registrou, no mesmo dia. Peça ao administrador.' }
+  if (!podeCorrigirRecebimento(base, autorId, registro, relogio.agora())) return { ok: false, erro: !podeDesfazerRecebimento(base, autorId, registro.obraId) && !correcaoEmAberto(registro) && entregaTravada(base, registro) ? ENTREGA_TRAVADA : 'Esta entrega só pode ser corrigida por quem a registrou, no mesmo dia. Peça ao administrador.' }
   const pedido = vigenteDoPedido(base, registro.obraId, registro.numeroPedido)
   if (!pedido) return { ok: false, erro: 'O pedido desta entrega não está mais aprovado.' }
   const preparada = prepararEntrega(base, registro.obraId, pedido, entrada, registro)
   if (!preparada.ok) return preparada
   const nova: RecebimentoCompra = {
     ...registro, diferencaConferida: undefined, correcaoPedida: undefined, documento: entrada.documento, numeroDocumento: preparada.numeroDocumento, valorDocumento: valorDoDocumento(entrada).valorDocumento, data: entrada.data, itens: preparada.itens,
-    observacao: entrada.observacao.trim(), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome,
+    observacao: entrada.observacao.trim(), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome, correcoes: registrarCorrecao(base, registro, autor, relogio.agora()),
   }
   const alterada = { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? nova : item)) }
   const negativo = estoqueDaObra(alterada, registro.obraId).negativo
@@ -280,7 +317,9 @@ export function entregasComDiferenca(base: BaseDados, usuarioId: string): Recebi
 /** Quem registrou a entrega (ou o administrador) pode acertar o valor da nota enquanto a diferença está aberta. */
 export function podeCorrigirValorDaNota(base: BaseDados, usuarioId: string, registro: RecebimentoCompra): boolean {
   if (registro.tipo !== 'entrega' || diferencaDaNota(registro) === 0 || registro.diferencaConferida) return false
-  return podeDesfazerRecebimento(base, usuarioId, registro.obraId) || ((registro.criadoPorId === usuarioId || correcaoEmAberto(registro)) && podeReceber(base, usuarioId, registro.obraId))
+  if (podeDesfazerRecebimento(base, usuarioId, registro.obraId)) return true
+  if (!podeReceber(base, usuarioId, registro.obraId)) return false
+  return correcaoEmAberto(registro) || (registro.criadoPorId === usuarioId && !entregaTravada(base, registro))
 }
 
 /** Entregas com diferença aberta que o próprio usuário registrou, para ele conferir o valor que digitou. Quem aprova pedido já recebe o outro alerta. */
@@ -339,7 +378,7 @@ export function corrigirValorDaNota(base: BaseDados, autorId: string, recebiment
   if (!autor || !podeCorrigirValorDaNota(base, autorId, registro)) return { ok: false, erro: 'O valor da nota só pode ser acertado por quem registrou a entrega, ou pelo administrador, enquanto há diferença a conferir.' }
   if (valor != null && !(Number.isFinite(valor) && valor >= 0)) return { ok: false, erro: 'Valor da nota inválido.', erros: { valorDocumento: 'Valor inválido.' } }
   const { valorDocumento: _antigo, correcaoPedida: _pedido, ...resto } = registro
-  const novo: RecebimentoCompra = { ...resto, ...(valor && valor > 0 ? { valorDocumento: arredondar(valor, 2) } : {}), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome }
+  const novo: RecebimentoCompra = { ...resto, ...(valor && valor > 0 ? { valorDocumento: arredondar(valor, 2) } : {}), corrigidoEm: relogio.agora(), corrigidoPorNome: autor.nome, correcoes: registrarCorrecao(base, registro, autor, relogio.agora()) }
   return { ok: true, id: registro.id, base: { ...base, recebimentos: base.recebimentos.map((item) => (item.id === registro.id ? novo : item)) } }
 }
 

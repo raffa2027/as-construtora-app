@@ -10,7 +10,7 @@ import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
-import { correcoesPedidasAoEngenheiro, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
+import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
@@ -155,6 +155,18 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${entrega.correcaoPedida!.porNome}: ${entrega.correcaoPedida!.recado}`].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: true,
+    })
+  }
+
+  for (const entrega of entregasComCorrecaoParaConferir(base, usuario.id)) {
+    const pedido = gruposDePedidos(base, entrega.obraId).find((grupo) => grupo.numero === entrega.numeroPedido)?.vigente
+    const ultima = (entrega.correcoes ?? []).filter((correcao) => !correcao.conferidaEm).at(-1)
+    alertas.push({
+      id: `recebimento-corrigido-${entrega.id}`, rotulo: 'Conferir', tom: 'lilas', topo: true,
+      titulo: `Entrega corrigida: ${tituloDoPedido(entrega.numeroPedido)}`,
+      detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, ultima ? `corrigida por ${ultima.porNome}` : ''].filter(Boolean).join(' · '),
+      rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
+      grave: false,
     })
   }
 

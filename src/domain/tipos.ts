@@ -868,6 +868,17 @@ export type RecebimentoCompra = {
   /** Quando a entrega foi corrigida depois de registrada, e por quem. */
   corrigidoEm?: string
   corrigidoPorNome?: string
+  /** Cada correção guarda o que a entrega era antes. O administrador confere as feitas por outras pessoas. */
+  correcoes?: CorrecaoDeEntrega[]
+}
+
+export type CorrecaoDeEntrega = {
+  em: string
+  porId: string
+  porNome: string
+  antes: { documento: DocumentoDoRecebimento | null; numeroDocumento: string; valorDocumento?: number; data: string; itens: LinhaRecebida[]; observacao: string }
+  /** Quando o administrador conferiu. Já nasce conferida se foi ele quem corrigiu. */
+  conferidaEm?: string
 }
 
 export type AnexoRecebimento = ArquivoRevisao & { id: string; criadoEm: string; criadoPorId: string; criadoPorNome: string }

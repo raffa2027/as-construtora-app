@@ -9,7 +9,7 @@ import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interp
 import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeConsultarCompras, tituloDoPedido } from '@/domain/pedidos'
 import {
-  anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
+  anexarAoRecebimento, conferirCorrecoes, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
   cancelarPedidoDeCorrecao, conferirDiferencaDaNota, corrigirValorDaNota, correcaoEmAberto, diferencaDaNota, pedirCorrecaoDaEntrega, podeCorrigirValorDaNota, responderQueNaoHaErro,
   rotuloDoRecebimento, situacaoDoRecebimento, valorPeloPedidoDaEntrega, type EstadoDoRecebimento,
 } from '@/domain/recebimentos'
@@ -140,6 +140,9 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
     const sim = await confirmar('Aceitar a diferença?', 'A nota veio com valor diferente do pedido. Ao confirmar, o alerta some e fica registrado que você conferiu. As parcelas e o gasto continuam pelo valor do pedido.', 'Conferi', 'Cancelar')
     if (sim) await formulario.executar(conferirDiferencaDaNota(base!, usuario!.id, id, relogio), 'ficar')
   }
+  async function conferirAsCorrecoes(id: string) {
+    await formulario.executar(conferirCorrecoes(base!, usuario!.id, id, relogio), 'ficar')
+  }
   async function excluir(id: string, encerramento: boolean) {
     const sim = await confirmar(encerramento ? 'Desfazer o encerramento?' : 'Excluir este recebimento?', encerramento ? 'O pedido volta a esperar o que falta chegar.' : 'O que chegou nesta entrega deixa de contar no pedido.', encerramento ? 'Desfazer' : 'Excluir', 'Cancelar')
     if (!sim) return
@@ -233,6 +236,19 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             </View>
           ) : null}
           {entrega.observacao ? <Text style={estilos.detalhe}>{entrega.observacao}</Text> : null}
+          {(entrega.correcoes ?? []).length > 0 && podeDesfazer ? (
+            <View style={{ gap: 6 }}>
+              <Text style={estilos.secao}>Correções desta entrega</Text>
+              {(entrega.correcoes ?? []).map((correcao) => (
+                <Faixa
+                  key={correcao.em}
+                  tom={correcao.conferidaEm ? undefined : 'alerta'}
+                  texto={`${correcao.porNome} corrigiu em ${formatarDataIso(correcao.em.slice(0, 10))}. Antes: ${correcao.antes.documento ? ROTULO_DOCUMENTO[correcao.antes.documento] : 'Documento'} ${correcao.antes.numeroDocumento}, ${formatarDataIso(correcao.antes.data)}${correcao.antes.valorDocumento ? `, nota de ${formatarMoeda(correcao.antes.valorDocumento)}` : ''}. ${correcao.antes.itens.map((linha) => `${formatarNumero(linha.quantidade)} ${linha.nome}`).join('; ')}.${correcao.antes.observacao ? ` Obs.: ${correcao.antes.observacao}.` : ''}${correcao.conferidaEm ? ' Conferida.' : ''}`}
+                />
+              ))}
+              {(entrega.correcoes ?? []).some((correcao) => !correcao.conferidaEm) ? <Botao pequeno rotulo="Conferi as correções" variante="secundario" onPress={() => void conferirAsCorrecoes(entrega.id)} desabilitado={formulario.salvando} testID="conferir-correcoes" /> : null}
+            </View>
+          ) : null}
           {entrega.anexos.length === 0 ? <View style={estilos.linha}><Etiqueta texto="Sem documento anexado" tom="ruim" /></View> : null}
           {entrega.anexos.map((anexo) => (
             <LinhaDeAnexo

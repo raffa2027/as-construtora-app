@@ -82,8 +82,15 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
   return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...(base.dadosFiscaisObra ?? []).filter((item) => item.obraId !== obraId), novo] } }
 }
 
-/** Obras já concluídas cujo CNPJ próprio ainda não foi encerrado ou baixado. Só o administrador recebe o aviso. */
+/**
+ * Alerta de encerramento do CNPJ: DESLIGADO até existir o módulo de vendas. A filial do RET é encerrada e a SPE é baixada
+ * só depois de todas as vendas, e não quando a obra termina. Ao ligar de novo, o filtro passa a ser "todas as unidades com venda concluída".
+ */
+const ALERTA_DE_ENCERRAMENTO_LIGADO = false
+
+/** Obras com CNPJ próprio ainda não encerrado ou baixado. Só o administrador recebe o aviso. */
 export function cnpjsParaEncerrar(base: BaseDados, usuarioId: string) {
+  if (!ALERTA_DE_ENCERRAMENTO_LIGADO) return []
   if (!base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral) return []
   return base.obras
     .filter((obra) => obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO')

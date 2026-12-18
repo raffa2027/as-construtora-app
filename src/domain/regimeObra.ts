@@ -16,7 +16,7 @@ export const OPCOES_REGIME = (Object.keys(ROTULO_REGIME) as RegimeDaObra[]).map(
 export const SO_ADMIN_REGIME = 'Só o administrador vê e altera o regime e o CNPJ da obra.'
 
 /** Os dados fiscais da obra, ou nada se ainda não foram informados. */
-export const dadosFiscaisDaObra = (base: Pick<BaseDados, 'dadosFiscaisObra'>, obraId: string): DadosFiscaisObra | undefined => base.dadosFiscaisObra.find((item) => item.obraId === obraId)
+export const dadosFiscaisDaObra = (base: Pick<BaseDados, 'dadosFiscaisObra'>, obraId: string): DadosFiscaisObra | undefined => (base.dadosFiscaisObra ?? []).find((item) => item.obraId === obraId)
 
 export const temCnpjProprio = (regime: RegimeDaObra | null | undefined): boolean => regime === 'ret' || regime === 'spe'
 
@@ -79,7 +79,7 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
     }
   }
   const novo: DadosFiscaisObra = { id: obraId, obraId, regime: entrada.regime, ...(cnpjDaObra ? { cnpjDaObra } : {}) }
-  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
+  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...(base.dadosFiscaisObra ?? []).filter((item) => item.obraId !== obraId), novo] } }
 }
 
 /** Obras já concluídas cujo CNPJ próprio ainda não foi encerrado ou baixado. Só o administrador recebe o aviso. */

@@ -960,6 +960,8 @@ export type ArquivoRevisao = {
   conteudoBase64: string | null
   /** Caminho do arquivo no Storage da nuvem, quando já foi enviado. */
   caminhoRemoto?: string | null
+  /** Só nos áudios das conversas: a duração, para mostrar antes de tocar. */
+  duracaoSegundos?: number | null
 }
 
 export type Relogio = {

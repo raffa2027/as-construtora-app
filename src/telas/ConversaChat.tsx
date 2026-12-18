@@ -1,0 +1,462 @@
+import { useRouter } from 'expo-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import Svg, { Path } from 'react-native-svg'
+import { AudioModule, AudioQuality, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio'
+import { guardarGravacao, uriParaTocar } from '@/dados/audio'
+import { escolherFotos } from '@/dados/fotos'
+import { useUriDaFoto } from '@/dados/usarFoto'
+import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, participantesDaObra, type MensagemNaTela } from '@/domain/conversas'
+import { relogioReal } from '@/domain/operacoes'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, MensagemConversa } from '@/domain/tipos'
+import { EscolherAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Faixa, SemPermissao } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Avatar } from '@/ui/marca'
+import { tema, tipografia } from '@/ui/tema'
+import { Text } from '@/ui/texto'
+
+const relogio = relogioReal()
+const ATUALIZAR_A_CADA = 8000
+const MAXIMO_DO_AUDIO = 300
+const FUNDO = '#ECE8E1'
+
+/** Voz, não música: mono e baixa taxa. Um minuto fica perto de 0,25 MB. */
+const OPCOES_DE_VOZ = {
+  ...RecordingPresets.HIGH_QUALITY,
+  sampleRate: 22050,
+  numberOfChannels: 1,
+  bitRate: 32000,
+  ios: { ...RecordingPresets.HIGH_QUALITY.ios, audioQuality: AudioQuality.MEDIUM },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
+}
+
+type Cor = { fundo: string; nome: string }
+const MINHA_COR: Cor = { fundo: '#D9F4C9', nome: '#2E6B1F' }
+const CORES: Cor[] = [
+  { fundo: '#DCEAFB', nome: '#1D5FA8' }, { fundo: '#FDE6CF', nome: '#B45A0B' }, { fundo: '#E8DEF8', nome: '#6A3FB5' }, { fundo: '#FADCE6', nome: '#B0285A' },
+  { fundo: '#D5F0EE', nome: '#157A73' }, { fundo: '#FAF0C8', nome: '#8A6D0B' }, { fundo: '#E0E3EA', nome: '#4A5568' }, { fundo: '#EBDDD0', nome: '#7A4B28' },
+]
+
+/** Cada pessoa da obra tem a sua cor na conversa (a mesma para todos que a veem); a minha é sempre verde. */
+function corDaPessoa(base: BaseDados, obraId: string, usuarioId: string, euId: string): Cor {
+  if (usuarioId === euId) return MINHA_COR
+  const ids = participantesDaObra(base, obraId).map((item) => item.id).filter((id) => id !== euId).sort()
+  const posicao = ids.indexOf(usuarioId)
+  return CORES[(posicao < 0 ? 0 : posicao) % CORES.length]!
+}
+
+function hora(iso: string): string {
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+function rotuloDoDia(iso: string): string {
+  const dia = new Date(iso)
+  const hoje = new Date()
+  const ontem = new Date()
+  ontem.setDate(hoje.getDate() - 1)
+  if (dia.toDateString() === hoje.toDateString()) return 'Hoje'
+  if (dia.toDateString() === ontem.toDateString()) return 'Ontem'
+  return dia.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+}
+
+function tempo(segundos: number): string {
+  const total = Math.max(0, Math.round(segundos))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+function Icone({ tracos, cor = tema.tinta, tamanho = 22, cheio }: { tracos: string; cor?: string; tamanho?: number; cheio?: boolean }) {
+  return (
+    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill={cheio ? cor : 'none'} stroke={cheio ? 'none' : cor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={tracos} />
+    </Svg>
+  )
+}
+
+const ICONES = {
+  mais: 'M12 5v14M5 12h14',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  microfone: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
+  enviar: 'M3 11l18-8-8 18-2-8z',
+  lixeira: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6',
+  tocar: 'M8 5v14l11-7z',
+  pausar: 'M7 5h4v14H7zM13 5h4v14h-4z',
+  voltar: 'M15 5l-7 7 7 7',
+}
+
+function Miniatura({ anexo, onPress }: { anexo: AnexoRecebimento; onPress: () => void }) {
+  const uri = useUriDaFoto(anexo)
+  return (
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Abrir ${anexo.nomeArquivo}`} onPress={onPress} style={estilos.miniatura}>
+      {uri ? <Image source={{ uri }} style={estilos.miniaturaImagem} resizeMode="cover" /> : <ActivityIndicator color={tema.apagado} />}
+    </Pressable>
+  )
+}
+
+function Tocador({ uri, anexo, aoParar }: { uri: string; anexo: AnexoRecebimento; aoParar: () => void }) {
+  const player = useAudioPlayer(uri)
+  const status = useAudioPlayerStatus(player)
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined)
+    player.play()
+  }, [player])
+  useEffect(() => {
+    if (status.didJustFinish) {
+      void player.seekTo(0)
+      aoParar()
+    }
+  }, [status.didJustFinish, player, aoParar])
+  const total = status.duration > 0 ? status.duration : anexo.duracaoSegundos ?? 0
+  const andamento = total > 0 ? Math.min(1, status.currentTime / total) : 0
+  return (
+    <View style={estilos.audio}>
+      <Pressable accessibilityRole="button" accessibilityLabel={status.playing ? 'Pausar' : 'Tocar'} hitSlop={8} onPress={() => (status.playing ? player.pause() : player.play())} style={estilos.botaoAudio}>
+        <Icone tracos={status.playing ? ICONES.pausar : ICONES.tocar} cor={tema.branco} tamanho={18} cheio />
+      </Pressable>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={estilos.trilha}><View style={[estilos.trilhaCheia, { width: `${andamento * 100}%` }]} /></View>
+        <Text style={estilos.tempoAudio}>{status.playing || status.currentTime > 0 ? tempo(status.currentTime) : tempo(total)}</Text>
+      </View>
+    </View>
+  )
+}
+
+/** Áudio: o botão de tocar baixa o arquivo (se veio de outro aparelho) e toca; a barra mostra o andamento. */
+function BalaoDeAudio({ anexo }: { anexo: AnexoRecebimento }) {
+  const [uri, setUri] = useState<string | null>(null)
+  const [carregando, setCarregando] = useState(false)
+  const [falhou, setFalhou] = useState(false)
+  const [ativo, setAtivo] = useState(false)
+
+  async function tocar() {
+    setFalhou(false)
+    setCarregando(true)
+    try {
+      const encontrado = await uriParaTocar(anexo)
+      if (!encontrado) setFalhou(true)
+      else {
+        setUri(encontrado)
+        setAtivo(true)
+      }
+    } catch {
+      setFalhou(true)
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  if (uri && ativo) return <Tocador uri={uri} anexo={anexo} aoParar={() => setAtivo(false)} />
+  return (
+    <View style={estilos.audio}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Tocar áudio" hitSlop={8} onPress={() => (uri ? setAtivo(true) : void tocar())} style={estilos.botaoAudio}>
+        {carregando ? <ActivityIndicator color={tema.branco} size="small" /> : <Icone tracos={ICONES.tocar} cor={tema.branco} tamanho={18} cheio />}
+      </Pressable>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={estilos.trilha} />
+        <Text style={estilos.tempoAudio}>{falhou ? 'Não foi possível abrir o áudio' : tempo(anexo.duracaoSegundos ?? 0)}</Text>
+      </View>
+    </View>
+  )
+}
+
+function Balao({ vista, minha, cor, mostrarNome, obraId, podeApagar, aoApagar }: {
+  vista: MensagemNaTela
+  minha: boolean
+  cor: Cor
+  mostrarNome: boolean
+  obraId: string
+  podeApagar: boolean
+  aoApagar: () => void
+}) {
+  const router = useRouter()
+  const { mensagem } = vista
+  const escondida = Boolean(mensagem.apagada) && !vista.conteudoMantido
+  return (
+    <View style={[estilos.linhaDoBalao, minha ? { justifyContent: 'flex-end' } : null]}>
+      <View style={[estilos.balao, { backgroundColor: cor.fundo }, minha ? estilos.cantoMeu : estilos.cantoDeOutro]}>
+        {mostrarNome ? <Text style={[estilos.remetente, { color: cor.nome }]}>{mensagem.remetenteNome}</Text> : null}
+        {escondida ? <Text style={estilos.apagada}>Mensagem apagada</Text> : (
+          <>
+            {vista.anexos.map((anexo) => (
+              anexo.mime.startsWith('image/')
+                ? <Miniatura key={anexo.id} anexo={anexo} onPress={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
+                : anexo.mime.startsWith('audio/')
+                  ? <BalaoDeAudio key={anexo.id} anexo={anexo} />
+                  : <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
+            ))}
+            {vista.texto ? <Text style={estilos.texto}>{vista.texto}</Text> : null}
+          </>
+        )}
+        {vista.apagadaPor ? <Text style={estilos.selo}>{`Apagada por ${vista.apagadaPor}${vista.conteudoMantido ? ' (você vê o original)' : ''}`}</Text> : null}
+        <View style={estilos.pe}>
+          {podeApagar ? <Pressable accessibilityRole="button" accessibilityLabel="Apagar mensagem" hitSlop={8} onPress={aoApagar}><Text style={[estilos.hora, { textDecorationLine: 'underline' }]}>Apagar</Text></Pressable> : null}
+          <Text style={estilos.hora}>{hora(mensagem.criadaEm)}</Text>
+          {minha && !mensagem.apagada ? <Text style={[estilos.hora, { color: cor.nome }]}>✓</Text> : null}
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/** A barra de baixo: + e câmera, o campo, e o microfone (ou o envio, quando há o que enviar). Tocar no microfone grava; tocar em enviar manda. */
+function Escrever({ aoEnviar, desabilitado }: { aoEnviar: (texto: string, anexos: ArquivoRevisao[]) => Promise<boolean>; desabilitado: boolean }) {
+  const insets = useSafeAreaInsets()
+  const [texto, setTexto] = useState('')
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const [anexando, setAnexando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [gravando, setGravando] = useState(false)
+  const gravador = useAudioRecorder(OPCOES_DE_VOZ)
+  const estado = useAudioRecorderState(gravador, 250)
+  const segundos = Math.floor((estado.durationMillis ?? 0) / 1000)
+
+  async function foto() {
+    setAviso(null)
+    const escolha = await escolherFotos('camera')
+    if (escolha.erro) setAviso(escolha.erro)
+    if (escolha.fotos.length) setAnexos((atual) => [...atual, ...escolha.fotos])
+  }
+
+  async function enviar() {
+    if (await aoEnviar(texto, anexos)) {
+      setTexto('')
+      setAnexos([])
+      setAnexando(false)
+    }
+  }
+
+  async function comecar() {
+    setAviso(null)
+    try {
+      const permissao = await AudioModule.requestRecordingPermissionsAsync()
+      if (!permissao.granted) {
+        setAviso('O microfone está bloqueado. Libere nos ajustes do aparelho.')
+        return
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true })
+      await gravador.prepareToRecordAsync()
+      gravador.record()
+      setGravando(true)
+    } catch {
+      setAviso('Não foi possível começar a gravar.')
+    }
+  }
+
+  async function terminar(mandar: boolean) {
+    const duracao = segundos
+    setGravando(false)
+    try {
+      await gravador.stop()
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+      if (!mandar || !gravador.uri || duracao < 1) return
+      const arquivo = await guardarGravacao(gravador.uri, duracao)
+      await aoEnviar('', [arquivo])
+    } catch {
+      setAviso('Não foi possível guardar o áudio.')
+    }
+  }
+
+  // Passou do limite: envia sozinho o que já gravou.
+  useEffect(() => {
+    if (!gravando || segundos < MAXIMO_DO_AUDIO) return undefined
+    const espera = setTimeout(() => void terminar(true), 0)
+    return () => clearTimeout(espera)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gravando, segundos])
+
+  const temAlgo = texto.trim().length > 0 || anexos.length > 0
+  return (
+    <View style={[estilos.barraDeBaixo, { paddingBottom: insets.bottom + 8 }]}>
+      {aviso ? <Faixa tom="erro" texto={aviso} /> : null}
+      {anexos.map((arquivo, indice) => <LinhaDeAnexo key={`${arquivo.nomeArquivo}-${indice}`} anexo={arquivo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
+      {anexando && !gravando ? <EscolherAnexo aoEscolher={(novos) => setAnexos((atual) => [...atual, ...novos])} desabilitado={desabilitado} /> : null}
+      {gravando ? (
+        <View style={estilos.escrever}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Descartar gravação" hitSlop={8} onPress={() => void terminar(false)} style={estilos.botaoRedondo}>
+            <Icone tracos={ICONES.lixeira} cor={tema.perigo} />
+          </Pressable>
+          <View style={estilos.gravando}>
+            <View style={estilos.ponto} />
+            <Text style={estilos.tempoGravando}>{tempo(segundos)}</Text>
+            <Text style={estilos.dicaGravando}>Gravando…</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Enviar áudio" hitSlop={8} onPress={() => void terminar(true)} style={[estilos.botaoRedondo, estilos.botaoEnviar]}>
+            <Icone tracos={ICONES.enviar} cor={tema.branco} />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={estilos.escrever}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Anexar" hitSlop={8} onPress={() => setAnexando((atual) => !atual)} style={estilos.botaoRedondo}>
+            <Icone tracos={ICONES.mais} />
+          </Pressable>
+          <View style={estilos.campo}>
+            <TextInput
+              value={texto}
+              onChangeText={setTexto}
+              placeholder="Mensagem"
+              placeholderTextColor={tema.apagado}
+              multiline
+              style={estilos.entrada}
+              testID="campo-mensagem"
+            />
+            <Pressable accessibilityRole="button" accessibilityLabel="Tirar foto" hitSlop={8} onPress={() => void foto()}>
+              <Icone tracos={ICONES.camera} cor={tema.apagado} />
+            </Pressable>
+          </View>
+          {temAlgo ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Enviar" testID="enviar-mensagem" disabled={desabilitado} onPress={() => void enviar()} style={[estilos.botaoRedondo, estilos.botaoEnviar, desabilitado && { opacity: 0.5 }]}>
+              <Icone tracos={ICONES.enviar} cor={tema.branco} />
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Gravar áudio" disabled={desabilitado} onPress={() => void comecar()} style={[estilos.botaoRedondo, estilos.botaoEnviar]}>
+              <Icone tracos={ICONES.microfone} cor={tema.branco} />
+            </Pressable>
+          )}
+        </View>
+      )}
+    </View>
+  )
+}
+
+type Item = { tipo: 'dia'; id: string; rotulo: string } | { tipo: 'mensagem'; id: string; mensagem: MensagemConversa }
+
+/** Uma conversa no estilo do WhatsApp: balões coloridos por pessoa, fotos em miniatura, áudios, e a barra de escrever no rodapé. */
+export function ConversaTela({ obraId, chave }: { obraId: string; chave: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, atualizar, persistir } = formulario
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const lista = useRef<FlatList<Item>>(null)
+
+  useEffect(() => {
+    const busca = setInterval(() => {
+      if (AppState.currentState === 'active') void atualizar()
+    }, ATUALIZAR_A_CADA)
+    return () => clearInterval(busca)
+  }, [atualizar])
+
+  const conversa = base && usuario ? conversaDaChave(base, usuario.id, obraId, chave) : null
+
+  // Abrir a conversa (e cada mensagem que chega com ela aberta) marca como lida.
+  useEffect(() => {
+    if (!base || !usuario || !conversa) return
+    const lida = marcarComoLida(base, usuario.id, obraId, chave)
+    if (lida !== base) void persistir(lida).catch(() => undefined)
+  }, [base, usuario, conversa, obraId, chave, persistir])
+
+  const itens = useMemo<Item[]>(() => {
+    if (!base || !conversa) return []
+    const resultado: Item[] = []
+    let ultimoDia = ''
+    for (const mensagem of mensagensDaConversa(base, conversa.id)) {
+      const dia = new Date(mensagem.criadaEm).toDateString()
+      if (dia !== ultimoDia) {
+        resultado.push({ tipo: 'dia', id: `dia-${mensagem.id}`, rotulo: rotuloDoDia(mensagem.criadaEm) })
+        ultimoDia = dia
+      }
+      resultado.push({ tipo: 'mensagem', id: mensagem.id, mensagem })
+    }
+    return resultado
+  }, [base, conversa])
+
+  if (!base || !usuario) return null
+  if (!conversa) return <SemPermissao />
+
+  async function enviar(texto: string, anexos: ArquivoRevisao[]): Promise<boolean> {
+    return formulario.executar(enviarMensagem(base!, usuario!.id, obraId, chave, { texto, anexos }, relogio), 'ficar')
+  }
+
+  async function apagar(id: string) {
+    const sim = await confirmar('Apagar esta mensagem?', 'Ela some para os outros participantes.', 'Apagar', 'Cancelar')
+    if (sim) await formulario.executar(apagarMensagem(base!, usuario!.id, id, relogio), 'ficar')
+  }
+
+  const obra = base.obras.find((item) => item.id === obraId)
+  const outro = conversa.outroId ? base.usuarios.find((item) => item.id === conversa.outroId) : null
+  return (
+    <KeyboardAvoidingView style={estilos.tela} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[estilos.cabecalho, { paddingTop: insets.top + 8 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/andamento/${obraId}/conversas`))}>
+          <Icone tracos={ICONES.voltar} cor={tema.sobrePrimaria} tamanho={26} />
+        </Pressable>
+        {outro ? <Avatar nome={outro.nome} foto={outro.foto} tamanho={38} /> : <View style={estilos.grupo}><Text style={estilos.grupoLetra}>{(obra?.nome ?? 'O').slice(0, 1).toUpperCase()}</Text></View>}
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.nomeDaConversa} numberOfLines={1}>{conversa.tipo === 'grupo' ? (obra?.nome ?? 'Grupo da obra') : conversa.titulo}</Text>
+          <Text style={estilos.subtitulo} numberOfLines={1}>
+            {conversa.tipo === 'grupo' ? `Grupo da obra · ${conversa.participantes.length} pessoas` : (obra?.nome ?? '')}
+          </Text>
+        </View>
+      </View>
+      <FlatList
+        ref={lista}
+        data={itens}
+        keyExtractor={(item) => item.id}
+        style={{ flex: 1 }}
+        contentContainerStyle={estilos.conteudo}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}
+        onContentSizeChange={() => lista.current?.scrollToEnd({ animated: false })}
+        ListEmptyComponent={<View style={{ padding: 16 }}><Faixa texto="Nenhuma mensagem ainda. Escreva a primeira." /></View>}
+        ListFooterComponent={formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : undefined}
+        renderItem={({ item }) => {
+          if (item.tipo === 'dia') return <View style={estilos.dia}><Text style={estilos.diaTexto}>{item.rotulo}</Text></View>
+          const mensagem = item.mensagem
+          const minha = mensagem.remetenteId === usuario.id
+          return (
+            <Balao
+              vista={mensagemParaOLeitor(base, usuario.id, mensagem)}
+              minha={minha}
+              cor={corDaPessoa(base, obraId, mensagem.remetenteId, usuario.id)}
+              mostrarNome={!minha && conversa.tipo === 'grupo'}
+              obraId={obraId}
+              podeApagar={!mensagem.apagada && (minha || usuario.administradorGeral)}
+              aoApagar={() => void apagar(mensagem.id)}
+            />
+          )
+        }}
+      />
+      <Escrever aoEnviar={enviar} desabilitado={formulario.salvando} />
+    </KeyboardAvoidingView>
+  )
+}
+
+const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: FUNDO },
+  cabecalho: { backgroundColor: tema.primaria, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  grupo: { width: 38, height: 38, borderRadius: 19, backgroundColor: tema.sobrePrimariaSuave, alignItems: 'center', justifyContent: 'center' },
+  grupoLetra: { ...tipografia.titulo, color: tema.primaria, fontSize: 18 },
+  nomeDaConversa: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 17 },
+  subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 12 },
+  conteudo: { paddingHorizontal: 10, paddingVertical: 10, gap: 4 },
+  dia: { alignItems: 'center', marginVertical: 8 },
+  diaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 12, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
+  linhaDoBalao: { flexDirection: 'row', marginVertical: 1 },
+  balao: { maxWidth: '82%', minWidth: 72, borderRadius: 12, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 4, gap: 4 },
+  cantoMeu: { borderTopRightRadius: 3 },
+  cantoDeOutro: { borderTopLeftRadius: 3 },
+  remetente: { ...tipografia.titulo, fontSize: 13 },
+  texto: { ...tipografia.texto, color: tema.tinta, fontSize: 16, lineHeight: 22 },
+  apagada: { ...tipografia.texto, color: tema.apagado, fontSize: 14, fontStyle: 'italic' },
+  selo: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
+  pe: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
+  hora: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
+  miniatura: { width: 220, height: 220, borderRadius: 8, overflow: 'hidden', backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' },
+  miniaturaImagem: { width: 220, height: 220 },
+  audio: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190, paddingVertical: 2 },
+  botaoAudio: { width: 36, height: 36, borderRadius: 18, backgroundColor: tema.apagado, alignItems: 'center', justifyContent: 'center' },
+  trilha: { height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.15)', overflow: 'hidden' },
+  trilhaCheia: { height: 4, backgroundColor: tema.apagado },
+  tempoAudio: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
+  barraDeBaixo: { backgroundColor: '#F6F6F6', borderTopWidth: 1, borderTopColor: tema.borda, paddingHorizontal: 8, paddingTop: 8, gap: 6 },
+  escrever: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  botaoRedondo: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  botaoEnviar: { backgroundColor: '#2E6B1F' },
+  campo: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: tema.branco, borderRadius: 22, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 14, paddingVertical: 8, minHeight: 42 },
+  entrada: { flex: 1, ...tipografia.texto, color: tema.tinta, fontSize: 16, maxHeight: 120, padding: 0 },
+  gravando: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.branco, borderRadius: 22, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 14, minHeight: 42 },
+  ponto: { width: 10, height: 10, borderRadius: 5, backgroundColor: tema.perigo },
+  tempoGravando: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  dicaGravando: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+})

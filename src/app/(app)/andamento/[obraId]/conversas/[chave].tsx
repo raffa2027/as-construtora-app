@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router'
-import { ConversaTela } from '@/telas/ConversasTelas'
+import { ConversaTela } from '@/telas/ConversaChat'
 import { parametro } from '@/ui/parametro'
 
 export default function Pagina() {

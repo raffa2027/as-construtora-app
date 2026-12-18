@@ -1,22 +1,15 @@
 import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
-import { AppState, Pressable, StyleSheet, View } from 'react-native'
-import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { mensagemParaOLeitor, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
 import { itensDoMenuDaObra } from '@/domain/menu'
-import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { ArquivoRevisao } from '@/domain/tipos'
-import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Faixa, RolarParaOFimQuando, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { confirmar } from '@/ui/confirmar'
+import { Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Etiqueta, Linha, Lista } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
-
-const relogio = relogioReal()
-const ATUALIZAR_A_CADA = 8000
 
 /** Hora da mensagem; de outro dia, com a data na frente. */
 function quando(iso: string): string {
@@ -92,104 +85,6 @@ export function ConversasDaObra({ obraId }: { obraId: string }) {
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} ativo="conversas" conversas={naoLidasDaObra(base, usuario.id, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
       <ListaDeConversas obraId={obraId} />
-    </Tela>
-  )
-}
-
-/** Uma conversa: balões, anexos e o campo para escrever. Atualiza sozinha enquanto está aberta. */
-export function ConversaTela({ obraId, chave }: { obraId: string; chave: string }) {
-  const formulario = useFormulario()
-  const { base, usuario, perfil, atualizar, persistir } = formulario
-  const router = useRouter()
-  const [texto, setTexto] = useState('')
-  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
-  const [anexando, setAnexando] = useState(false)
-
-  useEffect(() => {
-    const relogioDeBusca = setInterval(() => {
-      if (AppState.currentState === 'active') void atualizar()
-    }, ATUALIZAR_A_CADA)
-    return () => clearInterval(relogioDeBusca)
-  }, [atualizar])
-
-  const conversa = base && usuario ? conversaDaChave(base, usuario.id, obraId, chave) : null
-  const mensagens = base && conversa ? mensagensDaConversa(base, conversa.id) : []
-  const marca = mensagens.at(-1)?.id ?? ''
-
-  // Abrir a conversa (e cada mensagem que chega com ela aberta) marca como lida.
-  useEffect(() => {
-    if (!base || !usuario || !conversa) return
-    const lida = marcarComoLida(base, usuario.id, obraId, chave)
-    if (lida !== base) void persistir(lida).catch(() => undefined)
-  }, [base, usuario, conversa, obraId, chave, persistir])
-
-  if (!base || !usuario || !perfil) return null
-  if (!conversa) return <SemPermissao />
-
-  async function enviar() {
-    const resultado = enviarMensagem(base!, usuario!.id, obraId, chave, { texto, anexos }, relogio)
-    const enviou = await formulario.executar(resultado, 'ficar')
-    if (enviou) {
-      setTexto('')
-      setAnexos([])
-      setAnexando(false)
-    }
-  }
-
-  async function apagar(id: string) {
-    const sim = await confirmar('Apagar esta mensagem?', 'Ela some para os outros participantes.', 'Apagar', 'Cancelar')
-    if (sim) await formulario.executar(apagarMensagem(base!, usuario!.id, id, relogio), 'ficar')
-  }
-
-  const obra = base.obras.find((item) => item.id === obraId)
-  return (
-    <Tela
-      titulo={conversa.titulo}
-      subtitulo={conversa.tipo === 'grupo' ? `${obra?.nome ?? ''} · ${conversa.participantes.length} pessoas` : obra?.nome}
-      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} ativo="conversas" conversas={naoLidasDaObra(base, usuario.id, obraId)} onAbrir={(item) => router.push(item.rota)} />}
-    >
-      <RolarParaOFimQuando quando={marca} />
-      <View style={{ gap: 8 }}>
-        {mensagens.length === 0 ? <Faixa texto="Nenhuma mensagem ainda. Escreva a primeira." /> : null}
-        {mensagens.map((mensagem) => {
-          const vista = mensagemParaOLeitor(base, usuario.id, mensagem)
-          const minha = mensagem.remetenteId === usuario.id
-          const podeApagar = !mensagem.apagada && (minha || usuario.administradorGeral)
-          return (
-            <View key={mensagem.id} style={[estilos.linhaDoBalao, minha ? { justifyContent: 'flex-end' } : null]}>
-              <View style={[estilos.balao, minha ? estilos.balaoMeu : estilos.balaoDeOutro]}>
-                {!minha && conversa.tipo === 'grupo' ? <Text style={estilos.remetente}>{mensagem.remetenteNome}</Text> : null}
-                {mensagem.apagada && !vista.conteudoMantido ? (
-                  <Text style={estilos.apagada}>Mensagem apagada</Text>
-                ) : (
-                  <>
-                    {vista.texto ? <Text style={estilos.texto}>{vista.texto}</Text> : null}
-                    {vista.anexos.map((anexo) => (
-                      <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
-                    ))}
-                  </>
-                )}
-                {vista.apagadaPor ? <Text style={estilos.selo}>{`Apagada por ${vista.apagadaPor}${vista.conteudoMantido ? ' (você vê o original)' : ''}`}</Text> : null}
-                <View style={estilos.pe}>
-                  <Text style={estilos.hora}>{quando(mensagem.criadaEm)}</Text>
-                  {podeApagar ? <Pressable accessibilityRole="button" accessibilityLabel="Apagar mensagem" hitSlop={8} onPress={() => void apagar(mensagem.id)}><Text style={[estilos.hora, { textDecorationLine: 'underline' }]}>Apagar</Text></Pressable> : null}
-                </View>
-              </View>
-            </View>
-          )
-        })}
-
-        <View style={estilos.escrever}>
-          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          <Campo rotulo="Mensagem" valor={texto} onChange={setTexto} multilinha testID="campo-mensagem" />
-          {anexos.map((arquivo, indice) => <LinhaDeAnexo key={`${arquivo.nomeArquivo}-${indice}`} anexo={arquivo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
-          {anexando ? <EscolherAnexo aoEscolher={(novos) => setAnexos((atual) => [...atual, ...novos])} desabilitado={formulario.salvando} /> : null}
-          <View style={estilos.botoes}>
-            <View style={{ flex: 1 }}><Botao rotulo={anexando ? 'Fechar anexos' : 'Anexar foto ou arquivo'} variante="secundario" onPress={() => setAnexando((atual) => !atual)} desabilitado={formulario.salvando} /></View>
-            <View style={{ flex: 1 }}><Botao rotulo={formulario.salvando ? 'Enviando…' : 'Enviar'} onPress={() => void enviar()} desabilitado={formulario.salvando || (!texto.trim() && anexos.length === 0)} testID="enviar-mensagem" /></View>
-          </View>
-        </View>
-      </View>
     </Tela>
   )
 }

@@ -7,7 +7,7 @@ import type { Visualizacao } from '@/dados/arquivosComum'
 import { escolherFotos } from '@/dados/fotos'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
-import { gruposDePedidos, itensComDesconto, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
+import { gruposDePedidos, itensComDesconto, podeConsultarCompras, tituloDoPedido } from '@/domain/pedidos'
 import {
   anexarAoRecebimento, corrigirRecebimento, encerrarPedido, podeCorrigirRecebimento, excluirRecebimento, removerAnexoRecebimento, OPCOES_DOCUMENTO, podeDesfazerRecebimento, podeReceber, recebimentosDoPedido, registrarRecebimento, ROTULO_DOCUMENTO,
   cancelarPedidoDeCorrecao, conferirDiferencaDaNota, corrigirValorDaNota, correcaoEmAberto, diferencaDaNota, pedirCorrecaoDaEntrega, podeCorrigirValorDaNota, responderQueNaoHaErro,
@@ -253,7 +253,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
 export function ReceberPedido({ obraId, pedidoId, recebimentoId }: { obraId: string; pedidoId: string; recebimentoId?: string }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
-  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeConsultarCompras(base, usuario.id, obraId)) return <SemPermissao />
   const aberto = base.pedidos.find((item) => item.id === pedidoId && item.obraId === obraId)
   const vigente = aberto ? gruposDePedidos(base, obraId).find((grupo) => grupo.numero === aberto.numero)?.vigente ?? null : null
   if (!aberto || !vigente) return <Tela titulo="Recebimento"><Faixa tom="erro" texto="Este pedido ainda não foi aprovado, ou não foi encontrado." /></Tela>
@@ -412,7 +412,7 @@ export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; ane
     <VisorDeAnexo
       anexo={registro?.anexos.find((item) => item.id === anexoId)}
       subtitulo={registro ? `${registro.documento ? ROTULO_DOCUMENTO[registro.documento] : 'Documento'} ${registro.numeroDocumento}` : ''}
-      permitido={podeVerPedido(base, usuario.id, obraId)}
+      permitido={podeConsultarCompras(base, usuario.id, obraId)}
     />
   )
 }

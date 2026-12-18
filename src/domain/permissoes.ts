@@ -105,11 +105,11 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'obras', 'ver')
     conceder(permissoes, 'etapas', 'ver')
     conceder(permissoes, 'diario', 'ver')
-    // Vê os pedidos para dar entrada neles, mas não cria nem edita (isso é 'pedidos' + 'lancar'). O recebimento tem chave própria.
-    conceder(permissoes, 'pedidos', 'ver')
+    // Não tem 'pedidos': essa permissão também abre empreitadas, despesas e pagamentos. Para dar entrada nos pedidos e consultar notas basta o recebimento.
     conceder(permissoes, 'nf_compra', 'ver', 'lancar')
     conceder(permissoes, 'recebimento', 'ver', 'lancar')
-    conceder(permissoes, 'estoque', 'ver', 'lancar')
+    // Só consulta o estoque.
+    conceder(permissoes, 'estoque', 'ver')
   }
   return permissoes
 }

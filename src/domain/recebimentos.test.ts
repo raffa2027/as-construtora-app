@@ -4,8 +4,11 @@ import { criarBaseInicial } from '@/dados/seed'
 import { documentosDeCompra, filtrarDocumentosDeCompra } from '@/domain/documentosCompra'
 import { registrarSaida } from '@/domain/estoque'
 import { estruturaVazia } from '@/domain/estrutura'
-import { aprovarPedidos, enviarPedido, podeAprovarPedido, podeEditarPedido, podeVerPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
+import { aprovarPedidos, enviarPedido, podeAprovarPedido, podeConsultarCompras, podeEditarPedido, podeVerPedido, salvarMaterial, salvarPedido, abrirRevisaoPedido, type EntradaPedido } from '@/domain/pedidos'
 import { alertasDoUsuario } from '@/domain/alertas'
+import { podeVerContratos } from '@/domain/empreitadas'
+import { podeVerDespesas } from '@/domain/despesas'
+import { podeMovimentarEstoque, podeVerEstoque } from '@/domain/estoque'
 import { anexarAoRecebimento, cancelarPedidoDeCorrecao, conferirDiferencaDaNota, correcoesPedidasAoEngenheiro, pedirCorrecaoDaEntrega, responderQueNaoHaErro, corrigirRecebimento, corrigirValorDaNota, entregasParaConferirOValorDigitado, podeCorrigirValorDaNota, diferencaDaNota, entregasComDiferenca, encerrarPedido, podeCorrigirRecebimento, entregasSemAnexo, excluirRecebimento, registrarRecebimento, removerAnexoRecebimento, valorPeloPedidoDaEntrega, rotuloDoRecebimento, situacaoDoRecebimento, type EntradaRecebimento } from '@/domain/recebimentos'
 import type { ArquivoRevisao, BaseDados, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
@@ -386,7 +389,12 @@ describe('encarregado que só dá entrada no material', () => {
     expect(registrarRecebimento(base, enc, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }]), relogio).ok).toBe(true)
     expect(podeEditarPedido(base, enc, 'obra-1')).toBe(false)
     expect(podeAprovarPedido(base, enc, 'obra-1')).toBe(false)
-    expect(podeVerPedido(base, enc, 'obra-1')).toBe(true)
+    expect(podeVerPedido(base, enc, 'obra-1')).toBe(false)
+    expect(podeConsultarCompras(base, enc, 'obra-1')).toBe(true)
+    expect(podeVerContratos(base, enc, 'obra-1')).toBe(false)
+    expect(podeVerDespesas(base, enc, 'obra-1')).toBe(false)
+    expect(podeVerEstoque(base, enc, 'obra-1')).toBe(true)
+    expect(podeMovimentarEstoque(base, enc, 'obra-1')).toBe(false)
     const entrada: EntradaPedido = { fornecedorId: 'forn', itens: [item('z', base.pedidos[0]!.itens[0]!.materialId, 1, 1)], desconto: 0, observacao: '', pagamento: avista([item('z', base.pedidos[0]!.itens[0]!.materialId, 1, 1)]) }
     expect(salvarPedido(base, enc, 'obra-1', null, entrada, relogio).ok).toBe(false)
     expect(salvarPedido(base, enc, 'obra-1', 1, entrada, relogio).ok).toBe(false)
@@ -394,7 +402,7 @@ describe('encarregado que só dá entrada no material', () => {
 
   it('com o recebimento desligado, vê o pedido mas não dá entrada', () => {
     const { base, enc } = comEncarregado(false)
-    expect(podeVerPedido(base, enc, 'obra-1')).toBe(true)
+    expect(podeConsultarCompras(base, enc, 'obra-1')).toBe(true)
     expect(registrarRecebimento(base, enc, 'obra-1', 1, nota([{ itemId: 'a', quantidade: 10 }]), relogio).ok).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 import { estoqueDaObra, materialQueFicariaNegativo } from '@/domain/estoque'
 import type { Resultado } from '@/domain/operacoes'
-import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeVerPedido, tituloDoPedido } from '@/domain/pedidos'
+import { gruposDePedidos, itensComDesconto, podeAprovarPedido, podeConsultarCompras, tituloDoPedido } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebimento, ItemPedido, LinhaRecebida, PedidoCompra, RecebimentoCompra, Relogio } from '@/domain/tipos'
 
@@ -44,7 +44,7 @@ export function podeReceber(base: BaseDados, usuarioId: string, obraId: string):
   const perfil = usuario ? base.perfis.find((item) => item.id === usuario.perfilId) : undefined
   if (!usuario || !perfil) return false
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'recebimento', 'lancar')) return false
-  return podeVerPedido(base, usuarioId, obraId) && obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
+  return podeConsultarCompras(base, usuarioId, obraId) && obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
 }
 export const podeDesfazerRecebimento = podeAprovarPedido
 
@@ -293,7 +293,7 @@ export function entregasParaConferirOValorDigitado(base: BaseDados, usuarioId: s
 /** Pedidos de correção esperando o engenheiro da obra: quem vê os pedidos da obra e não é quem aprova. */
 export function correcoesPedidasAoEngenheiro(base: BaseDados, usuarioId: string): RecebimentoCompra[] {
   return base.recebimentos
-    .filter((item) => item.tipo === 'entrega' && correcaoEmAberto(item) && podeVerPedido(base, usuarioId, item.obraId) && !podeDesfazerRecebimento(base, usuarioId, item.obraId))
+    .filter((item) => item.tipo === 'entrega' && correcaoEmAberto(item) && podeConsultarCompras(base, usuarioId, item.obraId) && !podeDesfazerRecebimento(base, usuarioId, item.obraId))
     .sort((a, b) => (a.correcaoPedida!.em).localeCompare(b.correcaoPedida!.em))
 }
 

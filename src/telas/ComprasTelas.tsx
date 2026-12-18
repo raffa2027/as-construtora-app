@@ -8,7 +8,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
   abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, itensComMaterialInativo, materiaisOrdenados,
-  nomeDaPessoa, pedidoJaRecebeu, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
+  nomeDaPessoa, pedidoJaRecebeu, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeConsultarCompras, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
   resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
@@ -40,11 +40,13 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Pedidos de compra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeConsultarCompras(base, usuario.id, obraId)) return <SemPermissao />
+  // Quem só recebe (encarregado) vê os pedidos aprovados, não os rascunhos e os que aguardam decisão.
+  const soAprovados = !podeVerPedido(base, usuario.id, obraId)
   // Os que pedem ação (em elaboração, aguardando, devolvido) vêm primeiro; os aprovados, depois.
   const pedidos = gruposDePedidos(base, obraId)
     .map((grupo) => pedidoMostrado(grupo))
-    .filter((pedido): pedido is PedidoCompra => pedido !== null)
+    .filter((pedido): pedido is PedidoCompra => pedido !== null && (!soAprovados || pedido.situacao === 'aprovado'))
     .sort((a, b) => Number(a.situacao === 'aprovado') - Number(b.situacao === 'aprovado') || b.numero - a.numero)
   const aAprovar = pedidosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
   return (
@@ -100,9 +102,10 @@ export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId:
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
-  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeConsultarCompras(base, usuario.id, obraId)) return <SemPermissao />
   const novo = pedidoId === 'novo'
   const pedido = novo ? null : base.pedidos.find((item) => item.id === pedidoId && item.obraId === obraId) ?? null
+  if (!podeVerPedido(base, usuario.id, obraId) && (novo || pedido?.situacao !== 'aprovado')) return <SemPermissao />
   if (!novo && !pedido) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Pedido não encontrado." /></Tela>
   if (novo && !podeEditarPedido(base, usuario.id, obraId)) return <SemPermissao />
   return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} />

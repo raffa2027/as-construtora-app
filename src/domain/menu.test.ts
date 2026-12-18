@@ -43,6 +43,14 @@ describe('menu lateral', () => {
     expect(grupos(itensDoMenu(base, engenheiro, perfil('engenheiro')))).not.toContain('Financeiro')
   })
 
+  it('o encarregado vê só o que usa: conversas, consulta de pedidos e notas, estoque, cronograma e diário', () => {
+    const encarregado = { ...admin, id: 'u-enc', perfilId: perfil('encarregado').id, administradorGeral: false, obraIds: ['obra-1'] }
+    expect(itensDoMenu(base, encarregado, perfil('encarregado')).map((item) => item.titulo)).toEqual(['Início', 'Alertas', 'Conversas'])
+    expect(itensDoMenuDaObra(base, encarregado, perfil('encarregado'), 'obra-1').map((item) => item.titulo)).toEqual([
+      'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+    ])
+  })
+
   it('sem obras nem documentos não há alertas', () => {
     expect(alertasDoUsuario(base, admin, perfil('admin'), '2026-12-05')).toEqual([])
   })

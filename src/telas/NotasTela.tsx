@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type FiltroDeDocumentoDeCompra } from '@/domain/documentosCompra'
 import { itensDoMenuDaObra } from '@/domain/menu'
-import { podeVerPedido } from '@/domain/pedidos'
+import { podeConsultarCompras } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -24,7 +24,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Notas e pedidos recebidos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  if (!podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeConsultarCompras(base, usuario.id, obraId)) return <SemPermissao />
   const todos = documentosDeCompra(base, obraId).filter((item) => item.tipo !== 'pedido_compra')
   const contar = (tipo: FiltroDeDocumentoDeCompra) => (tipo === 'todos' ? todos.length : todos.filter((item) => item.tipo === tipo).length)
   const lista = filtrarDocumentosDeCompra(todos, filtro, busca, destino)

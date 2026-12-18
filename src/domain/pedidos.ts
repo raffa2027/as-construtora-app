@@ -43,6 +43,17 @@ function permitido(base: BaseDados, usuarioId: string, obraId: string, acao: 've
 }
 
 export const podeVerPedido = (base: BaseDados, usuarioId: string, obraId: string) => permitido(base, usuarioId, obraId, 'ver') !== null
+
+/**
+ * Ver os pedidos de compra para receber e conferir notas: vale a permissão de pedidos ou a de recebimento (o encarregado só tem a segunda).
+ * Empreitadas, despesas e pagamentos continuam exigindo `podeVerPedido`.
+ */
+export function podeConsultarCompras(base: BaseDados, usuarioId: string, obraId: string): boolean {
+  if (podeVerPedido(base, usuarioId, obraId)) return true
+  const atual = ator(base, usuarioId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'recebimento', 'ver')) return false
+  return obrasVisiveis(base, atual.usuario, atual.perfil).some((obra) => obra.id === obraId)
+}
 export const podeEditarPedido = (base: BaseDados, usuarioId: string, obraId: string) => permitido(base, usuarioId, obraId, 'lancar') !== null
 export const podeAprovarPedido = (base: BaseDados, usuarioId: string, obraId: string) => permitido(base, usuarioId, obraId, 'aprovar') !== null
 

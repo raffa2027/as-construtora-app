@@ -1,5 +1,6 @@
 import type { Resultado } from '@/domain/operacoes'
 import { itensComDesconto, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, PedidoCompra, RecebimentoCompra, Relogio, SaidaEstoque } from '@/domain/tipos'
 
 /**
@@ -11,7 +12,14 @@ import type { BaseDados, DestinoPedido, PedidoCompra, RecebimentoCompra, Relogio
 export const SEM_PERMISSAO_ESTOQUE = 'Seu perfil não pode movimentar o estoque desta obra.'
 export const SO_QUEM_APROVA_DESFAZ_SAIDA = 'Só o administrador exclui uma saída já registrada.'
 
-export const podeVerEstoque = podeVerPedido
+/** Vê o estoque quem vê os pedidos ou tem a permissão de estoque (o encarregado só consulta). */
+export function podeVerEstoque(base: BaseDados, usuarioId: string, obraId: string): boolean {
+  if (podeVerPedido(base, usuarioId, obraId)) return true
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  const perfil = usuario ? base.perfis.find((item) => item.id === usuario.perfilId) : undefined
+  if (!usuario || !perfil || !pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'estoque', 'ver')) return false
+  return obrasVisiveis(base, usuario, perfil).some((obra) => obra.id === obraId)
+}
 export const podeMovimentarEstoque = podeEditarPedido
 
 function arredondar(valor: number, casas = 2): number {

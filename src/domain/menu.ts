@@ -20,7 +20,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'resumo-empresa', titulo: 'Resumo da empresa', curto: 'Resumo', grupo: 'Financeiro', rota: '/empresa/resumo', soAdministrador: true },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Financeiro', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Financeiro', rota: '/cadastros/condicoes-pagamento', soAdministrador: true },
-  { id: 'obras', titulo: 'Cadastro de obras', curto: 'Obras', grupo: 'Cadastros', rota: '/obras', modulo: 'obras' },
+  { id: 'obras', titulo: 'Cadastro de obras', curto: 'Obras', grupo: 'Cadastros', rota: '/obras', modulo: 'obras', acao: 'lancar' },
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', grupo: 'Cadastros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', grupo: 'Cadastros', rota: '/cadastros/equipes', modulo: 'equipes' },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', grupo: 'Cadastros', rota: '/cadastros/materiais', modulo: 'pedidos' },
@@ -42,8 +42,8 @@ export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): 
 }
 
 /** Menu lateral de uma obra. Basta ver um dos módulos para o item aparecer. */
-const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[]; soAdministrador?: boolean })[] = [
-  { id: 'dados-obra', titulo: 'Dados da obra', curto: 'Dados', grupo: 'Obra', caminho: (id) => `/obras/${id}`, modulos: ['obras'] },
+const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[]; /** A ação que o módulo precisa dar (ver, por padrão). */ acao?: Acao; soAdministrador?: boolean })[] = [
+  { id: 'dados-obra', titulo: 'Dados da obra', curto: 'Dados', grupo: 'Obra', caminho: (id) => `/obras/${id}`, modulos: ['obras'], acao: 'lancar' },
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', grupo: 'Obra', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', grupo: 'Obra', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', grupo: 'Obra', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
@@ -51,8 +51,8 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'compras', titulo: 'Pedidos de compra', curto: 'Pedidos', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
-  { id: 'notas', titulo: 'Notas e pedidos recebidos', curto: 'Notas', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/notas`, modulos: ['pedidos'] },
-  { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos'] },
+  { id: 'notas', titulo: 'Notas e pedidos recebidos', curto: 'Notas', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/notas`, modulos: ['pedidos', 'recebimento'] },
+  { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos', 'estoque'] },
   { id: 'maodeobra', titulo: 'Empreitadas', curto: 'Empreitadas', grupo: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
   { id: 'equipe-tecnica', titulo: 'Equipe técnica', curto: 'Equipe', grupo: 'Mão de obra', caminho: (id) => `/andamento/${id}/equipe`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'valores', titulo: 'Despesas da obra', curto: 'Despesas', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/despesas`, modulos: ['pedidos'] },
@@ -67,6 +67,6 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
   return ITENS_DA_OBRA
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
-    .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', { obraId })))
+    .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, item.acao ?? 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho, grupo }) => ({ id, titulo, curto, rota: caminho(obraId), grupo }))
 }

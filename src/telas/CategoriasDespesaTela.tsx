@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import {
-  categoriasDoGrupo, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, grupoTemCategoriaAutomatica, gruposOrdenados, podeGerirCategorias, ROTULO_USO_GRUPO,
+  categoriasDoGrupo, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, grupoTemCategoriaAutomatica, gruposOrdenados, incluirCategoriasDeVendas, podeGerirCategorias, ROTULO_USO_GRUPO,
   salvarCategoria, salvarGrupo,
 } from '@/domain/categoriasDespesa'
 import { relogioReal } from '@/domain/operacoes'
@@ -88,7 +88,12 @@ export function CategoriasDespesaTela() {
       <RolarParaOTopoQuando quando={edicao} />
       <View style={{ gap: 12 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        {edicao === null ? <Botao rotulo="Novo grupo" onPress={() => abrirGrupo('novo')} testID="novo-grupo" /> : (
+        {edicao === null ? (
+          <View style={{ gap: 8 }}>
+            <Botao rotulo="Novo grupo" onPress={() => abrirGrupo('novo')} testID="novo-grupo" />
+            <Botao rotulo="Incluir os grupos de Vendas e Terreno" variante="secundario" onPress={() => void formulario.executar(incluirCategoriasDeVendas(base, usuario.id, relogio.novoId), 'ficar')} desabilitado={formulario.salvando} testID="incluir-categorias-vendas" />
+          </View>
+        ) : (
           <View style={estilos.painel}>
             <Text style={estilos.titulo}>{edicao.tipo === 'grupo' ? (edicao.id === 'novo' ? 'Novo grupo' : 'Editar grupo') : edicao.id === 'novo' ? 'Nova categoria' : 'Editar categoria'}</Text>
             <Campo rotulo={edicao.tipo === 'grupo' ? 'Nome do grupo' : 'Nome da categoria'} valor={nome} onChange={setNome} erro={formulario.erros.nome} />

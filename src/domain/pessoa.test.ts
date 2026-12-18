@@ -9,6 +9,30 @@ function ids(tipo: 'PF' | 'MEI' | 'EMPRESA', papeis: PapelPessoa[]) {
   return camposDoCadastro(tipo, papeis).map((campo) => campo.id)
 }
 
+describe('corretor e correspondente da Caixa', () => {
+  it('corretor pede e-mail, CRECI e comissão; correspondente só e-mail', () => {
+    expect(ids('PF', ['CORRETOR'])).toEqual(expect.arrayContaining(['email', 'creci', 'comissaoPercentual']))
+    const correspondente = ids('PF', ['CORRESPONDENTE'])
+    expect(correspondente).toContain('email')
+    expect(correspondente).not.toContain('comissaoPercentual')
+    expect(ids('PF', ['MATERIAL'])).not.toContain('email')
+  })
+
+  it('guarda a comissão e valida o e-mail e o percentual', () => {
+    const base = { ...rascunhoVazio(), nome: 'Carlos Corretor', cpf: '390.533.447-05', papeis: ['CORRETOR' as PapelPessoa], contato: '(62) 99999-0000' }
+    const ok = validarPessoa({ ...base, email: 'carlos@exemplo.com', creci: '12345', comissaoPercentual: '3,5' })
+    expect(ok.ok).toBe(true)
+    if (ok.ok) expect(ok.valor).toMatchObject({ email: 'carlos@exemplo.com', creci: '12345', comissaoPercentual: 3.5 })
+    expect(validarPessoa({ ...base, email: 'sem-arroba' }).ok).toBe(false)
+    expect(validarPessoa({ ...base, comissaoPercentual: '120' }).ok).toBe(false)
+  })
+
+  it('imobiliária é pessoa jurídica e também pode ser corretor', () => {
+    const r = validarPessoa({ ...rascunhoVazio(), tipoPessoa: 'EMPRESA', razaoSocial: 'Imob Ltda', nomeFantasia: 'Imob', cnpj: '11.222.333/0001-81', papeis: ['CORRETOR'] })
+    expect(r.ok).toBe(true)
+  })
+})
+
 describe('formulário adaptável de pessoa', () => {
   it('pessoa física pede nome e CPF e não pede dados de empresa', () => {
     const campos = ids('PF', ['MATERIAL'])

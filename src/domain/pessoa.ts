@@ -1,3 +1,4 @@
+import { interpretarNumero, formatarNumero } from '@/domain/datas'
 import { ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type PapelPessoa, type Pessoa, type TipoPessoa, type Usuario, type Perfil } from '@/domain/tipos'
 
 export type IdCampoPessoa =
@@ -15,6 +16,9 @@ export type IdCampoPessoa =
   | 'servicosOuMateriais'
   | 'emiteNf'
   | 'usuarioId'
+  | 'email'
+  | 'creci'
+  | 'comissaoPercentual'
 
 export type CampoPessoa = {
   id: IdCampoPessoa
@@ -61,8 +65,15 @@ export function camposDoCadastro(tipo: TipoPessoa, papeis: PapelPessoa[]): Campo
   const vinculo: CampoPessoa[] = papeisExigemVinculo(papeis)
     ? [{ id: 'usuarioId', obrigatorio: false, grupo: 'vinculo' }]
     : []
-  return [...identidade, ...COMUNS, ...vinculo]
+  const venda: CampoPessoa[] = [
+    ...(papeis.includes('CORRETOR') || papeis.includes('CORRESPONDENTE') ? [{ id: 'email' as const, obrigatorio: false, grupo: 'contato' as const }] : []),
+    ...(papeis.includes('CORRETOR') ? [{ id: 'creci' as const, obrigatorio: false, grupo: 'outros' as const }, { id: 'comissaoPercentual' as const, obrigatorio: false, grupo: 'outros' as const }] : []),
+  ]
+  return [...identidade, ...COMUNS, ...venda, ...vinculo]
 }
+
+/** E-mail simples: texto@texto.texto, sem espaços. */
+export const emailValido = (valor: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim())
 
 export function soDigitos(valor: string): string {
   return valor.replace(/\D/g, '')
@@ -152,6 +163,9 @@ export type RascunhoPessoa = {
   atividadeIds: string[]
   emiteNf: boolean
   usuarioId: string | null
+  email: string
+  creci: string
+  comissaoPercentual: string
 }
 
 export function rascunhoVazio(): RascunhoPessoa {
@@ -173,6 +187,9 @@ export function rascunhoVazio(): RascunhoPessoa {
     atividadeIds: [],
     emiteNf: false,
     usuarioId: null,
+    email: '',
+    creci: '',
+    comissaoPercentual: '',
   }
 }
 
@@ -195,6 +212,9 @@ export function pessoaParaRascunho(pessoa: Pessoa): RascunhoPessoa {
     atividadeIds: pessoa.atividadeIds ?? [],
     emiteNf: pessoa.emiteNf,
     usuarioId: pessoa.usuarioId,
+    email: pessoa.email ?? '',
+    creci: pessoa.creci ?? '',
+    comissaoPercentual: pessoa.comissaoPercentual === null || pessoa.comissaoPercentual === undefined ? '' : formatarNumero(pessoa.comissaoPercentual),
   }
 }
 
@@ -232,6 +252,13 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
   }
   if (rascunho.contato.trim() && !telefoneValido(rascunho.contato)) erros.contato = 'Telefone inválido. Use DDD e 8 ou 9 dígitos.'
   if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um parceiro.'
+  if (ids.has('email') && rascunho.email.trim() && !emailValido(rascunho.email)) erros.email = 'E-mail inválido.'
+  let comissao: number | null = null
+  if (ids.has('comissaoPercentual') && rascunho.comissaoPercentual.trim()) {
+    const numero = interpretarNumero(rascunho.comissaoPercentual)
+    if (typeof numero !== 'number' || numero < 0 || numero > 100) erros.comissaoPercentual = 'Informe um percentual de 0 a 100.'
+    else comissao = numero
+  }
 
   if (Object.keys(erros).length > 0) return { ok: false, erros }
 
@@ -256,6 +283,9 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
       atividadeIds: rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? [...new Set(rascunho.atividadeIds)] : [],
       emiteNf: rascunho.emiteNf,
       usuarioId: papeisExigemVinculo(rascunho.papeis) ? rascunho.usuarioId : null,
+      ...(ids.has('email') ? { email: rascunho.email.trim() } : {}),
+      ...(ids.has('creci') ? { creci: rascunho.creci.trim() } : {}),
+      ...(ids.has('comissaoPercentual') ? { comissaoPercentual: comissao } : {}),
     },
   }
 }
@@ -270,7 +300,7 @@ export function temPapelSoAdministrador(papeis: PapelPessoa[]): boolean {
 
 const ROTULO_MUDANCA: Partial<Record<keyof Omit<Pessoa, 'id'>, string>> = {
   tipoPessoa: 'tipo de pessoa', nome: 'nome', cpf: 'CPF', razaoSocial: 'razão social', nomeFantasia: 'nome fantasia', cnpj: 'CNPJ', inscricao: 'inscrição',
-  contato: 'telefone', servicosOuMateriais: 'serviços ou materiais', usuarioId: 'usuário do app',
+  contato: 'telefone', email: 'e-mail', creci: 'CRECI', comissaoPercentual: 'percentual de comissão', servicosOuMateriais: 'serviços ou materiais', usuarioId: 'usuário do app',
 }
 
 const texto = (valor: string) => (valor.trim() ? `"${valor.trim()}"` : 'vazio')

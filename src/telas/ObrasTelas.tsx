@@ -242,6 +242,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
             <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Unidades ({unidades.length})</Text>
             {lancarUnidade ? <Botao rotulo="+ Nova unidade" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
           </View>
+          {unidades.some((item) => item.area === null) ? <Faixa tom="alerta" texto={`${unidades.filter((item) => item.area === null).length} ${unidades.filter((item) => item.area === null).length === 1 ? 'unidade está' : 'unidades estão'} sem a área privativa. Preencha: ela é necessária para dividir o custo da obra entre os apartamentos.`} /> : null}
           {unidades.length > 8 ? <Campo rotulo="Buscar apartamento pelo número" valor={busca} onChange={setBusca} teclado="number-pad" /> : null}
           {unidades.length === 0 ? <Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /> : null}
           {unidades.length > 0 && grupos.length === 0 ? <Vazio titulo="Nenhum apartamento com este número" texto="Apague a busca para ver todos." /> : null}
@@ -255,7 +256,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
                     primeira={indice === 0}
                     titulo={`Apto ${unidade.numero || 'sem número'}`}
                     detalhe={[unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : '', unidade.caracteristicas ?? ''].filter(Boolean).join(' · ') || undefined}
-                    direita={<Etiqueta texto="Disponível" tom="bom" />}
+                    direita={unidade.area === null ? <Etiqueta texto="Falta a área" tom="ruim" /> : <Etiqueta texto="Disponível" tom="bom" />}
                     onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
                   />
                 ))}

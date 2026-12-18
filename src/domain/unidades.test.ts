@@ -86,6 +86,13 @@ describe('unidades nos dados da obra', () => {
     expect(indicesDuplicados(linhas)).toEqual([0, 2])
   })
 
+  it('exige a área privativa da unidade', () => {
+    const sem = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ area: '' }), relogioReal())
+    expect(sem.ok).toBe(false)
+    if (!sem.ok) expect(sem.erros?.area).toMatch(/área privativa/)
+    expect(criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ area: '48' }), relogioReal()).ok).toBe(true)
+  })
+
   it('grava a unidade na obra e recusa a repetição de bloco e número', () => {
     const relogio = relogioReal()
     const primeira = criarUnidade(base(), 'u-rafael', 'obra-1', entrada({ bloco: 'A', numero: '101' }), relogio)

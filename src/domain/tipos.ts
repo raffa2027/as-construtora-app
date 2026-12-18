@@ -175,7 +175,7 @@ export type Unidade = {
   valoresCampos: ValorCampo[]
 }
 
-export const PAPEIS_PESSOA = ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO'] as const
+export const PAPEIS_PESSOA = ['MATERIAL', 'EMPREITEIRO', 'PRESTADOR', 'ENGENHEIRO', 'ENCARREGADO', 'CORRETOR', 'CORRESPONDENTE'] as const
 export type PapelPessoa = (typeof PAPEIS_PESSOA)[number]
 
 export const TIPOS_PESSOA = ['PF', 'MEI', 'EMPRESA'] as const
@@ -204,6 +204,12 @@ export type Pessoa = {
   modificadoPorNome?: string
   emiteNf: boolean
   usuarioId: string | null
+  /** Corretor e correspondente da Caixa. */
+  email?: string
+  /** Só corretor: registro no CRECI, se tiver. */
+  creci?: string
+  /** Só corretor: percentual de comissão combinado (padrão dele; a venda pode ajustar). */
+  comissaoPercentual?: number | null
 }
 
 export const AMBITOS_DOCUMENTO = ['EMPRESA', 'OBRA'] as const
@@ -1069,6 +1075,8 @@ export const ROTULO_PAPEL: Record<PapelPessoa, string> = {
   PRESTADOR: 'Prestador',
   ENGENHEIRO: 'Engenheiro',
   ENCARREGADO: 'Encarregado',
+  CORRETOR: 'Corretor',
+  CORRESPONDENTE: 'Correspondente da Caixa',
 }
 
 export const ROTULO_TIPO_PESSOA: Record<TipoPessoa, string> = {

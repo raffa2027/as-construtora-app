@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  categoriasDoGrupo, categoriasParaLancar, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, salvarCategoria, salvarGrupo,
+  categoriasDoGrupo, categoriasParaLancar, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, incluirCategoriasDeVendas, salvarCategoria, salvarGrupo,
 } from '@/domain/categoriasDespesa'
 import { itensDoMenu, itensDoMenuDaObra } from '@/domain/menu'
 import type { BaseDados } from '@/domain/tipos'
@@ -84,5 +84,20 @@ describe('categorias de despesa', () => {
     expect(itensDoMenu(base, engUsuario, perfil).some((i) => i.id === 'categorias-despesa')).toBe(false)
     expect(itensDoMenuDaObra(base, adminUsuario, perfilAdmin, 'obra-1').some((i) => i.id === 'categorias-despesa')).toBe(true)
     expect(itensDoMenuDaObra(base, engUsuario, perfil, 'obra-1').some((i) => i.id === 'categorias-despesa')).toBe(false)
+  })
+})
+
+describe('grupos de vendas e terreno', () => {
+  it('cria o que falta sem duplicar o que já existe (o grupo Terreno do cenário é aproveitado)', () => {
+    const { base, admin, eng } = cenario()
+    expect(incluirCategoriasDeVendas(base, eng, novoId).ok).toBe(false)
+    const r = incluirCategoriasDeVendas(base, admin, novoId)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.gruposDespesa.filter((g) => g.nome === 'Terreno')).toHaveLength(1)
+    const vendas = r.base.gruposDespesa.find((g) => g.nome === 'Vendas')!
+    expect(categoriasDoGrupo(r.base, vendas.id).map((c) => c.nome)).toEqual(expect.arrayContaining(['Comissão do corretor', 'ITBI da venda', 'Produto da Caixa', 'Seguro da Caixa']))
+    const terreno = r.base.gruposDespesa.find((g) => g.nome === 'Terreno')!
+    expect(categoriasDoGrupo(r.base, terreno.id).map((c) => c.nome)).toEqual(expect.arrayContaining(['ITBI', 'ITBI do terreno', 'Cartório do terreno', 'Valor do terreno']))
+    expect(incluirCategoriasDeVendas(r.base, admin, novoId).ok).toBe(false)
   })
 })

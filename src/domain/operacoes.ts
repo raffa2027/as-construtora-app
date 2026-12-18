@@ -446,6 +446,7 @@ function lerUnidade(base: BaseDados, obraId: string, entrada: EntradaUnidade, _r
   }
   if (!entrada.numero.trim()) erros.numero = 'Informe o número do apartamento.'
   const area = numeroOpcional(entrada.area, erros, 'area', 'Área inválida.', 0.01)
+  if (area === null) erros.area = 'Informe a área privativa (m²). Sem ela não dá para dividir o custo da obra.'
   const valor = numeroOpcional(entrada.valorPedido, erros, 'valorPedido', 'Valor pedido inválido.', 0)
   const data = dataOpcional(entrada.dataDisponibilidade, 'Disponibilidade', erros, 'dataDisponibilidade')
   const definicoes = base.obras.find((obra) => obra.id === obraId)?.campos ?? []

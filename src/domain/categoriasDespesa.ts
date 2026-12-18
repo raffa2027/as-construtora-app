@@ -123,3 +123,32 @@ export function excluirCategoria(base: BaseDados, autorId: string, categoriaId: 
   if (usoDaCategoria(base, categoriaId) > 0) return { ok: false, erro: 'Esta categoria já tem despesas lançadas. Inative em vez de excluir.' }
   return { ok: true, base: { ...base, categoriasDespesa: base.categoriasDespesa.filter((item) => item.id !== categoriaId) } }
 }
+
+/** Grupos e categorias do módulo de vendas e do terreno. Quem quiser outros nomes edita depois: aqui só se acrescenta o que falta. */
+export const GRUPOS_DE_VENDA: { nome: string; categorias: string[] }[] = [
+  { nome: 'Vendas', categorias: ['Comissão do corretor', 'ITBI da venda', 'Cartório da venda', 'Vistoria e laudo da Caixa', 'Produto da Caixa', 'Seguro da Caixa', 'Outras taxas da Caixa'] },
+  { nome: 'Terreno', categorias: ['Valor do terreno', 'ITBI do terreno', 'Cartório do terreno'] },
+]
+
+/** Cria os grupos Vendas e Terreno com as categorias que faltam, só para obra. Pode repetir: o que já existe (pelo nome) não se duplica. */
+export function incluirCategoriasDeVendas(base: BaseDados, autorId: string, novoId: () => string): Resultado {
+  if (!podeGerirCategorias(base, autorId)) return { ok: false, erro: SO_ADMIN_CATEGORIAS }
+  let gruposDespesa = base.gruposDespesa
+  let categoriasDespesa = base.categoriasDespesa
+  let incluidas = 0
+  for (const modelo of GRUPOS_DE_VENDA) {
+    let grupo = gruposDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(modelo.nome))
+    if (!grupo) {
+      grupo = { id: novoId(), nome: modelo.nome, uso: 'obra' }
+      gruposDespesa = [...gruposDespesa, grupo]
+      incluidas += 1
+    }
+    for (const nome of modelo.categorias) {
+      if (categoriasDespesa.some((item) => item.grupoId === grupo!.id && chaveDaAtividade(item.nome) === chaveDaAtividade(nome))) continue
+      categoriasDespesa = [...categoriasDespesa, { id: novoId(), grupoId: grupo.id, nome }]
+      incluidas += 1
+    }
+  }
+  if (incluidas === 0) return { ok: false, erro: 'Os grupos Vendas e Terreno, com as categorias, já estão cadastrados.' }
+  return { ok: true, base: { ...base, gruposDespesa, categoriasDespesa } }
+}

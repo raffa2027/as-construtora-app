@@ -26,7 +26,7 @@ import {
 import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type BaseDados, type Pessoa } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
-import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoDecimal, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -45,6 +45,9 @@ const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
   servicosOuMateriais: 'Serviços ou materiais',
   emiteNf: 'Emite nota fiscal',
   usuarioId: 'Usuário do app',
+  email: 'E-mail',
+  creci: 'CRECI, se tiver',
+  comissaoPercentual: 'Comissão combinada (%)',
 }
 
 function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
@@ -258,6 +261,9 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
             />
           )
         }
+        if (campo.id === 'comissaoPercentual') {
+          return <CampoDecimal key={campo.id} rotulo={ROTULO_CAMPO.comissaoPercentual} valor={rascunho.comissaoPercentual} onChange={(texto) => definir('comissaoPercentual', texto)} erro={formulario.erros.comissaoPercentual} editavel={podeLancar} dica="Percentual padrão deste corretor. Em cada venda dá para ajustar e somar um valor extra." testID="campo-comissaoPercentual" />
+        }
         const valor = rascunho[campo.id]
         return (
           <Campo
@@ -265,7 +271,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
             rotulo={ROTULO_CAMPO[campo.id]}
             valor={typeof valor === 'string' ? valor : ''}
             onChange={(texto) => definir(campo.id, aplicarMascara(campo.id, texto))}
-            teclado={campo.id === 'cpf' || campo.id === 'cnpj' ? 'number-pad' : campo.id === 'contato' ? 'phone-pad' : undefined}
+            teclado={campo.id === 'cpf' || campo.id === 'cnpj' ? 'number-pad' : campo.id === 'contato' ? 'phone-pad' : campo.id === 'email' ? 'email-address' : undefined}
             erro={formulario.erros[campo.id]}
             editavel={podeLancar}
             multilinha={campo.id === 'servicosOuMateriais'}

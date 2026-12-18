@@ -1,6 +1,7 @@
 import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
-import { criarUsuario, atualizarUsuario, type EntradaUsuario } from '@/domain/operacoes'
+import { criarBaseInicial } from '@/dados/seed'
+import { criarUsuario, atualizarUsuario, relogioReal, salvarPessoa, type EntradaUsuario } from '@/domain/operacoes'
 import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, formatarCnpj, formatarCpf, formatarTelefone, nomeExibicaoPessoa, rascunhoVazio, telefoneValido, validarPessoa } from '@/domain/pessoa'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados, type PapelPessoa, type Pessoa } from '@/domain/tipos'
@@ -25,6 +26,25 @@ describe('corretor e correspondente da Caixa', () => {
     if (ok.ok) expect(ok.valor).toMatchObject({ email: 'carlos@exemplo.com', creci: '12345', comissaoPercentual: 3.5 })
     expect(validarPessoa({ ...base, email: 'sem-arroba' }).ok).toBe(false)
     expect(validarPessoa({ ...base, comissaoPercentual: '120' }).ok).toBe(false)
+  })
+
+  it('só o administrador geral define a comissão; o engenheiro não a altera', () => {
+    const inicial = criarBaseInicial()
+    const admin = inicial.usuarios.find((u) => u.administradorGeral)!
+    const perfilEng = inicial.perfis.find((p) => p.codigo === 'engenheiro')!
+    const eng = { ...admin, id: 'eng', administradorGeral: false, perfilId: perfilEng.id, obraIds: [] }
+    const base = { ...inicial, usuarios: [...inicial.usuarios, eng] }
+    const rascunho = { ...rascunhoVazio(), nome: 'Carlos Corretor', cpf: '390.533.447-05', papeis: ['CORRETOR' as PapelPessoa], contato: '(62) 99999-0000', comissaoPercentual: '3,5' }
+    const criada = salvarPessoa(base, admin.id, null, rascunho, true, relogioReal())
+    if (!criada.ok) throw new Error(criada.erro)
+    const id = criada.base.pessoas[0]!.id
+    expect(criada.base.pessoas[0]!.comissaoPercentual).toBe(3.5)
+    const tentativa = salvarPessoa(criada.base, eng.id, id, { ...rascunho, comissaoPercentual: '10' }, true, relogioReal())
+    expect(tentativa.ok).toBe(true)
+    if (tentativa.ok) expect(tentativa.base.pessoas.find((p) => p.id === id)!.comissaoPercentual).toBe(3.5)
+    const novaDoEng = salvarPessoa(base, eng.id, null, { ...rascunho, comissaoPercentual: '10' }, true, relogioReal())
+    expect(novaDoEng.ok).toBe(true)
+    if (novaDoEng.ok) expect(novaDoEng.base.pessoas[0]!.comissaoPercentual).toBeNull()
   })
 
   it('imobiliária é pessoa jurídica e também pode ser corretor', () => {

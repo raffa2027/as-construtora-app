@@ -262,6 +262,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
           )
         }
         if (campo.id === 'comissaoPercentual') {
+          if (!usuario.administradorGeral) return null
           return <CampoDecimal key={campo.id} rotulo={ROTULO_CAMPO.comissaoPercentual} valor={rascunho.comissaoPercentual} onChange={(texto) => definir('comissaoPercentual', texto)} erro={formulario.erros.comissaoPercentual} editavel={podeLancar} dica="Percentual padrão deste corretor. Em cada venda dá para ajustar e somar um valor extra." testID="campo-comissaoPercentual" />
         }
         const valor = rascunho[campo.id]

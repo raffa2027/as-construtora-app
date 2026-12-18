@@ -1,5 +1,5 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
-import { interpretarData, interpretarNumero } from '@/domain/datas'
+import { formatarNumero, interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { mudancasDoParceiro, nomeExibicaoPessoa, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
@@ -598,9 +598,13 @@ export function salvarPessoa(
   if (pessoaId && !existente) return { ok: false, erro: 'Parceiro não encontrado.' }
   const administrador = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'aprovar')
   if (!administrador && (temPapelSoAdministrador(rascunho.papeis) || (existente && temPapelSoAdministrador(existente.papeis)))) return { ok: false, erro: SO_ADMIN_CADASTRA_ENGENHEIRO, erros: { papeis: SO_ADMIN_CADASTRA_ENGENHEIRO } }
-  const rascunhoEfetivo = verDadosBancarios || !existente
+  const semBanco = verDadosBancarios || !existente
     ? rascunho
     : { ...rascunho, pix: existente.pix, banco: existente.banco, agencia: existente.agencia, conta: existente.conta }
+  // A comissão do corretor é só do administrador geral: quem não é mantém o que já estava gravado.
+  const rascunhoEfetivo = atual.usuario.administradorGeral
+    ? semBanco
+    : { ...semBanco, comissaoPercentual: existente?.comissaoPercentual != null ? formatarNumero(existente.comissaoPercentual) : '' }
   const validado = validarPessoa(rascunhoEfetivo)
   if (!validado.ok) return { ok: false, erro: 'Revise o cadastro.', erros: validado.erros }
   const vinculo = validarVinculo(base, validado.valor.papeis, validado.valor.usuarioId, pessoaId)

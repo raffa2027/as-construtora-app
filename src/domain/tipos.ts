@@ -113,8 +113,24 @@ export type Obra = {
   contasAPagarDoEngenheiro?: 'todas' | 'lancadas'
   /** Quanto cada engenheiro pode pagar por conta própria, por mês, nesta obra (despesa "paga pelo engenheiro"). Sem valor, zero: nada até o administrador liberar. */
   limiteMensalEngenheiro?: number
+  /** Como a obra é vendida e tributada. Sem valor, ainda não informado. Dado fiscal: só o administrador vê e altera. */
+  regime?: RegimeDaObra
+  /** CNPJ próprio da obra (filial do RET ou SPE). Só existe nesses dois regimes. */
+  cnpjDaObra?: CnpjDaObra
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
+}
+
+export type RegimeDaObra = 'convencional' | 'ret' | 'spe'
+export type SituacaoCnpjDaObra = 'em_abertura' | 'ativo' | 'encerrado'
+export type CnpjDaObra = {
+  cnpj: string
+  razaoSocial: string
+  situacao: SituacaoCnpjDaObra
+  /** aaaa-mm-dd */
+  abertoEm: string | null
+  /** aaaa-mm-dd: quando a filial foi encerrada ou a SPE, baixada. */
+  encerradoEm: string | null
 }
 
 /** Blocos e andares da obra. Dela saem as listas de escolha do bloco e do andar nas unidades. */

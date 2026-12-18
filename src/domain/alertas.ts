@@ -10,6 +10,7 @@ import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { cnpjsParaEncerrar, nomeDoCnpj } from '@/domain/regimeObra'
 import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -155,6 +156,16 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       detalhe: [base.obras.find((item) => item.id === entrega.obraId)?.nome, `${entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} ${entrega.numeroDocumento}`, `${entrega.correcaoPedida!.porNome}: ${entrega.correcaoPedida!.recado}`].filter(Boolean).join(' · '),
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: true,
+    })
+  }
+
+  for (const obra of cnpjsParaEncerrar(base, usuario.id)) {
+    alertas.push({
+      id: `cnpj-obra-${obra.id}`, rotulo: 'Encerrar', tom: 'lilas',
+      titulo: obra.regime === 'spe' ? `Falta dar baixa na SPE: ${obra.nome}` : `Falta encerrar a filial do RET: ${obra.nome}`,
+      detalhe: [obra.cnpjDaObra?.razaoSocial, obra.cnpjDaObra?.cnpj, `a obra já terminou e o CNPJ da ${nomeDoCnpj(obra.regime)} segue ${obra.cnpjDaObra ? 'aberto' : 'sem informação'}`].filter(Boolean).join(' · '),
+      rota: `/obras/${obra.id}`,
+      grave: false,
     })
   }
 

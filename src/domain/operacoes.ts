@@ -369,6 +369,8 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       metaVisitas: atual?.metaVisitas,
       ...(atual?.contasAPagarDoEngenheiro ? { contasAPagarDoEngenheiro: atual.contasAPagarDoEngenheiro } : {}),
       ...(atual?.limiteMensalEngenheiro !== undefined ? { limiteMensalEngenheiro: atual.limiteMensalEngenheiro } : {}),
+      ...(atual?.regime ? { regime: atual.regime } : {}),
+      ...(atual?.cnpjDaObra ? { cnpjDaObra: atual.cnpjDaObra } : {}),
       campos,
       estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },

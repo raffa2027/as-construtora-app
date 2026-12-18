@@ -1,0 +1,68 @@
+import { useState } from 'react'
+import { View } from 'react-native'
+import { formatarDataIso } from '@/domain/datas'
+import { formatarCnpj } from '@/domain/pessoa'
+import { entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, type EntradaRegime } from '@/domain/regimeObra'
+import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoData, Faixa, Seletor } from '@/ui/componentes'
+import { Lista } from '@/ui/lista'
+import { tema } from '@/ui/tema'
+import { Text } from '@/ui/texto'
+
+/** Regime e CNPJ da obra. Só o administrador chega aqui: são dados fiscais. */
+export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const [editando, setEditando] = useState(false)
+  const [entrada, setEntrada] = useState<EntradaRegime>(() => entradaDoRegime(obra, formatarDataIso))
+  if (!base || !usuario?.administradorGeral) return null
+  const atualizar = <K extends keyof EntradaRegime>(campo: K, valor: EntradaRegime[K]) => setEntrada((atual) => ({ ...atual, [campo]: valor }))
+  const cnpj = obra.cnpjDaObra
+  const linhas = [
+    { titulo: 'Regime', valor: obra.regime ? ROTULO_REGIME[obra.regime] : '' },
+    ...(temCnpjProprio(obra.regime) ? [
+      { titulo: `CNPJ da ${nomeDoCnpj(obra.regime)}`, valor: cnpj?.cnpj ?? '' },
+      { titulo: 'Razão social', valor: cnpj?.razaoSocial ?? '' },
+      { titulo: 'Situação', valor: cnpj ? rotuloDaSituacao(obra.regime, cnpj.situacao) : '' },
+      { titulo: 'Abertura', valor: cnpj?.abertoEm ? formatarDataIso(cnpj.abertoEm) : '' },
+      ...(cnpj?.situacao === 'encerrado' ? [{ titulo: obra.regime === 'spe' ? 'Baixa' : 'Encerramento', valor: cnpj.encerradoEm ? formatarDataIso(cnpj.encerradoEm) : '' }] : []),
+    ] : []),
+  ]
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Regime e CNPJ da obra</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>Dado fiscal: só o administrador vê esta parte.</Text>
+      {!editando ? (
+        <>
+          <Lista>
+            {linhas.map((item, indice) => (
+              <View key={item.titulo} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderTopColor: tema.borda }}>
+                <Text style={{ color: tema.apagado, fontSize: 13 }}>{item.titulo}</Text>
+                <Text style={{ color: item.valor ? tema.tinta : tema.apagado, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{item.valor || 'Não informado'}</Text>
+              </View>
+            ))}
+          </Lista>
+          <Botao rotulo={obra.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(obra, formatarDataIso)); setEditando(true) }} testID="editar-regime" />
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+          <Seletor rotulo="Como a obra será vendida" valor={entrada.regime} permitirVazio rotuloVazio="Escolha o regime" opcoes={OPCOES_REGIME} onChange={(valor) => atualizar('regime', (valor as RegimeDaObra | null) ?? null)} erro={formulario.erros.regime} dica={entrada.regime === 'ret' ? 'A alíquota do RET (1% ou 4%, conforme a renda do comprador) é escolhida em cada venda.' : undefined} />
+          {temCnpjProprio(entrada.regime) ? (
+            <>
+              <Faixa texto={entrada.regime === 'spe' ? 'A SPE tem CNPJ novo, que é baixado quando a obra acaba.' : 'A obra tem uma filial só para ela, que é encerrada quando a obra acaba.'} />
+              <Campo rotulo="CNPJ" valor={entrada.cnpj} onChange={(valor) => atualizar('cnpj', formatarCnpj(valor))} teclado="number-pad" erro={formulario.erros.cnpj} />
+              <Campo rotulo="Razão social" valor={entrada.razaoSocial} onChange={(valor) => atualizar('razaoSocial', valor)} erro={formulario.erros.razaoSocial} />
+              <Seletor rotulo="Situação do CNPJ" valor={entrada.situacao} opcoes={opcoesDeSituacao(entrada.regime)} onChange={(valor) => atualizar('situacao', (valor ?? 'em_abertura') as SituacaoCnpjDaObra)} />
+              <CampoData rotulo="Data de abertura" valor={entrada.abertoEm} onChange={(valor) => atualizar('abertoEm', valor)} erro={formulario.erros.abertoEm} />
+              {entrada.situacao === 'encerrado' ? <CampoData rotulo={entrada.regime === 'spe' ? 'Data da baixa' : 'Data do encerramento'} valor={entrada.encerradoEm} onChange={(valor) => atualizar('encerradoEm', valor)} erro={formulario.erros.encerradoEm} /> : null}
+            </>
+          ) : null}
+          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar regime'} desabilitado={formulario.salvando} testID="salvar-regime" onPress={() => void formulario.executar(salvarRegimeDaObra(base, usuario.id, obra.id, entrada), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
+          <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
+        </View>
+      )}
+    </View>
+  )
+}

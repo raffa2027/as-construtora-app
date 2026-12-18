@@ -40,6 +40,17 @@ const COMUNS: CampoPessoa[] = [
   { id: 'emiteNf', obrigatorio: false, grupo: 'outros' },
 ]
 
+/** Corretor e correspondente da Caixa não se misturam com nenhum outro tipo de parceiro: cada um tem o seu cadastro. */
+export const PAPEIS_EXCLUSIVOS: PapelPessoa[] = ['CORRETOR', 'CORRESPONDENTE']
+export const ERRO_PAPEL_EXCLUSIVO = 'Corretor e correspondente da Caixa não se misturam com outros tipos. Faça um cadastro para cada um.'
+
+/** Marca ou desmarca um tipo de parceiro respeitando os exclusivos: ao marcar um exclusivo sobra só ele; ao marcar outro tipo, os exclusivos saem. */
+export function alternarPapel(papeis: PapelPessoa[], papel: PapelPessoa): PapelPessoa[] {
+  if (papeis.includes(papel)) return papeis.filter((item) => item !== papel)
+  if (PAPEIS_EXCLUSIVOS.includes(papel)) return [papel]
+  return [...papeis.filter((item) => !PAPEIS_EXCLUSIVOS.includes(item)), papel]
+}
+
 export function papelExigeUsuario(papel: PapelPessoa): boolean {
   return papel === 'ENGENHEIRO' || papel === 'ENCARREGADO'
 }
@@ -252,6 +263,7 @@ export function validarPessoa(rascunho: RascunhoPessoa): { ok: true; valor: Omit
   }
   if (rascunho.contato.trim() && !telefoneValido(rascunho.contato)) erros.contato = 'Telefone inválido. Use DDD e 8 ou 9 dígitos.'
   if (rascunho.papeis.length === 0) erros.papeis = 'Escolha ao menos um parceiro.'
+  else if (rascunho.papeis.length > 1 && rascunho.papeis.some((papel) => PAPEIS_EXCLUSIVOS.includes(papel))) erros.papeis = ERRO_PAPEL_EXCLUSIVO
   if (ids.has('email') && rascunho.email.trim() && !emailValido(rascunho.email)) erros.email = 'E-mail inválido.'
   let comissao: number | null = null
   if (ids.has('comissaoPercentual') && rascunho.comissaoPercentual.trim()) {

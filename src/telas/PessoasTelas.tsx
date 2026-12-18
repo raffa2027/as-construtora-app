@@ -14,6 +14,7 @@ import {
   formatarTelefone,
   nomeExibicaoPessoa,
   parceiroCombinaComBusca,
+  alternarPapel,
   papeisExigemVinculo,
   PAPEIS_SO_ADMINISTRADOR,
   pessoaParaRascunho,
@@ -211,7 +212,7 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
               key={papel}
               disabled={!podeLancar}
               testID={`papel-${papel}`}
-              onPress={() => definir('papeis', marcado ? rascunho.papeis.filter((item) => item !== papel) : [...rascunho.papeis, papel])}
+              onPress={() => definir('papeis', alternarPapel(rascunho.papeis, papel))}
               style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
             >
               <Text numberOfLines={1} style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>

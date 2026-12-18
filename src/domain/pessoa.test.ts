@@ -2,7 +2,7 @@ import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { criarUsuario, atualizarUsuario, relogioReal, salvarPessoa, type EntradaUsuario } from '@/domain/operacoes'
-import { camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, formatarCnpj, formatarCpf, formatarTelefone, nomeExibicaoPessoa, rascunhoVazio, telefoneValido, validarPessoa } from '@/domain/pessoa'
+import { alternarPapel, camposDoCadastro, cnpjValido, cpfValido, dadosParaPagamento, formatarCnpj, formatarCpf, formatarTelefone, nomeExibicaoPessoa, rascunhoVazio, telefoneValido, validarPessoa } from '@/domain/pessoa'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { logoVazia, type BaseDados, type PapelPessoa, type Pessoa } from '@/domain/tipos'
 
@@ -45,6 +45,17 @@ describe('corretor e correspondente da Caixa', () => {
     const novaDoEng = salvarPessoa(base, eng.id, null, { ...rascunho, comissaoPercentual: '10' }, true, relogioReal())
     expect(novaDoEng.ok).toBe(true)
     if (novaDoEng.ok) expect(novaDoEng.base.pessoas[0]!.comissaoPercentual).toBeNull()
+  })
+
+  it('corretor e correspondente não se misturam com outros tipos', () => {
+    expect(alternarPapel(['EMPREITEIRO'], 'CORRETOR')).toEqual(['CORRETOR'])
+    expect(alternarPapel(['CORRETOR'], 'EMPREITEIRO')).toEqual(['EMPREITEIRO'])
+    expect(alternarPapel(['CORRETOR'], 'CORRESPONDENTE')).toEqual(['CORRESPONDENTE'])
+    expect(alternarPapel(['EMPREITEIRO'], 'PRESTADOR')).toEqual(['EMPREITEIRO', 'PRESTADOR'])
+    expect(alternarPapel(['CORRETOR'], 'CORRETOR')).toEqual([])
+    const misturado = validarPessoa({ ...rascunhoVazio(), nome: 'Carlos', cpf: '390.533.447-05', papeis: ['EMPREITEIRO', 'CORRETOR'] })
+    expect(misturado.ok).toBe(false)
+    if (!misturado.ok) expect(misturado.erros.papeis).toMatch(/não se misturam/)
   })
 
   it('imobiliária é pessoa jurídica e também pode ser corretor', () => {

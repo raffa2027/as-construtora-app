@@ -79,9 +79,11 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [extras, setExtras] = useState<{ modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]>(() =>
     base && editado ? base.overridesPermissao.filter((item) => item.usuarioId === editado.id).map(({ modulo, acao, efeito }) => ({ modulo, acao, efeito })) : [],
   )
-  const [extraModulo, setExtraModulo] = useState<Modulo>('vendas')
-  const [extraAcao, setExtraAcao] = useState<Acao>('ver')
-  const [extraEfeito, setExtraEfeito] = useState<EfeitoOverride>('conceder')
+  const [incluindoRegra, setIncluindoRegra] = useState(false)
+  const [extraModulo, setExtraModulo] = useState<Modulo | null>(null)
+  const [extraAcao, setExtraAcao] = useState<Acao | null>(null)
+  const [extraEfeito, setExtraEfeito] = useState<EfeitoOverride | null>(null)
+  const [erroDaRegra, setErroDaRegra] = useState<string | null>(null)
   const [erroFoto, setErroFoto] = useState<string | null>(null)
   const [senhaGerada, setSenhaGerada] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
@@ -263,14 +265,25 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
                 />
               ))}
               {formulario.erros.overrides ? <Text style={{ color: tema.perigo }}>{formulario.erros.overrides}</Text> : null}
-              <Seletor rotulo="Módulo" valor={extraModulo} opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => {
-                const modulo = (valor ?? 'vendas') as Modulo
-                setExtraModulo(modulo)
-                if (!acoesDoModulo(modulo).includes(extraAcao)) setExtraAcao('ver')
-              }} />
-              <Seletor rotulo="Ação" valor={extraAcao} opcoes={acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: rotuloAcao(extraModulo, acao) }))} onChange={(valor) => setExtraAcao((valor ?? 'ver') as Acao)} />
-              <Seletor rotulo="Efeito" valor={extraEfeito} opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor ?? 'conceder') as EfeitoOverride)} />
-              <Botao rotulo="Incluir regra desta pessoa" variante="secundario" onPress={() => setExtras((atual) => [...atual.filter((item) => !(item.modulo === extraModulo && item.acao === extraAcao)), { modulo: extraModulo, acao: extraAcao, efeito: extraEfeito }])} />
+              {extras.length === 0 && !incluindoRegra ? <Text style={{ color: tema.apagado, fontSize: 13 }}>Nenhuma permissão extra. Esta pessoa usa só as do perfil.</Text> : null}
+              {!incluindoRegra ? <Botao rotulo="Incluir permissão para esta pessoa" variante="secundario" onPress={() => setIncluindoRegra(true)} testID="incluir-permissao" /> : (
+                <View style={{ gap: 10 }}>
+                  <Seletor rotulo="Módulo" valor={extraModulo} permitirVazio rotuloVazio="Escolha o módulo" opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => {
+                    const modulo = (valor as Modulo | null) ?? null
+                    setExtraModulo(modulo)
+                    if (!modulo || (extraAcao && !acoesDoModulo(modulo).includes(extraAcao))) setExtraAcao(null)
+                  }} />
+                  <Seletor rotulo="Ação" valor={extraAcao} permitirVazio rotuloVazio={extraModulo ? 'Escolha a ação' : 'Escolha o módulo primeiro'} opcoes={extraModulo ? acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: rotuloAcao(extraModulo, acao) })) : []} onChange={(valor) => setExtraAcao((valor as Acao | null) ?? null)} />
+                  <Seletor rotulo="Efeito" valor={extraEfeito} permitirVazio rotuloVazio="Escolha o efeito" opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor as EfeitoOverride | null) ?? null)} />
+                  {erroDaRegra ? <Text style={{ color: tema.perigo }}>{erroDaRegra}</Text> : null}
+                  <Botao rotulo="Incluir regra" variante="secundario" onPress={() => {
+                    if (!extraModulo || !extraAcao || !extraEfeito) { setErroDaRegra('Escolha o módulo, a ação e o efeito.'); return }
+                    setExtras((atual) => [...atual.filter((item) => !(item.modulo === extraModulo && item.acao === extraAcao)), { modulo: extraModulo, acao: extraAcao, efeito: extraEfeito }])
+                    setIncluindoRegra(false); setExtraModulo(null); setExtraAcao(null); setExtraEfeito(null); setErroDaRegra(null)
+                  }} />
+                  <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setIncluindoRegra(false); setExtraModulo(null); setExtraAcao(null); setExtraEfeito(null); setErroDaRegra(null) }} />
+                </View>
+              )}
             </>
           ) : null}
         </>

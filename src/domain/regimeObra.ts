@@ -1,7 +1,7 @@
 import type { Resultado } from '@/domain/operacoes'
 import { interpretarData } from '@/domain/datas'
 import { cnpjValido, formatarCnpj } from '@/domain/pessoa'
-import type { BaseDados, CnpjDaObra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
+import type { BaseDados, CnpjDaObra, DadosFiscaisObra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 
 /**
  * Regime da obra: venda convencional, RET (Minha Casa Minha Vida, com CNPJ de filial só para a obra) ou SPE (empresa própria).
@@ -14,6 +14,9 @@ export const ROTULO_REGIME: Record<RegimeDaObra, string> = { convencional: 'Vend
 export const OPCOES_REGIME = (Object.keys(ROTULO_REGIME) as RegimeDaObra[]).map((valor) => ({ valor, rotulo: ROTULO_REGIME[valor] }))
 
 export const SO_ADMIN_REGIME = 'Só o administrador vê e altera o regime e o CNPJ da obra.'
+
+/** Os dados fiscais da obra, ou nada se ainda não foram informados. */
+export const dadosFiscaisDaObra = (base: Pick<BaseDados, 'dadosFiscaisObra'>, obraId: string): DadosFiscaisObra | undefined => base.dadosFiscaisObra.find((item) => item.obraId === obraId)
 
 export const temCnpjProprio = (regime: RegimeDaObra | null | undefined): boolean => regime === 'ret' || regime === 'spe'
 
@@ -38,14 +41,14 @@ export type EntradaRegime = {
   encerradoEm: string
 }
 
-export function entradaDoRegime(obra: { regime?: RegimeDaObra; cnpjDaObra?: CnpjDaObra } | undefined, formatarData: (iso: string | null | undefined) => string): EntradaRegime {
+export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDaObra'> | undefined, formatarData: (iso: string | null | undefined) => string): EntradaRegime {
   return {
-    regime: obra?.regime ?? null,
-    cnpj: obra?.cnpjDaObra?.cnpj ?? '',
-    razaoSocial: obra?.cnpjDaObra?.razaoSocial ?? '',
-    situacao: obra?.cnpjDaObra?.situacao ?? 'em_abertura',
-    abertoEm: formatarData(obra?.cnpjDaObra?.abertoEm),
-    encerradoEm: formatarData(obra?.cnpjDaObra?.encerradoEm),
+    regime: dados?.regime ?? null,
+    cnpj: dados?.cnpjDaObra?.cnpj ?? '',
+    razaoSocial: dados?.cnpjDaObra?.razaoSocial ?? '',
+    situacao: dados?.cnpjDaObra?.situacao ?? 'em_abertura',
+    abertoEm: formatarData(dados?.cnpjDaObra?.abertoEm),
+    encerradoEm: formatarData(dados?.cnpjDaObra?.encerradoEm),
   }
 }
 
@@ -75,13 +78,17 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
       encerradoEm: entrada.situacao === 'encerrado' && encerrado !== 'invalida' ? encerrado : null,
     }
   }
-  const { cnpjDaObra: _antigo, ...resto } = obra
-  const nova = { ...resto, regime: entrada.regime, ...(cnpjDaObra ? { cnpjDaObra } : {}) }
-  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? nova : item)) } }
+  const novo: DadosFiscaisObra = { id: obraId, obraId, regime: entrada.regime, ...(cnpjDaObra ? { cnpjDaObra } : {}) }
+  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
 }
 
 /** Obras já concluídas cujo CNPJ próprio ainda não foi encerrado ou baixado. Só o administrador recebe o aviso. */
 export function cnpjsParaEncerrar(base: BaseDados, usuarioId: string) {
   if (!base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral) return []
-  return base.obras.filter((obra) => (obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO') && temCnpjProprio(obra.regime) && obra.cnpjDaObra?.situacao !== 'encerrado')
+  return base.obras
+    .filter((obra) => obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO')
+    .flatMap((obra) => {
+      const dados = dadosFiscaisDaObra(base, obra.id)
+      return dados && temCnpjProprio(dados.regime) && dados.cnpjDaObra?.situacao !== 'encerrado' ? [{ obra, dados }] : []
+    })
 }

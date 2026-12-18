@@ -159,11 +159,11 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     })
   }
 
-  for (const obra of cnpjsParaEncerrar(base, usuario.id)) {
+  for (const { obra, dados } of cnpjsParaEncerrar(base, usuario.id)) {
     alertas.push({
       id: `cnpj-obra-${obra.id}`, rotulo: 'Encerrar', tom: 'lilas',
-      titulo: obra.regime === 'spe' ? `Falta dar baixa na SPE: ${obra.nome}` : `Falta encerrar a filial do RET: ${obra.nome}`,
-      detalhe: [obra.cnpjDaObra?.razaoSocial, obra.cnpjDaObra?.cnpj, `a obra já terminou e o CNPJ da ${nomeDoCnpj(obra.regime)} segue ${obra.cnpjDaObra ? 'aberto' : 'sem informação'}`].filter(Boolean).join(' · '),
+      titulo: dados.regime === 'spe' ? `Falta dar baixa na SPE: ${obra.nome}` : `Falta encerrar a filial do RET: ${obra.nome}`,
+      detalhe: [dados.cnpjDaObra?.razaoSocial, dados.cnpjDaObra?.cnpj, `a obra já terminou e o CNPJ da ${nomeDoCnpj(dados.regime)} segue ${dados.cnpjDaObra ? 'aberto' : 'sem informação'}`].filter(Boolean).join(' · '),
       rota: `/obras/${obra.id}`,
       grave: false,
     })

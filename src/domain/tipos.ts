@@ -113,12 +113,18 @@ export type Obra = {
   contasAPagarDoEngenheiro?: 'todas' | 'lancadas'
   /** Quanto cada engenheiro pode pagar por conta própria, por mês, nesta obra (despesa "paga pelo engenheiro"). Sem valor, zero: nada até o administrador liberar. */
   limiteMensalEngenheiro?: number
-  /** Como a obra é vendida e tributada. Sem valor, ainda não informado. Dado fiscal: só o administrador vê e altera. */
-  regime?: RegimeDaObra
-  /** CNPJ próprio da obra (filial do RET ou SPE). Só existe nesses dois regimes. */
-  cnpjDaObra?: CnpjDaObra
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
+}
+
+/** Dado fiscal da obra, numa tabela só do administrador (o engenheiro não lê). O id é o da obra. */
+export type DadosFiscaisObra = {
+  id: string
+  obraId: string
+  /** Como a obra é vendida e tributada. */
+  regime: RegimeDaObra
+  /** CNPJ próprio da obra (filial do RET ou SPE). Só existe nesses dois regimes. */
+  cnpjDaObra?: CnpjDaObra
 }
 
 export type RegimeDaObra = 'convencional' | 'ret' | 'spe'
@@ -963,6 +969,7 @@ export type BaseDados = {
   pagamentosCompra: PagamentoCompra[]
   condicoesPagamento: CondicaoPagamento[]
   contasRecorrentes: ContaRecorrente[]
+  dadosFiscaisObra: DadosFiscaisObra[]
   mensagens: MensagemConversa[]
   mensagensApagadas: MensagemApagada[]
   leiturasConversa: LeituraConversa[]

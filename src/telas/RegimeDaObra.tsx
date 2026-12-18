@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
 import { formatarCnpj } from '@/domain/pessoa'
-import { entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, type EntradaRegime } from '@/domain/regimeObra'
+import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, type EntradaRegime } from '@/domain/regimeObra'
 import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, Faixa, Seletor } from '@/ui/componentes'
@@ -15,18 +15,19 @@ export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const [editando, setEditando] = useState(false)
-  const [entrada, setEntrada] = useState<EntradaRegime>(() => entradaDoRegime(obra, formatarDataIso))
+  const [entrada, setEntrada] = useState<EntradaRegime>(() => entradaDoRegime(base ? dadosFiscaisDaObra(base, obra.id) : undefined, formatarDataIso))
   if (!base || !usuario?.administradorGeral) return null
+  const dados = dadosFiscaisDaObra(base, obra.id)
   const atualizar = <K extends keyof EntradaRegime>(campo: K, valor: EntradaRegime[K]) => setEntrada((atual) => ({ ...atual, [campo]: valor }))
-  const cnpj = obra.cnpjDaObra
+  const cnpj = dados?.cnpjDaObra
   const linhas = [
-    { titulo: 'Regime', valor: obra.regime ? ROTULO_REGIME[obra.regime] : '' },
-    ...(temCnpjProprio(obra.regime) ? [
-      { titulo: `CNPJ da ${nomeDoCnpj(obra.regime)}`, valor: cnpj?.cnpj ?? '' },
+    { titulo: 'Regime', valor: dados?.regime ? ROTULO_REGIME[dados?.regime] : '' },
+    ...(temCnpjProprio(dados?.regime) ? [
+      { titulo: `CNPJ da ${nomeDoCnpj(dados?.regime)}`, valor: cnpj?.cnpj ?? '' },
       { titulo: 'Razão social', valor: cnpj?.razaoSocial ?? '' },
-      { titulo: 'Situação', valor: cnpj ? rotuloDaSituacao(obra.regime, cnpj.situacao) : '' },
+      { titulo: 'Situação', valor: cnpj ? rotuloDaSituacao(dados?.regime, cnpj.situacao) : '' },
       { titulo: 'Abertura', valor: cnpj?.abertoEm ? formatarDataIso(cnpj.abertoEm) : '' },
-      ...(cnpj?.situacao === 'encerrado' ? [{ titulo: obra.regime === 'spe' ? 'Baixa' : 'Encerramento', valor: cnpj.encerradoEm ? formatarDataIso(cnpj.encerradoEm) : '' }] : []),
+      ...(cnpj?.situacao === 'encerrado' ? [{ titulo: dados?.regime === 'spe' ? 'Baixa' : 'Encerramento', valor: cnpj.encerradoEm ? formatarDataIso(cnpj.encerradoEm) : '' }] : []),
     ] : []),
   ]
   return (
@@ -43,7 +44,7 @@ export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
               </View>
             ))}
           </Lista>
-          <Botao rotulo={obra.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(obra, formatarDataIso)); setEditando(true) }} testID="editar-regime" />
+          <Botao rotulo={dados?.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(dados, formatarDataIso)); setEditando(true) }} testID="editar-regime" />
         </>
       ) : (
         <View style={{ gap: 10 }}>

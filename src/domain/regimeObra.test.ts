@@ -27,11 +27,11 @@ describe('regime e CNPJ da obra', () => {
   it('convencional não guarda CNPJ; RET guarda filial', () => {
     const conv = salvarRegimeDaObra(base, admin.id, 'o1', { ...vazio, regime: 'convencional' })
     if (!conv.ok) throw new Error(conv.erro)
-    expect(conv.base.obras[0]!.regime).toBe('convencional')
-    expect(conv.base.obras[0]!.cnpjDaObra).toBeUndefined()
+    expect(conv.base.dadosFiscaisObra[0]!.regime).toBe('convencional')
+    expect(conv.base.dadosFiscaisObra[0]!.cnpjDaObra).toBeUndefined()
     const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())
     if (!r.ok) throw new Error(r.erro)
-    expect(r.base.obras[0]!.cnpjDaObra).toMatchObject({ cnpj: '11.222.333/0001-81', situacao: 'ativo', abertoEm: '2026-03-01' })
+    expect(r.base.dadosFiscaisObra[0]!.cnpjDaObra).toMatchObject({ cnpj: '11.222.333/0001-81', situacao: 'ativo', abertoEm: '2026-03-01' })
   })
   it('avisa o administrador quando a obra termina com o CNPJ aberto, e para quando encerra', () => {
     const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())

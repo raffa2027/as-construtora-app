@@ -297,7 +297,7 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   } else {
     const proxima = proximaEtapa(venda)
     if (entrada.chave !== proxima) return { ok: false, erro: proxima ? `A próxima etapa é "${ROTULO_ETAPA[proxima]}".` : 'Todas as etapas já foram registradas.' }
-    if (entrada.chave === 'itbi' && !venda.cliente) return { ok: false, erro: 'Cadastre o cliente antes da guia do ITBI.' }
+    if (entrada.chave === 'minuta' && !venda.cliente) return { ok: false, erro: 'Cadastre os dados do comprador (nome, CPF e telefone) antes de registrar a minuta.', erros: { nome: 'Cadastre o comprador.' } }
     if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
   }
   const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
@@ -319,12 +319,11 @@ export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: s
 
 export type EntradaCliente = { nome: string; cpf: string; telefone: string; email: string }
 
-/** O cadastro completo do comprador só existe depois que há contrato (a minuta). */
+/** O comprador é cadastrado antes da minuta: o contrato precisa dos dados dele. */
 export function salvarClienteDaVenda(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaCliente): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
   if (typeof achada === 'string') return { ok: false, erro: achada }
   const { venda } = achada
-  if (!venda.etapas.some((etapa) => etapa.chave === 'minuta')) return { ok: false, erro: 'O cadastro do cliente vem depois da minuta (contrato).' }
   const erros: Record<string, string> = {}
   if (!entrada.nome.trim()) erros.nome = 'Informe o nome.'
   if (!entrada.cpf.trim()) erros.cpf = 'Informe o CPF.'

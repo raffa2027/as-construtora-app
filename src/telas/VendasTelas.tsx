@@ -297,8 +297,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         {venda.cliente ? (
           <Text style={estilos.detalhe}>{[venda.cliente.nome, formatarCpf(venda.cliente.cpf), venda.cliente.telefone, venda.cliente.email].filter(Boolean).join(' · ')}</Text>
         ) : null}
-        {!temMinuta ? <Faixa texto="O cadastro completo do cliente vem depois da minuta (contrato)." /> : null}
-        {temMinuta && podeLancar && aberta ? (
+        {!venda.cliente && !temMinuta ? <Faixa texto="Cadastre os dados do comprador antes de registrar a minuta (contrato)." /> : null}
+        {podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
             <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
             <Campo rotulo="CPF" valor={cliente.cpf} onChange={(v) => setCliente((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.cpf} />

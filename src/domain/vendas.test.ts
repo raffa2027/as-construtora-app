@@ -108,7 +108,7 @@ describe('venda da unidade', () => {
     expect(reservarUnidade(base, 'enc', 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio).ok).toBe(false)
   })
 
-  it('anda pelas etapas em ordem; cliente só depois da minuta; recebido pede o valor da Caixa', () => {
+  it('anda pelas etapas em ordem; a minuta pede o comprador; recebido pede o valor da Caixa', () => {
     const { base, eng, vendaId } = reservada()
     const etapa = (b: BaseDados, chave: Parameters<typeof registrarEtapa>[3]['chave'], data = '10/12/2026') => registrarEtapa(b, eng, vendaId, { chave, data, observacao: '' }, relogio)
     expect(etapa(base, 'minuta').ok).toBe(false)
@@ -119,15 +119,14 @@ describe('venda da unidade', () => {
       atual = r.base
     }
     expect(situacaoDaVenda(vendaAtiva(atual, 'u1'))).toBe('em_andamento')
-    expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(false)
-    const m = etapa(atual, 'minuta')
-    if (!m.ok) throw new Error(m.erro)
-    atual = m.base
-    expect(etapa(atual, 'itbi').ok).toBe(false)
+    expect(etapa(atual, 'minuta').ok).toBe(false)
     expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
     const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
     if (!c.ok) throw new Error(c.erro)
     atual = c.base
+    const m = etapa(atual, 'minuta')
+    if (!m.ok) throw new Error(m.erro)
+    atual = m.base
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
     for (const chave of ['itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const) {
       const r = etapa(atual, chave)
@@ -242,7 +241,7 @@ describe('custos da venda e conta da comissão', () => {
     let atual = base
     const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const
     for (const chave of passos) {
-      if (chave === 'itbi') {
+      if (chave === 'minuta') {
         const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' })
         if (!c.ok) throw new Error(c.erro)
         atual = c.base

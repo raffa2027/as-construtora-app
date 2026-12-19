@@ -52,12 +52,12 @@ export function Tela({
   fixo,
   rodape,
   lateral,
-  compacto,
+  compacto: compactoEscolhido,
   children,
 }: {
   titulo: string
   subtitulo?: string
-  /** Cabeçalho baixo: marca (leva ao início) e Voltar numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
+  /** Cabeçalho baixo (padrão nas telas com Voltar): marca (leva ao início) e Voltar numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
   compacto?: boolean
   voltar?: boolean
   acao?: ReactNode
@@ -70,6 +70,8 @@ export function Tela({
   children: ReactNode
 }) {
   const router = useRouter()
+  // Todas as telas com Voltar usam o cabeçalho baixo; só a inicial e o login mantêm o grande.
+  const compacto = compactoEscolhido ?? voltar
   const naInicio = usePathname() === '/'
   const insets = useSafeAreaInsets()
   const { usuario, pendentes, erroDeEnvio, enviarAgora, descartarPendencias } = useSessao()

@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -20,6 +20,8 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'resumo-empresa', titulo: 'Resumo da empresa', curto: 'Resumo', grupo: 'Financeiro', rota: '/empresa/resumo', soAdministrador: true },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Financeiro', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Financeiro', rota: '/cadastros/condicoes-pagamento', soAdministrador: true },
+  { id: 'empresas', titulo: 'Empresas e contas', curto: 'Empresas', grupo: 'Financeiro', rota: '/cadastros/empresas', soAdministrador: true },
+  { id: 'config-vendas', titulo: 'Configurações de vendas', curto: 'Cfg. vendas', grupo: 'Financeiro', rota: '/cadastros/vendas', soAdministrador: true },
   { id: 'obras', titulo: 'Cadastro de obras', curto: 'Obras', grupo: 'Cadastros', rota: '/obras', modulo: 'obras', acao: 'lancar' },
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', grupo: 'Cadastros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', grupo: 'Cadastros', rota: '/cadastros/equipes', modulo: 'equipes' },

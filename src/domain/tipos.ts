@@ -115,6 +115,8 @@ export type Obra = {
   limiteMensalEngenheiro?: number
   campos: DefinicaoCampo[]
   estrutura: EstruturaObra
+  /** Empresa que vende e recebe as vendas desta obra (a construtora ou a SPE). Vem como credor padrão do valor extra do cliente. Só o administrador define. */
+  empresaDeVendasId?: string | null
 }
 
 /**
@@ -156,6 +158,44 @@ export type EtapaDaVenda = {
 
 export type ClienteDaVenda = { nome: string; cpf: string; telefone: string; email: string }
 
+/** Empresas que vendem e recebem: a construtora, as SPEs e as filiais criadas para o RET. */
+export const TIPOS_DE_EMPRESA = ['CONSTRUTORA', 'SPE', 'FILIAL_RET'] as const
+export type TipoDeEmpresa = (typeof TIPOS_DE_EMPRESA)[number]
+export const ROTULO_TIPO_DE_EMPRESA: Record<TipoDeEmpresa, string> = { CONSTRUTORA: 'Construtora', SPE: 'SPE', FILIAL_RET: 'Filial do RET' }
+
+export const TIPOS_DE_CONTA_DA_EMPRESA = ['CORRENTE', 'POUPANCA', 'PAGAMENTO'] as const
+export type TipoDeContaDaEmpresa = (typeof TIPOS_DE_CONTA_DA_EMPRESA)[number]
+export const ROTULO_TIPO_DE_CONTA: Record<TipoDeContaDaEmpresa, string> = { CORRENTE: 'Conta corrente', POUPANCA: 'Poupança', PAGAMENTO: 'Conta de pagamento' }
+
+/** Conta bancária de uma empresa, onde caem os recebimentos (por exemplo, as parcelas do cliente). */
+export type ContaDaEmpresa = {
+  id: string
+  /** Nome para reconhecer a conta na escolha: "Conta SPE Tabata". */
+  apelido: string
+  banco: string
+  agencia: string
+  conta: string
+  tipoConta: TipoDeContaDaEmpresa
+  pix: string
+}
+
+export type Empresa = {
+  id: string
+  tipo: TipoDeEmpresa
+  razaoSocial: string
+  /** Só os 14 dígitos. */
+  cnpj: string
+  contas: ContaDaEmpresa[]
+  inativa?: boolean
+}
+
+/** Valores padrão das vendas, para não digitar a cada venda. Um registro só (id 'padrao'). */
+export type ConfiguracaoDeVendas = {
+  id: string
+  jurosMensalPercentual: number | null
+  multaPercentual: number | null
+}
+
 export type ParcelaDoExtra = {
   id: string
   numero: number
@@ -175,9 +215,11 @@ export type AvalistaDoExtra = { nome: string; cpf: string; telefone: string; end
 export type ExtraDoCliente = {
   valor: number
   parcelas: ParcelaDoExtra[]
-  /** Quem recebe: a empresa ou a SPE. Texto livre até a definição. */
+  /** Empresa que recebe (a construtora ou a SPE) e a conta dela onde as parcelas caem. */
+  credorId?: string | null
+  contaId?: string | null
+  /** Texto guardado no dia: razão social e CNPJ do credor, e a conta. Fica fixo mesmo se o cadastro mudar depois. */
   credor: string
-  /** Conta onde as parcelas caem (a da empresa ou a da SPE). */
   contaDeDestino: string
   jurosMensalPercentual: number | null
   multaPercentual: number | null
@@ -1088,6 +1130,8 @@ export type BaseDados = {
   condicoesPagamento: CondicaoPagamento[]
   contasRecorrentes: ContaRecorrente[]
   dadosFiscaisObra: DadosFiscaisObra[]
+  empresas: Empresa[]
+  configuracoesVendas: ConfiguracaoDeVendas[]
   laudosUnidade: LaudoDaUnidade[]
   vendasUnidade: VendaUnidade[]
   mensagens: MensagemConversa[]

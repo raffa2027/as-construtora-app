@@ -1,0 +1,103 @@
+import type { Resultado } from '@/domain/operacoes'
+import { cnpjValido, formatarCnpj, soDigitos } from '@/domain/pessoa'
+import {
+  TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
+  type BaseDados, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
+} from '@/domain/tipos'
+
+/**
+ * Empresas que vendem e recebem (construtora, SPEs, filiais do RET) e as contas bancárias de cada uma. Só o administrador cadastra.
+ * Delas saem o credor e a conta de destino do valor extra do cliente.
+ */
+
+export const SO_ADMIN_EMPRESAS = 'Só o administrador cadastra empresas, contas e as configurações de vendas.'
+export const ID_CONFIGURACAO_DE_VENDAS = 'padrao'
+
+export const ehAdministradorGeral = (base: Pick<BaseDados, 'usuarios'>, usuarioId: string) => Boolean(base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral)
+export const podeGerirEmpresas = ehAdministradorGeral
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
+
+export const nomeDaEmpresa = (empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>) => `${empresa.razaoSocial} · ${formatarCnpj(empresa.cnpj)}`
+
+export function rotuloDaConta(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'agencia' | 'conta'>): string {
+  const dados = [conta.banco, conta.agencia ? `ag. ${conta.agencia}` : '', conta.conta ? `conta ${conta.conta}` : ''].filter(Boolean).join(' ')
+  return dados ? `${conta.apelido} (${dados})` : conta.apelido
+}
+
+export const empresasAtivas = (base: Pick<BaseDados, 'empresas'>): Empresa[] =>
+  base.empresas.filter((item) => !item.inativa).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
+
+export type EntradaConta = { id?: string; apelido: string; banco: string; agencia: string; conta: string; tipoConta: TipoDeContaDaEmpresa; pix: string }
+export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; contas: EntradaConta[] }
+
+export function salvarEmpresa(base: BaseDados, autorId: string, entrada: EntradaEmpresa, relogio: Relogio): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  const atual = entrada.id ? base.empresas.find((item) => item.id === entrada.id) : undefined
+  if (entrada.id && !atual) return { ok: false, erro: 'Empresa não encontrada.' }
+  const erros: Record<string, string> = {}
+  const razao = entrada.razaoSocial.trim().replace(/\s+/g, ' ')
+  if (!razao) erros.razaoSocial = 'Informe a razão social.'
+  if (!(TIPOS_DE_EMPRESA as readonly string[]).includes(entrada.tipo)) erros.tipo = 'Escolha o tipo da empresa.'
+  const cnpj = soDigitos(entrada.cnpj)
+  if (!cnpj) erros.cnpj = 'Informe o CNPJ.'
+  else if (!cnpjValido(cnpj)) erros.cnpj = 'CNPJ inválido.'
+  else if (base.empresas.some((item) => item.id !== atual?.id && item.cnpj === cnpj)) erros.cnpj = 'Já existe uma empresa com este CNPJ.'
+  const contas: ContaDaEmpresa[] = []
+  entrada.contas.forEach((conta, i) => {
+    if (!conta.apelido.trim()) erros[`conta${i}apelido`] = `Dê um nome para a conta ${i + 1}.`
+    else if (entrada.contas.some((outra, j) => j < i && semAcento(outra.apelido.trim()) === semAcento(conta.apelido.trim()))) erros[`conta${i}apelido`] = 'Já existe uma conta com este nome nesta empresa.'
+    if (!(TIPOS_DE_CONTA_DA_EMPRESA as readonly string[]).includes(conta.tipoConta)) erros[`conta${i}tipo`] = 'Escolha o tipo da conta.'
+    contas.push({
+      id: conta.id && atual?.contas.some((item) => item.id === conta.id) ? conta.id : relogio.novoId(), apelido: conta.apelido.trim(), banco: conta.banco.trim(),
+      agencia: conta.agencia.trim(), conta: conta.conta.trim(), tipoConta: conta.tipoConta, pix: conta.pix.trim(),
+    })
+  })
+  const primeiro = Object.values(erros)[0]
+  if (primeiro) return { ok: false, erro: primeiro, erros }
+  const empresa: Empresa = { id: atual?.id ?? relogio.novoId(), tipo: entrada.tipo, razaoSocial: razao, cnpj, contas, ...(atual?.inativa ? { inativa: true } : {}) }
+  return { ok: true, id: empresa.id, base: { ...base, empresas: atual ? base.empresas.map((item) => (item.id === empresa.id ? empresa : item)) : [...base.empresas, empresa] } }
+}
+
+/** Onde a empresa está em uso: obras que vendem por ela e valores extras que a têm como credor. */
+export function usoDaEmpresa(base: Pick<BaseDados, 'obras' | 'vendasUnidade'>, empresaId: string): number {
+  return base.obras.filter((item) => item.empresaDeVendasId === empresaId).length + base.vendasUnidade.filter((item) => item.extraDoCliente?.credorId === empresaId).length
+}
+
+export function definirEmpresaAtiva(base: BaseDados, autorId: string, empresaId: string, ativa: boolean): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  const empresa = base.empresas.find((item) => item.id === empresaId)
+  if (!empresa) return { ok: false, erro: 'Empresa não encontrada.' }
+  const { inativa: _antiga, ...resto } = empresa
+  return { ok: true, id: empresaId, base: { ...base, empresas: base.empresas.map((item) => (item.id === empresaId ? (ativa ? resto : { ...resto, inativa: true }) : item)) } }
+}
+
+export function excluirEmpresa(base: BaseDados, autorId: string, empresaId: string): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  if (!base.empresas.some((item) => item.id === empresaId)) return { ok: false, erro: 'Empresa não encontrada.' }
+  if (usoDaEmpresa(base, empresaId) > 0) return { ok: false, erro: 'Esta empresa já está em uso (obra ou valor extra de cliente). Inative em vez de excluir.' }
+  return { ok: true, base: { ...base, empresas: base.empresas.filter((item) => item.id !== empresaId) } }
+}
+
+/** A empresa que vende a obra. Só o administrador define; ela vira o credor padrão do valor extra do cliente. */
+export function definirEmpresaDaObra(base: BaseDados, autorId: string, obraId: string, empresaId: string | null): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
+  if (empresaId && !base.empresas.some((item) => item.id === empresaId && !item.inativa)) return { ok: false, erro: 'Escolha uma empresa ativa da lista.' }
+  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, empresaDeVendasId: empresaId } : item)) } }
+}
+
+export const configuracaoDeVendas = (base: Pick<BaseDados, 'configuracoesVendas'>): ConfiguracaoDeVendas =>
+  base.configuracoesVendas.find((item) => item.id === ID_CONFIGURACAO_DE_VENDAS) ?? { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: null, multaPercentual: null }
+
+export function salvarConfiguracaoDeVendas(base: BaseDados, autorId: string, entrada: { jurosMensalPercentual: number | null; multaPercentual: number | null }): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  const erros: Record<string, string> = {}
+  if (entrada.jurosMensalPercentual !== null && !(entrada.jurosMensalPercentual >= 0 && entrada.jurosMensalPercentual <= 100)) erros.juros = 'Juros: informe de 0 a 100.'
+  if (entrada.multaPercentual !== null && !(entrada.multaPercentual >= 0 && entrada.multaPercentual <= 100)) erros.multa = 'Multa: informe de 0 a 100.'
+  const primeiro = Object.values(erros)[0]
+  if (primeiro) return { ok: false, erro: primeiro, erros }
+  const nova: ConfiguracaoDeVendas = { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual }
+  return { ok: true, id: nova.id, base: { ...base, configuracoesVendas: [...base.configuracoesVendas.filter((item) => item.id !== nova.id), nova] } }
+}
+

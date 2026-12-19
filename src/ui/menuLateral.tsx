@@ -36,6 +36,8 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   compras: 'M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01',
   notas: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   pagamentos: 'M3 7h18v10H3zM3 11h18M7 15h3',
+  empresas: 'M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01M8 14h.01M16 14h.01',
+  'config-vendas': 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
   vendas: 'M3 11l9-8 9 8v10H3zM9 21v-6h6v6M8 11h.01',
   'equipe-tecnica': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 100-5M21 19c0-2-1.5-3.5-4-4',
   'resumo-despesas': 'M4 20V10M10 20V4M16 20v-8M22 20H2',

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
+import { EmpresaDeVendasDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
@@ -236,6 +237,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
       </Lista>
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
       {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} /> : null}
+      {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
       {verUnidades ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>

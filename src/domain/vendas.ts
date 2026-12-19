@@ -1,4 +1,5 @@
 import { chaveDaAtividade } from '@/domain/atividades'
+import { configuracaoDeVendas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
 import { salvarDespesa } from '@/domain/despesas'
 import type { Resultado } from '@/domain/operacoes'
@@ -505,8 +506,9 @@ export type EntradaExtraDoCliente = {
   valor: number
   /** Cada parcela com a data (dd/mm/aaaa) e o valor como a pessoa digitou. A soma tem de bater com o valor. */
   parcelas: { vencimento: string; valor: number }[]
-  credor: string
-  contaDeDestino: string
+  /** A empresa que recebe e a conta dela, escolhidas no cadastro de empresas. */
+  credorId: string | null
+  contaId: string | null
   jurosMensalPercentual: number | null
   multaPercentual: number | null
   avalista: { nome: string; cpf: string; telefone: string; endereco: string } | null
@@ -538,11 +540,20 @@ export function salvarExtraDoCliente(base: BaseDados, autorId: string, vendaId: 
     const soma = lista.reduce((total, item) => total + centavos(item.valor), 0)
     if (soma !== centavos(entrada.valor)) erros.valorExtra = 'A soma das parcelas não bate com o valor extra.'
   }
+  const credor = entrada.credorId ? base.empresas.find((item) => item.id === entrada.credorId) : undefined
+  if (entrada.credorId && !credor) erros.credorId = 'Escolha uma empresa da lista.'
+  const conta = credor && entrada.contaId ? credor.contas.find((item) => item.id === entrada.contaId) : undefined
+  if (entrada.contaId && !conta) erros.contaId = 'Escolha uma conta da empresa.'
   const porcentagem = (valor: number | null, campo: string, nome: string) => {
     if (valor !== null && !(valor >= 0 && valor <= 100)) erros[campo] = `${nome}: informe de 0 a 100.`
   }
-  porcentagem(entrada.jurosMensalPercentual, 'juros', 'Juros')
-  porcentagem(entrada.multaPercentual, 'multa', 'Multa')
+  // Juros e multa são do administrador. Quem não é usa o que já estava na venda ou o padrão das configurações de vendas.
+  const padrao = configuracaoDeVendas(base)
+  const admin = ehAdministrador(base, autorId)
+  const juros = admin ? entrada.jurosMensalPercentual : venda.extraDoCliente ? venda.extraDoCliente.jurosMensalPercentual : padrao.jurosMensalPercentual
+  const multa = admin ? entrada.multaPercentual : venda.extraDoCliente ? venda.extraDoCliente.multaPercentual : padrao.multaPercentual
+  porcentagem(juros, 'juros', 'Juros')
+  porcentagem(multa, 'multa', 'Multa')
   let avalista: ExtraDoCliente['avalista'] = null
   if (entrada.avalista && (entrada.avalista.nome.trim() || entrada.avalista.cpf.trim())) {
     if (!entrada.avalista.nome.trim()) erros.avalistaNome = 'Informe o nome do avalista.'
@@ -553,8 +564,9 @@ export function salvarExtraDoCliente(base: BaseDados, autorId: string, vendaId: 
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const extra: ExtraDoCliente = {
-    valor: Math.round(entrada.valor * 100) / 100, parcelas: lista, credor: entrada.credor.trim(), contaDeDestino: entrada.contaDeDestino.trim(),
-    jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual, avalista,
+    valor: Math.round(entrada.valor * 100) / 100, parcelas: lista, credorId: credor?.id ?? null, contaId: conta?.id ?? null,
+    credor: credor ? nomeDaEmpresa(credor) : '', contaDeDestino: conta ? rotuloDaConta(conta) : '',
+    jurosMensalPercentual: juros, multaPercentual: multa, avalista,
     atualizadoEm: relogio.agora(), atualizadoPorNome: autor.usuario.nome,
   }
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: extra }) }

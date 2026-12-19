@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { configuracaoDeVendas, empresasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
@@ -333,7 +334,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         ) : null}
       </View>
 
-      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} />
+      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} empresaPadraoId={obra.empresaDeVendasId ?? null} />
 
       {admin ? (
         <View style={estilos.painel}>
@@ -374,7 +375,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
 type ParcelaEmEdicao = { vencimento: string; valor: string }
 
 /** Valor extra combinado com o cliente, além da Caixa, em parcelas livres. Não entra no cálculo do RET. */
-function SecaoExtra({ base, venda, podeLancar, admin, preco }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean; admin: boolean; preco: number | null }) {
+function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean; admin: boolean; preco: number | null; empresaPadraoId: string | null }) {
   const diferenca = diferencaDaVenda(preco, venda.valorCaixa)
   const formulario = useFormulario()
   const { usuario } = formulario
@@ -384,10 +385,15 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco }: { base: BaseDados
   const [quantidade, setQuantidade] = useState(extra ? String(extra.parcelas.length) : '')
   const [primeiro, setPrimeiro] = useState('')
   const [parcelas, setParcelas] = useState<ParcelaEmEdicao[]>(extra ? extra.parcelas.map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })) : [])
-  const [credor, setCredor] = useState(extra?.credor ?? '')
-  const [conta, setConta] = useState(extra?.contaDeDestino ?? '')
-  const [juros, setJuros] = useState(extra?.jurosMensalPercentual != null ? formatarNumero(extra.jurosMensalPercentual) : '')
-  const [multa, setMulta] = useState(extra?.multaPercentual != null ? formatarNumero(extra.multaPercentual) : '')
+  const padraoDeVendas = configuracaoDeVendas(base)
+  const credorInicial = extra ? extra.credorId ?? null : empresaPadraoId && base.empresas.some((item) => item.id === empresaPadraoId && !item.inativa) ? empresaPadraoId : null
+  const contaUnica = (empresaId: string | null) => { const contas = base.empresas.find((item) => item.id === empresaId)?.contas ?? []; return contas.length === 1 ? contas[0]!.id : null }
+  const [credorId, setCredorId] = useState<string | null>(credorInicial)
+  const [contaId, setContaId] = useState<string | null>(extra ? extra.contaId ?? null : contaUnica(credorInicial))
+  const jurosInicial = extra ? extra.jurosMensalPercentual : padraoDeVendas.jurosMensalPercentual
+  const multaInicial = extra ? extra.multaPercentual : padraoDeVendas.multaPercentual
+  const [juros, setJuros] = useState(jurosInicial != null ? formatarNumero(jurosInicial) : '')
+  const [multa, setMulta] = useState(multaInicial != null ? formatarNumero(multaInicial) : '')
   const [avalista, setAvalista] = useState({ nome: extra?.avalista?.nome ?? '', cpf: extra?.avalista ? formatarCpf(extra.avalista.cpf) : '', telefone: extra?.avalista?.telefone ?? '', endereco: extra?.avalista?.endereco ?? '' })
   const [recebidaEm, setRecebidaEm] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
@@ -417,7 +423,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco }: { base: BaseDados
     const j = interpretarNumero(juros)
     const m = interpretarNumero(multa)
     const salvou = await formulario.executar(salvarExtraDoCliente(base, usuario!.id, venda.id, {
-      valor: typeof total === 'number' ? total : 0, parcelas: lista, credor, contaDeDestino: conta,
+      valor: typeof total === 'number' ? total : 0, parcelas: lista, credorId, contaId,
       jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, avalista,
     }, relogio), 'ficar')
     if (salvou) setEditando(false)
@@ -473,10 +479,15 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco }: { base: BaseDados
             </View>
           ))}
           {parcelas.length > 0 ? <Text style={estilos.detalhe}>{`Soma das parcelas: ${formatarMoeda(soma)}`}</Text> : null}
-          <Campo rotulo="Credor (quem recebe)" valor={credor} onChange={setCredor} />
-          <Campo rotulo="Conta onde as parcelas caem" valor={conta} onChange={setConta} />
-          <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={juros} onChange={setJuros} erro={formulario.erros.juros} />
-          <CampoDecimal rotulo="Multa por atraso (%)" valor={multa} onChange={setMulta} erro={formulario.erros.multa} />
+          {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra em Empresas e contas." /> : null}
+          <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
+          <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+          {admin ? (
+            <>
+              <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={juros} onChange={setJuros} erro={formulario.erros.juros} />
+              <CampoDecimal rotulo="Multa por atraso (%)" valor={multa} onChange={setMulta} erro={formulario.erros.multa} />
+            </>
+          ) : <Text style={estilos.detalhe}>{`Juros e multa por atraso: ${juros ? `${juros}% ao mês` : 'não definido'} · ${multa ? `${multa}%` : 'não definida'} (padrão das vendas, ajustado só pelo administrador).`}</Text>}
           <Text style={estilos.subtitulo}>Avalista (opcional)</Text>
           <Campo rotulo="Nome" valor={avalista.nome} onChange={(v) => setAvalista((a) => ({ ...a, nome: v }))} erro={formulario.erros.avalistaNome} />
           <Campo rotulo="CPF" valor={avalista.cpf} onChange={(v) => setAvalista((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.avalistaCpf} />

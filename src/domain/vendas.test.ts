@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
+import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
   categoriasDeCustoDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
@@ -24,7 +25,8 @@ function cenario() {
     id: 'c1', papeis: ['CORRETOR'], tipoPessoa: 'PF', nome: 'Carlos', cpf: '39053344705', razaoSocial: '', nomeFantasia: '', cnpj: '', inscricao: '', contato: '', pix: '', banco: '', agencia: '', conta: '',
     servicosOuMateriais: '', emiteNf: false, usuarioId: null, comissaoPercentual: 3,
   }
-  const base: BaseDados = { ...inicial, usuarios: [...inicial.usuarios, eng, enc], obras: [obra], unidades: [unidade('u1', '101'), unidade('u2', '102')], pessoas: [corretor] }
+  const empresa = { id: 'e1', tipo: 'SPE' as const, razaoSocial: 'SPE Tabata Ltda', cnpj: '11222333000181', contas: [{ id: 'cta1', apelido: 'Conta SPE', banco: 'Caixa', agencia: '1234', conta: '5678-9', tipoConta: 'CORRENTE' as const, pix: '' }] }
+  const base: BaseDados = { ...inicial, empresas: [empresa], usuarios: [...inicial.usuarios, eng, enc], obras: [obra], unidades: [unidade('u1', '101'), unidade('u2', '102')], pessoas: [corretor] }
   return { base, admin: admin.id, eng: 'eng', enc: 'enc' }
 }
 
@@ -311,7 +313,7 @@ describe('reserva opcional', () => {
 describe('valor extra do cliente', () => {
   const entrada = (extra: Partial<Parameters<typeof salvarExtraDoCliente>[3]> = {}) => ({
     valor: 10000, parcelas: [{ vencimento: '10/01/2027', valor: 5000 }, { vencimento: '10/02/2027', valor: 5000 }],
-    credor: 'Empresa', contaDeDestino: 'Conta da empresa', jurosMensalPercentual: 1, multaPercentual: 2, avalista: null, ...extra,
+    credorId: 'e1', contaId: 'cta1', jurosMensalPercentual: 1, multaPercentual: 2, avalista: null, ...extra,
   })
 
   it('a diferença entre o preço e a Caixa é o que o cliente paga à parte', () => {
@@ -330,17 +332,38 @@ describe('valor extra do cliente', () => {
   })
 
   it('exige que a soma das parcelas bata, valida avalista, juros e multa', () => {
-    const { base, eng, vendaId } = reservada()
+    const { base, eng, admin, vendaId } = reservada()
     expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ parcelas: [{ vencimento: '10/01/2027', valor: 4000 }] }), relogio).ok).toBe(false)
     expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ parcelas: [{ vencimento: '31/02/2027', valor: 10000 }] }), relogio).ok).toBe(false)
-    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ jurosMensalPercentual: 120 }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, admin, vendaId, entrada({ jurosMensalPercentual: 120 }), relogio).ok).toBe(false)
     expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ avalista: { nome: 'Pedro', cpf: '111', telefone: '', endereco: '' } }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ credorId: 'x' }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ contaId: 'outra' }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ credorId: null, contaId: null }), relogio).ok).toBe(true)
     expect(salvarExtraDoCliente(base, 'enc', vendaId, entrada(), relogio).ok).toBe(false)
     const r = salvarExtraDoCliente(base, eng, vendaId, entrada({ avalista: { nome: 'Pedro', cpf: '390.533.447-05', telefone: '', endereco: 'Rua 1' } }), relogio)
     if (!r.ok) throw new Error(r.erro)
     const extra = vendaAtiva(r.base, 'u1')!.extraDoCliente!
     expect(extra.parcelas.map((p) => [p.numero, p.vencimento, p.valor])).toEqual([[1, '2027-01-10', 5000], [2, '2027-02-10', 5000]])
     expect(extra.avalista).toMatchObject({ nome: 'Pedro', cpf: '39053344705' })
+    expect(extra).toMatchObject({ credorId: 'e1', contaId: 'cta1' })
+    expect(extra.credor).toContain('SPE Tabata Ltda')
+    expect(extra.contaDeDestino).toContain('Conta SPE')
+  })
+
+  it('só o administrador muda juros e multa; os outros ficam com o padrão ou com o que já estava', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    const padrao = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 1, multaPercentual: 2 })
+    if (!padrao.ok) throw new Error(padrao.erro)
+    const comEng = salvarExtraDoCliente(padrao.base, eng, vendaId, entrada({ jurosMensalPercentual: 9, multaPercentual: 9 }), relogio)
+    if (!comEng.ok) throw new Error(comEng.erro)
+    expect(vendaAtiva(comEng.base, 'u1')!.extraDoCliente).toMatchObject({ jurosMensalPercentual: 1, multaPercentual: 2 })
+    const comAdmin = salvarExtraDoCliente(comEng.base, admin, vendaId, entrada({ jurosMensalPercentual: 3, multaPercentual: 5 }), relogio)
+    if (!comAdmin.ok) throw new Error(comAdmin.erro)
+    expect(vendaAtiva(comAdmin.base, 'u1')!.extraDoCliente).toMatchObject({ jurosMensalPercentual: 3, multaPercentual: 5 })
+    const eng2 = salvarExtraDoCliente(comAdmin.base, eng, vendaId, entrada({ jurosMensalPercentual: 0, multaPercentual: 0 }), relogio)
+    if (!eng2.ok) throw new Error(eng2.erro)
+    expect(vendaAtiva(eng2.base, 'u1')!.extraDoCliente).toMatchObject({ jurosMensalPercentual: 3, multaPercentual: 5 })
   })
 
   it('o administrador recebe as parcelas; refazer o extra preserva as já recebidas; remover só sem recebimento', () => {

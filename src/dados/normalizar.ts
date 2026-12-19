@@ -74,6 +74,8 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     condicoesPagamento: lido.condicoesPagamento ?? CONDICOES_INICIAIS,
     contasRecorrentes: lido.contasRecorrentes ?? [],
     dadosFiscaisObra: lido.dadosFiscaisObra ?? [],
+    empresas: (lido.empresas ?? []).map((item) => ({ ...item, contas: item.contas ?? [] })),
+    configuracoesVendas: lido.configuracoesVendas ?? [],
     laudosUnidade: (lido.laudosUnidade ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [] })),
     vendasUnidade: (lido.vendasUnidade ?? []).map((item) => ({ ...item, etapas: item.etapas ?? [], anexos: item.anexos ?? [], comissaoExtra: item.comissaoExtra ?? 0 })),
     mensagens: (lido.mensagens ?? []).map((item) => ({ ...item, anexos: item.anexos ?? [], participantes: item.participantes ?? [] })),

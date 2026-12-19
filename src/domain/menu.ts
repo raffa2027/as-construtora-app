@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -15,6 +15,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'aprovacoes', titulo: 'Orçamentos a aprovar', curto: 'Aprovar', grupo: 'Aprovações', rota: '/orcamentos/aprovar', modulo: 'orcamento', acao: 'aprovar' },
   { id: 'aprovacoes-pedidos', titulo: 'Pedidos a aprovar', curto: 'Pedidos', grupo: 'Aprovações', rota: '/pedidos/aprovar', modulo: 'pedidos', acao: 'aprovar' },
   { id: 'contas-a-pagar', titulo: 'Contas a pagar', curto: 'A pagar', grupo: 'Financeiro', rota: '/contas-a-pagar', soAdministrador: true },
+  { id: 'contas-a-receber', titulo: 'Contas a receber', curto: 'A receber', grupo: 'Financeiro', rota: '/contas-a-receber', soAdministrador: true },
   { id: 'despesas-empresa', titulo: 'Despesas da empresa', curto: 'Desp. empresa', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
   { id: 'contas-recorrentes', titulo: 'Contas recorrentes', curto: 'Recorrentes', grupo: 'Financeiro', rota: '/cadastros/contas-recorrentes', soAdministrador: true },
   { id: 'resumo-empresa', titulo: 'Resumo da empresa', curto: 'Resumo', grupo: 'Financeiro', rota: '/empresa/resumo', soAdministrador: true },

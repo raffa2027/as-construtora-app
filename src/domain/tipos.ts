@@ -298,6 +298,9 @@ export type VendaUnidade = {
   /** O que a Caixa vai pagar por esta unidade. */
   valorCaixa: number | null
   recebidoEm: string | null
+  /** Conta da empresa onde o dinheiro da Caixa caiu, e o texto dela no dia (a conta pode mudar depois). */
+  recebidoContaId?: string | null
+  recebidoConta?: string
   /** Comissão: percentual (padrão do corretor, ajustável aqui) e o extra combinado, sempre um acréscimo. */
   comissaoPercentual: number | null
   comissaoExtra: number

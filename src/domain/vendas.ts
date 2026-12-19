@@ -330,7 +330,10 @@ export function definirCorretorDaVenda(base: BaseDados, autorId: string, vendaId
 
 export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string; /** Na minuta: os dados do comprador, que vêm no próprio contrato. Obrigatórios se a venda ainda não tem cliente. */ cliente?: EntradaCliente; /** Na minuta: o segundo comprador, se houver. */ segundoComprador?: EntradaCliente | null
   /** Na minuta: o valor que a Caixa vai pagar, conforme o contrato. Obrigatório se a venda ainda não tem valor da Caixa. */
-  valorCaixa?: number | null }
+  valorCaixa?: number | null
+  /** No recebimento: a conta da empresa onde o dinheiro caiu e o comprovante, ambos opcionais. */
+  contaId?: string | null
+  comprovante?: ArquivoRevisao[] }
 
 export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaEtapa, relogio: Relogio): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
@@ -366,9 +369,80 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
     }
     if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
   }
+  let recebimento: Partial<VendaUnidade> = {}
+  if (entrada.chave === 'recebido') {
+    const dadosDaConta = contaDoRecebimento(base, venda, entrada.contaId ?? null)
+    if (typeof dadosDaConta === 'string') return { ok: false, erro: dadosDaConta, erros: { contaId: dadosDaConta } }
+    recebimento = { ...dadosDaConta, anexos: [...venda.anexos, ...(entrada.comprovante ?? []).map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: 'Comprovante de recebimento' }, autor.usuario, relogio))] }
+  }
   const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
-  const nova: VendaUnidade = { ...venda, ...(clienteDaMinuta ? { cliente: clienteDaMinuta } : {}), ...(segundoDaMinuta ? { segundoComprador: segundoDaMinuta } : {}), ...(valorDaMinuta !== null ? { valorCaixa: valorDaMinuta } : {}), etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
+  const nova: VendaUnidade = { ...venda, ...(clienteDaMinuta ? { cliente: clienteDaMinuta } : {}), ...(segundoDaMinuta ? { segundoComprador: segundoDaMinuta } : {}), ...(valorDaMinuta !== null ? { valorCaixa: valorDaMinuta } : {}), etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data, ...recebimento } : {}) }
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
+}
+
+/** A conta da empresa que vende a obra onde o dinheiro caiu. Vazia (sem conta) é aceito; conta que não é da empresa da obra, não. */
+function contaDoRecebimento(base: BaseDados, venda: VendaUnidade, contaId: string | null): Pick<VendaUnidade, 'recebidoContaId' | 'recebidoConta'> | string {
+  if (!contaId) return { recebidoContaId: null, recebidoConta: '' }
+  const obra = base.obras.find((item) => item.id === venda.obraId)
+  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  const conta = empresa?.contas.find((item) => item.id === contaId)
+  if (!empresa || !conta) return 'Escolha uma conta da empresa que vende esta obra.'
+  return { recebidoContaId: conta.id, recebidoConta: `${empresa.razaoSocial} · ${rotuloDaConta(conta)}` }
+}
+
+/** Depois da venda concluída, o administrador completa a conta que recebeu e o comprovante. */
+export function completarRecebimentoDaCaixa(base: BaseDados, autorId: string, vendaId: string, contaId: string | null, comprovante: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador completa o recebimento.' }
+  const { venda, autor } = achada
+  if (situacaoDaVenda(venda) !== 'concluida') return { ok: false, erro: 'O dinheiro da Caixa ainda não foi registrado como recebido.' }
+  const conta = contaDoRecebimento(base, venda, contaId)
+  if (typeof conta === 'string') return { ok: false, erro: conta, erros: { contaId: conta } }
+  const anexos = [...venda.anexos, ...comprovante.map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: 'Comprovante de recebimento' }, autor.usuario, relogio))]
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, ...conta, anexos }) }
+}
+
+export type SituacaoDoRecebimento = 'a_receber' | 'atrasada' | 'recebida'
+export type ContaAReceber = {
+  id: string
+  vendaId: string
+  unidadeId: string
+  obraId: string
+  obra: string
+  unidade: string
+  tipo: 'caixa' | 'parcela'
+  descricao: string
+  /** aaaa-mm-dd. O dinheiro da Caixa não tem data combinada. */
+  vencimento: string | null
+  valor: number
+  situacao: SituacaoDoRecebimento
+  recebidoEm: string | null
+  conta: string
+}
+
+export function tituloDaUnidade(unidade: Pick<Unidade, 'numero' | 'bloco'>): string {
+  return `Apto ${unidade.numero}${unidade.bloco ? ` · bloco ${unidade.bloco}` : ''}`
+}
+
+/** O que a empresa tem a receber das vendas: o valor da Caixa e as parcelas do valor extra. Vendas só reservadas e desistências ficam de fora. */
+export function contasAReceber(base: BaseDados, hoje: string): ContaAReceber[] {
+  const lista: ContaAReceber[] = []
+  for (const venda of base.vendasUnidade) {
+    if (venda.desistiuEm || situacaoDaVenda(venda) === 'reservada') continue
+    const unidade = base.unidades.find((item) => item.id === venda.unidadeId)
+    const obra = base.obras.find((item) => item.id === venda.obraId)
+    if (!unidade || !obra) continue
+    const comum = { vendaId: venda.id, unidadeId: unidade.id, obraId: obra.id, obra: obra.nome, unidade: tituloDaUnidade(unidade) }
+    if (venda.valorCaixa && venda.valorCaixa > 0) {
+      lista.push({ ...comum, id: `${venda.id}-caixa`, tipo: 'caixa', descricao: 'Valor da Caixa', vencimento: null, valor: venda.valorCaixa, situacao: venda.recebidoEm ? 'recebida' : 'a_receber', recebidoEm: venda.recebidoEm, conta: venda.recebidoConta ?? '' })
+    }
+    for (const parcela of venda.extraDoCliente?.parcelas ?? []) {
+      const recebida = Boolean(parcela.recebidaEm)
+      lista.push({ ...comum, id: `${venda.id}-${parcela.id}`, tipo: 'parcela', descricao: `Valor extra · parcela ${parcela.numero}`, vencimento: parcela.vencimento, valor: parcela.valor, situacao: recebida ? 'recebida' : parcela.vencimento < hoje ? 'atrasada' : 'a_receber', recebidoEm: parcela.recebidaEm ?? null, conta: '' })
+    }
+  }
+  return lista
 }
 
 /** Só o administrador desfaz a última etapa, quando foi marcada por engano. */
@@ -379,7 +453,7 @@ export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: s
   const { venda } = achada
   if (venda.etapas.length === 0) return { ok: false, erro: 'Não há etapa para desfazer.' }
   const ultima = venda.etapas[venda.etapas.length - 1]!
-  const nova: VendaUnidade = { ...venda, etapas: venda.etapas.slice(0, -1), ...(ultima.chave === 'recebido' ? { recebidoEm: null } : {}) }
+  const nova: VendaUnidade = { ...venda, etapas: venda.etapas.slice(0, -1), ...(ultima.chave === 'recebido' ? { recebidoEm: null, recebidoContaId: null, recebidoConta: '' } : {}) }
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
 }
 
@@ -505,7 +579,7 @@ export const custosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: st
 export const totalDeCustosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
   Math.round(custosDaUnidade(base, unidadeId).reduce((soma, item) => soma + item.valor, 0) * 100) / 100
 
-export const TIPOS_DE_DOCUMENTO_DA_VENDA = ['Minuta', 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Outros'] as const
+export const TIPOS_DE_DOCUMENTO_DA_VENDA = ['Minuta', 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Comprovante de recebimento', 'Outros'] as const
 
 /** Custo de venda. "Já paguei" (só o administrador) entra como despesa paga, sem conta a pagar futura. Guia e comprovante são opcionais. */
 export type EntradaCustoDaVenda = {

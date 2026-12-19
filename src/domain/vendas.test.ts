@@ -5,7 +5,7 @@ import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
-  anexarNaVenda, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, completarRecebimentoDaCaixa, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -492,6 +492,37 @@ describe('valor extra do cliente', () => {
     const completo = salvarConfiguracaoDeVendas(m.base, admin, { jurosMensalPercentual: null, multaPercentual: null, etapasDesligadas: [] })
     if (!completo.ok) throw new Error(completo.erro)
     expect(proximaEtapa(vendaAtiva(completo.base, 'u1')!, etapasAtivas(completo.base))).toBe('itbi')
+  })
+
+  it('contas a receber: o valor da Caixa e as parcelas do extra, com a conta que recebeu', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    const empresa = { id: 'e1', tipo: 'spe', razaoSocial: 'SPE Tabata Ltda', cnpj: '11222333000181', contas: [{ id: 'cta1', tipo: 'corrente', apelido: 'Conta SPE', banco: 'Caixa', agencia: '1', conta: '2' }] } as unknown as BaseDados['empresas'][number]
+    const simples = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: null, multaPercentual: null, etapasDesligadas: ['documentos', 'conformidade', 'conforme', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] })
+    if (!simples.ok) throw new Error(simples.erro)
+    const comEmpresa: BaseDados = { ...simples.base, empresas: [empresa], obras: base.obras.map((obra) => ({ ...obra, empresaDeVendasId: 'e1' })) }
+    // só reservada: nada a receber
+    expect(contasAReceber(comEmpresa, '2026-12-20')).toEqual([])
+    const maria = { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }
+    const m = registrarEtapa(comEmpresa, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, valorCaixa: 150000 }, relogio)
+    if (!m.ok) throw new Error(m.erro)
+    const aberta = contasAReceber(m.base, '2026-12-20')
+    expect(aberta).toHaveLength(1)
+    expect(aberta[0]).toMatchObject({ tipo: 'caixa', valor: 150000, situacao: 'a_receber', vencimento: null })
+    // conta de outra empresa não vale
+    const ruim = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '', contaId: 'qualquer' }, relogio)
+    expect(ruim.ok).toBe(false)
+    const semConta = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
+    if (!semConta.ok) throw new Error(semConta.erro)
+    expect(contasAReceber(semConta.base, '2026-12-20')[0]).toMatchObject({ situacao: 'recebida', recebidoEm: '2026-12-11', conta: '' })
+    expect(completarRecebimentoDaCaixa(semConta.base, eng, vendaId, 'cta1', [], relogio).ok).toBe(false)
+    const completa = completarRecebimentoDaCaixa(semConta.base, admin, vendaId, 'cta1', [{ uri: 'file:///c.pdf', nomeArquivo: 'c.pdf', tipoMime: 'application/pdf', tamanho: 10 } as never], relogio)
+    if (!completa.ok) throw new Error(completa.erro)
+    expect(contasAReceber(completa.base, '2026-12-20')[0]!.conta).toContain('Conta SPE')
+    expect(vendaAtiva(completa.base, 'u1')!.anexos[0]).toMatchObject({ tipoDoc: 'Comprovante de recebimento' })
+    // desfazer o recebimento limpa a conta
+    const desfeita = desfazerUltimaEtapa(completa.base, admin, vendaId)
+    if (!desfeita.ok) throw new Error(desfeita.erro)
+    expect(contasAReceber(desfeita.base, '2026-12-20')[0]).toMatchObject({ situacao: 'a_receber', conta: '' })
   })
 
 })

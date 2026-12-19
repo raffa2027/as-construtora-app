@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -32,10 +32,6 @@ const TOM_LAUDO: Record<SituacaoDoLaudo, Tom> = { sem_laudo: 'neutro', valido: '
 const nomeDoCorretor = (base: BaseDados, id: string | null) => {
   const pessoa = base.pessoas.find((item) => item.id === id)
   return pessoa ? nomeExibicaoPessoa(pessoa) : ''
-}
-
-function tituloDaUnidade(unidade: Unidade): string {
-  return `Apto ${unidade.numero}${unidade.bloco ? ` · bloco ${unidade.bloco}` : ''}`
 }
 
 // ---------------------------------------------------------------- lista da obra
@@ -402,6 +398,10 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
   const [notaEtapa, setNotaEtapa] = useState('')
   const [comObservacao, setComObservacao] = useState(false)
+  const [contaRecebida, setContaRecebida] = useState<string | null>(null)
+  const [comprovanteRecebido, setComprovanteRecebido] = useState<ArquivoRevisao[]>([])
+  const empresaDaObra = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
+  const contasDaEmpresa = empresaDaObra?.contas ?? []
   const [cliente, setCliente] = useState<EntradaCliente>(() => entradaDoComprador(venda?.cliente))
   const [segundo, setSegundo] = useState<EntradaCliente | null>(() => (venda?.segundoComprador ? entradaDoComprador(venda.segundoComprador) : null))
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
@@ -470,8 +470,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const aberta = situacao !== 'concluida'
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
-    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente, segundoComprador: segundo }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
-    if (salvou) { setNotaEtapa(''); setComObservacao(false) }
+    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente, segundoComprador: segundo }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}), ...(chave === 'recebido' ? { contaId: contaRecebida, comprovante: comprovanteRecebido } : {}) }, relogio), 'ficar')
+    if (salvou) { setNotaEtapa(''); setComObservacao(false); setContaRecebida(null); setComprovanteRecebido([]) }
   }
 
   const painelDeDocumentos = (
@@ -495,6 +495,16 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
           <Text style={estilos.titulo}>Registrar etapa:</Text>
           <View style={{ gap: 8 }}>
             <Text style={estilos.destaque}>{proxima ? ROTULO_ETAPA[proxima] : 'Todas as etapas foram registradas.'}</Text>
+            {proxima === 'recebido' ? (
+              <View style={{ gap: 8 }}>
+                {contasDaEmpresa.length > 0 ? (
+                  <Seletor rotulo="Conta que recebeu (opcional)" valor={contaRecebida} permitirVazio rotuloVazio="Informar depois" opcoes={contasDaEmpresa.map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))} onChange={setContaRecebida} erro={formulario.erros.contaId} />
+                ) : <Text style={estilos.detalhe}>Cadastre a empresa que vende a obra para escolher a conta que recebeu.</Text>}
+                <Text style={estilos.subtitulo}>Comprovante do recebimento (opcional)</Text>
+                {comprovanteRecebido.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovanteRecebido(comprovanteRecebido.filter((_, j) => j !== i))} />)}
+                <EscolherAnexo aoEscolher={(arquivos) => setComprovanteRecebido([...comprovanteRecebido, ...arquivos])} desabilitado={formulario.salvando} />
+              </View>
+            ) : null}
             {naMinuta ? (
               <View style={{ gap: 6 }}>
                 {pedeComprador ? <Text style={estilos.subtitulo}>Dados do comprador (vêm no contrato assinado)</Text> : null}
@@ -544,6 +554,16 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
       <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>
         
         <Text style={estilos.detalhe}>{venda.valorCaixa ? `A Caixa paga ${formatarMoeda(venda.valorCaixa)} por esta unidade${venda.recebidoEm ? ` · recebido em ${formatarDataIso(venda.recebidoEm)}` : ''}.` : 'Informe quanto a Caixa vai pagar por esta unidade.'}</Text>
+        {venda.recebidoEm && venda.recebidoConta ? <Text style={estilos.detalhe}>{`Caiu na conta: ${venda.recebidoConta}`}</Text> : null}
+        {venda.recebidoEm && !venda.recebidoContaId && admin ? (
+          <View style={{ gap: 8 }}>
+            {contasDaEmpresa.length > 0 ? <Seletor rotulo="Conta que recebeu" valor={contaRecebida} permitirVazio rotuloVazio="Escolha a conta" opcoes={contasDaEmpresa.map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))} onChange={setContaRecebida} erro={formulario.erros.contaId} /> : null}
+            <Text style={estilos.subtitulo}>Comprovante do recebimento (opcional)</Text>
+            {comprovanteRecebido.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovanteRecebido(comprovanteRecebido.filter((_, j) => j !== i))} />)}
+            <EscolherAnexo aoEscolher={(arquivos) => setComprovanteRecebido([...comprovanteRecebido, ...arquivos])} desabilitado={formulario.salvando} />
+            <Botao pequeno rotulo="Completar o recebimento" variante="secundario" desabilitado={formulario.salvando} testID="completar-recebimento" onPress={async () => { if (await formulario.executar(completarRecebimentoDaCaixa(base, usuario.id, venda.id, contaRecebida, comprovanteRecebido, relogio), 'ficar')) { setContaRecebida(null); setComprovanteRecebido([]) } }} />
+          </View>
+        ) : null}
         {podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
             <CampoValor rotulo="Valor que a Caixa paga (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />

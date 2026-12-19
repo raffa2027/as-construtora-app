@@ -61,9 +61,9 @@ export function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arqui
   return (
     <View style={{ gap: 6 }}>
       <View style={estilos.linha}>
-        <View style={{ flex: 1 }}><Botao pequeno rotulo="Tirar foto" variante="secundario" onPress={() => void escolher('camera')} desabilitado={desabilitado} testID="anexo-foto" /></View>
-        <View style={{ flex: 1 }}><Botao pequeno rotulo="Galeria" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} /></View>
-        <View style={{ flex: 1 }}><Botao pequeno rotulo="PDF" variante="secundario" onPress={() => void escolher('pdf')} desabilitado={desabilitado} testID="anexo-pdf" /></View>
+        <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Tirar foto" variante="secundario" onPress={() => void escolher('camera')} desabilitado={desabilitado} testID="anexo-foto" /></View>
+        <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Galeria" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} /></View>
+        <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="PDF" variante="secundario" onPress={() => void escolher('pdf')} desabilitado={desabilitado} testID="anexo-pdf" /></View>
       </View>
       {erro ? <Text style={[estilos.detalhe, { color: tema.perigo }]}>{erro}</Text> : null}
     </View>

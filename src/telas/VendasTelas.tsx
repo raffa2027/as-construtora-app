@@ -80,10 +80,16 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
 
 // ---------------------------------------------------------------- ficha da unidade
 
+type ChaveDaAba = 'venda' | 'custos' | 'documentos' | 'imovel'
+const ABAS_DA_UNIDADE: { chave: ChaveDaAba; rotulo: string }[] = [{ chave: 'venda', rotulo: 'Venda' }, { chave: 'custos', rotulo: 'Custos' }, { chave: 'documentos', rotulo: 'Documentos' }, { chave: 'imovel', rotulo: 'Imóvel' }]
+/** A última aba aberta, para voltar onde estava na próxima unidade. */
+let ultimaAba: ChaveDaAba = 'venda'
+
 export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeId: string }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const router = useRouter()
+  const [aba, setAba] = useState<ChaveDaAba>(ultimaAba)
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   const unidade = base.unidades.find((item) => item.id === unidadeId && item.obraId === obraId)
@@ -95,6 +101,8 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
   const situacao = situacaoDaVenda(venda)
   const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
   const situacaoLaudo = situacaoDoLaudo(laudo, hojeIso())
+  const totalCustos = totalDeCustosDaUnidade(base, unidadeId)
+  const quantidadeDeDocumentos = documentosDeVendas(base, obraId, unidadeId).length
   return (
     <Tela titulo={tituloDaUnidade(unidade)} subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
       <RolarParaOTopoQuando quando={venda?.id ?? 'livre'} />
@@ -105,12 +113,29 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
           <Etiqueta texto={ROTULO_SITUACAO_LAUDO[situacaoLaudo]} tom={TOM_LAUDO[situacaoLaudo]} />
         </View>
         <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
-        <SecaoValorDaUnidade base={base} unidade={unidade} />
-        <SecaoMatricula base={base} unidade={unidade} obra={obra} />
-        <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
-        <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
-        <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} />
-        <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
+        <Text style={estilos.detalhe}>{[unidade.valorPedido ? `Valor ${formatarMoeda(unidade.valorPedido)}` : 'Sem valor definido', venda?.valorCaixa ? `Caixa ${formatarMoeda(venda.valorCaixa)}` : '', `Custos ${formatarMoeda(totalCustos)}`, `${quantidadeDeDocumentos} ${quantidadeDeDocumentos === 1 ? 'documento' : 'documentos'}`].filter(Boolean).join(' · ')}</Text>
+        <View style={estilos.abas}>
+          {ABAS_DA_UNIDADE.map((item) => (
+            <Pressable key={item.chave} accessibilityRole="tab" accessibilityState={{ selected: aba === item.chave }} onPress={() => { ultimaAba = item.chave; setAba(item.chave) }} style={[estilos.aba, aba === item.chave && estilos.abaAtiva]} testID={`aba-${item.chave}`}>
+              <Text style={[estilos.abaTexto, aba === item.chave && estilos.abaTextoAtivo]} numberOfLines={1}>{item.rotulo}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {aba === 'venda' ? <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="venda" /> : null}
+        {aba === 'custos' ? <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} /> : null}
+        {aba === 'documentos' ? (
+          <>
+            <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
+            <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
+          </>
+        ) : null}
+        {aba === 'imovel' ? (
+          <>
+            <SecaoValorDaUnidade base={base} unidade={unidade} />
+            <SecaoMatricula base={base} unidade={unidade} obra={obra} />
+            <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
+          </>
+        ) : null}
         <Historico base={base} unidadeId={unidadeId} />
       </View>
     </Tela>
@@ -327,7 +352,7 @@ function entradaDoLaudo(laudo: BaseDados['laudosUnidade'][number] | undefined): 
   }
 }
 
-function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: BaseDados; unidade: Unidade; obra: Obra; venda: VendaUnidade | undefined; podeLancar: boolean; admin: boolean }) {
+function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { base: BaseDados; unidade: Unidade; obra: Obra; venda: VendaUnidade | undefined; podeLancar: boolean; admin: boolean; parte: 'venda' | 'documentos' }) {
   const formulario = useFormulario()
   const router = useRouter()
   const { usuario } = formulario
@@ -346,6 +371,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
 
   if (!venda) {
+    if (parte === 'documentos') return <Text style={estilos.detalhe}>Os documentos da venda ficam disponíveis depois que a venda for iniciada. A matrícula e o laudo estão na aba Imóvel.</Text>
     return (
       <View style={estilos.painel}>
         <Text style={estilos.titulo}>Venda do apartamento</Text>
@@ -405,6 +431,21 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
     const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente, segundoComprador: segundo }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
     if (salvou) setNotaEtapa('')
   }
+
+  const painelDeDocumentos = (
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Documentos da venda</Text>
+        {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato, a guia do ITBI e o que mais for da venda.</Text> : null}
+        {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={{ ...anexo, nomeArquivo: `${anexo.tipoDoc ?? 'Outros'} · ${anexo.nomeArquivo}` }} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+        {podeLancar ? (
+          <View style={{ gap: 8 }}>
+            <Seletor rotulo="Tipo do documento" valor={tipoDoc} opcoes={TIPOS_DE_DOCUMENTO_DA_VENDA.map((item) => ({ valor: item, rotulo: item }))} onChange={(v) => setTipoDoc(v ?? 'Outros')} />
+            <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio, tipoDoc), 'ficar')} desabilitado={formulario.salvando} />
+          </View>
+        ) : null}
+      </View>
+  )
+  if (parte === 'documentos') return painelDeDocumentos
 
   return (
     <View style={{ gap: 14 }}>
@@ -485,18 +526,6 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
           }} />
         </View>
       ) : null}
-
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Documentos da venda</Text>
-        {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato, a guia do ITBI e o que mais for da venda.</Text> : null}
-        {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={{ ...anexo, nomeArquivo: `${anexo.tipoDoc ?? 'Outros'} · ${anexo.nomeArquivo}` }} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
-        {podeLancar ? (
-          <View style={{ gap: 8 }}>
-            <Seletor rotulo="Tipo do documento" valor={tipoDoc} opcoes={TIPOS_DE_DOCUMENTO_DA_VENDA.map((item) => ({ valor: item, rotulo: item }))} onChange={(v) => setTipoDoc(v ?? 'Outros')} />
-            <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio, tipoDoc), 'ficar')} desabilitado={formulario.salvando} />
-          </View>
-        ) : null}
-      </View>
 
       {podeLancar && aberta ? (
         <View style={estilos.painel}>
@@ -791,6 +820,11 @@ const estilos = StyleSheet.create({
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  abas: { flexDirection: 'row', gap: 6 },
+  aba: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 4 },
+  abaAtiva: { backgroundColor: tema.tinta, borderColor: tema.tinta },
+  abaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  abaTextoAtivo: { color: tema.branco },
   parcelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etapa: { gap: 2, borderLeftWidth: 3, borderLeftColor: tema.primaria, paddingLeft: 10 },
 })

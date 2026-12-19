@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router'
+import { usePathname, useRouter } from 'expo-router'
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
@@ -67,6 +67,7 @@ export function Tela({
   children: ReactNode
 }) {
   const router = useRouter()
+  const naInicio = usePathname() === '/'
   const insets = useSafeAreaInsets()
   const { usuario, pendentes, erroDeEnvio, enviarAgora, descartarPendencias } = useSessao()
   const rolagem = useRef<InstanciaRolagem>(null)
@@ -85,7 +86,9 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
+              <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
+            </Pressable>
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -93,6 +96,11 @@ export function Tela({
                 onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               >
                 <Text style={estilos.voltar}>Voltar</Text>
+              </Pressable>
+            ) : null}
+            {voltar && !naInicio ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={8} onPress={() => router.replace('/')}>
+                <Text style={estilos.inicio}>Início</Text>
               </Pressable>
             ) : null}
           </View>
@@ -601,6 +609,7 @@ const estilos = StyleSheet.create({
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
+  inicio: { ...tipografia.texto, color: tema.sobrePrimaria, fontSize: 13, opacity: 0.75 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },
   corpo: { flex: 1, flexDirection: 'row' },

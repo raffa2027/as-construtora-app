@@ -60,6 +60,11 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
             </View>
           ))}
         </View>
+        {ehAdministrador(base, usuario.id) ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/vendas')} hitSlop={8} testID="abrir-config-vendas">
+            <Text style={estilos.linkAjuda}>Configurações de vendas (etapas, juros e multa) ›</Text>
+          </Pressable>
+        ) : null}
         {linhas.length === 0 ? <Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /> : null}
         <Lista>
           {linhas.map((linha, indice) => (

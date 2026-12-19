@@ -461,7 +461,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
     <View style={{ gap: 14 }}>
       {aberta && podeLancar ? (
         <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Registrar etapa</Text>
+          <Text style={estilos.titulo}>Registrar etapa:</Text>
           <View style={{ gap: 8 }}>
             <Text style={estilos.destaque}>{proxima ? ROTULO_ETAPA[proxima] : 'Todas as etapas foram registradas.'}</Text>
             {naMinuta ? (
@@ -472,7 +472,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
               </View>
             ) : null}
             <CampoData rotulo="Data em que aconteceu" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />
-            {proxima ? <Botao rotulo="Registrar esta etapa" desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
+            {proxima ? <Botao rotulo="Registrar" desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
             {comObservacao || notaEtapa ? (
               <Campo rotulo="Observação" valor={notaEtapa} onChange={setNotaEtapa} multilinha erro={formulario.erros.observacao} />
             ) : (

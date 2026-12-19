@@ -95,6 +95,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
   const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas nesta semana`
   return (
     <Tela
+      compacto
       titulo={obra.nome}
       subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} conversas={naoLidasDaObra(base, usuario.id, obra.id)} onAbrir={(item) => router.push(item.rota)} />}

@@ -52,10 +52,13 @@ export function Tela({
   fixo,
   rodape,
   lateral,
+  compacto,
   children,
 }: {
   titulo: string
   subtitulo?: string
+  /** Cabeçalho de uma linha só: marca, seta de voltar, título e avatar. O subtítulo vai para o começo do conteúdo. */
+  compacto?: boolean
   voltar?: boolean
   acao?: ReactNode
   /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
@@ -85,7 +88,7 @@ export function Tela({
     <KeyboardAvoidingView style={estilos.fundo}>
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
-          <View style={estilos.marcaLinha}>
+          <View style={[estilos.marcaLinha, compacto && { flex: 1 }]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
               <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
             </Pressable>
@@ -93,12 +96,15 @@ export function Tela({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Voltar"
+                hitSlop={10}
                 onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               >
-                <Text style={estilos.voltar}>Voltar</Text>
+                <Text style={compacto ? estilos.seta : estilos.voltar}>{compacto ? '‹' : 'Voltar'}</Text>
               </Pressable>
             ) : null}
-            {voltar && !naInicio ? (
+            {compacto ? (
+              <Text style={estilos.tituloCompacto} numberOfLines={1}>{titulo}</Text>
+            ) : voltar && !naInicio ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={8} onPress={() => router.replace('/')}>
                 <Text style={estilos.inicio}>Início</Text>
               </Pressable>
@@ -113,8 +119,8 @@ export function Tela({
             {acao}
           </View>
         </View>
-        {teclado ? null : <Text style={estilos.titulo}>{titulo}</Text>}
-        {subtitulo && !teclado ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
+        {teclado || compacto ? null : <Text style={estilos.titulo}>{titulo}</Text>}
+        {subtitulo && !teclado && !compacto ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
       <View style={estilos.corpo}>
         {lateral}
@@ -134,7 +140,7 @@ export function Tela({
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
           <RolagemDaTela.Provider value={rolagem}>
           <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
-            <View style={estilos.miolo}>{children}</View>
+            <View style={estilos.miolo}>{compacto && subtitulo ? <Text style={estilos.subtituloCompacto}>{subtitulo}</Text> : null}{children}</View>
           </ScrollView>
           </RolagemDaTela.Provider>
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
@@ -609,6 +615,9 @@ const estilos = StyleSheet.create({
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
+  seta: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 28, lineHeight: 30, paddingHorizontal: 4 },
+  tituloCompacto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 17, flex: 1 },
+  subtituloCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   inicio: { ...tipografia.texto, color: tema.sobrePrimaria, fontSize: 13, opacity: 0.75 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },

@@ -214,7 +214,7 @@ export function darBaixa(base: BaseDados, autorId: string, despesaId: string, en
   const { situacao: _situacao, ...resto } = despesa
   const paga: Despesa = {
     ...resto, situacao: 'paga', data: entrada.data, valor, ...(valor !== despesa.valor ? { valorOriginal: despesa.valor } : {}),
-    anexos: [...despesa.anexos, ...(entrada.anexos ?? []).map((arquivo) => novoAnexo(arquivo, autor, relogio))], baixaEm: relogio.agora(), baixaPorNome: autor.nome,
+    anexos: [...despesa.anexos, ...(entrada.anexos ?? []).map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: arquivo.tipoDoc ?? 'comprovante' }, autor, relogio))], baixaEm: relogio.agora(), baixaPorNome: autor.nome,
   }
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? paga : item)) } }
 }

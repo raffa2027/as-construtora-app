@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, empresasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, compradoresDaVenda, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -110,6 +110,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
         <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
         <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} />
+        <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
         <Historico base={base} unidadeId={unidadeId} />
       </View>
     </Tela>
@@ -188,6 +189,68 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar vistoria e laudo'} desabilitado={formulario.salvando} testID="salvar-laudo" onPress={() => void formulario.executar(salvarLaudo(base, usuario.id, unidade.id, entrada, relogio), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
+      )}
+    </View>
+  )
+}
+
+/** Busca nos documentos das vendas da obra: por unidade, tipo, origem ou nome do arquivo. */
+export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  const [busca, setBusca] = useState('')
+  const [grupo, setGrupo] = useState<string | null>(null)
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Documentos de vendas"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerVendas(base, usuario.id, obraId)) return <SemPermissao />
+  const limpo = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR')
+  const palavras = limpo(busca).split(/\s+/).filter(Boolean)
+  const todos = documentosDeVendas(base, obraId)
+  const achados = todos.filter((doc) => (!grupo || doc.grupo === grupo) && palavras.every((palavra) => limpo(`apto ${doc.unidade} ${doc.tipo} ${doc.origem} ${doc.grupo} ${doc.nomeArquivo}`).includes(palavra)))
+  return (
+    <Tela titulo="Documentos de vendas" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+      <View style={{ gap: 10 }}>
+        <Campo rotulo="Buscar" valor={busca} onChange={setBusca} dica='Por exemplo: "ITBI 101", "comprovante" ou o nome do arquivo.' />
+        <Seletor rotulo="Tipo de documento" valor={grupo} permitirVazio rotuloVazio="Todos" opcoes={GRUPOS_DE_DOCUMENTO.map((item) => ({ valor: item, rotulo: item }))} onChange={setGrupo} />
+        <Text style={estilos.detalhe}>{`${achados.length} de ${todos.length} documentos`}</Text>
+        {achados.length === 0 ? <Faixa texto={todos.length === 0 ? 'Nenhum documento de venda guardado ainda.' : 'Nada encontrado com esta busca.'} /> : (
+          <Lista>
+            {achados.map((doc, indice) => (
+              <Linha
+                key={doc.id}
+                primeira={indice === 0}
+                titulo={`Apto ${doc.unidade} · ${doc.tipo}`}
+                detalhe={`${doc.nomeArquivo} · ${doc.grupo} · ${doc.origem}`}
+                onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obraId}/despesas/anexo/${doc.id}` : `/andamento/${obraId}/vendas/anexo/${doc.id}`)}
+              />
+            ))}
+          </Lista>
+        )}
+      </View>
+    </Tela>
+  )
+}
+
+/** Tudo o que pertence à venda desta unidade, num lugar só: matrícula, laudo, documentos da venda, guias e comprovantes dos custos e da comissão. */
+function SecaoTodosOsDocumentos({ base, unidade, obra }: { base: BaseDados; unidade: Unidade; obra: Obra }) {
+  const router = useRouter()
+  const documentos = documentosDeVendas(base, obra.id, unidade.id)
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Todos os documentos desta venda</Text>
+      {documentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum documento ainda.</Text> : (
+        <Lista>
+          {documentos.map((doc, indice) => (
+            <Linha
+              key={doc.id}
+              primeira={indice === 0}
+              titulo={`${doc.tipo} · ${doc.nomeArquivo}`}
+              detalhe={`${doc.grupo} · ${doc.origem} · ${formatarDataIso(doc.criadoEm.slice(0, 10))}`}
+              onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obra.id}/despesas/anexo/${doc.id}` : `/andamento/${obra.id}/vendas/anexo/${doc.id}`)}
+            />
+          ))}
+        </Lista>
       )}
     </View>
   )
@@ -278,6 +341,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
   const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
   const [motivoDesistencia, setMotivoDesistencia] = useState('')
+  const [tipoDoc, setTipoDoc] = useState<string>('Minuta')
   if (!usuario) return null
   const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
 
@@ -425,8 +489,13 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
       <View style={estilos.painel}>
         <Text style={estilos.titulo}>Documentos da venda</Text>
         {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato, a guia do ITBI e o que mais for da venda.</Text> : null}
-        {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
-        {podeLancar ? <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} /> : null}
+        {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={{ ...anexo, nomeArquivo: `${anexo.tipoDoc ?? 'Outros'} · ${anexo.nomeArquivo}` }} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+        {podeLancar ? (
+          <View style={{ gap: 8 }}>
+            <Seletor rotulo="Tipo do documento" valor={tipoDoc} opcoes={TIPOS_DE_DOCUMENTO_DA_VENDA.map((item) => ({ valor: item, rotulo: item }))} onChange={(v) => setTipoDoc(v ?? 'Outros')} />
+            <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio, tipoDoc), 'ficar')} desabilitado={formulario.salvando} />
+          </View>
+        ) : null}
       </View>
 
       {podeLancar && aberta ? (
@@ -618,19 +687,23 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const [valor, setValor] = useState('')
   const [vencimento, setVencimento] = useState('')
   const [detalhe, setDetalhe] = useState('')
-  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const [guia, setGuia] = useState<ArquivoRevisao[]>([])
+  const [comprovante, setComprovante] = useState<ArquivoRevisao[]>([])
+  const [jaPago, setJaPago] = useState(false)
+  const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
+  const admin = ehAdministrador(base, usuario.id)
   const categorias = categoriasDeCustoDaVenda(base)
   const custos = custosDaUnidade(base, unidade.id)
   async function lancar() {
     const n = interpretarNumero(valor)
-    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, anexos }, relogio), 'ficar')
-    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setAnexos([]) }
+    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: jaPago && admin, dataPagamento }, relogio), 'ficar')
+    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]) }
   }
   return (
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>Custos da venda</Text>
-      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo vira uma conta a pagar da empresa, ligada à obra e à unidade.</Text>
+      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, com o comprovante.</Text>
       {custos.length > 0 ? (
         <Lista>
           {custos.map((conta, indice) => (
@@ -644,6 +717,15 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
             />
           ))}
         </Lista>
+      ) : null}
+      {custos.some((conta) => conta.anexos.length > 0) ? (
+        <View style={{ gap: 4 }}>
+          {custos.flatMap((conta) => conta.anexos.map((anexo) => (
+            <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas/anexo/${anexo.id}`)}>
+              <Text style={estilos.detalhe} numberOfLines={1}>{`${anexo.tipoDoc === 'guia' ? 'Guia' : anexo.tipoDoc === 'comprovante' ? 'Comprovante' : 'Anexo'} · ${conta.descricao} · ${anexo.nomeArquivo}`}</Text>
+            </Pressable>
+          )))}
+        </View>
       ) : <Text style={estilos.detalhe}>Nenhum custo lançado ainda.</Text>}
       {custos.length > 0 ? <Text style={estilos.subtitulo}>{`Total: ${formatarMoeda(totalDeCustosDaUnidade(base, unidade.id))}`}</Text> : null}
       {podeLancar ? (
@@ -651,11 +733,25 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
           <View style={{ gap: 8 }}>
             <Seletor rotulo="Tipo do custo" valor={categoriaId} permitirVazio rotuloVazio="Escolha o tipo" opcoes={categorias.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />
             <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-            <CampoData rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+            {admin ? <Seletor rotulo="Situação" valor={jaPago ? 'pago' : 'a_pagar'} opcoes={[{ valor: 'a_pagar', rotulo: 'Ainda vou pagar (conta a pagar)' }, { valor: 'pago', rotulo: 'Já paguei' }]} onChange={(v) => setJaPago(v === 'pago')} /> : null}
+            {jaPago && admin ? (
+              <CampoData rotulo="Data do pagamento" valor={dataPagamento} onChange={setDataPagamento} erro={formulario.erros.dataPagamento} />
+            ) : (
+              <CampoData rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+            )}
             <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} />
-            {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos(anexos.filter((_, j) => j !== i))} />)}
-            <EscolherAnexo aoEscolher={(arquivos) => setAnexos([...anexos, ...arquivos])} desabilitado={formulario.salvando} />
-            <Botao rotulo="Lançar conta a pagar" desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
+            <Text style={estilos.subtitulo}>Guia ou boleto (opcional)</Text>
+            {guia.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setGuia(guia.filter((_, j) => j !== i))} />)}
+            <EscolherAnexo aoEscolher={(arquivos) => setGuia([...guia, ...arquivos])} desabilitado={formulario.salvando} />
+            {jaPago && admin ? (
+              <>
+                <Text style={estilos.subtitulo}>Comprovante do pagamento (obrigatório; pode ser o print)</Text>
+                {comprovante.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovante(comprovante.filter((_, j) => j !== i))} />)}
+                <EscolherAnexo aoEscolher={(arquivos) => setComprovante([...comprovante, ...arquivos])} desabilitado={formulario.salvando} />
+                {formulario.erros.comprovante ? <Faixa tom="erro" texto={formulario.erros.comprovante} /> : null}
+              </>
+            ) : null}
+            <Botao rotulo={jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
           </View>
         )
       ) : null}

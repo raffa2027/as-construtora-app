@@ -1203,6 +1203,8 @@ export type ArquivoRevisao = {
   caminhoRemoto?: string | null
   /** Só nos áudios das conversas: a duração, para mostrar antes de tocar. */
   duracaoSegundos?: number | null
+  /** Nas vendas: o que é o documento (guia, comprovante de pagamento, contrato assinado…). */
+  tipoDoc?: string
 }
 
 export type Relogio = {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
+import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
-  categoriasDeCustoDaVenda, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -215,7 +216,7 @@ describe('custos da venda e conta da comissão', () => {
     if (!r.ok) throw new Error(r.erro)
     return { ...c, base: r.base }
   }
-  const custo = (categoriaId: string, valor = 1200) => ({ categoriaId, valor, vencimento: '20/12/2026', detalhe: 'guia', anexos: [] })
+  const custo = (categoriaId: string, valor = 1200) => ({ categoriaId, valor, vencimento: '20/12/2026', detalhe: 'guia', guia: [] as never[], comprovante: [] as never[] })
 
   it('sem as categorias de Vendas, avisa o administrador', () => {
     const { base, admin } = reservada()
@@ -235,6 +236,44 @@ describe('custos da venda e conta da comissão', () => {
     expect(totalDeCustosDaUnidade(r.base, 'u1')).toBe(1200)
     expect(custosDaUnidade(r.base, 'u2')).toHaveLength(0)
     expect(lancarCustoDaVenda(base, 'enc', 'u1', custo(itbi.id), relogio).ok).toBe(false)
+  })
+
+  it('custo já pago: só o administrador, com data e comprovante, e não cria conta a pagar', () => {
+    const { base, admin, eng } = comCategorias()
+    const itbi = categoriasDeCustoDaVenda(base).find((c) => c.nome === 'ITBI da venda')!
+    const arquivo = (nome: string) => ({ nomeArquivo: nome, mime: 'image/png', tamanho: 1, uri: 'x', conteudoBase64: null })
+    const pago = (extra = {}) => ({ ...custo(itbi.id), jaPago: true, dataPagamento: '18/12/2026', vencimento: '', comprovante: [arquivo('print.png')], ...extra })
+    expect(lancarCustoDaVenda(base, eng, 'u1', pago(), relogio).ok).toBe(false)
+    expect(lancarCustoDaVenda(base, admin, 'u1', pago({ comprovante: [] }), relogio).ok).toBe(false)
+    expect(lancarCustoDaVenda(base, admin, 'u1', pago({ dataPagamento: '' }), relogio).ok).toBe(false)
+    const r = lancarCustoDaVenda(base, admin, 'u1', pago({ guia: [arquivo('guia.pdf')] }), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const [conta] = custosDaUnidade(r.base, 'u1')
+    expect(conta!.situacao).not.toBe('a_pagar')
+    expect(conta).toMatchObject({ unidadeId: 'u1', data: '2026-12-18', valor: 1200 })
+    expect(conta!.anexos.map((item) => item.tipoDoc)).toEqual(['guia', 'comprovante'])
+  })
+
+  it('a baixa de uma conta marca o comprovante e o documento da venda leva o tipo', () => {
+    const { base, admin, vendaId } = comCategorias()
+    const itbi = categoriasDeCustoDaVenda(base).find((c) => c.nome === 'ITBI da venda')!
+    const r = lancarCustoDaVenda(base, admin, 'u1', custo(itbi.id), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const conta = custosDaUnidade(r.base, 'u1')[0]!
+    const pagou = darBaixa(r.base, admin, conta.id, { data: '2026-12-19', valor: 1200, anexos: [{ nomeArquivo: 'c.png', mime: 'image/png', tamanho: 1, uri: 'x', conteudoBase64: null }] }, relogio)
+    if (!pagou.ok) throw new Error(pagou.erro)
+    expect(custosDaUnidade(pagou.base, 'u1')[0]!.anexos[0]!.tipoDoc).toBe('comprovante')
+    expect(anexarNaVenda(r.base, admin, vendaId, [{ nomeArquivo: 'a.pdf', mime: 'application/pdf', tamanho: 1, uri: 'x', conteudoBase64: null }], relogio, 'Tipo inventado').ok).toBe(false)
+    const doc = anexarNaVenda(r.base, admin, vendaId, [{ nomeArquivo: 'a.pdf', mime: 'application/pdf', tamanho: 1, uri: 'x', conteudoBase64: null }], relogio, 'Minuta')
+    if (!doc.ok) throw new Error(doc.erro)
+    expect(vendaAtiva(doc.base, 'u1')!.anexos[0]!.tipoDoc).toBe('Minuta')
+    const mat = salvarMatricula(doc.base, admin, 'u1', { numero: '10', cartorio: 'Cartório', anexosNovos: [{ nomeArquivo: 'mat.pdf', mime: 'application/pdf', tamanho: 1, uri: 'x', conteudoBase64: null }] }, relogio)
+    if (!mat.ok) throw new Error(mat.erro)
+    const todos = documentosDeVendas(pagou.ok ? mat.base : mat.base, 'o1', 'u1')
+    expect(todos.map((item) => item.grupo).sort()).toEqual(['Documento da venda', 'Matrícula'])
+    const juntos = documentosDeVendas({ ...mat.base, despesas: pagou.base.despesas }, 'o1')
+    expect(juntos.some((item) => item.grupo === 'Custo da venda' && item.tipo === 'Comprovante de pagamento' && item.alvo === 'despesa')).toBe(true)
+    expect(documentosDeVendas(mat.base, 'o1', 'u2')).toHaveLength(0)
   })
 
   it('a comissão só vira conta com a venda concluída; antes só como adiantamento do administrador', () => {

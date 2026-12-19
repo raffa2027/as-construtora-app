@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -53,6 +53,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'vendas', titulo: 'Vendas da obra', curto: 'Vendas', grupo: 'Vendas', caminho: (id) => `/andamento/${id}/vendas`, modulos: ['vendas'] },
+  { id: 'documentos-vendas', titulo: 'Documentos de vendas', curto: 'Docs. vendas', grupo: 'Vendas', caminho: (id) => `/andamento/${id}/vendas/documentos`, modulos: ['vendas'] },
   { id: 'compras', titulo: 'Pedidos de compra', curto: 'Pedidos', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
   { id: 'notas', titulo: 'Notas e pedidos recebidos', curto: 'Notas', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/notas`, modulos: ['pedidos', 'recebimento'] },
   { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos', 'estoque'] },

@@ -432,12 +432,13 @@ export function definirComissaoDaVenda(base: BaseDados, autorId: string, vendaId
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, comissaoPercentual: entrada.percentual, comissaoExtra: Math.round(entrada.extra * 100) / 100, motivoDoExtra: entrada.extra > 0 ? entrada.motivoDoExtra.trim() : '' }) }
 }
 
-export function anexarNaVenda(base: BaseDados, autorId: string, vendaId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+export function anexarNaVenda(base: BaseDados, autorId: string, vendaId: string, arquivos: ArquivoRevisao[], relogio: Relogio, tipo = 'Outros'): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
   if (typeof achada === 'string') return { ok: false, erro: achada }
   if (arquivos.length === 0) return { ok: false, erro: 'Escolha o arquivo.' }
+  if (!(TIPOS_DE_DOCUMENTO_DA_VENDA as readonly string[]).includes(tipo)) return { ok: false, erro: 'Escolha o tipo do documento.' }
   const { venda, autor } = achada
-  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, anexos: [...venda.anexos, ...arquivos.map((arquivo) => novoAnexo(arquivo, autor.usuario, relogio))] }) }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, anexos: [...venda.anexos, ...arquivos.map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: tipo }, autor.usuario, relogio))] }) }
 }
 
 /** O cliente desistiu: a venda fica no histórico e a unidade volta a ficar livre. Não vale para venda já concluída. */
@@ -485,7 +486,19 @@ export const custosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: st
 export const totalDeCustosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
   Math.round(custosDaUnidade(base, unidadeId).reduce((soma, item) => soma + item.valor, 0) * 100) / 100
 
-export type EntradaCustoDaVenda = { categoriaId: string; valor: number; vencimento: string; detalhe: string; anexos: ArquivoRevisao[] }
+export const TIPOS_DE_DOCUMENTO_DA_VENDA = ['Minuta', 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Outros'] as const
+
+/** Custo de venda. "Já paguei" (só o administrador) entra como despesa paga, sem conta a pagar futura, e exige o comprovante. */
+export type EntradaCustoDaVenda = {
+  categoriaId: string; valor: number; detalhe: string
+  /** Vencimento, quando é conta a pagar. */
+  vencimento: string
+  /** Já foi pago: data do pagamento e comprovante (obrigatório). */
+  jaPago?: boolean; dataPagamento?: string
+  /** Guia ou boleto (opcional). */
+  guia: ArquivoRevisao[]
+  comprovante: ArquivoRevisao[]
+}
 
 /** Lança o custo como conta a pagar da empresa, ligada à obra e ao apartamento. */
 export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaCustoDaVenda, relogio: Relogio): Resultado {
@@ -495,12 +508,72 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
   if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
     return { ok: false, erro: categoriasDeCustoDaVenda(base).length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
   }
+  const guia = entrada.guia.map((arquivo) => ({ ...arquivo, tipoDoc: 'guia' }))
+  const descricao = `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`
+  if (entrada.jaPago) {
+    if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador lança um custo já pago. Lance como conta a pagar.' }
+    const pagoEm = interpretarData(entrada.dataPagamento ?? '')
+    if (pagoEm === 'invalida' || pagoEm === null) return { ok: false, erro: 'Informe a data do pagamento (dia/mês/ano).', erros: { dataPagamento: 'Informe a data do pagamento.' } }
+    if (entrada.comprovante.length === 0) return { ok: false, erro: 'Anexe o comprovante do pagamento (pode ser o print).', erros: { comprovante: 'Anexe o comprovante do pagamento.' } }
+    return salvarDespesa(base, autorId, unidade.obraId, null, {
+      categoriaId: entrada.categoriaId, unidadeId, descricao, aPagar: false, valor: entrada.valor, data: pagoEm, recebedor: '', etapaId: null, observacao: '',
+      anexos: [...guia, ...entrada.comprovante.map((arquivo) => ({ ...arquivo, tipoDoc: 'comprovante' }))],
+    }, relogio)
+  }
   const vencimento = interpretarData(entrada.vencimento)
   if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }
   return salvarDespesa(base, autorId, unidade.obraId, null, {
-    categoriaId: entrada.categoriaId, unidadeId, descricao: `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`,
-    aPagar: true, vencimento, valor: entrada.valor, data: vencimento, recebedor: '', etapaId: null, observacao: '', anexos: entrada.anexos,
+    categoriaId: entrada.categoriaId, unidadeId, descricao,
+    aPagar: true, vencimento, valor: entrada.valor, data: vencimento, recebedor: '', etapaId: null, observacao: '', anexos: guia,
   }, relogio)
+}
+
+export const GRUPOS_DE_DOCUMENTO = ['Matrícula', 'Laudo da Caixa', 'Documento da venda', 'Custo da venda', 'Comissão'] as const
+export type GrupoDeDocumento = (typeof GRUPOS_DE_DOCUMENTO)[number]
+
+export type DocumentoDeVenda = {
+  /** Id do anexo. */
+  id: string
+  unidadeId: string
+  unidade: string
+  grupo: GrupoDeDocumento
+  /** O que é: "Guia", "Comprovante", "Minuta"… */
+  tipo: string
+  /** De onde vem: "ITBI da venda · Apto 101". */
+  origem: string
+  nomeArquivo: string
+  criadoEm: string
+  /** Onde abrir: o anexo da venda ou o da despesa. */
+  alvo: 'venda' | 'despesa'
+}
+
+const ROTULO_TIPO_DOC: Record<string, string> = { guia: 'Guia', comprovante: 'Comprovante de pagamento' }
+
+/** Todos os documentos das vendas de uma obra (ou de uma só unidade): matrícula, laudo, documentos da venda, custos e comissão. */
+export function documentosDeVendas(base: BaseDados, obraId: string, unidadeId?: string): DocumentoDeVenda[] {
+  const lista: DocumentoDeVenda[] = []
+  const unidades = base.unidades.filter((item) => item.obraId === obraId && (!unidadeId || item.id === unidadeId))
+  for (const unidade of unidades) {
+    const base_ = { unidadeId: unidade.id, unidade: unidade.numero }
+    const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)
+    for (const anexo of matricula?.anexos ?? []) lista.push({ ...base_, id: anexo.id, grupo: 'Matrícula', tipo: 'Matrícula', origem: `Matrícula nº ${matricula!.numero}`, nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
+    const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidade.id)
+    for (const anexo of laudo?.anexos ?? []) lista.push({ ...base_, id: anexo.id, grupo: 'Laudo da Caixa', tipo: 'Laudo da Caixa', origem: 'Vistoria e laudo', nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
+    for (const venda of base.vendasUnidade.filter((item) => item.unidadeId === unidade.id)) {
+      for (const anexo of venda.anexos) lista.push({ ...base_, id: anexo.id, grupo: 'Documento da venda', tipo: anexo.tipoDoc ?? 'Outros', origem: venda.desistiuEm ? 'Venda desfeita' : 'Venda', nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
+    }
+    for (const despesa of base.despesas.filter((item) => item.unidadeId === unidade.id && item.obraId === obraId)) {
+      const ehComissao = base.vendasUnidade.some((item) => item.comissaoDespesaId === despesa.id)
+      const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.nome ?? 'Custo'
+      for (const anexo of despesa.anexos) {
+        lista.push({
+          ...base_, id: anexo.id, grupo: ehComissao ? 'Comissão' : 'Custo da venda', tipo: ROTULO_TIPO_DOC[anexo.tipoDoc ?? ''] ?? 'Anexo',
+          origem: `${ehComissao ? 'Comissão do corretor' : categoria} · ${despesa.situacao === 'a_pagar' ? 'a pagar' : 'pago'}`, nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'despesa',
+        })
+      }
+    }
+  }
+  return lista.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
 }
 
 export const SO_ADMIN_GERA_COMISSAO = 'Só o administrador gera a conta a pagar da comissão.'

@@ -786,6 +786,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const [jaPago, setJaPago] = useState<boolean | null>(null)
   const [ajuda, setAjuda] = useState(false)
   const [verPagos, setVerPagos] = useState(false)
+  const [confirmacao, setConfirmacao] = useState('')
   const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
@@ -817,7 +818,12 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   async function lancar() {
     const n = interpretarNumero(valor)
     const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: admin ? jaPago : false, dataPagamento }, relogio), 'ficar')
-    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]); setJaPago(null) }
+    if (salvou) {
+      const nomeDoTipo = categorias.find((item) => item.id === categoriaId)?.nome ?? 'Custo'
+      const pago = admin && jaPago === true
+      setConfirmacao(`${pago ? '✓ Pagamento registrado' : '✓ Conta a pagar lançada'}: ${nomeDoTipo}, ${formatarMoeda(typeof n === 'number' ? n : 0)}.${pago ? ' Ele está na lista "Já pagos", logo abaixo.' : ' Ele está na lista "A pagar", logo abaixo.'}`)
+      if (pago) setVerPagos(true)
+      setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]); setJaPago(null) }
   }
   return (
     <View style={estilos.painel}>
@@ -836,8 +842,8 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
               <View style={{ gap: 6 }}>
                 <Text style={estilos.subtitulo}>Este custo já foi pago?</Text>
                 <View style={estilos.linha}>
-                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="Já paguei" variante={jaPago === true ? 'primario' : 'secundario'} onPress={() => setJaPago(true)} testID="custo-ja-paguei" /></View>
-                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="A pagar" variante={jaPago === false ? 'primario' : 'secundario'} onPress={() => setJaPago(false)} testID="custo-vou-pagar" /></View>
+                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="Já paguei" variante={jaPago === true ? 'primario' : 'secundario'} onPress={() => { setJaPago(true); setConfirmacao('') }} testID="custo-ja-paguei" /></View>
+                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="A pagar" variante={jaPago === false ? 'primario' : 'secundario'} onPress={() => { setJaPago(false); setConfirmacao('') }} testID="custo-vou-pagar" /></View>
                 </View>
                 {jaPago === null ? <Text style={estilos.detalhe}>Escolha uma das duas opções para continuar.</Text> : null}
                 {formulario.erros.situacao ? <Faixa tom="erro" texto={formulario.erros.situacao} /> : null}
@@ -860,6 +866,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
               </>
             ) : null}
             <Botao rotulo={jaPago === null && admin ? 'Escolha se já pagou' : jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
+            {confirmacao ? <Faixa texto={confirmacao} /> : null}
           </View>
         )
       ) : null}

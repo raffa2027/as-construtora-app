@@ -517,8 +517,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               <Linha
                 key={parcela.id}
                 primeira={indice === 0}
-                titulo={`Parcela ${parcela.numero} · ${formatarMoeda(parcela.valor)}`}
-                detalhe={parcela.recebidaEm ? `Recebida em ${formatarDataIso(parcela.recebidaEm)}` : `Vence em ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}
+                titulo={`${parcela.numero}ª · ${formatarMoeda(parcela.valor)} · ${parcela.recebidaEm ? `recebida em ${formatarDataIso(parcela.recebidaEm)}` : `vence ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}`}
                 direita={admin ? (
                   <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
                 ) : undefined}
@@ -541,13 +540,25 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           <Campo rotulo="Quantidade de parcelas" valor={quantidade} onChange={(v) => setQuantidade(v.replace(/\D/g, ''))} teclado="number-pad" />
           <CampoData rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} />
           <Botao pequeno rotulo="Gerar parcelas iguais" variante="secundario" onPress={gerar} testID="gerar-parcelas" />
-          {parcelas.map((parcela, indice) => (
-            <View key={indice} style={{ gap: 6 }}>
-              <Text style={estilos.subtitulo}>{`Parcela ${indice + 1}`}</Text>
-              <CampoData rotulo="Vencimento" valor={parcela.vencimento} onChange={(v) => alterar(indice, 'vencimento', v)} erro={formulario.erros[`parcela${indice}vencimento`]} />
-              <CampoValor rotulo="Valor (R$)" valor={parcela.valor} onChange={(v) => alterar(indice, 'valor', v)} erro={formulario.erros[`parcela${indice}valor`]} />
+          {parcelas.length > 0 ? (
+            <View style={{ gap: 4 }}>
+              <View style={estilos.parcelaLinha}>
+                <Text style={[estilos.detalhe, { width: 26 }]}>Nº</Text>
+                <Text style={[estilos.detalhe, { flex: 1 }]}>Vencimento</Text>
+                <Text style={[estilos.detalhe, { flex: 1 }]}>Valor (R$)</Text>
+              </View>
+              {parcelas.map((parcela, indice) => (
+                <View key={indice} style={estilos.parcelaLinha}>
+                  <Text style={[estilos.valor, { width: 26 }]}>{indice + 1}</Text>
+                  <View style={{ flex: 1 }}><CampoData rotulo={`Vencimento da parcela ${indice + 1}`} valor={parcela.vencimento} onChange={(v) => alterar(indice, 'vencimento', v)} celula /></View>
+                  <View style={{ flex: 1 }}><CampoValor rotulo={`Valor da parcela ${indice + 1}`} valor={parcela.valor} onChange={(v) => alterar(indice, 'valor', v)} celula /></View>
+                </View>
+              ))}
+              {Object.entries(formulario.erros).filter(([chave]) => /^parcela\d+/.test(chave)).slice(0, 3).map(([chave, texto]) => (
+                <Text key={chave} style={{ color: tema.perigo, fontSize: 12 }}>{`Parcela ${Number(chave.match(/\d+/)![0]) + 1}: ${texto}`}</Text>
+              ))}
             </View>
-          ))}
+          ) : null}
           {parcelas.length > 0 ? <Text style={estilos.detalhe}>{`Soma das parcelas: ${formatarMoeda(soma)}`}</Text> : null}
           {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra em Empresas e contas." /> : null}
           <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
@@ -684,5 +695,6 @@ const estilos = StyleSheet.create({
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  parcelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etapa: { gap: 2, borderLeftWidth: 3, borderLeftColor: tema.primaria, paddingLeft: 10 },
 })

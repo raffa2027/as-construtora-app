@@ -239,13 +239,14 @@ describe('custos da venda e conta da comissão', () => {
     expect(lancarCustoDaVenda(base, 'enc', 'u1', custo(itbi.id), relogio).ok).toBe(false)
   })
 
-  it('custo já pago: só o administrador, com data e comprovante, e não cria conta a pagar', () => {
+  it('custo já pago: só o administrador, com data (guia e comprovante opcionais), e não cria conta a pagar', () => {
     const { base, admin, eng } = comCategorias()
     const itbi = categoriasDeCustoDaVenda(base).find((c) => c.nome === 'ITBI da venda')!
     const arquivo = (nome: string) => ({ nomeArquivo: nome, mime: 'image/png', tamanho: 1, uri: 'x', conteudoBase64: null })
     const pago = (extra = {}) => ({ ...custo(itbi.id), jaPago: true, dataPagamento: '18/12/2026', vencimento: '', comprovante: [arquivo('print.png')], ...extra })
     expect(lancarCustoDaVenda(base, eng, 'u1', pago(), relogio).ok).toBe(false)
-    expect(lancarCustoDaVenda(base, admin, 'u1', pago({ comprovante: [] }), relogio).ok).toBe(false)
+    const semComprovante = lancarCustoDaVenda(base, admin, 'u1', pago({ comprovante: [] }), relogio)
+    expect(semComprovante.ok).toBe(true)
     expect(lancarCustoDaVenda(base, admin, 'u1', pago({ dataPagamento: '' }), relogio).ok).toBe(false)
     const r = lancarCustoDaVenda(base, admin, 'u1', pago({ guia: [arquivo('guia.pdf')] }), relogio)
     if (!r.ok) throw new Error(r.erro)

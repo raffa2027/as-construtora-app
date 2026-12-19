@@ -741,7 +741,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   return (
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>Custos da venda</Text>
-      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, com o comprovante.</Text>
+      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text>
       {custos.length > 0 ? (
         <Lista>
           {custos.map((conta, indice) => (
@@ -783,10 +783,9 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
             <EscolherAnexo aoEscolher={(arquivos) => setGuia([...guia, ...arquivos])} desabilitado={formulario.salvando} />
             {jaPago && admin ? (
               <>
-                <Text style={estilos.subtitulo}>Comprovante do pagamento (obrigatório; pode ser o print)</Text>
+                <Text style={estilos.subtitulo}>Comprovante do pagamento (opcional; pode ser o print)</Text>
                 {comprovante.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovante(comprovante.filter((_, j) => j !== i))} />)}
                 <EscolherAnexo aoEscolher={(arquivos) => setComprovante([...comprovante, ...arquivos])} desabilitado={formulario.salvando} />
-                {formulario.erros.comprovante ? <Faixa tom="erro" texto={formulario.erros.comprovante} /> : null}
               </>
             ) : null}
             <Botao rotulo={jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />

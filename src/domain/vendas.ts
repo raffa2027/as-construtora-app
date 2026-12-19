@@ -504,15 +504,16 @@ export const totalDeCustosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidad
 
 export const TIPOS_DE_DOCUMENTO_DA_VENDA = ['Minuta', 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Outros'] as const
 
-/** Custo de venda. "Já paguei" (só o administrador) entra como despesa paga, sem conta a pagar futura, e exige o comprovante. */
+/** Custo de venda. "Já paguei" (só o administrador) entra como despesa paga, sem conta a pagar futura. Guia e comprovante são opcionais. */
 export type EntradaCustoDaVenda = {
   categoriaId: string; valor: number; detalhe: string
   /** Vencimento, quando é conta a pagar. */
   vencimento: string
-  /** Já foi pago: data do pagamento e comprovante (obrigatório). */
+  /** Já foi pago: a data do pagamento. */
   jaPago?: boolean; dataPagamento?: string
   /** Guia ou boleto (opcional). */
   guia: ArquivoRevisao[]
+  /** Comprovante do pagamento, por exemplo o print (opcional). */
   comprovante: ArquivoRevisao[]
 }
 
@@ -530,7 +531,6 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
     if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador lança um custo já pago. Lance como conta a pagar.' }
     const pagoEm = interpretarData(entrada.dataPagamento ?? '')
     if (pagoEm === 'invalida' || pagoEm === null) return { ok: false, erro: 'Informe a data do pagamento (dia/mês/ano).', erros: { dataPagamento: 'Informe a data do pagamento.' } }
-    if (entrada.comprovante.length === 0) return { ok: false, erro: 'Anexe o comprovante do pagamento (pode ser o print).', erros: { comprovante: 'Anexe o comprovante do pagamento.' } }
     return salvarDespesa(base, autorId, unidade.obraId, null, {
       categoriaId: entrada.categoriaId, unidadeId, descricao, aPagar: false, valor: entrada.valor, data: pagoEm, recebedor: '', etapaId: null, observacao: '',
       anexos: [...guia, ...entrada.comprovante.map((arquivo) => ({ ...arquivo, tipoDoc: 'comprovante' }))],

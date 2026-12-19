@@ -728,6 +728,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const [guia, setGuia] = useState<ArquivoRevisao[]>([])
   const [comprovante, setComprovante] = useState<ArquivoRevisao[]>([])
   const [jaPago, setJaPago] = useState<boolean | null>(null)
+  const [ajuda, setAjuda] = useState(false)
   const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
@@ -741,7 +742,10 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   return (
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>Custos da venda</Text>
-      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: ajuda }} onPress={() => setAjuda((v) => !v)} hitSlop={8} testID="ajuda-custos">
+        <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : 'O que são os custos da venda? ▾'}</Text>
+      </Pressable>
+      {ajuda ? <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
       {custos.length > 0 ? (
         <Lista>
           {custos.map((conta, indice) => (
@@ -841,6 +845,7 @@ const estilos = StyleSheet.create({
   rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
   unidade: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   seta: { color: tema.apagado, fontSize: 22 },
+  linkAjuda: { ...tipografia.texto, color: tema.apagado, fontSize: 13, textDecorationLine: 'underline' },
   abas: { flexDirection: 'row', gap: 6 },
   aba: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 4 },
   abaAtiva: { backgroundColor: tema.tinta, borderColor: tema.tinta },

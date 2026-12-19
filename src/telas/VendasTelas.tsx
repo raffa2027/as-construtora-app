@@ -370,6 +370,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [observacao, setObservacao] = useState('')
   const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
   const [notaEtapa, setNotaEtapa] = useState('')
+  const [comObservacao, setComObservacao] = useState(false)
   const [cliente, setCliente] = useState<EntradaCliente>(() => entradaDoComprador(venda?.cliente))
   const [segundo, setSegundo] = useState<EntradaCliente | null>(() => (venda?.segundoComprador ? entradaDoComprador(venda.segundoComprador) : null))
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
@@ -438,7 +439,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
     const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente, segundoComprador: segundo }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
-    if (salvou) setNotaEtapa('')
+    if (salvou) { setNotaEtapa(''); setComObservacao(false) }
   }
 
   const painelDeDocumentos = (
@@ -470,10 +471,14 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
                 <CampoValor rotulo="Valor que a Caixa vai pagar, conforme o contrato (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
               </View>
             ) : null}
-            <CampoData rotulo="Data" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />
-            <Campo rotulo="Observação" valor={notaEtapa} onChange={setNotaEtapa} multilinha erro={formulario.erros.observacao} />
-            {proxima ? <Botao rotulo={`Registrar: ${ROTULO_ETAPA[proxima]}`} desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
-            <Botao pequeno rotulo="A Caixa devolveu com pendência" variante="secundario" desabilitado={formulario.salvando} onPress={() => void registrar('pendencia')} testID="registrar-pendencia" />
+            <CampoData rotulo="Data em que aconteceu" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />
+            {proxima ? <Botao rotulo="Registrar esta etapa" desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
+            {comObservacao || notaEtapa ? (
+              <Campo rotulo="Observação" valor={notaEtapa} onChange={setNotaEtapa} multilinha erro={formulario.erros.observacao} />
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setComObservacao(true)} hitSlop={8} testID="incluir-observacao"><Text style={estilos.linkAjuda}>Incluir observação ▾</Text></Pressable>
+            )}
+            <Botao pequeno rotulo="A Caixa devolveu com pendência" variante="secundario" desabilitado={formulario.salvando} onPress={() => { setComObservacao(true); void registrar('pendencia') }} testID="registrar-pendencia" />
             {admin && venda.etapas.length > 0 ? <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} /> : null}
           </View>
         </View>

@@ -245,9 +245,7 @@ export function definirValorDaUnidade(base: BaseDados, autorId: string, unidadeI
   if (situacaoDaVenda(vendaAtiva(base, unidadeId)) === 'concluida') return { ok: false, erro: 'A venda já foi concluída: o valor não muda mais.' }
   if (valor === null || !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'Informe o valor de venda, maior que zero.', erros: { valorUnidade: 'Informe o valor.' } }
   const arredondado = Math.round(valor * 100) / 100
-  // A venda em curso que ainda não tem o valor da Caixa já nasce com o da unidade.
-  const vendas = base.vendasUnidade.map((item) => (item.unidadeId === unidadeId && !item.desistiuEm && !item.valorCaixa ? { ...item, valorCaixa: arredondado } : item))
-  return { ok: true, id: unidadeId, base: { ...base, vendasUnidade: vendas, unidades: base.unidades.map((item) => (item.id === unidadeId ? { ...item, valorPedido: arredondado } : item)) } }
+  return { ok: true, id: unidadeId, base: { ...base, unidades: base.unidades.map((item) => (item.id === unidadeId ? { ...item, valorPedido: arredondado } : item)) } }
 }
 
 // ---------------------------------------------------------------- venda
@@ -280,7 +278,7 @@ export function reservarUnidade(base: BaseDados, autorId: string, unidadeId: str
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise a reserva.', erros }
   const venda: VendaUnidade = {
     id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor!.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
-    reservadaEm: relogio.agora().slice(0, 10), reservada: true, observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
+    reservadaEm: relogio.agora().slice(0, 10), reservada: true, observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: null, recebidoEm: null,
     comissaoPercentual: corretor!.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
     criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
   }
@@ -310,7 +308,7 @@ export function iniciarVenda(base: BaseDados, autorId: string, unidadeId: string
   const venda: VendaUnidade = {
     id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor?.id ?? null, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
     reservadaEm: dia, reservada: false, iniciadaEm: dia, observacao: entrada.observacao.trim(), cliente: null, etapas: [],
-    valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
+    valorCaixa: null, recebidoEm: null,
     comissaoPercentual: corretor?.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
     criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
   }
@@ -434,7 +432,8 @@ export function contasAReceber(base: BaseDados, hoje: string): ContaAReceber[] {
     const obra = base.obras.find((item) => item.id === venda.obraId)
     if (!unidade || !obra) continue
     const comum = { vendaId: venda.id, unidadeId: unidade.id, obraId: obra.id, obra: obra.nome, unidade: tituloDaUnidade(unidade) }
-    if (venda.valorCaixa && venda.valorCaixa > 0) {
+    // O valor da Caixa só vira previsão a receber quando o contrato é assinado e o valor é confirmado.
+    if (venda.valorCaixa && venda.valorCaixa > 0 && venda.etapas.some((etapa) => etapa.chave === 'minuta')) {
       lista.push({ ...comum, id: `${venda.id}-caixa`, tipo: 'caixa', descricao: 'Valor da Caixa', vencimento: null, valor: venda.valorCaixa, situacao: venda.recebidoEm ? 'recebida' : 'a_receber', recebidoEm: venda.recebidoEm, conta: venda.recebidoConta ?? '' })
     }
     for (const parcela of venda.extraDoCliente?.parcelas ?? []) {

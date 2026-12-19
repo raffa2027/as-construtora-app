@@ -322,7 +322,7 @@ describe('custos da venda e conta da comissão', () => {
 })
 
 describe('valor de venda da unidade', () => {
-  it('existe sem reserva, só quem cadastra unidades define, e a venda já nasce com ele', () => {
+  it('existe sem reserva, só quem cadastra unidades define, e a venda nasce sem valor da Caixa', () => {
     const { base, admin, eng } = cenario()
     expect(definirValorDaUnidade(base, eng, 'u1', 200000).ok).toBe(false)
     expect(definirValorDaUnidade(base, admin, 'u1', 0).ok).toBe(false)
@@ -331,10 +331,10 @@ describe('valor de venda da unidade', () => {
     expect(r.base.unidades.find((u) => u.id === 'u1')!.valorPedido).toBe(200000)
     const reserva = reservarUnidade(r.base, eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
     if (!reserva.ok) throw new Error(reserva.erro)
-    expect(vendaAtiva(reserva.base, 'u1')!.valorCaixa).toBe(200000)
+    expect(vendaAtiva(reserva.base, 'u1')!.valorCaixa).toBeNull()
     const novo = definirValorDaUnidade(reserva.base, admin, 'u1', 210000)
     if (!novo.ok) throw new Error(novo.erro)
-    expect(vendaAtiva(novo.base, 'u1')!.valorCaixa).toBe(200000)
+    expect(vendaAtiva(novo.base, 'u1')!.valorCaixa).toBeNull()
   })
 })
 

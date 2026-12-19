@@ -180,6 +180,9 @@ export type VendaUnidade = {
   comissaoExtra: number
   motivoDoExtra: string
   anexos: AnexoRecebimento[]
+  /** Conta a pagar da comissão, quando gerada. A venda concluída libera; antes disso só o administrador, como adiantamento. */
+  comissaoDespesaId?: string
+  comissaoAdiantada?: boolean
   desistiuEm?: string
   motivoDaDesistencia?: string
   criadoEm: string
@@ -586,6 +589,8 @@ export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inat
 export type Despesa = {
   id: string
   obraId: string | null
+  /** Custo de venda de um apartamento: a conta fica ligada à unidade. */
+  unidadeId?: string
   categoriaId: string
   /** Texto final: "Categoria · mês de ano" mais o detalhe, se houver. Montado ao salvar, para sair sempre igual. */
   descricao: string

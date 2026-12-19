@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
+import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  comissaoDaVenda, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -189,5 +190,76 @@ describe('venda da unidade', () => {
     const linhas = linhasDeVendas(comLaudo.base, 'o1', '2026-12-17')
     expect(linhas.map((l) => [l.unidade.numero, l.situacaoVenda, l.situacaoLaudo])).toEqual([['101', 'reservada', 'sem_laudo'], ['102', 'livre', 'valido']])
     expect(resumoDeVendas(linhas)).toEqual({ livre: 1, reservada: 1, em_andamento: 0, concluida: 0 })
+  })
+})
+
+describe('custos da venda e conta da comissão', () => {
+  function comCategorias() {
+    const c = reservada()
+    const r = incluirCategoriasDeVendas(c.base, c.admin, () => `cat-${++n}`)
+    if (!r.ok) throw new Error(r.erro)
+    return { ...c, base: r.base }
+  }
+  const custo = (categoriaId: string, valor = 1200) => ({ categoriaId, valor, vencimento: '20/12/2026', detalhe: 'guia', anexos: [] })
+
+  it('sem as categorias de Vendas, avisa o administrador', () => {
+    const { base, admin } = reservada()
+    const r = lancarCustoDaVenda(base, admin, 'u1', custo('x'), relogio)
+    expect(r.ok).toBe(false)
+  })
+
+  it('lança o custo como conta a pagar ligada à obra e ao apartamento', () => {
+    const { base, admin } = comCategorias()
+    const itbi = categoriasDeCustoDaVenda(base).find((c) => c.nome === 'ITBI da venda')!
+    expect(categoriasDeCustoDaVenda(base).some((c) => c.nome === 'Comissão do corretor')).toBe(false)
+    expect(lancarCustoDaVenda(base, admin, 'u1', { ...custo(itbi.id), vencimento: '' }, relogio).ok).toBe(false)
+    const r = lancarCustoDaVenda(base, admin, 'u1', custo(itbi.id), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const [conta] = custosDaUnidade(r.base, 'u1')
+    expect(conta).toMatchObject({ obraId: 'o1', unidadeId: 'u1', situacao: 'a_pagar', vencimento: '2026-12-20', valor: 1200 })
+    expect(totalDeCustosDaUnidade(r.base, 'u1')).toBe(1200)
+    expect(custosDaUnidade(r.base, 'u2')).toHaveLength(0)
+    expect(lancarCustoDaVenda(base, 'enc', 'u1', custo(itbi.id), relogio).ok).toBe(false)
+  })
+
+  it('a comissão só vira conta com a venda concluída; antes só como adiantamento do administrador', () => {
+    const { base, admin, eng, vendaId } = comCategorias()
+    const v = definirValorDaCaixa(base, eng, vendaId, 150000)
+    if (!v.ok) throw new Error(v.erro)
+    expect(gerarContaDaComissao(v.base, eng, vendaId, { vencimento: '20/12/2026', adiantamento: true }, relogio).ok).toBe(false)
+    expect(gerarContaDaComissao(v.base, admin, vendaId, { vencimento: '20/12/2026', adiantamento: false }, relogio).ok).toBe(false)
+    const adiantada = gerarContaDaComissao(v.base, admin, vendaId, { vencimento: '20/12/2026', adiantamento: true }, relogio)
+    if (!adiantada.ok) throw new Error(adiantada.erro)
+    const conta = custosDaUnidade(adiantada.base, 'u1')[0]!
+    expect(conta.valor).toBe(4500)
+    expect(conta.observacao).toBe('Pagamento antes do depósito da Caixa')
+    expect(vendaAtiva(adiantada.base, 'u1')!.comissaoAdiantada).toBe(true)
+    expect(gerarContaDaComissao(adiantada.base, admin, vendaId, { vencimento: '20/12/2026', adiantamento: true }, relogio).ok).toBe(false)
+  })
+
+  it('depois do depósito da Caixa gera a conta sem marcar adiantamento', () => {
+    const { base, admin, eng, vendaId } = comCategorias()
+    let atual = base
+    const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const
+    for (const chave of passos) {
+      if (chave === 'itbi') {
+        const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' })
+        if (!c.ok) throw new Error(c.erro)
+        atual = c.base
+      }
+      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '' }, relogio)
+      if (!r.ok) throw new Error(r.erro)
+      atual = r.base
+    }
+    const v = definirValorDaCaixa(atual, eng, vendaId, 100000)
+    if (!v.ok) throw new Error(v.erro)
+    const fim = registrarEtapa(v.base, eng, vendaId, { chave: 'recebido', data: '20/12/2026', observacao: '' }, relogio)
+    if (!fim.ok) throw new Error(fim.erro)
+    const c = definirComissaoDaVenda(fim.base, admin, vendaId, { percentual: 3, extra: 500, motivoDoExtra: 'Bônus' })
+    if (!c.ok) throw new Error(c.erro)
+    const conta = gerarContaDaComissao(c.base, admin, vendaId, { vencimento: '22/12/2026', adiantamento: false }, relogio)
+    if (!conta.ok) throw new Error(conta.erro)
+    expect(custosDaUnidade(conta.base, 'u1')[0]).toMatchObject({ valor: 3500, observacao: '' })
+    expect(vendaAtiva(conta.base, 'u1')!.comissaoAdiantada).toBeUndefined()
   })
 })

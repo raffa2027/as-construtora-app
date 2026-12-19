@@ -1,4 +1,6 @@
+import { chaveDaAtividade } from '@/domain/atividades'
 import { interpretarData } from '@/domain/datas'
+import { salvarDespesa } from '@/domain/despesas'
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { cpfValido, emailValido, formatarCpf, formatarTelefone, soDigitos, telefoneValido } from '@/domain/pessoa'
@@ -331,4 +333,74 @@ export function laudosParaAvisar(base: BaseDados, usuarioId: string, hoje: strin
     if (situacao === 'vencendo' || situacao === 'vencido') lista.push({ unidade, laudo, situacao })
   }
   return lista.sort((a, b) => (a.laudo.validadeAte ?? '').localeCompare(b.laudo.validadeAte ?? ''))
+}
+
+// ---------------------------------------------------------------- custos da venda
+
+const GRUPO_DE_VENDAS = 'Vendas'
+export const CATEGORIA_DA_COMISSAO = 'Comissão do corretor'
+export const SEM_CATEGORIAS_DE_VENDAS = 'Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão "Incluir os grupos de Vendas e Terreno".'
+
+/** Categorias do grupo Vendas que se lançam como custo da unidade. A comissão não está aqui: tem o seu próprio botão. */
+export function categoriasDeCustoDaVenda(base: BaseDados): { id: string; nome: string }[] {
+  const grupo = base.gruposDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(GRUPO_DE_VENDAS))
+  if (!grupo) return []
+  return base.categoriasDespesa
+    .filter((item) => item.grupoId === grupo.id && !item.inativo && chaveDaAtividade(item.nome) !== chaveDaAtividade(CATEGORIA_DA_COMISSAO))
+    .map((item) => ({ id: item.id, nome: item.nome }))
+}
+
+export const custosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
+  base.despesas.filter((item) => item.unidadeId === unidadeId).sort((a, b) => (a.vencimento ?? a.data).localeCompare(b.vencimento ?? b.data))
+
+export const totalDeCustosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
+  Math.round(custosDaUnidade(base, unidadeId).reduce((soma, item) => soma + item.valor, 0) * 100) / 100
+
+export type EntradaCustoDaVenda = { categoriaId: string; valor: number; vencimento: string; detalhe: string; anexos: ArquivoRevisao[] }
+
+/** Lança o custo como conta a pagar da empresa, ligada à obra e ao apartamento. */
+export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaCustoDaVenda, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  if (!permitido(base, autorId, unidade.obraId, 'lancar')) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
+    return { ok: false, erro: categoriasDeCustoDaVenda(base).length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
+  }
+  const vencimento = interpretarData(entrada.vencimento)
+  if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }
+  return salvarDespesa(base, autorId, unidade.obraId, null, {
+    categoriaId: entrada.categoriaId, unidadeId, descricao: `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`,
+    aPagar: true, vencimento, valor: entrada.valor, data: vencimento, recebedor: '', etapaId: null, observacao: '', anexos: entrada.anexos,
+  }, relogio)
+}
+
+export const SO_ADMIN_GERA_COMISSAO = 'Só o administrador gera a conta a pagar da comissão.'
+export const AVISO_ADIANTAMENTO = 'Pagamento antes do depósito da Caixa'
+
+/**
+ * Gera a conta a pagar da comissão do corretor (percentual mais o extra). Com a venda concluída é o caminho normal.
+ * Antes do depósito da Caixa só vale como adiantamento, exceção do administrador, e a venda fica marcada.
+ */
+export function gerarContaDaComissao(base: BaseDados, autorId: string, vendaId: string, entrada: { vencimento: string; adiantamento: boolean }, relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: SO_ADMIN_GERA_COMISSAO }
+  const { venda } = achada
+  if (venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) return { ok: false, erro: 'A conta da comissão já foi gerada.' }
+  const concluida = situacaoDaVenda(venda) === 'concluida'
+  if (!concluida && !entrada.adiantamento) return { ok: false, erro: 'A comissão só é liberada depois que a Caixa deposita. Para pagar antes, use o adiantamento.' }
+  const comissao = comissaoDaVenda(venda)
+  if (!(comissao.total > 0)) return { ok: false, erro: 'Informe o valor da Caixa e o percentual da comissão antes de gerar a conta.' }
+  const categoria = base.categoriasDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(CATEGORIA_DA_COMISSAO))
+  if (!categoria) return { ok: false, erro: SEM_CATEGORIAS_DE_VENDAS }
+  const unidade = base.unidades.find((item) => item.id === venda.unidadeId)
+  const corretor = base.pessoas.find((item) => item.id === venda.corretorId)
+  const vencimento = interpretarData(entrada.vencimento)
+  if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }
+  const feita = salvarDespesa(base, autorId, venda.obraId, null, {
+    categoriaId: categoria.id, unidadeId: venda.unidadeId, descricao: `Apto ${unidade?.numero ?? ''}${corretor ? ` · ${corretor.nome}` : ''}${concluida ? '' : ` · ${AVISO_ADIANTAMENTO}`}`,
+    aPagar: true, vencimento, valor: comissao.total, data: vencimento, recebedor: corretor?.nome ?? '', etapaId: null, observacao: concluida ? '' : AVISO_ADIANTAMENTO, anexos: [],
+  }, relogio)
+  if (!feita.ok) return feita
+  return { ok: true, id: feita.id, base: trocarVenda(feita.base, { ...venda, comissaoDespesaId: feita.id, ...(concluida ? {} : { comissaoAdiantada: true }) }) }
 }

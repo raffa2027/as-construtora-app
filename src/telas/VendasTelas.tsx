@@ -8,7 +8,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, comissaoDaVenda, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -106,6 +106,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
         <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
         <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
+        <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} />
         <Historico base={base} unidadeId={unidadeId} />
       </View>
     </Tela>
@@ -278,6 +279,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
           <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
           <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
           <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
+          <ComissaoConta base={base} venda={venda} concluida={situacao === 'concluida'} />
           <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
             const percentual = interpretarNumero(comissao.percentual)
             const extra = interpretarNumero(comissao.extra)
@@ -301,6 +303,87 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
             if (await confirmar('Registrar a desistência?', 'A unidade volta a ficar livre. O histórico desta tentativa fica guardado.', 'Registrar', 'Cancelar')) await formulario.executar(desistirDaVenda(base, usuario.id, venda.id, motivoDesistencia, relogio), 'ficar')
           }} />
         </View>
+      ) : null}
+    </View>
+  )
+}
+
+/** Gera a conta a pagar da comissão (percentual mais extra). Com a venda concluída é o caminho normal; antes, só como adiantamento. */
+function ComissaoConta({ base, venda, concluida }: { base: BaseDados; venda: VendaUnidade; concluida: boolean }) {
+  const formulario = useFormulario()
+  const { usuario } = formulario
+  const [vencimento, setVencimento] = useState('')
+  if (!usuario) return null
+  const conta = venda.comissaoDespesaId ? base.despesas.find((item) => item.id === venda.comissaoDespesaId) : undefined
+  if (conta) {
+    return <Faixa texto={`Conta da comissão gerada: ${formatarMoeda(conta.valor)}, ${conta.situacao === 'a_pagar' ? `vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `paga em ${formatarDataIso(conta.data)}`}${venda.comissaoAdiantada ? ` · ${AVISO_ADIANTAMENTO}` : ''}.`} />
+  }
+  async function gerar(adiantamento: boolean) {
+    if (adiantamento && !(await confirmar('Pagar a comissão antes do depósito da Caixa?', 'É uma exceção. A conta fica marcada como "pagamento antes do depósito da Caixa".', 'Gerar mesmo assim', 'Cancelar'))) return
+    await formulario.executar(gerarContaDaComissao(base, usuario!.id, venda.id, { vencimento, adiantamento }, relogio), 'ficar')
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={estilos.subtitulo}>Conta a pagar da comissão</Text>
+      <Text style={estilos.detalhe}>{concluida ? 'A Caixa já depositou: a comissão está liberada.' : 'A comissão só é liberada depois que a Caixa deposita.'}</Text>
+      <CampoData rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+      {concluida ? (
+        <Botao pequeno rotulo="Gerar a conta a pagar da comissão" variante="secundario" desabilitado={formulario.salvando} testID="gerar-conta-comissao" onPress={() => void gerar(false)} />
+      ) : (
+        <Botao pequeno rotulo="Adiantar a comissão (exceção)" variante="fantasma" desabilitado={formulario.salvando} testID="adiantar-comissao" onPress={() => void gerar(true)} />
+      )}
+    </View>
+  )
+}
+
+function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: Unidade; podeLancar: boolean }) {
+  const formulario = useFormulario()
+  const router = useRouter()
+  const { usuario } = formulario
+  const [categoriaId, setCategoriaId] = useState<string | null>(null)
+  const [valor, setValor] = useState('')
+  const [vencimento, setVencimento] = useState('')
+  const [detalhe, setDetalhe] = useState('')
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  if (!usuario) return null
+  const categorias = categoriasDeCustoDaVenda(base)
+  const custos = custosDaUnidade(base, unidade.id)
+  async function lancar() {
+    const n = interpretarNumero(valor)
+    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, anexos }, relogio), 'ficar')
+    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setAnexos([]) }
+  }
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Custos da venda</Text>
+      <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo vira uma conta a pagar da empresa, ligada à obra e à unidade.</Text>
+      {custos.length > 0 ? (
+        <Lista>
+          {custos.map((conta, indice) => (
+            <Linha
+              key={conta.id}
+              primeira={indice === 0}
+              titulo={conta.descricao}
+              detalhe={`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}
+              direita={<Text style={estilos.valor}>{formatarMoeda(conta.valor)}</Text>}
+              onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)}
+            />
+          ))}
+        </Lista>
+      ) : <Text style={estilos.detalhe}>Nenhum custo lançado ainda.</Text>}
+      {custos.length > 0 ? <Text style={estilos.subtitulo}>{`Total: ${formatarMoeda(totalDeCustosDaUnidade(base, unidade.id))}`}</Text> : null}
+      {podeLancar ? (
+        categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
+          <View style={{ gap: 8 }}>
+            <Seletor rotulo="Tipo do custo" valor={categoriaId} permitirVazio rotuloVazio="Escolha o tipo" opcoes={categorias.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />
+            <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+            <CampoData rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+            <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} />
+            {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos(anexos.filter((_, j) => j !== i))} />)}
+            <EscolherAnexo aoEscolher={(arquivos) => setAnexos([...anexos, ...arquivos])} desabilitado={formulario.salvando} />
+            <Botao rotulo="Lançar conta a pagar" desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
+          </View>
+        )
       ) : null}
     </View>
   )

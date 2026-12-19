@@ -33,6 +33,8 @@ const podeAdministrarDespesa = (base: BaseDados, usuarioId: string, despesa: Des
 
 export type EntradaDespesa = {
   categoriaId: string
+  /** Custo de venda: o apartamento a que a conta pertence (da mesma obra). */
+  unidadeId?: string
   /** Detalhe opcional. Em branco, a descrição fica só "Categoria · mês de ano". */
   descricao: string
   /** aaaa-mm. Sem ele, vale o mês da data. */
@@ -129,6 +131,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
       } else pagador = { id: autor.id, nome: autor.nome }
     } else if (!corrige && !aPagar) erros.tipo = SEM_TIPO_NA_DESPESA
   }
+  if (entrada.unidadeId && !atual && !base.unidades.some((item) => item.id === entrada.unidadeId && item.obraId === obraId)) erros.unidadeId = 'Esta unidade não é desta obra.'
   const permitidas = categoriasParaLancar(base, empresa ? 'empresa' : 'obra').some((item) => item.categoria.id === entrada.categoriaId)
   if (!entrada.categoriaId) erros.categoriaId = 'Escolha a categoria da despesa.'
   else if (!permitidas && entrada.categoriaId !== atual?.categoriaId) erros.categoriaId = 'Escolha uma categoria da lista.'
@@ -168,6 +171,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const comum = {
     categoriaId: entrada.categoriaId, recebedor: entrada.recebedor.trim(),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
+    ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
   }
   if (!atual) {
     const novas: Despesa[] = []

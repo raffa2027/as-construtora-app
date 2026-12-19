@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import { criarBaseInicial } from '@/dados/seed'
+import {
+  comissaoDaVenda, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
+} from '@/domain/vendas'
+import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
+
+let n = 0
+const relogio: Relogio = { novoId: () => `id-${++n}`, agora: () => '2026-12-10T12:00:00.000Z' }
+
+function cenario() {
+  const inicial = criarBaseInicial()
+  const admin = inicial.usuarios.find((u) => u.administradorGeral)!
+  const perfilEng = inicial.perfis.find((p) => p.codigo === 'engenheiro')!
+  const perfilEnc = inicial.perfis.find((p) => p.codigo === 'encarregado')!
+  const eng = { ...admin, id: 'eng', nome: 'Yuri', administradorGeral: false, perfilId: perfilEng.id, obraIds: ['o1'] }
+  const enc = { ...admin, id: 'enc', nome: 'Enc', administradorGeral: false, perfilId: perfilEnc.id, obraIds: ['o1'] }
+  const obra = { ...inicial.obras[0]!, id: 'o1', nome: 'Obra 1' }
+  const unidade = (id: string, numero: string): Unidade => ({ id, obraId: 'o1', bloco: '', andar: '1º', numero, caracteristicas: '', andarOuBloco: '', tipologia: '', area: 48, valorPedido: null, dataDisponibilidade: null, valoresCampos: [] })
+  const corretor: Pessoa = {
+    id: 'c1', papeis: ['CORRETOR'], tipoPessoa: 'PF', nome: 'Carlos', cpf: '39053344705', razaoSocial: '', nomeFantasia: '', cnpj: '', inscricao: '', contato: '', pix: '', banco: '', agencia: '', conta: '',
+    servicosOuMateriais: '', emiteNf: false, usuarioId: null, comissaoPercentual: 3,
+  }
+  const base: BaseDados = { ...inicial, usuarios: [...inicial.usuarios, eng, enc], obras: [obra], unidades: [unidade('u1', '101'), unidade('u2', '102')], pessoas: [corretor] }
+  return { base, admin: admin.id, eng: 'eng', enc: 'enc' }
+}
+
+const laudo = (extra: Partial<EntradaLaudo> = {}): EntradaLaudo => ({ vistoriaSolicitadaEm: '01/11/2026', guiaPagaEm: '03/11/2026', vistoriaEm: '08/11/2026', acompanhouNome: 'Yuri', laudoEm: '15/11/2026', validadeAte: '', observacao: '', anexosNovos: [], ...extra })
+
+function reservada() {
+  const c = cenario()
+  const r = reservarUnidade(c.base, c.eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
+  if (!r.ok) throw new Error(r.erro)
+  return { ...c, base: r.base, vendaId: r.id! }
+}
+
+describe('permissões de vendas', () => {
+  it('administrador e engenheiro lançam; encarregado não', () => {
+    const { base, admin, eng, enc } = cenario()
+    expect(podeLancarVendas(base, admin, 'o1')).toBe(true)
+    expect(podeLancarVendas(base, eng, 'o1')).toBe(true)
+    expect(podeLancarVendas(base, enc, 'o1')).toBe(false)
+  })
+})
+
+describe('laudo da unidade', () => {
+  it('soma 6 meses de validade quando não se informa, e classifica a situação', () => {
+    expect(somarMeses('2026-08-31', 6)).toBe('2027-02-28')
+    const { base, eng } = cenario()
+    const r = salvarLaudo(base, eng, 'u1', laudo(), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const salvo = r.base.laudosUnidade[0]!
+    expect(salvo.validadeAte).toBe('2027-05-15')
+    expect(situacaoDoLaudo(salvo, '2026-12-17')).toBe('valido')
+    expect(situacaoDoLaudo(salvo, '2027-04-20')).toBe('vencendo')
+    expect(situacaoDoLaudo(salvo, '2027-05-16')).toBe('vencido')
+    expect(situacaoDoLaudo(undefined, '2026-12-17')).toBe('sem_laudo')
+  })
+  it('confere a ordem das datas e aceita validade informada', () => {
+    const { base, eng } = cenario()
+    expect(salvarLaudo(base, eng, 'u1', laudo({ vistoriaEm: '01/10/2026' }), relogio).ok).toBe(false)
+    expect(salvarLaudo(base, eng, 'u1', laudo({ laudoEm: '15/11/2026', validadeAte: '01/11/2026' }), relogio).ok).toBe(false)
+    const r = salvarLaudo(base, eng, 'u1', laudo({ validadeAte: '30/06/2027' }), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.laudosUnidade[0]!.validadeAte).toBe('2027-06-30')
+  })
+  it('avisa laudo vencendo ou vencido, e para quando a venda conclui', () => {
+    const { base, eng } = cenario()
+    const r = salvarLaudo(base, eng, 'u1', laudo(), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(laudosParaAvisar(r.base, eng, '2026-12-17')).toHaveLength(0)
+    expect(laudosParaAvisar(r.base, eng, '2027-05-01')).toHaveLength(1)
+    expect(laudosParaAvisar(r.base, 'enc', '2027-05-01')).toHaveLength(0)
+  })
+})
+
+describe('venda da unidade', () => {
+  it('reserva só com corretor e nome, uma vez por unidade, e copia a comissão do corretor', () => {
+    const { base, eng } = cenario()
+    expect(reservarUnidade(base, eng, 'u1', { corretorId: null, interessado: 'Maria', observacao: '' }, relogio).ok).toBe(false)
+    expect(reservarUnidade(base, eng, 'u1', { corretorId: 'c1', interessado: '', observacao: '' }, relogio).ok).toBe(false)
+    const r = reservarUnidade(base, eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(situacaoDaVenda(vendaAtiva(r.base, 'u1'))).toBe('reservada')
+    expect(vendaAtiva(r.base, 'u1')!.comissaoPercentual).toBe(3)
+    expect(reservarUnidade(r.base, eng, 'u1', { corretorId: 'c1', interessado: 'João', observacao: '' }, relogio).ok).toBe(false)
+    expect(reservarUnidade(base, 'enc', 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio).ok).toBe(false)
+  })
+
+  it('anda pelas etapas em ordem; cliente só depois da minuta; recebido pede o valor da Caixa', () => {
+    const { base, eng, vendaId } = reservada()
+    const etapa = (b: BaseDados, chave: Parameters<typeof registrarEtapa>[3]['chave'], data = '10/12/2026') => registrarEtapa(b, eng, vendaId, { chave, data, observacao: '' }, relogio)
+    expect(etapa(base, 'minuta').ok).toBe(false)
+    let atual = base
+    for (const chave of ['documentos', 'conformidade', 'conforme'] as const) {
+      const r = etapa(atual, chave)
+      if (!r.ok) throw new Error(r.erro)
+      atual = r.base
+    }
+    expect(situacaoDaVenda(vendaAtiva(atual, 'u1'))).toBe('em_andamento')
+    expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(false)
+    const m = etapa(atual, 'minuta')
+    if (!m.ok) throw new Error(m.erro)
+    atual = m.base
+    expect(etapa(atual, 'itbi').ok).toBe(false)
+    expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
+    const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
+    if (!c.ok) throw new Error(c.erro)
+    atual = c.base
+    expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
+    for (const chave of ['itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const) {
+      const r = etapa(atual, chave)
+      if (!r.ok) throw new Error(r.erro)
+      atual = r.base
+    }
+    expect(proximaEtapa(vendaAtiva(atual, 'u1')!)).toBe('recebido')
+    expect(etapa(atual, 'recebido').ok).toBe(false)
+    const v = definirValorDaCaixa(atual, eng, vendaId, 150000)
+    if (!v.ok) throw new Error(v.erro)
+    const fim = etapa(v.base, 'recebido', '20/12/2026')
+    if (!fim.ok) throw new Error(fim.erro)
+    expect(situacaoDaVenda(vendaAtiva(fim.base, 'u1'))).toBe('concluida')
+    expect(vendaAtiva(fim.base, 'u1')!.recebidoEm).toBe('2026-12-20')
+    expect(desistirDaVenda(fim.base, eng, vendaId, 'x', relogio).ok).toBe(false)
+    expect(etapa(fim.base, 'pendencia').ok).toBe(false)
+  })
+
+  it('pendência da Caixa se repete e não avança a etapa', () => {
+    const { base, eng, vendaId } = reservada()
+    const p1 = registrarEtapa(base, eng, vendaId, { chave: 'pendencia', data: '10/12/2026', observacao: 'Falta comprovante de renda' }, relogio)
+    if (!p1.ok) throw new Error(p1.erro)
+    expect(registrarEtapa(base, eng, vendaId, { chave: 'pendencia', data: '10/12/2026', observacao: '' }, relogio).ok).toBe(false)
+    expect(proximaEtapa(vendaAtiva(p1.base, 'u1')!)).toBe('documentos')
+  })
+
+  it('comissão: percentual sobre o valor da Caixa mais o extra; só o administrador define', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    const v = definirValorDaCaixa(base, eng, vendaId, 150000)
+    if (!v.ok) throw new Error(v.erro)
+    expect(comissaoDaVenda(vendaAtiva(v.base, 'u1')!)).toEqual({ porPercentual: 4500, extra: 0, total: 4500 })
+    expect(definirComissaoDaVenda(v.base, eng, vendaId, { percentual: 4, extra: 0, motivoDoExtra: '' }).ok).toBe(false)
+    expect(definirComissaoDaVenda(v.base, admin, vendaId, { percentual: 3, extra: 500, motivoDoExtra: '' }).ok).toBe(false)
+    expect(definirComissaoDaVenda(v.base, admin, vendaId, { percentual: 3, extra: -5, motivoDoExtra: 'x' }).ok).toBe(false)
+    const c = definirComissaoDaVenda(v.base, admin, vendaId, { percentual: 3, extra: 500, motivoDoExtra: 'Bônus' })
+    if (!c.ok) throw new Error(c.erro)
+    expect(comissaoDaVenda(vendaAtiva(c.base, 'u1')!)).toEqual({ porPercentual: 4500, extra: 500, total: 5000 })
+  })
+
+  it('desistência libera a unidade e guarda o histórico; só o administrador desfaz etapa', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    const e = registrarEtapa(base, eng, vendaId, { chave: 'documentos', data: '10/12/2026', observacao: '' }, relogio)
+    if (!e.ok) throw new Error(e.erro)
+    expect(desfazerUltimaEtapa(e.base, eng, vendaId).ok).toBe(false)
+    const d = desfazerUltimaEtapa(e.base, admin, vendaId)
+    if (!d.ok) throw new Error(d.erro)
+    expect(vendaAtiva(d.base, 'u1')!.etapas).toHaveLength(0)
+    const r = desistirDaVenda(d.base, eng, vendaId, 'Sem crédito', relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(vendaAtiva(r.base, 'u1')).toBeUndefined()
+    expect(r.base.vendasUnidade).toHaveLength(1)
+    const nova = reservarUnidade(r.base, eng, 'u1', { corretorId: 'c1', interessado: 'João', observacao: '' }, relogio)
+    expect(nova.ok).toBe(true)
+  })
+
+  it('lista as unidades com as duas situações e o resumo', () => {
+    const { base, eng } = reservada()
+    const comLaudo = salvarLaudo(base, eng, 'u2', laudo(), relogio)
+    if (!comLaudo.ok) throw new Error(comLaudo.erro)
+    const linhas = linhasDeVendas(comLaudo.base, 'o1', '2026-12-17')
+    expect(linhas.map((l) => [l.unidade.numero, l.situacaoVenda, l.situacaoLaudo])).toEqual([['101', 'reservada', 'sem_laudo'], ['102', 'livre', 'valido']])
+    expect(resumoDeVendas(linhas)).toEqual({ livre: 1, reservada: 1, em_andamento: 0, concluida: 0 })
+  })
+})

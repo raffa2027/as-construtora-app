@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'resumo-empresa' | 'vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -48,6 +48,7 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', grupo: 'Obra', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', grupo: 'Obra', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
   { id: 'conversas', titulo: 'Conversas da obra', curto: 'Conversas', grupo: 'Obra', caminho: (id) => `/andamento/${id}/conversas`, modulos: [] },
+  { id: 'vendas', titulo: 'Vendas da obra', curto: 'Vendas', grupo: 'Obra', caminho: (id) => `/andamento/${id}/vendas`, modulos: ['vendas'] },
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'compras', titulo: 'Pedidos de compra', curto: 'Pedidos', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },

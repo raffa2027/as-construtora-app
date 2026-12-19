@@ -100,6 +100,26 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
     }
     pagamentosCompra.push(anexos.some((anexo, i) => anexo !== pagamento.anexos[i]) ? { ...pagamento, anexos } : pagamento)
   }
+  const laudosUnidade = []
+  for (const laudo of base.laudosUnidade) {
+    const anexos = []
+    for (const anexo of laudo.anexos) {
+      const novo = await subir(anexo, `obras/${laudo.obraId}/laudos/${laudo.id}/${anexo.id}-${nomeNoStorage(anexo.nomeArquivo)}`)
+      if (novo !== anexo) mudou = true
+      anexos.push(novo)
+    }
+    laudosUnidade.push(anexos.some((anexo, i) => anexo !== laudo.anexos[i]) ? { ...laudo, anexos } : laudo)
+  }
+  const vendasUnidade = []
+  for (const venda of base.vendasUnidade) {
+    const anexos = []
+    for (const anexo of venda.anexos) {
+      const novo = await subir(anexo, `obras/${venda.obraId}/vendas/${venda.id}/${anexo.id}-${nomeNoStorage(anexo.nomeArquivo)}`)
+      if (novo !== anexo) mudou = true
+      anexos.push(novo)
+    }
+    vendasUnidade.push(anexos.some((anexo, i) => anexo !== venda.anexos[i]) ? { ...venda, anexos } : venda)
+  }
   // Equipe técnica: o contrato, os pagamentos e as gratificações vão para uma pasta que só o administrador lê.
   const contratosServico = []
   for (const contrato of base.contratosServico) {
@@ -120,5 +140,5 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
       gratificacoes: await Promise.all(contrato.gratificacoes.map(async (item) => ({ ...item, anexos: await enviar(item.anexos, `gratificacoes/${item.id}`) }))),
     })
   }
-  return mudou ? { ...base, diarios, revisoes, recebimentos, mensagens, contratosEmpreitada, pagamentosEmpreitada, despesas, contratosServico, pagamentosCompra } : base
+  return mudou ? { ...base, diarios, revisoes, recebimentos, mensagens, contratosEmpreitada, pagamentosEmpreitada, despesas, contratosServico, pagamentosCompra, laudosUnidade, vendasUnidade } : base
 }

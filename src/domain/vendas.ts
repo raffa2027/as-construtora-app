@@ -1,0 +1,337 @@
+import { interpretarData } from '@/domain/datas'
+import type { Resultado } from '@/domain/operacoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
+import { cpfValido, emailValido, formatarCpf, formatarTelefone, soDigitos, telefoneValido } from '@/domain/pessoa'
+import {
+  ETAPAS_DA_VENDA, type AnexoRecebimento, type ArquivoRevisao, type BaseDados, type ChaveEtapaVenda, type ClienteDaVenda, type LaudoDaUnidade, type Perfil, type Relogio, type Unidade, type Usuario, type VendaUnidade,
+} from '@/domain/tipos'
+
+/**
+ * Venda de cada apartamento: o laudo da Caixa (vistoria, validade) e a venda em si (reserva, etapas até o dinheiro da Caixa cair).
+ * A situação da venda sai das etapas; a do laudo, da validade. Comissão e valor da Caixa são por unidade.
+ */
+
+export const MESES_DE_VALIDADE_DO_LAUDO = 6
+export const DIAS_DE_AVISO_DO_LAUDO = 30
+
+export const ROTULO_ETAPA: Record<ChaveEtapaVenda | 'pendencia', string> = {
+  documentos: 'Documentos reunidos',
+  conformidade: 'Enviado à Caixa para conformidade',
+  conforme: 'Conforme da Caixa',
+  minuta: 'Minuta (contrato) emitida',
+  itbi: 'Guia do ITBI na prefeitura',
+  cartorio: 'Registro no cartório',
+  reenvio: 'Enviado de novo à Caixa',
+  conforme_final: 'Segundo conforme da Caixa',
+  ordem_pagamento: 'Ordem de pagamento',
+  recebido: 'Dinheiro da Caixa recebido',
+  pendencia: 'Pendência (a Caixa pediu ajuste)',
+}
+
+export type SituacaoDaVenda = 'livre' | 'reservada' | 'em_andamento' | 'concluida'
+export const ROTULO_SITUACAO_VENDA: Record<SituacaoDaVenda, string> = { livre: 'Livre', reservada: 'Reservado', em_andamento: 'Venda em andamento', concluida: 'Venda concluída' }
+
+export type SituacaoDoLaudo = 'sem_laudo' | 'valido' | 'vencendo' | 'vencido'
+export const ROTULO_SITUACAO_LAUDO: Record<SituacaoDoLaudo, string> = { sem_laudo: 'Sem laudo', valido: 'Laudo válido', vencendo: 'Laudo vencendo', vencido: 'Laudo vencido' }
+
+export const SEM_PERMISSAO_VENDAS = 'Seu perfil não pode lançar vendas desta obra.'
+export const SO_ADMIN_COMISSAO = 'Só o administrador define a comissão do corretor.'
+
+// ---------------------------------------------------------------- permissões
+
+function ator(base: BaseDados, usuarioId: string): { usuario: Usuario; perfil: Perfil } | null {
+  const usuario = base.usuarios.find((item) => item.id === usuarioId)
+  const perfil = usuario ? base.perfis.find((item) => item.id === usuario.perfilId) : undefined
+  return usuario && perfil ? { usuario, perfil } : null
+}
+
+function permitido(base: BaseDados, usuarioId: string, obraId: string, acao: 'ver' | 'lancar'): { usuario: Usuario; perfil: Perfil } | null {
+  const atual = ator(base, usuarioId)
+  if (!atual) return null
+  if (!pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'vendas', acao)) return null
+  if (!obrasVisiveis(base, atual.usuario, atual.perfil).some((obra) => obra.id === obraId)) return null
+  return atual
+}
+
+export const podeVerVendas = (base: BaseDados, usuarioId: string, obraId: string) => permitido(base, usuarioId, obraId, 'ver') !== null
+export const podeLancarVendas = (base: BaseDados, usuarioId: string, obraId: string) => permitido(base, usuarioId, obraId, 'lancar') !== null
+export const ehAdministrador = (base: Pick<BaseDados, 'usuarios'>, usuarioId: string) => Boolean(base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral)
+
+// ---------------------------------------------------------------- datas
+
+/** Soma meses a uma data aaaa-mm-dd, mantendo o dia (ou o último dia do mês, se não existir). */
+export function somarMeses(iso: string, meses: number): string {
+  const [ano, mes, dia] = iso.split('-').map(Number) as [number, number, number]
+  const alvo = new Date(Date.UTC(ano, mes - 1 + meses, 1))
+  const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate()
+  alvo.setUTCDate(Math.min(dia, ultimo))
+  return alvo.toISOString().slice(0, 10)
+}
+
+function diasEntre(de: string, ate: string): number {
+  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000)
+}
+
+// ---------------------------------------------------------------- situações
+
+export function situacaoDoLaudo(laudo: Pick<LaudoDaUnidade, 'validadeAte' | 'laudoEm'> | undefined, hoje: string): SituacaoDoLaudo {
+  if (!laudo?.laudoEm) return 'sem_laudo'
+  if (!laudo.validadeAte) return 'valido'
+  if (laudo.validadeAte < hoje) return 'vencido'
+  return diasEntre(hoje, laudo.validadeAte) <= DIAS_DE_AVISO_DO_LAUDO ? 'vencendo' : 'valido'
+}
+
+/** A venda em curso da unidade: a que não foi desistida. */
+export const vendaAtiva = (base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string): VendaUnidade | undefined =>
+  base.vendasUnidade.find((item) => item.unidadeId === unidadeId && !item.desistiuEm)
+
+export const desistenciasDaUnidade = (base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string): VendaUnidade[] =>
+  base.vendasUnidade.filter((item) => item.unidadeId === unidadeId && item.desistiuEm).sort((a, b) => (b.desistiuEm ?? '').localeCompare(a.desistiuEm ?? ''))
+
+export function situacaoDaVenda(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm'> | undefined): SituacaoDaVenda {
+  if (!venda || venda.desistiuEm) return 'livre'
+  if (venda.etapas.some((etapa) => etapa.chave === 'recebido')) return 'concluida'
+  return venda.etapas.length > 0 ? 'em_andamento' : 'reservada'
+}
+
+/** A próxima etapa do processo, ou null se já está tudo feito. */
+export function proximaEtapa(venda: Pick<VendaUnidade, 'etapas'>): ChaveEtapaVenda | null {
+  const feitas = venda.etapas.filter((etapa) => etapa.chave !== 'pendencia')
+  return ETAPAS_DA_VENDA[feitas.length] ?? null
+}
+
+export type LinhaDeVenda = {
+  unidade: Unidade
+  venda: VendaUnidade | undefined
+  laudo: LaudoDaUnidade | undefined
+  situacaoVenda: SituacaoDaVenda
+  situacaoLaudo: SituacaoDoLaudo
+}
+
+const porNumero = (a: Unidade, b: Unidade) => (a.bloco ?? '').localeCompare(b.bloco ?? '', 'pt-BR') || a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true })
+
+export function linhasDeVendas(base: BaseDados, obraId: string, hoje: string): LinhaDeVenda[] {
+  return base.unidades.filter((item) => item.obraId === obraId).sort(porNumero).map((unidade) => {
+    const venda = vendaAtiva(base, unidade.id)
+    const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidade.id)
+    return { unidade, venda, laudo, situacaoVenda: situacaoDaVenda(venda), situacaoLaudo: situacaoDoLaudo(laudo, hoje) }
+  })
+}
+
+export function resumoDeVendas(linhas: LinhaDeVenda[]): Record<SituacaoDaVenda, number> {
+  const resumo: Record<SituacaoDaVenda, number> = { livre: 0, reservada: 0, em_andamento: 0, concluida: 0 }
+  for (const linha of linhas) resumo[linha.situacaoVenda] += 1
+  return resumo
+}
+
+/** Comissão da venda: o percentual sobre o que a Caixa paga, mais o extra combinado. */
+export function comissaoDaVenda(venda: Pick<VendaUnidade, 'comissaoPercentual' | 'valorCaixa' | 'comissaoExtra'>): { porPercentual: number; extra: number; total: number } {
+  const porPercentual = venda.comissaoPercentual && venda.valorCaixa ? Math.round((venda.valorCaixa * venda.comissaoPercentual) / 100 * 100) / 100 : 0
+  const extra = venda.comissaoExtra > 0 ? venda.comissaoExtra : 0
+  return { porPercentual, extra, total: Math.round((porPercentual + extra) * 100) / 100 }
+}
+
+// ---------------------------------------------------------------- laudo
+
+export type EntradaLaudo = {
+  vistoriaSolicitadaEm: string
+  guiaPagaEm: string
+  vistoriaEm: string
+  acompanhouNome: string
+  laudoEm: string
+  /** Em branco: vale a data do laudo mais os meses padrão. */
+  validadeAte: string
+  observacao: string
+  anexosNovos: ArquivoRevisao[]
+}
+
+function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
+  return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
+}
+
+export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaLaudo, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const autor = permitido(base, autorId, unidade.obraId, 'lancar')
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  const erros: Record<string, string> = {}
+  const data = (texto: string, campo: string): string | null => {
+    const valor = interpretarData(texto)
+    if (valor === 'invalida') {
+      erros[campo] = 'Use dia/mês/ano.'
+      return null
+    }
+    return valor
+  }
+  const solicitada = data(entrada.vistoriaSolicitadaEm, 'vistoriaSolicitadaEm')
+  const guia = data(entrada.guiaPagaEm, 'guiaPagaEm')
+  const vistoria = data(entrada.vistoriaEm, 'vistoriaEm')
+  const laudoEm = data(entrada.laudoEm, 'laudoEm')
+  const validadeInformada = data(entrada.validadeAte, 'validadeAte')
+  const depois = (a: string | null, b: string | null, campo: string, texto: string) => { if (a && b && b < a && !erros[campo]) erros[campo] = texto }
+  depois(solicitada, guia, 'guiaPagaEm', 'O pagamento da guia não pode ser antes do pedido.')
+  depois(guia ?? solicitada, vistoria, 'vistoriaEm', 'A vistoria não pode ser antes do pedido ou do pagamento.')
+  depois(vistoria ?? guia ?? solicitada, laudoEm, 'laudoEm', 'O laudo não pode ser antes da vistoria.')
+  depois(laudoEm, validadeInformada, 'validadeAte', 'A validade não pode ser antes do laudo.')
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise as datas do laudo.', erros }
+  const validadeAte = laudoEm ? validadeInformada ?? somarMeses(laudoEm, MESES_DE_VALIDADE_DO_LAUDO) : null
+  const atual = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
+  const laudo: LaudoDaUnidade = {
+    id: unidadeId, obraId: unidade.obraId, unidadeId,
+    vistoriaSolicitadaEm: solicitada, guiaPagaEm: guia, vistoriaEm: vistoria, acompanhouNome: entrada.acompanhouNome.trim(),
+    laudoEm, validadeAte, observacao: entrada.observacao.trim(),
+    anexos: [...(atual?.anexos ?? []), ...entrada.anexosNovos.map((arquivo) => novoAnexo(arquivo, autor.usuario, relogio))],
+    atualizadoEm: relogio.agora(), atualizadoPorNome: autor.usuario.nome,
+  }
+  return { ok: true, id: unidadeId, base: { ...base, laudosUnidade: [...base.laudosUnidade.filter((item) => item.unidadeId !== unidadeId), laudo] } }
+}
+
+// ---------------------------------------------------------------- venda
+
+function trocarVenda(base: BaseDados, venda: VendaUnidade): BaseDados {
+  return { ...base, vendasUnidade: base.vendasUnidade.map((item) => (item.id === venda.id ? venda : item)) }
+}
+
+function vendaEditavel(base: BaseDados, autorId: string, vendaId: string): { venda: VendaUnidade; autor: { usuario: Usuario; perfil: Perfil } } | string {
+  const venda = base.vendasUnidade.find((item) => item.id === vendaId)
+  if (!venda) return 'Venda não encontrada.'
+  const autor = permitido(base, autorId, venda.obraId, 'lancar')
+  if (!autor) return SEM_PERMISSAO_VENDAS
+  if (venda.desistiuEm) return 'Esta venda foi desfeita: o cliente desistiu.'
+  return { venda, autor }
+}
+
+export type EntradaReserva = { corretorId: string | null; interessado: string; observacao: string }
+
+export function reservarUnidade(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaReserva, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const autor = permitido(base, autorId, unidade.obraId, 'lancar')
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  if (vendaAtiva(base, unidadeId)) return { ok: false, erro: 'Esta unidade já está reservada ou em venda.' }
+  const erros: Record<string, string> = {}
+  const corretor = entrada.corretorId ? base.pessoas.find((item) => item.id === entrada.corretorId && item.papeis.includes('CORRETOR')) : undefined
+  if (!corretor) erros.corretorId = 'Escolha o corretor.'
+  if (!entrada.interessado.trim()) erros.interessado = 'Informe o nome do interessado.'
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise a reserva.', erros }
+  const venda: VendaUnidade = {
+    id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor!.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
+    reservadaEm: relogio.agora().slice(0, 10), observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: null, recebidoEm: null,
+    comissaoPercentual: corretor!.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
+    criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
+  }
+  return { ok: true, id: venda.id, base: { ...base, vendasUnidade: [...base.vendasUnidade, venda] } }
+}
+
+export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string }
+
+export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaEtapa, relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda, autor } = achada
+  if (situacaoDaVenda(venda) === 'concluida') return { ok: false, erro: 'Esta venda já foi concluída.' }
+  const data = interpretarData(entrada.data)
+  if (data === 'invalida' || data === null) return { ok: false, erro: 'Informe a data (dia/mês/ano).', erros: { data: 'Informe a data.' } }
+  if (entrada.chave === 'pendencia') {
+    if (!entrada.observacao.trim()) return { ok: false, erro: 'Conte o que a Caixa pediu.', erros: { observacao: 'Conte o que foi pedido.' } }
+  } else {
+    const proxima = proximaEtapa(venda)
+    if (entrada.chave !== proxima) return { ok: false, erro: proxima ? `A próxima etapa é "${ROTULO_ETAPA[proxima]}".` : 'Todas as etapas já foram registradas.' }
+    if (entrada.chave === 'itbi' && !venda.cliente) return { ok: false, erro: 'Cadastre o cliente antes da guia do ITBI.' }
+    if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
+  }
+  const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
+  const nova: VendaUnidade = { ...venda, etapas: [...venda.etapas, etapa], ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
+  return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
+}
+
+/** Só o administrador desfaz a última etapa, quando foi marcada por engano. */
+export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: string): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador desfaz uma etapa já registrada.' }
+  const { venda } = achada
+  if (venda.etapas.length === 0) return { ok: false, erro: 'Não há etapa para desfazer.' }
+  const ultima = venda.etapas[venda.etapas.length - 1]!
+  const nova: VendaUnidade = { ...venda, etapas: venda.etapas.slice(0, -1), ...(ultima.chave === 'recebido' ? { recebidoEm: null } : {}) }
+  return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
+}
+
+export type EntradaCliente = { nome: string; cpf: string; telefone: string; email: string }
+
+/** O cadastro completo do comprador só existe depois que há contrato (a minuta). */
+export function salvarClienteDaVenda(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaCliente): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda } = achada
+  if (!venda.etapas.some((etapa) => etapa.chave === 'minuta')) return { ok: false, erro: 'O cadastro do cliente vem depois da minuta (contrato).' }
+  const erros: Record<string, string> = {}
+  if (!entrada.nome.trim()) erros.nome = 'Informe o nome.'
+  if (!entrada.cpf.trim()) erros.cpf = 'Informe o CPF.'
+  else if (!cpfValido(entrada.cpf)) erros.cpf = 'CPF inválido.'
+  if (!entrada.telefone.trim()) erros.telefone = 'Informe o telefone.'
+  else if (!telefoneValido(entrada.telefone)) erros.telefone = 'Telefone inválido. Use DDD e 8 ou 9 dígitos.'
+  if (entrada.email.trim() && !emailValido(entrada.email)) erros.email = 'E-mail inválido.'
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise o cadastro do cliente.', erros }
+  const cliente: ClienteDaVenda = { nome: entrada.nome.trim(), cpf: soDigitos(entrada.cpf), telefone: formatarTelefone(entrada.telefone), email: entrada.email.trim() }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, cliente }) }
+}
+
+export const cpfDoCliente = (cliente: Pick<ClienteDaVenda, 'cpf'>) => formatarCpf(cliente.cpf)
+
+export function definirValorDaCaixa(base: BaseDados, autorId: string, vendaId: string, valor: number | null): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda } = achada
+  if (situacaoDaVenda(venda) === 'concluida') return { ok: false, erro: 'Esta venda já foi concluída.' }
+  if (valor === null || !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar, maior que zero.', erros: { valorCaixa: 'Informe o valor.' } }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, valorCaixa: Math.round(valor * 100) / 100 }) }
+}
+
+export type EntradaComissao = { percentual: number | null; extra: number; motivoDoExtra: string }
+
+/** Só o administrador mexe na comissão. O extra é sempre um acréscimo e pede o motivo. */
+export function definirComissaoDaVenda(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaComissao): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: SO_ADMIN_COMISSAO }
+  const erros: Record<string, string> = {}
+  if (entrada.percentual !== null && !(entrada.percentual >= 0 && entrada.percentual <= 100)) erros.percentual = 'Informe de 0 a 100.'
+  if (!(entrada.extra >= 0)) erros.extra = 'O extra é um valor a mais: zero ou maior.'
+  if (entrada.extra > 0 && !entrada.motivoDoExtra.trim()) erros.motivoDoExtra = 'Conte o motivo do extra.'
+  if (Object.keys(erros).length) return { ok: false, erro: 'Revise a comissão.', erros }
+  const { venda } = achada
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, comissaoPercentual: entrada.percentual, comissaoExtra: Math.round(entrada.extra * 100) / 100, motivoDoExtra: entrada.extra > 0 ? entrada.motivoDoExtra.trim() : '' }) }
+}
+
+export function anexarNaVenda(base: BaseDados, autorId: string, vendaId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (arquivos.length === 0) return { ok: false, erro: 'Escolha o arquivo.' }
+  const { venda, autor } = achada
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, anexos: [...venda.anexos, ...arquivos.map((arquivo) => novoAnexo(arquivo, autor.usuario, relogio))] }) }
+}
+
+/** O cliente desistiu: a venda fica no histórico e a unidade volta a ficar livre. Não vale para venda já concluída. */
+export function desistirDaVenda(base: BaseDados, autorId: string, vendaId: string, motivo: string, relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda } = achada
+  if (situacaoDaVenda(venda) === 'concluida') return { ok: false, erro: 'Uma venda concluída não pode ser desfeita por aqui.' }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, desistiuEm: relogio.agora().slice(0, 10), motivoDaDesistencia: motivo.trim() }) }
+}
+
+// ---------------------------------------------------------------- alertas
+
+/** Laudos perto de vencer ou vencidos, de unidades cuja venda ainda não terminou, nas obras em que a pessoa vê vendas. */
+export function laudosParaAvisar(base: BaseDados, usuarioId: string, hoje: string): { unidade: Unidade; laudo: LaudoDaUnidade; situacao: 'vencendo' | 'vencido' }[] {
+  const lista: { unidade: Unidade; laudo: LaudoDaUnidade; situacao: 'vencendo' | 'vencido' }[] = []
+  for (const laudo of base.laudosUnidade) {
+    const unidade = base.unidades.find((item) => item.id === laudo.unidadeId)
+    if (!unidade || !podeVerVendas(base, usuarioId, laudo.obraId)) continue
+    if (situacaoDaVenda(vendaAtiva(base, unidade.id)) === 'concluida') continue
+    const situacao = situacaoDoLaudo(laudo, hoje)
+    if (situacao === 'vencendo' || situacao === 'vencido') lista.push({ unidade, laudo, situacao })
+  }
+  return lista.sort((a, b) => (a.laudo.validadeAte ?? '').localeCompare(b.laudo.validadeAte ?? ''))
+}

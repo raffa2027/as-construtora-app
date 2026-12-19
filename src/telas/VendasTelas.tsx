@@ -1,0 +1,342 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarNumero, mascararValor } from '@/domain/datas'
+import { itensDoMenuDaObra } from '@/domain/menu'
+import { relogioReal } from '@/domain/operacoes'
+import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
+import { obrasVisiveis } from '@/domain/permissoes'
+import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
+import {
+  anexarNaVenda, comissaoDaVenda, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
+  type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
+} from '@/domain/vendas'
+import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { useFormulario } from '@/telas/usarFormulario'
+import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
+import { Etiqueta, Linha, Lista, type Tom } from '@/ui/lista'
+import { MenuLateral } from '@/ui/menuLateral'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const relogio = relogioReal()
+const hojeIso = () => relogio.agora().slice(0, 10)
+const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
+
+const TOM_VENDA: Record<SituacaoDaVenda, Tom> = { livre: 'neutro', reservada: 'info', em_andamento: 'atencao', concluida: 'bom' }
+const TOM_LAUDO: Record<SituacaoDoLaudo, Tom> = { sem_laudo: 'neutro', valido: 'bom', vencendo: 'atencao', vencido: 'ruim' }
+
+const nomeDoCorretor = (base: BaseDados, id: string | null) => {
+  const pessoa = base.pessoas.find((item) => item.id === id)
+  return pessoa ? nomeExibicaoPessoa(pessoa) : ''
+}
+
+function tituloDaUnidade(unidade: Unidade): string {
+  return `Apto ${unidade.numero}${unidade.bloco ? ` · bloco ${unidade.bloco}` : ''}`
+}
+
+// ---------------------------------------------------------------- lista da obra
+
+export function VendasDaObra({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Vendas"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!podeVerVendas(base, usuario.id, obraId)) return <SemPermissao />
+  const linhas = linhasDeVendas(base, obraId, hojeIso())
+  const resumo = resumoDeVendas(linhas)
+  return (
+    <Tela titulo="Vendas da obra" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+      <View style={{ gap: 10 }}>
+        <View style={estilos.resumo}>
+          {(['livre', 'reservada', 'em_andamento', 'concluida'] as SituacaoDaVenda[]).map((chave) => (
+            <View key={chave} style={estilos.caixa}>
+              <Text style={estilos.numero}>{resumo[chave]}</Text>
+              <Text style={estilos.detalhe}>{ROTULO_SITUACAO_VENDA[chave]}</Text>
+            </View>
+          ))}
+        </View>
+        {linhas.length === 0 ? <Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /> : null}
+        <Lista>
+          {linhas.map((linha, indice) => (
+            <Linha
+              key={linha.unidade.id}
+              primeira={indice === 0}
+              titulo={tituloDaUnidade(linha.unidade)}
+              detalhe={[linha.unidade.area !== null ? `${formatarNumero(linha.unidade.area)} m²` : 'sem área', nomeDoCorretor(base, linha.venda?.corretorId ?? null), linha.venda?.cliente?.nome ?? linha.venda?.interessado ?? ''].filter(Boolean).join(' · ')}
+              direita={<View style={{ gap: 4, alignItems: 'flex-end' }}><Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} /><Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} /></View>}
+              onPress={() => router.push(`/andamento/${obraId}/vendas/${linha.unidade.id}`)}
+            />
+          ))}
+        </Lista>
+      </View>
+    </Tela>
+  )
+}
+
+// ---------------------------------------------------------------- ficha da unidade
+
+export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeId: string }) {
+  const formulario = useFormulario()
+  const { base, usuario, perfil } = formulario
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  const unidade = base.unidades.find((item) => item.id === unidadeId && item.obraId === obraId)
+  if (!obra || !unidade) return <Tela titulo="Venda"><Faixa tom="erro" texto="Unidade não encontrada." /></Tela>
+  if (!podeVerVendas(base, usuario.id, obraId)) return <SemPermissao />
+  const podeLancar = podeLancarVendas(base, usuario.id, obraId)
+  const admin = ehAdministrador(base, usuario.id)
+  const venda = vendaAtiva(base, unidadeId)
+  const situacao = situacaoDaVenda(venda)
+  const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
+  const situacaoLaudo = situacaoDoLaudo(laudo, hojeIso())
+  return (
+    <Tela titulo={tituloDaUnidade(unidade)} subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+      <RolarParaOTopoQuando quando={venda?.id ?? 'livre'} />
+      <View style={{ gap: 14 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        <View style={estilos.linha}>
+          <Etiqueta texto={ROTULO_SITUACAO_VENDA[situacao]} tom={TOM_VENDA[situacao]} />
+          <Etiqueta texto={ROTULO_SITUACAO_LAUDO[situacaoLaudo]} tom={TOM_LAUDO[situacaoLaudo]} />
+        </View>
+        <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
+        <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
+        <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
+        <Historico base={base} unidadeId={unidadeId} />
+      </View>
+    </Tela>
+  )
+}
+
+function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: BaseDados; unidade: Unidade; obra: Obra; podeLancar: boolean; situacaoLaudo: SituacaoDoLaudo }) {
+  const formulario = useFormulario()
+  const router = useRouter()
+  const { usuario } = formulario
+  const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidade.id)
+  const [editando, setEditando] = useState(false)
+  const [entrada, setEntrada] = useState<EntradaLaudo>(() => entradaDoLaudo(laudo))
+  const atualizar = <K extends keyof EntradaLaudo>(campo: K, valor: EntradaLaudo[K]) => setEntrada((atual) => ({ ...atual, [campo]: valor }))
+  if (!usuario) return null
+  const linhas = [
+    { titulo: 'Vistoria pedida', valor: laudo?.vistoriaSolicitadaEm },
+    { titulo: 'Guia paga', valor: laudo?.guiaPagaEm },
+    { titulo: 'Vistoria feita', valor: laudo?.vistoriaEm },
+    { titulo: 'Laudo emitido', valor: laudo?.laudoEm },
+    { titulo: 'Laudo vale até', valor: laudo?.validadeAte },
+  ]
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Vistoria e laudo da Caixa</Text>
+      {situacaoLaudo === 'vencido' ? <Faixa tom="erro" texto="O laudo venceu. Peça uma nova vistoria antes de seguir com a venda." /> : null}
+      {situacaoLaudo === 'vencendo' ? <Faixa tom="alerta" texto={`O laudo vence em ${formatarDataIso(laudo?.validadeAte)}.`} /> : null}
+      {!editando ? (
+        <>
+          <Lista>
+            {linhas.map((item, indice) => (
+              <View key={item.titulo} style={[estilos.dado, indice ? { borderTopWidth: 1, borderTopColor: tema.borda } : null]}>
+                <Text style={estilos.detalhe}>{item.titulo}</Text>
+                <Text style={[estilos.valor, !item.valor ? { color: tema.apagado } : null]}>{item.valor ? formatarDataIso(item.valor) : 'Não informado'}</Text>
+              </View>
+            ))}
+            {laudo?.acompanhouNome ? <View style={[estilos.dado, { borderTopWidth: 1, borderTopColor: tema.borda }]}><Text style={estilos.detalhe}>Acompanhou</Text><Text style={estilos.valor}>{laudo.acompanhouNome}</Text></View> : null}
+          </Lista>
+          {laudo?.observacao ? <Text style={estilos.detalhe}>{laudo.observacao}</Text> : null}
+          {(laudo?.anexos ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+          {podeLancar ? <Botao pequeno rotulo={laudo ? 'Atualizar vistoria e laudo' : 'Registrar vistoria e laudo'} variante="secundario" onPress={() => { setEntrada(entradaDoLaudo(laudo)); setEditando(true) }} testID="editar-laudo" /> : null}
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <CampoData rotulo="Vistoria pedida em" valor={entrada.vistoriaSolicitadaEm} onChange={(v) => atualizar('vistoriaSolicitadaEm', v)} erro={formulario.erros.vistoriaSolicitadaEm} />
+          <CampoData rotulo="Guia paga em" valor={entrada.guiaPagaEm} onChange={(v) => atualizar('guiaPagaEm', v)} erro={formulario.erros.guiaPagaEm} />
+          <CampoData rotulo="Vistoria feita em" valor={entrada.vistoriaEm} onChange={(v) => atualizar('vistoriaEm', v)} erro={formulario.erros.vistoriaEm} />
+          <Campo rotulo="Quem da empresa acompanhou" valor={entrada.acompanhouNome} onChange={(v) => atualizar('acompanhouNome', v)} />
+          <CampoData rotulo="Laudo emitido em" valor={entrada.laudoEm} onChange={(v) => atualizar('laudoEm', v)} erro={formulario.erros.laudoEm} />
+          <CampoData rotulo="Laudo vale até" valor={entrada.validadeAte} onChange={(v) => atualizar('validadeAte', v)} erro={formulario.erros.validadeAte} dica="Em branco: seis meses depois da data do laudo." />
+          <Campo rotulo="Observação" valor={entrada.observacao} onChange={(v) => atualizar('observacao', v)} multilinha />
+          {entrada.anexosNovos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => atualizar('anexosNovos', entrada.anexosNovos.filter((_, j) => j !== i))} />)}
+          <EscolherAnexo aoEscolher={(arquivos) => atualizar('anexosNovos', [...entrada.anexosNovos, ...arquivos])} desabilitado={formulario.salvando} />
+          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar vistoria e laudo'} desabilitado={formulario.salvando} testID="salvar-laudo" onPress={() => void formulario.executar(salvarLaudo(base, usuario.id, unidade.id, entrada, relogio), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
+          <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
+        </View>
+      )}
+    </View>
+  )
+}
+
+function entradaDoLaudo(laudo: BaseDados['laudosUnidade'][number] | undefined): EntradaLaudo {
+  return {
+    vistoriaSolicitadaEm: formatarDataIso(laudo?.vistoriaSolicitadaEm), guiaPagaEm: formatarDataIso(laudo?.guiaPagaEm), vistoriaEm: formatarDataIso(laudo?.vistoriaEm),
+    acompanhouNome: laudo?.acompanhouNome ?? '', laudoEm: formatarDataIso(laudo?.laudoEm), validadeAte: formatarDataIso(laudo?.validadeAte), observacao: laudo?.observacao ?? '', anexosNovos: [],
+  }
+}
+
+function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: BaseDados; unidade: Unidade; obra: Obra; venda: VendaUnidade | undefined; podeLancar: boolean; admin: boolean }) {
+  const formulario = useFormulario()
+  const router = useRouter()
+  const { usuario } = formulario
+  const [corretorId, setCorretorId] = useState<string | null>(null)
+  const [interessado, setInteressado] = useState('')
+  const [observacao, setObservacao] = useState('')
+  const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
+  const [notaEtapa, setNotaEtapa] = useState('')
+  const [cliente, setCliente] = useState({ nome: '', cpf: '', telefone: '', email: '' })
+  const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
+  const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
+  const [motivoDesistencia, setMotivoDesistencia] = useState('')
+  if (!usuario) return null
+  const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
+
+  if (!venda) {
+    return (
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Reservar a unidade</Text>
+        {!podeLancar ? <Faixa texto="Seu perfil só consulta as vendas." /> : (
+          <View style={{ gap: 10 }}>
+            {corretores.length === 0 ? <Faixa texto="Ainda não há corretor cadastrado. Cadastre em Cadastros > Parceiros, tipo Corretor." /> : null}
+            {corretores.length === 0 ? <Botao pequeno rotulo="Cadastrar corretor" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} /> : null}
+            <Seletor rotulo="Corretor" valor={corretorId} permitirVazio rotuloVazio="Escolha o corretor" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={setCorretorId} erro={formulario.erros.corretorId} />
+            <Campo rotulo="Nome do interessado" valor={interessado} onChange={setInteressado} erro={formulario.erros.interessado} />
+            <Campo rotulo="Observação" valor={observacao} onChange={setObservacao} multilinha />
+            <Botao rotulo="Reservar" desabilitado={formulario.salvando} testID="reservar-unidade" onPress={() => void formulario.executar(reservarUnidade(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
+          </View>
+        )}
+      </View>
+    )
+  }
+
+  const situacao = situacaoDaVenda(venda)
+  const proxima = proximaEtapa(venda)
+  const temMinuta = venda.etapas.some((etapa) => etapa.chave === 'minuta')
+  const calculo = comissaoDaVenda(venda)
+  const aberta = situacao !== 'concluida'
+
+  async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
+    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa }, relogio), 'ficar')
+    if (salvou) setNotaEtapa('')
+  }
+
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Venda</Text>
+        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'} · reservado em ${formatarDataIso(venda.reservadaEm)} para ${venda.interessado}`}</Text>
+        {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
+        {venda.etapas.map((etapa) => (
+          <View key={etapa.id} style={estilos.etapa}>
+            <Text style={estilos.valor}>{ROTULO_ETAPA[etapa.chave]}</Text>
+            <Text style={estilos.detalhe}>{`${formatarDataIso(etapa.data)} · ${etapa.porNome}${etapa.observacao ? ` · ${etapa.observacao}` : ''}`}</Text>
+          </View>
+        ))}
+        {aberta && podeLancar ? (
+          <View style={{ gap: 8 }}>
+            <Text style={estilos.subtitulo}>{proxima ? `Próxima etapa: ${ROTULO_ETAPA[proxima]}` : 'Todas as etapas registradas.'}</Text>
+            <CampoData rotulo="Data" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />
+            <Campo rotulo="Observação" valor={notaEtapa} onChange={setNotaEtapa} multilinha erro={formulario.erros.observacao} />
+            {proxima ? <Botao rotulo={`Registrar: ${ROTULO_ETAPA[proxima]}`} desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
+            <Botao pequeno rotulo="A Caixa devolveu com pendência" variante="secundario" desabilitado={formulario.salvando} onPress={() => void registrar('pendencia')} testID="registrar-pendencia" />
+            {admin && venda.etapas.length > 0 ? <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} /> : null}
+          </View>
+        ) : null}
+      </View>
+
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Cliente</Text>
+        {venda.cliente ? (
+          <Text style={estilos.detalhe}>{[venda.cliente.nome, formatarCpf(venda.cliente.cpf), venda.cliente.telefone, venda.cliente.email].filter(Boolean).join(' · ')}</Text>
+        ) : null}
+        {!temMinuta ? <Faixa texto="O cadastro completo do cliente vem depois da minuta (contrato)." /> : null}
+        {temMinuta && podeLancar && aberta ? (
+          <View style={{ gap: 8 }}>
+            <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
+            <Campo rotulo="CPF" valor={cliente.cpf} onChange={(v) => setCliente((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.cpf} />
+            <Campo rotulo="Telefone" valor={cliente.telefone} onChange={(v) => setCliente((a) => ({ ...a, telefone: formatarTelefone(v) }))} teclado="phone-pad" erro={formulario.erros.telefone} />
+            <Campo rotulo="E-mail" valor={cliente.email} onChange={(v) => setCliente((a) => ({ ...a, email: v }))} teclado="email-address" erro={formulario.erros.email} />
+            <Botao pequeno rotulo={venda.cliente ? 'Atualizar o cliente' : 'Salvar o cliente'} variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente), 'ficar')} />
+          </View>
+        ) : null}
+      </View>
+
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Valor da Caixa</Text>
+        <Text style={estilos.detalhe}>{venda.valorCaixa ? `A Caixa paga ${formatarMoeda(venda.valorCaixa)} por esta unidade${venda.recebidoEm ? ` · recebido em ${formatarDataIso(venda.recebidoEm)}` : ''}.` : 'Informe quanto a Caixa vai pagar por esta unidade.'}</Text>
+        {podeLancar && aberta ? (
+          <View style={{ gap: 8 }}>
+            <CampoValor rotulo="Valor que a Caixa paga (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
+            <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-caixa" onPress={() => { const n = interpretarNumero(valorCaixa); void formulario.executar(definirValorDaCaixa(base, usuario.id, venda.id, typeof n === 'number' ? n : null), 'ficar') }} />
+          </View>
+        ) : null}
+      </View>
+
+      {admin ? (
+        <View style={estilos.painel}>
+          <Text style={estilos.titulo}>Comissão do corretor</Text>
+          <Text style={estilos.detalhe}>{`Pelo percentual: ${formatarMoeda(calculo.porPercentual)} · extra: ${formatarMoeda(calculo.extra)} · total: ${formatarMoeda(calculo.total)}`}</Text>
+          <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
+          <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
+          <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
+          <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
+            const percentual = interpretarNumero(comissao.percentual)
+            const extra = interpretarNumero(comissao.extra)
+            void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
+          }} />
+        </View>
+      ) : null}
+
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Documentos da venda</Text>
+        {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato, a guia do ITBI e o que mais for da venda.</Text> : null}
+        {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+        {podeLancar ? <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} /> : null}
+      </View>
+
+      {podeLancar && aberta ? (
+        <View style={estilos.painel}>
+          <Text style={estilos.titulo}>O cliente desistiu?</Text>
+          <Campo rotulo="Motivo" valor={motivoDesistencia} onChange={setMotivoDesistencia} multilinha />
+          <Botao pequeno rotulo="Registrar a desistência" variante="perigo" desabilitado={formulario.salvando} testID="desistir-venda" onPress={async () => {
+            if (await confirmar('Registrar a desistência?', 'A unidade volta a ficar livre. O histórico desta tentativa fica guardado.', 'Registrar', 'Cancelar')) await formulario.executar(desistirDaVenda(base, usuario.id, venda.id, motivoDesistencia, relogio), 'ficar')
+          }} />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+function Historico({ base, unidadeId }: { base: BaseDados; unidadeId: string }) {
+  const lista = desistenciasDaUnidade(base, unidadeId)
+  if (lista.length === 0) return null
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Tentativas anteriores</Text>
+      {lista.map((item) => (
+        <Text key={item.id} style={estilos.detalhe}>{`${item.interessado} · corretor ${nomeDoCorretor(base, item.corretorId) || '—'} · desistiu em ${formatarDataIso(item.desistiuEm)}${item.motivoDaDesistencia ? `: ${item.motivoDaDesistencia}` : ''}`}</Text>
+      ))}
+    </View>
+  )
+}
+
+/** Abre um anexo do laudo ou da venda. */
+export function VerAnexoDeVenda({ obraId, anexoId }: { obraId: string; anexoId: string }) {
+  const { base, usuario } = useFormulario()
+  if (!base || !usuario) return null
+  const anexo = [...base.laudosUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos), ...base.vendasUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos)].find((item) => item.id === anexoId)
+  return <VisorDeAnexo anexo={anexo} subtitulo="Vendas" permitido={Boolean(anexo) && podeVerVendas(base, usuario.id, obraId)} />
+}
+
+const estilos = StyleSheet.create({
+  resumo: { flexDirection: 'row', gap: 8 },
+  caixa: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, alignItems: 'center', gap: 2 },
+  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  linha: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  painel: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
+  subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  etapa: { gap: 2, borderLeftWidth: 3, borderLeftColor: tema.primaria, paddingLeft: 10 },
+})

@@ -211,7 +211,7 @@ function baseComParceiro(): BaseDados {
     despesas: [],
     atividadesEmpreitada: [],
     contratosEmpreitada: [],
-    pagamentosEmpreitada: [], contratosServico: [], pagamentosCompra: [], condicoesPagamento: [], contasRecorrentes: [], dadosFiscaisObra: [], mensagens: [], mensagensApagadas: [], leiturasConversa: [], planosPagamentoCompra: [],
+    pagamentosEmpreitada: [], contratosServico: [], pagamentosCompra: [], condicoesPagamento: [], contasRecorrentes: [], dadosFiscaisObra: [], laudosUnidade: [], vendasUnidade: [], mensagens: [], mensagensApagadas: [], leiturasConversa: [], planosPagamentoCompra: [],
     saidasEstoque: [],
     pedidos: [],
     avisos: avisosPadrao(),

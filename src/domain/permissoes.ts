@@ -98,6 +98,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'estoque', 'ver', 'lancar')
     conceder(permissoes, 'empreitadas', 'ver', 'lancar')
     conceder(permissoes, 'pagamento_compra', 'ver')
+    conceder(permissoes, 'vendas', 'ver', 'lancar')
     conceder(permissoes, 'despesas', 'ver')
     // Custo/m² do engenheiro, na etapa 6, depende de orcamento.ver. Preço e margem não entram.
   }

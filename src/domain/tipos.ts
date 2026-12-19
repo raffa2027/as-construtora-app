@@ -117,6 +117,76 @@ export type Obra = {
   estrutura: EstruturaObra
 }
 
+/**
+ * Vistoria e laudo da Caixa de uma unidade (id = id da unidade). Existe antes e fora da venda: sem laudo válido o apartamento não vai aos corretores.
+ * As datas são aaaa-mm-dd.
+ */
+export type LaudoDaUnidade = {
+  id: string
+  obraId: string
+  unidadeId: string
+  vistoriaSolicitadaEm: string | null
+  guiaPagaEm: string | null
+  vistoriaEm: string | null
+  /** Quem da empresa acompanhou a vistoria. */
+  acompanhouNome: string
+  laudoEm: string | null
+  /** Último dia em que o laudo vale. */
+  validadeAte: string | null
+  observacao: string
+  /** Guia de pagamento, laudo e o que mais for da vistoria. */
+  anexos: AnexoRecebimento[]
+  atualizadoEm: string
+  atualizadoPorNome: string
+}
+
+/** Etapas da venda, na ordem do processo. A Caixa pode devolver o processo: isso é um registro à parte ('pendencia'), que se repete. */
+export const ETAPAS_DA_VENDA = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento', 'recebido'] as const
+export type ChaveEtapaVenda = (typeof ETAPAS_DA_VENDA)[number]
+
+export type EtapaDaVenda = {
+  id: string
+  chave: ChaveEtapaVenda | 'pendencia'
+  /** aaaa-mm-dd */
+  data: string
+  porId: string
+  porNome: string
+  observacao: string
+}
+
+export type ClienteDaVenda = { nome: string; cpf: string; telefone: string; email: string }
+
+/**
+ * A venda de uma unidade (um apartamento, um comprador, um corretor). A situação (reservada, em andamento, concluída) sai das etapas.
+ * Uma unidade tem no máximo uma venda ativa; a que o cliente desistiu fica no histórico, com a desistência preenchida.
+ */
+export type VendaUnidade = {
+  id: string
+  obraId: string
+  unidadeId: string
+  corretorId: string | null
+  /** Quem reservou, antes de haver contrato e cadastro completo do cliente. */
+  interessado: string
+  reservadaEm: string
+  observacao: string
+  /** Só depois da minuta (contrato). */
+  cliente: ClienteDaVenda | null
+  etapas: EtapaDaVenda[]
+  /** O que a Caixa vai pagar por esta unidade. */
+  valorCaixa: number | null
+  recebidoEm: string | null
+  /** Comissão: percentual (padrão do corretor, ajustável aqui) e o extra combinado, sempre um acréscimo. */
+  comissaoPercentual: number | null
+  comissaoExtra: number
+  motivoDoExtra: string
+  anexos: AnexoRecebimento[]
+  desistiuEm?: string
+  motivoDaDesistencia?: string
+  criadoEm: string
+  criadoPorId: string
+  criadoPorNome: string
+}
+
 /** Dado fiscal da obra, numa tabela só do administrador (o engenheiro não lê). O id é o da obra. */
 export type DadosFiscaisObra = {
   id: string
@@ -976,6 +1046,8 @@ export type BaseDados = {
   condicoesPagamento: CondicaoPagamento[]
   contasRecorrentes: ContaRecorrente[]
   dadosFiscaisObra: DadosFiscaisObra[]
+  laudosUnidade: LaudoDaUnidade[]
+  vendasUnidade: VendaUnidade[]
   mensagens: MensagemConversa[]
   mensagensApagadas: MensagemApagada[]
   leiturasConversa: LeituraConversa[]

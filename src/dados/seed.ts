@@ -80,6 +80,8 @@ export function criarBaseInicial(): BaseDados {
     condicoesPagamento: CONDICOES_INICIAIS,
     contasRecorrentes: [],
     dadosFiscaisObra: [],
+    laudosUnidade: [],
+    vendasUnidade: [],
     mensagens: [],
     mensagensApagadas: [],
     leiturasConversa: [],

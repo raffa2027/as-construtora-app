@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { sincronizarImagens } from '@/dados/imagensRemotas'
+import { confirmarGravacao } from '@/ui/confirmacao'
 import { useSessao } from '@/estado/sessao'
 import { nuvemLigada } from '@/nuvem/cliente'
 import type { Resultado } from '@/domain/operacoes'
@@ -13,7 +14,7 @@ export function useFormulario() {
   const [salvando, setSalvando] = useState(false)
 
   /** Devolve `true` só se a alteração foi mesmo gravada. Quem fecha um formulário depois de salvar deve conferir isso, senão o erro some junto com a tela. */
-  async function executar(resultado: Resultado, destino?: string): Promise<boolean> {
+  async function executar(resultado: Resultado, destino?: string, mensagem?: string): Promise<boolean> {
     if (!resultado.ok) {
       // Apaga e põe de novo, para o mesmo aviso aparecer (e a tela rolar até ele) a cada tentativa.
       setErro(null)
@@ -27,6 +28,7 @@ export function useFormulario() {
     try {
       const sincronizada = await sincronizarImagens(resultado.base)
       await sessao.persistir(sincronizada)
+      confirmarGravacao(mensagem)
       if (destino === 'ficar') return true
       if (destino) router.replace(destino)
       else if (router.canGoBack()) router.back()

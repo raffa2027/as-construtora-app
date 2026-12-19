@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ProvedorSessao } from '@/estado/sessao'
+import { ConfirmacaoFlutuante } from '@/ui/confirmacao'
 import { fontesCarregadas } from '@/ui/fontes'
 import { tema } from '@/ui/tema'
 
@@ -24,6 +25,7 @@ export default function LayoutRaiz() {
       <ProvedorSessao>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tema.fundo } }} />
+        <ConfirmacaoFlutuante />
       </ProvedorSessao>
     </SafeAreaProvider>
   )

@@ -779,8 +779,8 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
               <View style={{ gap: 6 }}>
                 <Text style={estilos.subtitulo}>Este custo já foi pago?</Text>
                 <View style={estilos.linha}>
-                  <View style={{ flex: 1 }}><Botao pequeno rotulo="Já paguei" variante={jaPago === true ? 'primario' : 'secundario'} onPress={() => setJaPago(true)} testID="custo-ja-paguei" /></View>
-                  <View style={{ flex: 1 }}><Botao pequeno rotulo="Ainda vou pagar" variante={jaPago === false ? 'primario' : 'secundario'} onPress={() => setJaPago(false)} testID="custo-vou-pagar" /></View>
+                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="Já paguei" variante={jaPago === true ? 'primario' : 'secundario'} onPress={() => setJaPago(true)} testID="custo-ja-paguei" /></View>
+                  <View style={{ flex: 1, flexBasis: 0 }}><Botao rotulo="A pagar" variante={jaPago === false ? 'primario' : 'secundario'} onPress={() => setJaPago(false)} testID="custo-vou-pagar" /></View>
                 </View>
                 {jaPago === null ? <Text style={estilos.detalhe}>Escolha uma das duas opções para continuar.</Text> : null}
                 {formulario.erros.situacao ? <Faixa tom="erro" texto={formulario.erros.situacao} /> : null}

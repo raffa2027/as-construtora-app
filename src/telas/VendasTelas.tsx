@@ -1,14 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarMoeda, formatarNumero, interpretarNumero, mascararValor } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -320,6 +320,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         ) : null}
       </View>
 
+      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} />
+
       {admin ? (
         <View style={estilos.painel}>
           <Text style={estilos.titulo}>Comissão do corretor</Text>
@@ -350,6 +352,121 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
           <Botao pequeno rotulo="Registrar a desistência" variante="perigo" desabilitado={formulario.salvando} testID="desistir-venda" onPress={async () => {
             if (await confirmar('Registrar a desistência?', 'A unidade volta a ficar livre. O histórico desta tentativa fica guardado.', 'Registrar', 'Cancelar')) await formulario.executar(desistirDaVenda(base, usuario.id, venda.id, motivoDesistencia, relogio), 'ficar')
           }} />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+type ParcelaEmEdicao = { vencimento: string; valor: string }
+
+/** Valor extra combinado com o cliente, além da Caixa, em parcelas livres. Não entra no cálculo do RET. */
+function SecaoExtra({ base, venda, podeLancar, admin }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean; admin: boolean }) {
+  const formulario = useFormulario()
+  const { usuario } = formulario
+  const extra = venda.extraDoCliente
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState(extra ? valorParaCampo(extra.valor) : '')
+  const [quantidade, setQuantidade] = useState(extra ? String(extra.parcelas.length) : '')
+  const [primeiro, setPrimeiro] = useState('')
+  const [parcelas, setParcelas] = useState<ParcelaEmEdicao[]>(extra ? extra.parcelas.map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })) : [])
+  const [credor, setCredor] = useState(extra?.credor ?? '')
+  const [conta, setConta] = useState(extra?.contaDeDestino ?? '')
+  const [juros, setJuros] = useState(extra?.jurosMensalPercentual != null ? formatarNumero(extra.jurosMensalPercentual) : '')
+  const [multa, setMulta] = useState(extra?.multaPercentual != null ? formatarNumero(extra.multaPercentual) : '')
+  const [avalista, setAvalista] = useState({ nome: extra?.avalista?.nome ?? '', cpf: extra?.avalista ? formatarCpf(extra.avalista.cpf) : '', telefone: extra?.avalista?.telefone ?? '', endereco: extra?.avalista?.endereco ?? '' })
+  const [recebidaEm, setRecebidaEm] = useState(formatarDataIso(hojeIso()))
+  if (!usuario) return null
+
+  function abrir() {
+    setValor(extra ? valorParaCampo(extra.valor) : '')
+    setQuantidade(extra ? String(extra.parcelas.length) : '')
+    setParcelas(extra ? extra.parcelas.map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })) : [])
+    setEditando(true)
+  }
+  function gerar() {
+    const total = interpretarNumero(valor)
+    const n = Number(quantidade)
+    const data = interpretarData(primeiro)
+    if (typeof total !== 'number' || !(n >= 1) || typeof data !== 'string') {
+      formulario.setErro('Informe o valor extra, a quantidade de parcelas e o primeiro vencimento para gerar as parcelas.')
+      return
+    }
+    formulario.setErro(null)
+    setParcelas(dividirEmParcelas(total, Math.floor(n), data).map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })))
+  }
+  const alterar = (indice: number, campo: keyof ParcelaEmEdicao, texto: string) => setParcelas((lista) => lista.map((item, i) => (i === indice ? { ...item, [campo]: texto } : item)))
+  const soma = parcelas.reduce((total, item) => { const n = interpretarNumero(item.valor); return total + (typeof n === 'number' ? n : 0) }, 0)
+  async function salvar() {
+    const total = interpretarNumero(valor)
+    const lista = parcelas.map((item) => { const n = interpretarNumero(item.valor); return { vencimento: item.vencimento, valor: typeof n === 'number' ? n : 0 } })
+    const j = interpretarNumero(juros)
+    const m = interpretarNumero(multa)
+    const salvou = await formulario.executar(salvarExtraDoCliente(base, usuario!.id, venda.id, {
+      valor: typeof total === 'number' ? total : 0, parcelas: lista, credor, contaDeDestino: conta,
+      jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, avalista,
+    }, relogio), 'ficar')
+    if (salvou) setEditando(false)
+  }
+
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Valor extra do cliente</Text>
+      <Text style={estilos.detalhe}>O que o cliente combinou pagar além da Caixa, em parcelas. Não entra no cálculo do RET.</Text>
+      {!extra && !editando ? <Text style={estilos.detalhe}>Nenhum valor extra nesta venda.</Text> : null}
+      {extra && !editando ? (
+        <View style={{ gap: 8 }}>
+          <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}`}</Text>
+          {parcelasDoExtraEmAtraso(extra, hojeIso()).length > 0 ? <Faixa tom="alerta" texto={`${parcelasDoExtraEmAtraso(extra, hojeIso()).length} parcela(s) em atraso.`} /> : null}
+          {admin ? <CampoData rotulo="Data do recebimento" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
+          <Lista>
+            {extra.parcelas.map((parcela, indice) => (
+              <Linha
+                key={parcela.id}
+                primeira={indice === 0}
+                titulo={`Parcela ${parcela.numero} · ${formatarMoeda(parcela.valor)}`}
+                detalhe={parcela.recebidaEm ? `Recebida em ${formatarDataIso(parcela.recebidaEm)}` : `Vence em ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}
+                direita={admin ? (
+                  <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
+                ) : undefined}
+              />
+            ))}
+          </Lista>
+          <Text style={estilos.detalhe}>{[extra.credor ? `Credor: ${extra.credor}` : '', extra.contaDeDestino ? `Conta: ${extra.contaDeDestino}` : '', extra.jurosMensalPercentual != null ? `Juros: ${formatarNumero(extra.jurosMensalPercentual)}% ao mês` : '', extra.multaPercentual != null ? `Multa: ${formatarNumero(extra.multaPercentual)}%` : '', extra.avalista ? `Avalista: ${extra.avalista.nome}` : 'Sem avalista'].filter(Boolean).join(' · ')}</Text>
+          {podeLancar ? (
+            <View style={{ gap: 6 }}>
+              <Botao pequeno rotulo="Editar o valor extra" variante="secundario" onPress={abrir} testID="editar-extra" />
+              <Botao pequeno rotulo="Remover o valor extra" variante="fantasma" desabilitado={formulario.salvando} onPress={async () => { if (await confirmar('Remover o valor extra?', 'As parcelas deste cliente serão apagadas.', 'Remover', 'Cancelar')) await formulario.executar(removerExtraDoCliente(base, usuario.id, venda.id), 'ficar') }} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {!extra && !editando && podeLancar ? <Botao pequeno rotulo="Incluir valor extra" variante="secundario" onPress={abrir} testID="incluir-extra" /> : null}
+      {editando ? (
+        <View style={{ gap: 8 }}>
+          <CampoValor rotulo="Valor extra (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valorExtra} />
+          <Campo rotulo="Quantidade de parcelas" valor={quantidade} onChange={(v) => setQuantidade(v.replace(/\D/g, ''))} teclado="number-pad" />
+          <CampoData rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} />
+          <Botao pequeno rotulo="Gerar parcelas iguais" variante="secundario" onPress={gerar} testID="gerar-parcelas" />
+          {parcelas.map((parcela, indice) => (
+            <View key={indice} style={{ gap: 6 }}>
+              <Text style={estilos.subtitulo}>{`Parcela ${indice + 1}`}</Text>
+              <CampoData rotulo="Vencimento" valor={parcela.vencimento} onChange={(v) => alterar(indice, 'vencimento', v)} erro={formulario.erros[`parcela${indice}vencimento`]} />
+              <CampoValor rotulo="Valor (R$)" valor={parcela.valor} onChange={(v) => alterar(indice, 'valor', v)} erro={formulario.erros[`parcela${indice}valor`]} />
+            </View>
+          ))}
+          {parcelas.length > 0 ? <Text style={estilos.detalhe}>{`Soma das parcelas: ${formatarMoeda(soma)}`}</Text> : null}
+          <Campo rotulo="Credor (quem recebe)" valor={credor} onChange={setCredor} />
+          <Campo rotulo="Conta onde as parcelas caem" valor={conta} onChange={setConta} />
+          <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={juros} onChange={setJuros} erro={formulario.erros.juros} />
+          <CampoDecimal rotulo="Multa por atraso (%)" valor={multa} onChange={setMulta} erro={formulario.erros.multa} />
+          <Text style={estilos.subtitulo}>Avalista (opcional)</Text>
+          <Campo rotulo="Nome" valor={avalista.nome} onChange={(v) => setAvalista((a) => ({ ...a, nome: v }))} erro={formulario.erros.avalistaNome} />
+          <Campo rotulo="CPF" valor={avalista.cpf} onChange={(v) => setAvalista((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.avalistaCpf} />
+          <Campo rotulo="Telefone" valor={avalista.telefone} onChange={(v) => setAvalista((a) => ({ ...a, telefone: formatarTelefone(v) }))} teclado="phone-pad" erro={formulario.erros.avalistaTelefone} />
+          <Campo rotulo="Endereço" valor={avalista.endereco} onChange={(v) => setAvalista((a) => ({ ...a, endereco: v }))} />
+          <Botao rotulo="Salvar o valor extra" desabilitado={formulario.salvando} onPress={() => void salvar()} testID="salvar-extra" />
+          <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       ) : null}
     </View>

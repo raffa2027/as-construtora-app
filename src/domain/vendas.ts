@@ -5,7 +5,7 @@ import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { cpfValido, emailValido, formatarCpf, formatarTelefone, soDigitos, telefoneValido } from '@/domain/pessoa'
 import {
-  ETAPAS_DA_VENDA, type AnexoRecebimento, type ArquivoRevisao, type BaseDados, type ChaveEtapaVenda, type ClienteDaVenda, type LaudoDaUnidade, type Perfil, type Relogio, type Unidade, type Usuario, type VendaUnidade,
+  ETAPAS_DA_VENDA, type AnexoRecebimento, type ArquivoRevisao, type BaseDados, type ChaveEtapaVenda, type ClienteDaVenda, type LaudoDaUnidade, type ExtraDoCliente, type ParcelaDoExtra, type Perfil, type Relogio, type Unidade, type Usuario, type VendaUnidade,
 } from '@/domain/tipos'
 
 /**
@@ -467,3 +467,117 @@ export function gerarContaDaComissao(base: BaseDados, autorId: string, vendaId: 
   if (!feita.ok) return feita
   return { ok: true, id: feita.id, base: trocarVenda(feita.base, { ...venda, comissaoDespesaId: feita.id, ...(concluida ? {} : { comissaoAdiantada: true }) }) }
 }
+
+// ---------------------------------------------------------------- valor extra do cliente
+
+const centavos = (valor: number) => Math.round(valor * 100)
+
+/** Divide o valor em parcelas iguais, uma por mês a partir do primeiro vencimento (aaaa-mm-dd). A última absorve os centavos que sobram. */
+export function dividirEmParcelas(total: number, quantidade: number, primeiroVencimento: string): { vencimento: string; valor: number }[] {
+  if (!(quantidade >= 1) || !Number.isInteger(quantidade) || !(total > 0)) return []
+  const todos = centavos(total)
+  const cada = Math.floor(todos / quantidade)
+  return Array.from({ length: quantidade }, (_, i) => ({
+    vencimento: somarMeses(primeiroVencimento, i),
+    valor: (i === quantidade - 1 ? todos - cada * (quantidade - 1) : cada) / 100,
+  }))
+}
+
+export type EntradaExtraDoCliente = {
+  valor: number
+  /** Cada parcela com a data (dd/mm/aaaa) e o valor como a pessoa digitou. A soma tem de bater com o valor. */
+  parcelas: { vencimento: string; valor: number }[]
+  credor: string
+  contaDeDestino: string
+  jurosMensalPercentual: number | null
+  multaPercentual: number | null
+  avalista: { nome: string; cpf: string; telefone: string; endereco: string } | null
+}
+
+export const MAXIMO_DE_PARCELAS_DO_EXTRA = 60
+
+/** Registra o valor extra do cliente e suas parcelas. As datas e os valores são livres, desde que a soma feche. */
+export function salvarExtraDoCliente(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaExtraDoCliente, relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda, autor } = achada
+  const erros: Record<string, string> = {}
+  if (!(Number.isFinite(entrada.valor) && entrada.valor > 0)) erros.valorExtra = 'Informe o valor extra.'
+  if (entrada.parcelas.length === 0) erros.parcelas = 'Gere as parcelas.'
+  if (entrada.parcelas.length > MAXIMO_DE_PARCELAS_DO_EXTRA) erros.parcelas = `No máximo ${MAXIMO_DE_PARCELAS_DO_EXTRA} parcelas.`
+  const recebidas = new Map((venda.extraDoCliente?.parcelas ?? []).filter((item) => item.recebidaEm).map((item) => [item.numero, item]))
+  const lista: ParcelaDoExtra[] = []
+  entrada.parcelas.forEach((parcela, i) => {
+    const data = interpretarData(parcela.vencimento)
+    if (data === 'invalida' || data === null) erros[`parcela${i}vencimento`] = `Informe o vencimento da parcela ${i + 1}.`
+    if (!(Number.isFinite(parcela.valor) && parcela.valor > 0)) erros[`parcela${i}valor`] = `Informe o valor da parcela ${i + 1}.`
+    if (typeof data === 'string' && Number.isFinite(parcela.valor)) {
+      const antiga = recebidas.get(i + 1)
+      lista.push({ id: antiga?.id ?? relogio.novoId(), numero: i + 1, vencimento: data, valor: Math.round(parcela.valor * 100) / 100, ...(antiga?.recebidaEm ? { recebidaEm: antiga.recebidaEm } : {}) })
+    }
+  })
+  if (!erros.parcelas && !erros.valorExtra && !Object.keys(erros).length) {
+    const soma = lista.reduce((total, item) => total + centavos(item.valor), 0)
+    if (soma !== centavos(entrada.valor)) erros.valorExtra = 'A soma das parcelas não bate com o valor extra.'
+  }
+  const porcentagem = (valor: number | null, campo: string, nome: string) => {
+    if (valor !== null && !(valor >= 0 && valor <= 100)) erros[campo] = `${nome}: informe de 0 a 100.`
+  }
+  porcentagem(entrada.jurosMensalPercentual, 'juros', 'Juros')
+  porcentagem(entrada.multaPercentual, 'multa', 'Multa')
+  let avalista: ExtraDoCliente['avalista'] = null
+  if (entrada.avalista && (entrada.avalista.nome.trim() || entrada.avalista.cpf.trim())) {
+    if (!entrada.avalista.nome.trim()) erros.avalistaNome = 'Informe o nome do avalista.'
+    if (!cpfValido(entrada.avalista.cpf)) erros.avalistaCpf = 'CPF do avalista inválido.'
+    if (entrada.avalista.telefone.trim() && !telefoneValido(entrada.avalista.telefone)) erros.avalistaTelefone = 'Telefone do avalista inválido.'
+    avalista = { nome: entrada.avalista.nome.trim(), cpf: soDigitos(entrada.avalista.cpf), telefone: entrada.avalista.telefone.trim() ? formatarTelefone(entrada.avalista.telefone) : '', endereco: entrada.avalista.endereco.trim() }
+  }
+  const primeiro = Object.values(erros)[0]
+  if (primeiro) return { ok: false, erro: primeiro, erros }
+  const extra: ExtraDoCliente = {
+    valor: Math.round(entrada.valor * 100) / 100, parcelas: lista, credor: entrada.credor.trim(), contaDeDestino: entrada.contaDeDestino.trim(),
+    jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual, avalista,
+    atualizadoEm: relogio.agora(), atualizadoPorNome: autor.usuario.nome,
+  }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: extra }) }
+}
+
+/** Remove o valor extra, desde que nenhuma parcela tenha sido recebida. */
+export function removerExtraDoCliente(base: BaseDados, autorId: string, vendaId: string): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda } = achada
+  if (!venda.extraDoCliente) return { ok: false, erro: 'Esta venda não tem valor extra.' }
+  if (venda.extraDoCliente.parcelas.some((item) => item.recebidaEm)) return { ok: false, erro: 'Já há parcela recebida: não dá para remover o valor extra.' }
+  const { extraDoCliente: _tirado, ...resto } = venda
+  return { ok: true, id: venda.id, base: trocarVenda(base, resto) }
+}
+
+/** Marca uma parcela como recebida (ou desfaz). Só o administrador. */
+export function receberParcelaDoExtra(base: BaseDados, autorId: string, vendaId: string, parcelaId: string, data: string | null): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador registra o recebimento das parcelas.' }
+  const { venda } = achada
+  const extra = venda.extraDoCliente
+  const parcela = extra?.parcelas.find((item) => item.id === parcelaId)
+  if (!extra || !parcela) return { ok: false, erro: 'Parcela não encontrada.' }
+  let recebidaEm: string | undefined
+  if (data !== null) {
+    const valor = interpretarData(data)
+    if (valor === 'invalida' || valor === null) return { ok: false, erro: 'Informe a data do recebimento (dia/mês/ano).', erros: { recebidaEm: 'Informe a data.' } }
+    recebidaEm = valor
+  }
+  const parcelas = extra.parcelas.map((item) => {
+    if (item.id !== parcelaId) return item
+    const { recebidaEm: _antiga, ...semData } = item
+    return recebidaEm ? { ...semData, recebidaEm } : semData
+  })
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: { ...extra, parcelas } }) }
+}
+
+export const totalRecebidoDoExtra = (extra: Pick<ExtraDoCliente, 'parcelas'> | undefined): number =>
+  (extra?.parcelas ?? []).filter((item) => item.recebidaEm).reduce((total, item) => total + centavos(item.valor), 0) / 100
+
+export const parcelasDoExtraEmAtraso = (extra: Pick<ExtraDoCliente, 'parcelas'> | undefined, hoje: string): ParcelaDoExtra[] =>
+  (extra?.parcelas ?? []).filter((item) => !item.recebidaEm && item.vencimento < hoje)

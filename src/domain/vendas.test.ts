@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  categoriasDeCustoDaVenda, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -308,5 +308,54 @@ describe('reserva opcional', () => {
     const cancelada = desistirDaVenda(base, eng, vendaId, 'Reserva cancelada', relogio)
     if (!cancelada.ok) throw new Error(cancelada.erro)
     expect(situacaoDaVenda(vendaAtiva(cancelada.base, 'u1'))).toBe('livre')
+  })
+})
+
+describe('valor extra do cliente', () => {
+  const entrada = (extra: Partial<Parameters<typeof salvarExtraDoCliente>[3]> = {}) => ({
+    valor: 10000, parcelas: [{ vencimento: '10/01/2027', valor: 5000 }, { vencimento: '10/02/2027', valor: 5000 }],
+    credor: 'Empresa', contaDeDestino: 'Conta da empresa', jurosMensalPercentual: 1, multaPercentual: 2, avalista: null, ...extra,
+  })
+
+  it('divide em parcelas mensais e a última leva os centavos', () => {
+    expect(dividirEmParcelas(10000, 3, '2027-01-31')).toEqual([
+      { vencimento: '2027-01-31', valor: 3333.33 }, { vencimento: '2027-02-28', valor: 3333.33 }, { vencimento: '2027-03-31', valor: 3333.34 },
+    ])
+    expect(dividirEmParcelas(0, 3, '2027-01-31')).toEqual([])
+    expect(dividirEmParcelas(100, 0, '2027-01-31')).toEqual([])
+  })
+
+  it('exige que a soma das parcelas bata, valida avalista, juros e multa', () => {
+    const { base, eng, vendaId } = reservada()
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ parcelas: [{ vencimento: '10/01/2027', valor: 4000 }] }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ parcelas: [{ vencimento: '31/02/2027', valor: 10000 }] }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ jurosMensalPercentual: 120 }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, eng, vendaId, entrada({ avalista: { nome: 'Pedro', cpf: '111', telefone: '', endereco: '' } }), relogio).ok).toBe(false)
+    expect(salvarExtraDoCliente(base, 'enc', vendaId, entrada(), relogio).ok).toBe(false)
+    const r = salvarExtraDoCliente(base, eng, vendaId, entrada({ avalista: { nome: 'Pedro', cpf: '390.533.447-05', telefone: '', endereco: 'Rua 1' } }), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const extra = vendaAtiva(r.base, 'u1')!.extraDoCliente!
+    expect(extra.parcelas.map((p) => [p.numero, p.vencimento, p.valor])).toEqual([[1, '2027-01-10', 5000], [2, '2027-02-10', 5000]])
+    expect(extra.avalista).toMatchObject({ nome: 'Pedro', cpf: '39053344705' })
+  })
+
+  it('o administrador recebe as parcelas; refazer o extra preserva as já recebidas; remover só sem recebimento', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    const r = salvarExtraDoCliente(base, eng, vendaId, entrada(), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const [p1] = vendaAtiva(r.base, 'u1')!.extraDoCliente!.parcelas
+    expect(receberParcelaDoExtra(r.base, eng, vendaId, p1!.id, '10/01/2027').ok).toBe(false)
+    expect(receberParcelaDoExtra(r.base, admin, vendaId, p1!.id, '').ok).toBe(false)
+    const rec = receberParcelaDoExtra(r.base, admin, vendaId, p1!.id, '10/01/2027')
+    if (!rec.ok) throw new Error(rec.erro)
+    expect(totalRecebidoDoExtra(vendaAtiva(rec.base, 'u1')!.extraDoCliente)).toBe(5000)
+    expect(parcelasDoExtraEmAtraso(vendaAtiva(rec.base, 'u1')!.extraDoCliente, '2027-03-01')).toHaveLength(1)
+    expect(removerExtraDoCliente(rec.base, eng, vendaId).ok).toBe(false)
+    const refeito = salvarExtraDoCliente(rec.base, eng, vendaId, entrada(), relogio)
+    if (!refeito.ok) throw new Error(refeito.erro)
+    expect(vendaAtiva(refeito.base, 'u1')!.extraDoCliente!.parcelas[0]!.recebidaEm).toBe('2027-01-10')
+    const desfeito = receberParcelaDoExtra(rec.base, admin, vendaId, p1!.id, null)
+    if (!desfeito.ok) throw new Error(desfeito.erro)
+    expect(removerExtraDoCliente(desfeito.base, eng, vendaId).ok).toBe(true)
   })
 })

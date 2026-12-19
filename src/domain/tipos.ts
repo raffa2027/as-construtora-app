@@ -156,6 +156,36 @@ export type EtapaDaVenda = {
 
 export type ClienteDaVenda = { nome: string; cpf: string; telefone: string; email: string }
 
+export type ParcelaDoExtra = {
+  id: string
+  numero: number
+  /** aaaa-mm-dd */
+  vencimento: string
+  valor: number
+  /** aaaa-mm-dd. Preenchido quando a parcela foi recebida. */
+  recebidaEm?: string
+}
+
+export type AvalistaDoExtra = { nome: string; cpf: string; telefone: string; endereco: string }
+
+/**
+ * Valor combinado com o cliente além do que a Caixa paga, em parcelas. Dá origem ao contrato de confissão de dívida e às promissórias.
+ * Não entra no cálculo do RET. Juros e multa por atraso, credor e avalista ainda dependem de definição do advogado ou do contador: ficam em aberto.
+ */
+export type ExtraDoCliente = {
+  valor: number
+  parcelas: ParcelaDoExtra[]
+  /** Quem recebe: a empresa ou a SPE. Texto livre até a definição. */
+  credor: string
+  /** Conta onde as parcelas caem (a da empresa ou a da SPE). */
+  contaDeDestino: string
+  jurosMensalPercentual: number | null
+  multaPercentual: number | null
+  avalista: AvalistaDoExtra | null
+  atualizadoEm: string
+  atualizadoPorNome: string
+}
+
 /**
  * A venda de uma unidade (um apartamento, um comprador, um corretor). A situação (reservada, em andamento, concluída) sai das etapas.
  * Uma unidade tem no máximo uma venda ativa; a que o cliente desistiu fica no histórico, com a desistência preenchida.
@@ -177,6 +207,8 @@ export type VendaUnidade = {
   /** Só depois da minuta (contrato). */
   cliente: ClienteDaVenda | null
   etapas: EtapaDaVenda[]
+  /** Valor extra do cliente, em parcelas, além do que a Caixa paga. */
+  extraDoCliente?: ExtraDoCliente
   /** O que a Caixa vai pagar por esta unidade. */
   valorCaixa: number | null
   recebidoEm: string | null

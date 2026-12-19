@@ -7,11 +7,11 @@ import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
+import { ESTADOS_CIVIS, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, compradoresDaVenda, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
-  type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
+  type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -233,6 +233,30 @@ function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Uni
   )
 }
 
+const entradaDoComprador = (comprador?: ClienteDaVenda | null): EntradaCliente => ({
+  nome: comprador?.nome ?? '', cpf: comprador ? formatarCpf(comprador.cpf) : '', telefone: comprador?.telefone ?? '', email: comprador?.email ?? '',
+  nacionalidade: comprador?.nacionalidade ?? '', estadoCivil: comprador?.estadoCivil ?? '', profissao: comprador?.profissao ?? '', identidade: comprador?.identidade ?? '', endereco: comprador?.endereco ?? '',
+})
+
+/** Dados de um comprador. Os do contrato (nacionalidade em diante) podem ficar para depois. */
+function CamposDoComprador({ valor, onChange, erros, prefixo = '' }: { valor: EntradaCliente; onChange: (novo: EntradaCliente) => void; erros: Record<string, string>; prefixo?: string }) {
+  const mudar = (campo: keyof EntradaCliente, texto: string) => onChange({ ...valor, [campo]: texto })
+  return (
+    <View style={{ gap: 8 }}>
+      <Campo rotulo="Nome" valor={valor.nome} onChange={(v) => mudar('nome', v)} erro={erros[`${prefixo}nome`]} />
+      <Campo rotulo="CPF" valor={valor.cpf} onChange={(v) => mudar('cpf', formatarCpf(v))} teclado="number-pad" erro={erros[`${prefixo}cpf`]} />
+      <Campo rotulo="Telefone" valor={valor.telefone} onChange={(v) => mudar('telefone', formatarTelefone(v))} teclado="phone-pad" erro={erros[`${prefixo}telefone`]} />
+      <Campo rotulo="E-mail (opcional)" valor={valor.email} onChange={(v) => mudar('email', v)} teclado="email-address" erro={erros[`${prefixo}email`]} />
+      <Text style={estilos.detalhe}>Dados para o contrato (pode completar depois):</Text>
+      <Campo rotulo="Nacionalidade" valor={valor.nacionalidade ?? ''} onChange={(v) => mudar('nacionalidade', v)} dica='Por exemplo: "brasileiro(a)".' />
+      <Seletor rotulo="Estado civil" valor={valor.estadoCivil || null} permitirVazio rotuloVazio="Não informado" opcoes={ESTADOS_CIVIS.map((item) => ({ valor: item, rotulo: item }))} onChange={(v) => mudar('estadoCivil', v ?? '')} />
+      <Campo rotulo="Profissão" valor={valor.profissao ?? ''} onChange={(v) => mudar('profissao', v)} />
+      <Campo rotulo="Identidade (número e órgão)" valor={valor.identidade ?? ''} onChange={(v) => mudar('identidade', v)} dica='Por exemplo: "1.521.945 SSP/DF".' />
+      <Campo rotulo="Endereço onde mora" valor={valor.endereco ?? ''} onChange={(v) => mudar('endereco', v)} multilinha />
+    </View>
+  )
+}
+
 function entradaDoLaudo(laudo: BaseDados['laudosUnidade'][number] | undefined): EntradaLaudo {
   return {
     vistoriaSolicitadaEm: formatarDataIso(laudo?.vistoriaSolicitadaEm), guiaPagaEm: formatarDataIso(laudo?.guiaPagaEm), vistoriaEm: formatarDataIso(laudo?.vistoriaEm),
@@ -249,7 +273,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const [observacao, setObservacao] = useState('')
   const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
   const [notaEtapa, setNotaEtapa] = useState('')
-  const [cliente, setCliente] = useState({ nome: venda?.cliente?.nome ?? '', cpf: venda?.cliente ? formatarCpf(venda.cliente.cpf) : '', telefone: venda?.cliente?.telefone ?? '', email: venda?.cliente?.email ?? '' })
+  const [cliente, setCliente] = useState<EntradaCliente>(() => entradaDoComprador(venda?.cliente))
+  const [segundo, setSegundo] = useState<EntradaCliente | null>(() => (venda?.segundoComprador ? entradaDoComprador(venda.segundoComprador) : null))
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
   const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
   const [motivoDesistencia, setMotivoDesistencia] = useState('')
@@ -299,17 +324,21 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const pedeComprador = naMinuta && !venda.cliente
   const camposDoComprador = (
     <View style={{ gap: 8 }}>
-      <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
-      <Campo rotulo="CPF" valor={cliente.cpf} onChange={(v) => setCliente((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.cpf} />
-      <Campo rotulo="Telefone" valor={cliente.telefone} onChange={(v) => setCliente((a) => ({ ...a, telefone: formatarTelefone(v) }))} teclado="phone-pad" erro={formulario.erros.telefone} />
-      <Campo rotulo="E-mail (opcional)" valor={cliente.email} onChange={(v) => setCliente((a) => ({ ...a, email: v }))} teclado="email-address" erro={formulario.erros.email} />
+      <CamposDoComprador valor={cliente} onChange={setCliente} erros={formulario.erros} />
+      {segundo ? (
+        <View style={{ gap: 8 }}>
+          <Text style={estilos.subtitulo}>Segundo comprador</Text>
+          <CamposDoComprador valor={segundo} onChange={setSegundo} erros={formulario.erros} prefixo="segundo." />
+          <Botao pequeno rotulo="Tirar o segundo comprador" variante="fantasma" onPress={() => setSegundo(null)} />
+        </View>
+      ) : <Botao pequeno rotulo="Incluir segundo comprador (cônjuge)" variante="secundario" onPress={() => setSegundo(entradaDoComprador(undefined))} testID="incluir-segundo-comprador" />}
     </View>
   )
   const calculo = comissaoDaVenda(venda)
   const aberta = situacao !== 'concluida'
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
-    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
+    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente, segundoComprador: segundo }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
     if (salvou) setNotaEtapa('')
   }
 
@@ -351,15 +380,15 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
       </View>
 
       <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Cliente</Text>
-        {venda.cliente ? (
-          <Text style={estilos.detalhe}>{[venda.cliente.nome, formatarCpf(venda.cliente.cpf), venda.cliente.telefone, venda.cliente.email].filter(Boolean).join(' · ')}</Text>
-        ) : null}
+        <Text style={estilos.titulo}>{venda.segundoComprador ? 'Compradores' : 'Cliente'}</Text>
+        {compradoresDaVenda(venda).map((comprador) => (
+          <Text key={comprador.cpf} style={estilos.detalhe}>{[comprador.nome, formatarCpf(comprador.cpf), comprador.telefone, comprador.email].filter(Boolean).join(' · ')}</Text>
+        ))}
         {!venda.cliente ? <Faixa texto="Os dados do comprador são preenchidos junto com a minuta (contrato), na etapa acima." /> : null}
         {venda.cliente && podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
             {camposDoComprador}
-            <Botao pequeno rotulo="Atualizar o cliente" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente), 'ficar')} />
+            <Botao pequeno rotulo="Atualizar os compradores" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />
           </View>
         ) : null}
       </View>

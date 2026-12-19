@@ -4,7 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
-  categoriasDeCustoDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -125,9 +125,21 @@ describe('venda da unidade', () => {
     const minuta = (cliente: { nome: string; cpf: string; telefone: string; email: string }, valorCaixa: number | null = 150000) => registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente, valorCaixa }, relogio)
     expect(minuta({ nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
     expect(minuta({ nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }, null).ok).toBe(false)
-    const m = minuta({ nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
+    const maria = { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com', estadoCivil: 'casado(a)', identidade: '1.521.945 SSP/DF' }
+    const comMesmoCpf = registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, segundoComprador: { ...maria, nome: 'Outro' }, valorCaixa: 150000 }, relogio)
+    expect(comMesmoCpf.ok).toBe(false)
+    const comSegundoRuim = registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, segundoComprador: { nome: '', cpf: '', telefone: '', email: '' }, valorCaixa: 150000 }, relogio)
+    expect(comSegundoRuim.ok).toBe(false)
+    if (!comSegundoRuim.ok) expect(comSegundoRuim.erros).toHaveProperty(['segundo.nome'])
+    const m = registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, segundoComprador: { nome: 'João Silva', cpf: '529.982.247-25', telefone: '(62) 98888-1111', email: '', profissao: 'marceneiro' }, valorCaixa: 150000 }, relogio)
     if (!m.ok) throw new Error(m.erro)
     atual = m.base
+    expect(compradoresDaVenda(vendaAtiva(atual, 'u1')!).map((item) => item.nome)).toEqual(['Maria Silva', 'João Silva'])
+    expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ estadoCivil: 'casado(a)', identidade: '1.521.945 SSP/DF' })
+    const semSegundo = salvarClienteDaVenda(atual, eng, vendaId, maria, null)
+    if (!semSegundo.ok) throw new Error(semSegundo.erro)
+    expect(compradoresDaVenda(vendaAtiva(semSegundo.base, 'u1')!)).toHaveLength(1)
+    expect(salvarClienteDaVenda(atual, eng, vendaId, maria, { ...maria }).ok).toBe(false)
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
     expect(vendaAtiva(atual, 'u1')!.valorCaixa).toBe(150000)
     expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria S. Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(true)

@@ -174,7 +174,22 @@ export type EtapaDaVenda = {
   observacao: string
 }
 
-export type ClienteDaVenda = { nome: string; cpf: string; telefone: string; email: string }
+export const ESTADOS_CIVIS = ['solteiro(a)', 'casado(a)', 'união estável', 'divorciado(a)', 'viúvo(a)'] as const
+
+/** Comprador da venda. Os dados de qualificação (nacionalidade em diante) entram no contrato e podem ser preenchidos depois. */
+export type ClienteDaVenda = {
+  nome: string
+  cpf: string
+  telefone: string
+  email: string
+  nacionalidade?: string
+  estadoCivil?: string
+  profissao?: string
+  /** Número da identidade com o órgão emissor: "1.521.945 SSP/DF". */
+  identidade?: string
+  /** Endereço onde mora, completo. */
+  endereco?: string
+}
 
 /** Empresas que vendem e recebem: a construtora, as SPEs e as filiais criadas para o RET. */
 export const TIPOS_DE_EMPRESA = ['CONSTRUTORA', 'SPE', 'FILIAL_RET'] as const
@@ -271,8 +286,10 @@ export type VendaUnidade = {
   /** Dia em que o fluxo da venda começou. Sem ele (e sem etapas), a unidade está só reservada. */
   iniciadaEm?: string
   observacao: string
-  /** Só depois da minuta (contrato). */
+  /** Só depois da minuta (contrato). É o comprador principal. */
   cliente: ClienteDaVenda | null
+  /** Segundo comprador (cônjuge ou sócio), se houver. No máximo dois compradores por venda. */
+  segundoComprador?: ClienteDaVenda | null
   etapas: EtapaDaVenda[]
   /** Valor extra do cliente, em parcelas, além do que a Caixa paga. */
   extraDoCliente?: ExtraDoCliente

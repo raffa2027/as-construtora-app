@@ -729,11 +729,35 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const [comprovante, setComprovante] = useState<ArquivoRevisao[]>([])
   const [jaPago, setJaPago] = useState<boolean | null>(null)
   const [ajuda, setAjuda] = useState(false)
+  const [verPagos, setVerPagos] = useState(false)
   const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
   const categorias = categoriasDeCustoDaVenda(base)
   const custos = custosDaUnidade(base, unidade.id)
+  const pendentes = custos.filter((conta) => conta.situacao === 'a_pagar')
+  const pagos = custos.filter((conta) => conta.situacao !== 'a_pagar')
+  const listaDeCustos = (contas: typeof custos) => (
+    <View style={{ gap: 6 }}>
+      <Lista>
+        {contas.map((conta, indice) => (
+          <Linha
+            key={conta.id}
+            primeira={indice === 0}
+            titulo={conta.descricao}
+            detalhe={`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}
+            direita={<Text style={estilos.valor}>{formatarMoeda(conta.valor)}</Text>}
+            onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)}
+          />
+        ))}
+      </Lista>
+      {contas.flatMap((conta) => conta.anexos.map((anexo) => (
+        <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas/anexo/${anexo.id}`)}>
+          <Text style={estilos.detalhe} numberOfLines={1}>{`${anexo.tipoDoc === 'guia' ? 'Guia' : anexo.tipoDoc === 'comprovante' ? 'Comprovante' : 'Anexo'} · ${conta.descricao} · ${anexo.nomeArquivo}`}</Text>
+        </Pressable>
+      )))}
+    </View>
+  )
   async function lancar() {
     const n = interpretarNumero(valor)
     const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: admin ? jaPago : false, dataPagamento }, relogio), 'ficar')
@@ -746,30 +770,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
         <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : 'O que são os custos da venda? ▾'}</Text>
       </Pressable>
       {ajuda ? <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
-      {custos.length > 0 ? (
-        <Lista>
-          {custos.map((conta, indice) => (
-            <Linha
-              key={conta.id}
-              primeira={indice === 0}
-              titulo={conta.descricao}
-              detalhe={`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}
-              direita={<Text style={estilos.valor}>{formatarMoeda(conta.valor)}</Text>}
-              onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)}
-            />
-          ))}
-        </Lista>
-      ) : null}
-      {custos.some((conta) => conta.anexos.length > 0) ? (
-        <View style={{ gap: 4 }}>
-          {custos.flatMap((conta) => conta.anexos.map((anexo) => (
-            <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas/anexo/${anexo.id}`)}>
-              <Text style={estilos.detalhe} numberOfLines={1}>{`${anexo.tipoDoc === 'guia' ? 'Guia' : anexo.tipoDoc === 'comprovante' ? 'Comprovante' : 'Anexo'} · ${conta.descricao} · ${anexo.nomeArquivo}`}</Text>
-            </Pressable>
-          )))}
-        </View>
-      ) : <Text style={estilos.detalhe}>Nenhum custo lançado ainda.</Text>}
-      {custos.length > 0 ? <Text style={estilos.subtitulo}>{`Total: ${formatarMoeda(totalDeCustosDaUnidade(base, unidade.id))}`}</Text> : null}
+      {custos.length > 0 ? <Text style={estilos.subtitulo}>{`Total dos custos: ${formatarMoeda(totalDeCustosDaUnidade(base, unidade.id))}`}</Text> : null}
       {podeLancar ? (
         categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
           <View style={{ gap: 8 }}>
@@ -805,6 +806,21 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
             <Botao rotulo={jaPago === null && admin ? 'Escolha se já pagou' : jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
           </View>
         )
+      ) : null}
+      {custos.length === 0 ? <Text style={estilos.detalhe}>Nenhum custo lançado ainda.</Text> : null}
+      {pendentes.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text style={estilos.subtitulo}>{`A pagar (${pendentes.length})`}</Text>
+          {listaDeCustos(pendentes)}
+        </View>
+      ) : null}
+      {pagos.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: verPagos }} onPress={() => setVerPagos((v) => !v)} hitSlop={8} testID="ver-custos-pagos">
+            <Text style={estilos.subtitulo}>{`Já pagos (${pagos.length}) ${verPagos ? '▴' : '▾'}`}</Text>
+          </Pressable>
+          {verPagos ? listaDeCustos(pagos) : null}
+        </View>
       ) : null}
     </View>
   )

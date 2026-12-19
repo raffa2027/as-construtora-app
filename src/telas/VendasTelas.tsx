@@ -527,7 +527,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         ))}
       </PainelRecolhivel>
 
-      <PainelRecolhivel titulo="Venda" resumo={`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}`}>
+      <PainelRecolhivel titulo="Corretagem" resumo={`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}`}>
         
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}

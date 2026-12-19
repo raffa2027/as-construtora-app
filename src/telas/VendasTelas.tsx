@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, empresasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
@@ -224,6 +224,23 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       )}
+    </View>
+  )
+}
+
+/** Cartão que se recolhe: fechado mostra só o título e um resumo; ao tocar, abre. */
+function PainelRecolhivel({ titulo, resumo, aberto: abertoInicial = false, children }: { titulo: string; resumo?: string; aberto?: boolean; children: ReactNode }) {
+  const [aberto, setAberto] = useState(abertoInicial)
+  return (
+    <View style={estilos.painel}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} accessibilityLabel={titulo} onPress={() => setAberto((v) => !v)} hitSlop={6} style={estilos.cabecalhoRecolhivel}>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.titulo}>{titulo}</Text>
+          {!aberto && resumo ? <Text style={estilos.detalhe} numberOfLines={2}>{resumo}</Text> : null}
+        </View>
+        <Text style={estilos.seta}>{aberto ? '▴' : '▾'}</Text>
+      </Pressable>
+      {aberto ? children : null}
     </View>
   )
 }
@@ -484,8 +501,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         </View>
       ) : null}
 
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Andamento</Text>
+      <PainelRecolhivel titulo="Andamento" resumo={textoDaEtapaAtual(venda) || 'Processo ainda não começou'}>
+        
         {ETAPAS_DA_VENDA.map((chave) => {
           const feita = [...venda.etapas].reverse().find((item) => item.chave === chave)
           const eProxima = !feita && chave === proxima
@@ -508,10 +525,10 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             </View>
           </View>
         ))}
-      </View>
+      </PainelRecolhivel>
 
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Venda</Text>
+      <PainelRecolhivel titulo="Venda" resumo={`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}`}>
+        
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
         {podeLancar && aberta && !venda.comissaoDespesaId ? (
@@ -520,10 +537,10 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
           </View>
         ) : null}
-      </View>
+      </PainelRecolhivel>
 
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>{venda.segundoComprador ? 'Compradores' : 'Cliente'}</Text>
+      <PainelRecolhivel titulo={venda.segundoComprador ? 'Compradores' : 'Cliente'} resumo={compradoresDaVenda(venda).map((item) => item.nome).join(' e ') || 'Preenchido junto com o contrato assinado'}>
+        
         {compradoresDaVenda(venda).map((comprador) => (
           <Text key={comprador.cpf} style={estilos.detalhe}>{[comprador.nome, formatarCpf(comprador.cpf), comprador.telefone, comprador.email].filter(Boolean).join(' · ')}</Text>
         ))}
@@ -534,10 +551,10 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <Botao pequeno rotulo="Atualizar os compradores" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />
           </View>
         ) : null}
-      </View>
+      </PainelRecolhivel>
 
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Valor da Caixa</Text>
+      <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>
+        
         <Text style={estilos.detalhe}>{venda.valorCaixa ? `A Caixa paga ${formatarMoeda(venda.valorCaixa)} por esta unidade${venda.recebidoEm ? ` · recebido em ${formatarDataIso(venda.recebidoEm)}` : ''}.` : 'Informe quanto a Caixa vai pagar por esta unidade.'}</Text>
         {podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
@@ -545,13 +562,13 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-caixa" onPress={() => { const n = interpretarNumero(valorCaixa); void formulario.executar(definirValorDaCaixa(base, usuario.id, venda.id, typeof n === 'number' ? n : null), 'ficar') }} />
           </View>
         ) : null}
-      </View>
+      </PainelRecolhivel>
 
       <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} empresaPadraoId={obra.empresaDeVendasId ?? null} />
 
       {admin ? (
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Comissão do corretor</Text>
+        <PainelRecolhivel titulo="Comissão do corretor" resumo={calculo.total > 0 ? formatarMoeda(calculo.total) : 'Não definida'}>
+          
           <Text style={estilos.detalhe}>{`Pelo percentual: ${formatarMoeda(calculo.porPercentual)} · extra: ${formatarMoeda(calculo.extra)} · total: ${formatarMoeda(calculo.total)}`}</Text>
           <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
           <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
@@ -562,17 +579,17 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             const extra = interpretarNumero(comissao.extra)
             void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
           }} />
-        </View>
+        </PainelRecolhivel>
       ) : null}
 
       {podeLancar && aberta ? (
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>O cliente desistiu?</Text>
+        <PainelRecolhivel titulo="O cliente desistiu?" resumo={'Registrar a desistência'}>
+          
           <Campo rotulo="Motivo" valor={motivoDesistencia} onChange={setMotivoDesistencia} multilinha />
           <Botao pequeno rotulo="Registrar a desistência" variante="perigo" desabilitado={formulario.salvando} testID="desistir-venda" onPress={async () => {
             if (await confirmar('Registrar a desistência?', 'A unidade volta a ficar livre. O histórico desta tentativa fica guardado.', 'Registrar', 'Cancelar')) await formulario.executar(desistirDaVenda(base, usuario.id, venda.id, motivoDesistencia, relogio), 'ficar')
           }} />
-        </View>
+        </PainelRecolhivel>
       ) : null}
     </View>
   )
@@ -636,8 +653,8 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   }
 
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Valor extra do cliente</Text>
+    <PainelRecolhivel titulo="Valor extra do cliente" resumo={extra ? `${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'}` : 'Nenhum'}>
+      
       <Text style={estilos.detalhe}>O que o cliente combinou pagar além da Caixa, em parcelas. Não entra no cálculo do RET.</Text>
       {diferenca !== null && preco ? (
         <Text style={estilos.detalhe}>{diferenca > 0 ? `Preço do apartamento ${formatarMoeda(preco)} menos Caixa ${formatarMoeda(venda.valorCaixa ?? 0)}: sobram ${formatarMoeda(diferenca)} para o cliente pagar à parte, se for combinado.` : 'A Caixa cobre o preço do apartamento: não há diferença para o cliente.'}</Text>
@@ -714,7 +731,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       ) : null}
-    </View>
+    </PainelRecolhivel>
   )
 }
 
@@ -890,6 +907,7 @@ const estilos = StyleSheet.create({
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   passo: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   passoMarca: { ...tipografia.titulo, color: tema.apagado, fontSize: 15, width: 16, textAlign: 'center' },
+  cabecalhoRecolhivel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
   unidade: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   seta: { color: tema.apagado, fontSize: 22 },

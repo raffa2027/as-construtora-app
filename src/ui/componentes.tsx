@@ -58,7 +58,7 @@ export function Tela({
 }: {
   titulo: string
   subtitulo?: string
-  /** Cabeçalho de uma linha só: marca, seta de voltar, título e avatar. O subtítulo vai para o começo do conteúdo. */
+  /** Cabeçalho baixo: marca, seta e casinha numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
   compacto?: boolean
   voltar?: boolean
   acao?: ReactNode
@@ -89,7 +89,7 @@ export function Tela({
     <KeyboardAvoidingView style={estilos.fundo}>
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
-          <View style={[estilos.marcaLinha, compacto && { flex: 1 }]}>
+          <View style={estilos.marcaLinha}>
             <Marca lugar="cabecalho" altura={compacto ? 30 : 36} variante={varianteDoFundo(tema.primaria)} />
             {voltar ? <View style={{ width: compacto ? 14 : 0 }} /> : null}
             {voltar ? (
@@ -107,7 +107,6 @@ export function Tela({
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" stroke={tema.sobrePrimaria} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} /></Svg>
               </Pressable>
             ) : null}
-            {compacto ? <Text style={estilos.tituloCompacto} numberOfLines={1}>{titulo}</Text> : null}
           </View>
           <View style={estilos.marcaLinha}>
             {usuario && naInicio ? (
@@ -118,7 +117,7 @@ export function Tela({
             {acao}
           </View>
         </View>
-        {teclado || compacto ? null : <Text style={estilos.titulo}>{titulo}</Text>}
+        {teclado ? null : <Text style={compacto ? estilos.tituloCompacto : estilos.titulo} numberOfLines={compacto ? 2 : undefined}>{titulo}</Text>}
         {subtitulo && !teclado && !compacto ? <Text style={estilos.subtitulo}>{subtitulo}</Text> : null}
       </View>
       <View style={estilos.corpo}>
@@ -615,7 +614,7 @@ const estilos = StyleSheet.create({
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
   seta: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 28, lineHeight: 30, paddingHorizontal: 4 },
-  tituloCompacto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 17, flex: 1 },
+  tituloCompacto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 20, marginTop: 2 },
   subtituloCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },

@@ -117,6 +117,7 @@ export function Cronograma({ obraId }: { obraId: string }) {
 
   return (
     <Tela
+      compacto
       titulo="Cronograma e etapas"
       subtitulo={obra.nome}
       fixo={etapas.length ? <BarraDeTotal soma={total} situacao={pesos ? 'Editando' : dados.confirmado ? 'Pesos confirmados' : 'A confirmar'} /> : undefined}

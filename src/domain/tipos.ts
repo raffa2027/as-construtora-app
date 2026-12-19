@@ -98,6 +98,8 @@ export type Obra = {
   lote?: string
   bairro?: string
   cep?: string
+  /** Foro do contrato de venda. Vazio: vale a comarca padrão das configurações de vendas, ou a cidade da obra. */
+  comarca?: string
   cidade: string
   uf: string
   status: StatusEmpreendimento
@@ -236,6 +238,10 @@ export type ConfiguracaoDeVendas = {
   multaPercentual: number | null
   /** Etapas do processo que a empresa não usa. Contrato assinado e Dinheiro recebido nunca saem. */
   etapasDesligadas?: ChaveEtapaVenda[]
+  /** Honorários de advogado no contrato de confissão de dívida, em % do valor cobrado. Vazio: 20. */
+  honorariosPercentual?: number | null
+  /** Foro padrão dos contratos. Cada obra pode ter o seu. */
+  comarcaPadrao?: string
 }
 
 export type ParcelaDoExtra = {

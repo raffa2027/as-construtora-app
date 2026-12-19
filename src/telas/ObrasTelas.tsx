@@ -73,6 +73,7 @@ function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra
     lote: obra?.lote ?? '',
     bairro: obra?.bairro ?? '',
     cep: formatarCep(obra?.cep ?? ''),
+    comarca: obra?.comarca ?? '',
     cidade: obra?.cidade ?? '',
     uf: obra?.uf ?? '',
     status: obra?.status ?? 'EM PLANEJAMENTO',
@@ -121,6 +122,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       <Campo rotulo="Lote" valor={entrada.lote ?? ''} onChange={(valor) => atualizar('lote', valor)} />
       <Campo rotulo="Bairro ou loteamento" valor={entrada.bairro ?? ''} onChange={(valor) => atualizar('bairro', valor)} />
       <Campo rotulo="CEP" valor={entrada.cep ?? ''} onChange={(valor) => atualizar('cep', formatarCep(valor))} teclado="number-pad" />
+      <Campo rotulo="Comarca do contrato (foro)" valor={entrada.comarca ?? ''} onChange={(valor) => atualizar('comarca', valor)} />
       <Campo rotulo="Cidade" valor={entrada.cidade} onChange={(valor) => atualizar('cidade', valor)} />
       <Seletor
         rotulo="UF"
@@ -222,6 +224,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
   const grupos = agruparUnidades(unidades, opcoesDeBloco(obra.estrutura), opcoesDeAndar(obra.estrutura), busca)
   const dados = [
     { titulo: 'Endereço', valor: [[obra.endereco, obra.numero].filter(Boolean).join(', '), obra.quadra ? `Quadra ${obra.quadra}` : '', obra.lote ? `Lote ${obra.lote}` : '', obra.bairro, obra.cidade, obra.uf, obra.cep ? `CEP ${formatarCep(obra.cep)}` : ''].filter(Boolean).join(' · ') },
+    { titulo: 'Comarca do contrato', valor: obra.comarca ?? '' },
     { titulo: 'Engenheiro', valor: engenheiro ? nomeExibicaoPessoa(engenheiro) : '' },
     { titulo: 'Início', valor: obra.inicio ? formatarDataIso(obra.inicio) : '' },
     { titulo: 'Previsão de término', valor: obra.previsaoTermino ? formatarDataIso(obra.previsaoTermino) : '' },

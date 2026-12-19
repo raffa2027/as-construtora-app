@@ -299,6 +299,7 @@ export type EntradaObra = {
   lote?: string
   bairro?: string
   cep?: string
+  comarca?: string
   cidade: string
   uf: string
   status: StatusEmpreendimento
@@ -362,6 +363,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       lote: (entrada.lote ?? '').trim(),
       bairro: (entrada.bairro ?? '').trim(),
       cep: soDigitos(entrada.cep ?? ''),
+      comarca: (entrada.comarca ?? '').trim(),
       cidade: entrada.cidade.trim(),
       uf,
       status,

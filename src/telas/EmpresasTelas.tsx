@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_ETAPA } from '@/domain/vendas'
@@ -120,19 +120,23 @@ export function ConfiguracaoDeVendasTela() {
   const atual = base ? configuracaoDeVendas(base) : null
   const [juros, setJuros] = useState<string | null>(null)
   const [multa, setMulta] = useState<string | null>(null)
+  const [honorarios, setHonorarios] = useState<string | null>(null)
+  const [comarca, setComarca] = useState<string | null>(null)
   const [desligadas, setDesligadas] = useState<ChaveEtapaVenda[] | null>(null)
   if (!base || !usuario || !atual) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
   const textoJuros = juros ?? (atual.jurosMensalPercentual !== null ? formatarNumero(atual.jurosMensalPercentual) : '')
   const textoMulta = multa ?? (atual.multaPercentual !== null ? formatarNumero(atual.multaPercentual) : '')
+  const textoHonorarios = honorarios ?? formatarNumero(atual.honorariosPercentual ?? HONORARIOS_PADRAO)
+  const textoComarca = comarca ?? atual.comarcaPadrao ?? ''
   const desligadasAgora = desligadas ?? atual.etapasDesligadas ?? []
   const alternar = (chave: ChaveEtapaVenda) => setDesligadas(desligadasAgora.includes(chave) ? desligadasAgora.filter((item) => item !== chave) : [...desligadasAgora, chave])
   const opcionais = ETAPAS_DA_VENDA.filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
   async function salvar() {
     const j = interpretarNumero(textoJuros)
     const m = interpretarNumero(textoMulta)
-    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora }), 'ficar')
-    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null) }
+    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora, honorariosPercentual: (() => { const h = interpretarNumero(textoHonorarios); return typeof h === 'number' ? h : null })(), comarcaPadrao: textoComarca }), 'ficar')
+    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null); setHonorarios(null); setComarca(null) }
   }
   return (
     <Tela titulo="Configurações de vendas" subtitulo="Valores padrão, para não digitar a cada venda.">
@@ -141,6 +145,9 @@ export function ConfiguracaoDeVendasTela() {
         <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={textoJuros} onChange={setJuros} erro={formulario.erros.juros} />
         <CampoDecimal rotulo="Multa por atraso (%)" valor={textoMulta} onChange={setMulta} erro={formulario.erros.multa} />
         <Text style={estilos.detalhe}>O valor extra do cliente já vem com estes números. Em cada venda o administrador pode ajustar, e o que vale é o que foi salvo naquela venda.</Text>
+        <CampoDecimal rotulo="Honorários de advogado no contrato (%)" valor={textoHonorarios} onChange={setHonorarios} erro={formulario.erros.honorarios} />
+        <Campo rotulo="Comarca padrão dos contratos (foro)" valor={textoComarca} onChange={setComarca} />
+        <Text style={estilos.detalhe}>A comarca pode ser trocada em cada obra, em Dados da obra. Sem nenhuma, vale a cidade da obra.</Text>
         <Text style={estilos.titulo}>Etapas do processo de venda</Text>
         <Text style={estilos.detalhe}>Escolha as etapas que a sua empresa acompanha. As desligadas somem do Andamento e não são exigidas. Isso não muda nada na aba Custos.</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>

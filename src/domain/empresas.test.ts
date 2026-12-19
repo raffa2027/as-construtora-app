@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
   configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
+  comarcaDaObra, honorariosDoContrato,
 } from '@/domain/empresas'
 import { atualizarObra } from '@/domain/operacoes'
 import type { EntradaEmpresa } from '@/domain/empresas'
@@ -81,6 +82,22 @@ describe('configurações de vendas', () => {
     const de_novo = salvarConfiguracaoDeVendas(r.base, admin, { jurosMensalPercentual: 3, multaPercentual: null })
     if (!de_novo.ok) throw new Error(de_novo.erro)
     expect(de_novo.base.configuracoesVendas).toHaveLength(1)
+  })
+  it('honorários (padrão 20%) e comarca padrão, com a comarca da obra por cima', () => {
+    const { base, admin } = cenario()
+    expect(honorariosDoContrato(base)).toBe(20)
+    expect(comarcaDaObra(base, { cidade: 'Goiânia' })).toBe('Goiânia')
+    expect(salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: null, multaPercentual: null, honorariosPercentual: 150 }).ok).toBe(false)
+    const r = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: null, multaPercentual: null, honorariosPercentual: 15, comarcaPadrao: ' Aparecida de Goiânia ' })
+    if (!r.ok) throw new Error(r.erro)
+    expect(honorariosDoContrato(r.base)).toBe(15)
+    expect(comarcaDaObra(r.base, { cidade: 'Goiânia' })).toBe('Aparecida de Goiânia')
+    expect(comarcaDaObra(r.base, { cidade: 'Goiânia', comarca: 'Anápolis' })).toBe('Anápolis')
+    // salvar só juros e multa não perde honorários nem comarca
+    const so = salvarConfiguracaoDeVendas(r.base, admin, { jurosMensalPercentual: 1, multaPercentual: 2 })
+    if (!so.ok) throw new Error(so.erro)
+    expect(honorariosDoContrato(so.base)).toBe(15)
+    expect(comarcaDaObra(so.base, { cidade: 'X' })).toBe('Aparecida de Goiânia')
   })
 })
 

@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  categoriasDeCustoDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -284,11 +284,15 @@ describe('valor de venda da unidade', () => {
 describe('reserva opcional', () => {
   it('a venda começa sem reserva nenhuma, só com o corretor', () => {
     const { base, eng } = cenario()
-    expect(iniciarVenda(base, eng, 'u1', { corretorId: null, interessado: '', observacao: '' }, relogio).ok).toBe(false)
-    const r = iniciarVenda(base, eng, 'u1', { corretorId: 'c1', interessado: '', observacao: '' }, relogio)
+    const r = iniciarVenda(base, eng, 'u1', { corretorId: null, interessado: '', observacao: '' }, relogio)
     if (!r.ok) throw new Error(r.erro)
     const venda = vendaAtiva(r.base, 'u1')!
     expect(venda.reservada).toBe(false)
+    expect(venda.corretorId).toBeNull()
+    const comCorretor = definirCorretorDaVenda(r.base, eng, venda.id, 'c1')
+    if (!comCorretor.ok) throw new Error(comCorretor.erro)
+    expect(vendaAtiva(comCorretor.base, 'u1')).toMatchObject({ corretorId: 'c1', comissaoPercentual: 3 })
+    expect(definirCorretorDaVenda(r.base, eng, venda.id, 'x').ok).toBe(false)
     expect(situacaoDaVenda(venda)).toBe('em_andamento')
     expect(iniciarVenda(r.base, eng, 'u1', { corretorId: 'c1', interessado: '', observacao: '' }, relogio).ok).toBe(false)
     const etapa = registrarEtapa(r.base, eng, venda.id, { chave: 'documentos', data: '10/12/2026', observacao: '' }, relogio)

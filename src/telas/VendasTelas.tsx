@@ -8,7 +8,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -223,7 +223,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
           <View style={{ gap: 10 }}>
             {corretores.length === 0 ? <Faixa texto="Ainda não há corretor cadastrado. Cadastre em Cadastros > Parceiros, tipo Corretor." /> : null}
             {corretores.length === 0 ? <Botao pequeno rotulo="Cadastrar corretor" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} /> : null}
-            <Seletor rotulo="Corretor" valor={corretorId} permitirVazio rotuloVazio="Escolha o corretor" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={setCorretorId} erro={formulario.erros.corretorId} />
+            <Seletor rotulo="Corretor (pode ficar para depois)" valor={corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={setCorretorId} erro={formulario.erros.corretorId} />
             <Campo rotulo="Nome do interessado ou comprador" valor={interessado} onChange={setInteressado} erro={formulario.erros.interessado} />
             <Campo rotulo="Observação" valor={observacao} onChange={setObservacao} multilinha />
             <Botao rotulo="Iniciar a venda" desabilitado={formulario.salvando} testID="iniciar-venda" onPress={() => void formulario.executar(iniciarVenda(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
@@ -268,6 +268,12 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         <Text style={estilos.titulo}>Venda</Text>
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
+        {podeLancar && aberta && !venda.comissaoDespesaId ? (
+          <View style={{ gap: 8 }}>
+            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => { if (valor) void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar') }} erro={formulario.erros.corretorId} />
+            {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
+          </View>
+        ) : null}
         {venda.etapas.map((etapa) => (
           <View key={etapa.id} style={estilos.etapa}>
             <Text style={estilos.valor}>{ROTULO_ETAPA[etapa.chave]}</Text>

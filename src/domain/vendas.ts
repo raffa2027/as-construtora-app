@@ -258,17 +258,29 @@ export function iniciarVenda(base: BaseDados, autorId: string, unidadeId: string
     if (situacaoDaVenda(existente) !== 'reservada') return { ok: false, erro: 'A venda desta unidade já começou.' }
     return { ok: true, id: existente.id, base: trocarVenda(base, { ...existente, iniciadaEm: relogio.agora().slice(0, 10) }) }
   }
+  // Vários corretores vendem: o corretor pode ser definido depois, antes de gerar a conta da comissão.
   const corretor = entrada.corretorId ? base.pessoas.find((item) => item.id === entrada.corretorId && item.papeis.includes('CORRETOR')) : undefined
-  if (!corretor) return { ok: false, erro: 'Escolha o corretor.', erros: { corretorId: 'Escolha o corretor.' } }
+  if (entrada.corretorId && !corretor) return { ok: false, erro: 'Escolha um corretor da lista.', erros: { corretorId: 'Escolha um corretor da lista.' } }
   const dia = relogio.agora().slice(0, 10)
   const venda: VendaUnidade = {
-    id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
+    id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor?.id ?? null, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
     reservadaEm: dia, reservada: false, iniciadaEm: dia, observacao: entrada.observacao.trim(), cliente: null, etapas: [],
     valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
-    comissaoPercentual: corretor.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
+    comissaoPercentual: corretor?.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
     criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
   }
   return { ok: true, id: venda.id, base: { ...base, vendasUnidade: [...base.vendasUnidade, venda] } }
+}
+
+/** Define (ou troca) o corretor da venda. O percentual passa a ser o do cadastro dele. Não muda depois que a conta da comissão foi gerada. */
+export function definirCorretorDaVenda(base: BaseDados, autorId: string, vendaId: string, corretorId: string | null): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda } = achada
+  if (venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) return { ok: false, erro: 'A conta da comissão já foi gerada: o corretor não muda mais.' }
+  const corretor = corretorId ? base.pessoas.find((item) => item.id === corretorId && item.papeis.includes('CORRETOR')) : undefined
+  if (!corretor) return { ok: false, erro: 'Escolha o corretor.', erros: { corretorId: 'Escolha o corretor.' } }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, corretorId: corretor.id, comissaoPercentual: corretor.comissaoPercentual ?? null }) }
 }
 
 export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string }
@@ -438,12 +450,14 @@ export function gerarContaDaComissao(base: BaseDados, autorId: string, vendaId: 
   if (venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) return { ok: false, erro: 'A conta da comissão já foi gerada.' }
   const concluida = situacaoDaVenda(venda) === 'concluida'
   if (!concluida && !entrada.adiantamento) return { ok: false, erro: 'A comissão só é liberada depois que a Caixa deposita. Para pagar antes, use o adiantamento.' }
+  if (!venda.corretorId) return { ok: false, erro: 'Informe o corretor da venda antes de gerar a conta da comissão.' }
   const comissao = comissaoDaVenda(venda)
   if (!(comissao.total > 0)) return { ok: false, erro: 'Informe o valor da Caixa e o percentual da comissão antes de gerar a conta.' }
   const categoria = base.categoriasDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(CATEGORIA_DA_COMISSAO))
   if (!categoria) return { ok: false, erro: SEM_CATEGORIAS_DE_VENDAS }
   const unidade = base.unidades.find((item) => item.id === venda.unidadeId)
   const corretor = base.pessoas.find((item) => item.id === venda.corretorId)
+  if (!corretor) return { ok: false, erro: 'Informe o corretor da venda antes de gerar a conta da comissão.' }
   const vencimento = interpretarData(entrada.vencimento)
   if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }
   const feita = salvarDespesa(base, autorId, venda.obraId, null, {

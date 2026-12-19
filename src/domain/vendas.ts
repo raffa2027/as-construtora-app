@@ -165,11 +165,13 @@ export function salvarMatricula(base: BaseDados, autorId: string, unidadeId: str
   const erros: Record<string, string> = {}
   if (!numero) erros.matricula = 'Informe o número da matrícula.'
   if (!cartorio) erros.cartorio = 'Informe o cartório de registro de imóveis.'
+  if (entrada.anexosNovos.length > 1) erros.anexo = 'A matrícula tem um arquivo só. Escolha um.'
   if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
   const atual = base.matriculasUnidade.find((item) => item.unidadeId === unidadeId)
   const matricula: MatriculaDaUnidade = {
     id: unidadeId, obraId: unidade.obraId, unidadeId, numero, cartorio,
-    anexos: [...(atual?.anexos ?? []), ...entrada.anexosNovos.map((arquivo) => novoAnexo(arquivo, autor, relogio))],
+    // Um arquivo só: o novo substitui o anterior.
+    anexos: entrada.anexosNovos.length ? entrada.anexosNovos.map((arquivo) => novoAnexo(arquivo, autor, relogio)) : atual?.anexos.slice(-1) ?? [],
     atualizadoEm: relogio.agora(), atualizadoPorNome: autor.nome,
   }
   return { ok: true, id: unidadeId, base: { ...base, matriculasUnidade: [...base.matriculasUnidade.filter((item) => item.unidadeId !== unidadeId), matricula] } }

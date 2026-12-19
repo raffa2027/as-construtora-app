@@ -399,6 +399,12 @@ describe('valor extra do cliente', () => {
     if (!de_novo.ok) throw new Error(de_novo.erro)
     expect(de_novo.base.matriculasUnidade).toHaveLength(1)
     expect(de_novo.base.matriculasUnidade[0]!.anexos).toHaveLength(1)
+    expect(de_novo.base.matriculasUnidade[0]!.anexos[0]!.nomeArquivo).toBe('m.pdf')
+    expect(salvarMatricula(r.base, admin, 'u1', { numero: '300', cartorio: 'Cartório Y', anexosNovos: [arquivo, arquivo] }, relogio).ok).toBe(false)
+    const trocado = salvarMatricula(r.base, admin, 'u1', { numero: '300', cartorio: 'Cartório Y', anexosNovos: [{ nomeArquivo: 'outro.pdf', tipoMime: 'application/pdf', tamanho: 5, uri: 'y' } as never] }, relogio)
+    if (!trocado.ok) throw new Error(trocado.erro)
+    expect(trocado.base.matriculasUnidade[0]!.anexos).toHaveLength(1)
+    expect(trocado.base.matriculasUnidade[0]!.anexos[0]!.nomeArquivo).toBe('outro.pdf')
   })
 
 })

@@ -214,15 +214,17 @@ function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Uni
             <View style={estilos.dado}><Text style={estilos.detalhe}>Matrícula nº</Text><Text style={[estilos.valor, !matricula ? { color: tema.apagado } : null]}>{matricula?.numero || 'Não informada'}</Text></View>
             <View style={[estilos.dado, { borderTopWidth: 1, borderTopColor: tema.borda }]}><Text style={estilos.detalhe}>Cartório</Text><Text style={[estilos.valor, { flex: 1, textAlign: 'right' }, !matricula ? { color: tema.apagado } : null]}>{matricula?.cartorio || 'Não informado'}</Text></View>
           </Lista>
-          {(matricula?.anexos ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+          {(matricula?.anexos.slice(-1) ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
           {admin ? <Botao pequeno rotulo={matricula ? 'Atualizar matrícula' : 'Registrar matrícula'} variante="secundario" onPress={() => { setNumero(matricula?.numero ?? ''); setCartorio(matricula?.cartorio ?? ''); setNovos([]); setEditando(true) }} testID="editar-matricula" /> : <Text style={estilos.detalhe}>Só o administrador registra a matrícula.</Text>}
         </>
       ) : (
         <View style={{ gap: 10 }}>
           <Campo rotulo="Número da matrícula" valor={numero} onChange={setNumero} erro={formulario.erros.matricula} />
           <Campo rotulo="Cartório de registro de imóveis" valor={cartorio} onChange={setCartorio} erro={formulario.erros.cartorio} dica='Por exemplo: "Cartório de Registro de Imóveis da 1ª Circunscrição de Luziânia-GO".' />
-          {novos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setNovos(novos.filter((_, j) => j !== i))} />)}
-          <EscolherAnexo aoEscolher={(arquivos) => setNovos([...novos, ...arquivos])} desabilitado={formulario.salvando} />
+          {novos.length ? <LinhaDeAnexo anexo={novos[0]!} onRemover={() => setNovos([])} /> : matricula?.anexos.length ? <LinhaDeAnexo anexo={matricula.anexos[matricula.anexos.length - 1]!} /> : null}
+          <Text style={estilos.detalhe}>A matrícula tem um arquivo só (PDF ou uma foto). Se escolher outro, ele substitui o atual.</Text>
+          <EscolherAnexo aoEscolher={(arquivos) => setNovos(arquivos.slice(0, 1))} desabilitado={formulario.salvando} />
+          {formulario.erros.anexo ? <Faixa tom="erro" texto={formulario.erros.anexo} /> : null}
           <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar matrícula'} desabilitado={formulario.salvando} testID="salvar-matricula" onPress={async () => { if (await formulario.executar(salvarMatricula(base, usuario.id, unidade.id, { numero, cartorio, anexosNovos: novos }, relogio), 'ficar')) setEditando(false) }} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEditando(false); formulario.setErro(null) }} />
         </View>

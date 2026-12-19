@@ -15,7 +15,6 @@ import {
   View,
   type KeyboardTypeOptions,
 } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput, type InstanciaCampo } from '@/ui/texto'
@@ -58,7 +57,7 @@ export function Tela({
 }: {
   titulo: string
   subtitulo?: string
-  /** Cabeçalho baixo: marca, seta e casinha numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
+  /** Cabeçalho baixo: marca (leva ao início) e Voltar numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
   compacto?: boolean
   voltar?: boolean
   acao?: ReactNode
@@ -90,14 +89,10 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            <Marca lugar="cabecalho" altura={compacto ? 30 : 36} variante={varianteDoFundo(tema.primaria)} />
-            {voltar ? <View style={{ width: compacto ? 14 : 0 }} /> : null}
-            {voltar && !naInicio && !lateral ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={10} onPress={() => router.replace('/')}>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" stroke={tema.sobrePrimaria} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} /></Svg>
-              </Pressable>
-            ) : null}
-            {voltar && !naInicio && !lateral ? <View style={{ width: compacto ? 6 : 0 }} /> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
+              <Marca lugar="cabecalho" altura={compacto ? 30 : 36} variante={varianteDoFundo(tema.primaria)} />
+            </Pressable>
+            {voltar ? <View style={{ width: compacto ? 22 : 0 }} /> : null}
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -614,7 +609,6 @@ const estilos = StyleSheet.create({
   barraLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   voltar: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 16 },
-  seta: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 28, lineHeight: 30, paddingHorizontal: 4 },
   tituloCompacto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 20, marginTop: 2 },
   subtituloCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },

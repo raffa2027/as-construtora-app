@@ -120,13 +120,13 @@ describe('venda da unidade', () => {
     }
     expect(situacaoDaVenda(vendaAtiva(atual, 'u1'))).toBe('em_andamento')
     expect(etapa(atual, 'minuta').ok).toBe(false)
-    expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
-    const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
-    if (!c.ok) throw new Error(c.erro)
-    atual = c.base
-    const m = etapa(atual, 'minuta')
+    const minuta = (cliente: { nome: string; cpf: string; telefone: string; email: string }) => registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente }, relogio)
+    expect(minuta({ nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
+    const m = minuta({ nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
     if (!m.ok) throw new Error(m.erro)
     atual = m.base
+    expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
+    expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria S. Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(true)
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
     for (const chave of ['itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const) {
       const r = etapa(atual, chave)
@@ -241,12 +241,8 @@ describe('custos da venda e conta da comissão', () => {
     let atual = base
     const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const
     for (const chave of passos) {
-      if (chave === 'minuta') {
-        const c = salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' })
-        if (!c.ok) throw new Error(c.erro)
-        atual = c.base
-      }
-      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '' }, relogio)
+      const cliente = chave === 'minuta' ? { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' } : undefined
+      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente }, relogio)
       if (!r.ok) throw new Error(r.erro)
       atual = r.base
     }

@@ -207,7 +207,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const [observacao, setObservacao] = useState('')
   const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
   const [notaEtapa, setNotaEtapa] = useState('')
-  const [cliente, setCliente] = useState({ nome: '', cpf: '', telefone: '', email: '' })
+  const [cliente, setCliente] = useState({ nome: venda?.cliente?.nome ?? '', cpf: venda?.cliente ? formatarCpf(venda.cliente.cpf) : '', telefone: venda?.cliente?.telefone ?? '', email: venda?.cliente?.email ?? '' })
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
   const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
   const [motivoDesistencia, setMotivoDesistencia] = useState('')
@@ -253,12 +253,20 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
     )
   }
   const proxima = proximaEtapa(venda)
-  const temMinuta = venda.etapas.some((etapa) => etapa.chave === 'minuta')
+  const pedeComprador = proxima === 'minuta' && !venda.cliente
+  const camposDoComprador = (
+    <View style={{ gap: 8 }}>
+      <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
+      <Campo rotulo="CPF" valor={cliente.cpf} onChange={(v) => setCliente((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.cpf} />
+      <Campo rotulo="Telefone" valor={cliente.telefone} onChange={(v) => setCliente((a) => ({ ...a, telefone: formatarTelefone(v) }))} teclado="phone-pad" erro={formulario.erros.telefone} />
+      <Campo rotulo="E-mail (opcional)" valor={cliente.email} onChange={(v) => setCliente((a) => ({ ...a, email: v }))} teclado="email-address" erro={formulario.erros.email} />
+    </View>
+  )
   const calculo = comissaoDaVenda(venda)
   const aberta = situacao !== 'concluida'
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
-    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa }, relogio), 'ficar')
+    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' && !venda!.cliente ? { cliente } : {}) }, relogio), 'ficar')
     if (salvou) setNotaEtapa('')
   }
 
@@ -283,6 +291,12 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         {aberta && podeLancar ? (
           <View style={{ gap: 8 }}>
             <Text style={estilos.subtitulo}>{proxima ? `Próxima etapa: ${ROTULO_ETAPA[proxima]}` : 'Todas as etapas registradas.'}</Text>
+            {pedeComprador ? (
+              <View style={{ gap: 6 }}>
+                <Text style={estilos.subtitulo}>Dados do comprador (vêm na minuta)</Text>
+                {camposDoComprador}
+              </View>
+            ) : null}
             <CampoData rotulo="Data" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />
             <Campo rotulo="Observação" valor={notaEtapa} onChange={setNotaEtapa} multilinha erro={formulario.erros.observacao} />
             {proxima ? <Botao rotulo={`Registrar: ${ROTULO_ETAPA[proxima]}`} desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
@@ -297,14 +311,11 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         {venda.cliente ? (
           <Text style={estilos.detalhe}>{[venda.cliente.nome, formatarCpf(venda.cliente.cpf), venda.cliente.telefone, venda.cliente.email].filter(Boolean).join(' · ')}</Text>
         ) : null}
-        {!venda.cliente && !temMinuta ? <Faixa texto="Cadastre os dados do comprador antes de registrar a minuta (contrato)." /> : null}
-        {podeLancar && aberta ? (
+        {!venda.cliente ? <Faixa texto="Os dados do comprador são preenchidos junto com a minuta (contrato), na etapa acima." /> : null}
+        {venda.cliente && podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
-            <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
-            <Campo rotulo="CPF" valor={cliente.cpf} onChange={(v) => setCliente((a) => ({ ...a, cpf: formatarCpf(v) }))} teclado="number-pad" erro={formulario.erros.cpf} />
-            <Campo rotulo="Telefone" valor={cliente.telefone} onChange={(v) => setCliente((a) => ({ ...a, telefone: formatarTelefone(v) }))} teclado="phone-pad" erro={formulario.erros.telefone} />
-            <Campo rotulo="E-mail" valor={cliente.email} onChange={(v) => setCliente((a) => ({ ...a, email: v }))} teclado="email-address" erro={formulario.erros.email} />
-            <Botao pequeno rotulo={venda.cliente ? 'Atualizar o cliente' : 'Salvar o cliente'} variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente), 'ficar')} />
+            {camposDoComprador}
+            <Botao pequeno rotulo="Atualizar o cliente" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente), 'ficar')} />
           </View>
         ) : null}
       </View>

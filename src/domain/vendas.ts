@@ -283,7 +283,7 @@ export function definirCorretorDaVenda(base: BaseDados, autorId: string, vendaId
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, corretorId: corretor.id, comissaoPercentual: corretor.comissaoPercentual ?? null }) }
 }
 
-export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string }
+export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string; /** Na minuta: os dados do comprador, que vêm no próprio contrato. Obrigatórios se a venda ainda não tem cliente. */ cliente?: EntradaCliente }
 
 export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaEtapa, relogio: Relogio): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
@@ -292,16 +292,22 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   if (situacaoDaVenda(venda) === 'concluida') return { ok: false, erro: 'Esta venda já foi concluída.' }
   const data = interpretarData(entrada.data)
   if (data === 'invalida' || data === null) return { ok: false, erro: 'Informe a data (dia/mês/ano).', erros: { data: 'Informe a data.' } }
+  let clienteDaMinuta: ClienteDaVenda | null = null
   if (entrada.chave === 'pendencia') {
     if (!entrada.observacao.trim()) return { ok: false, erro: 'Conte o que a Caixa pediu.', erros: { observacao: 'Conte o que foi pedido.' } }
   } else {
     const proxima = proximaEtapa(venda)
     if (entrada.chave !== proxima) return { ok: false, erro: proxima ? `A próxima etapa é "${ROTULO_ETAPA[proxima]}".` : 'Todas as etapas já foram registradas.' }
-    if (entrada.chave === 'minuta' && !venda.cliente) return { ok: false, erro: 'Cadastre os dados do comprador (nome, CPF e telefone) antes de registrar a minuta.', erros: { nome: 'Cadastre o comprador.' } }
+    if (entrada.chave === 'minuta' && !venda.cliente) {
+      if (!entrada.cliente) return { ok: false, erro: 'Preencha os dados do comprador (nome, CPF e telefone) para registrar a minuta.', erros: { nome: 'Informe o comprador.' } }
+      const conferido = conferirCliente(entrada.cliente)
+      if ('erros' in conferido) return { ok: false, erro: 'Revise os dados do comprador.', erros: conferido.erros }
+      clienteDaMinuta = conferido.cliente
+    }
     if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
   }
   const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
-  const nova: VendaUnidade = { ...venda, etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
+  const nova: VendaUnidade = { ...venda, ...(clienteDaMinuta ? { cliente: clienteDaMinuta } : {}), etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
 }
 
@@ -319,11 +325,17 @@ export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: s
 
 export type EntradaCliente = { nome: string; cpf: string; telefone: string; email: string }
 
-/** O comprador é cadastrado antes da minuta: o contrato precisa dos dados dele. */
+/** Corrige os dados do comprador. O cadastro inicial acontece junto com a minuta, que já traz os dados dele. */
 export function salvarClienteDaVenda(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaCliente): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
   if (typeof achada === 'string') return { ok: false, erro: achada }
   const { venda } = achada
+  const conferido = conferirCliente(entrada)
+  if ('erros' in conferido) return { ok: false, erro: 'Revise o cadastro do cliente.', erros: conferido.erros }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, cliente: conferido.cliente }) }
+}
+
+function conferirCliente(entrada: EntradaCliente): { cliente: ClienteDaVenda } | { erros: Record<string, string> } {
   const erros: Record<string, string> = {}
   if (!entrada.nome.trim()) erros.nome = 'Informe o nome.'
   if (!entrada.cpf.trim()) erros.cpf = 'Informe o CPF.'
@@ -331,9 +343,8 @@ export function salvarClienteDaVenda(base: BaseDados, autorId: string, vendaId: 
   if (!entrada.telefone.trim()) erros.telefone = 'Informe o telefone.'
   else if (!telefoneValido(entrada.telefone)) erros.telefone = 'Telefone inválido. Use DDD e 8 ou 9 dígitos.'
   if (entrada.email.trim() && !emailValido(entrada.email)) erros.email = 'E-mail inválido.'
-  if (Object.keys(erros).length) return { ok: false, erro: 'Revise o cadastro do cliente.', erros }
-  const cliente: ClienteDaVenda = { nome: entrada.nome.trim(), cpf: soDigitos(entrada.cpf), telefone: formatarTelefone(entrada.telefone), email: entrada.email.trim() }
-  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, cliente }) }
+  if (Object.keys(erros).length) return { erros }
+  return { cliente: { nome: entrada.nome.trim(), cpf: soDigitos(entrada.cpf), telefone: formatarTelefone(entrada.telefone), email: entrada.email.trim() } }
 }
 
 export const cpfDoCliente = (cliente: Pick<ClienteDaVenda, 'cpf'>) => formatarCpf(cliente.cpf)

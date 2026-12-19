@@ -151,6 +151,7 @@ export function CategoriasDespesaTela() {
                       <Text style={[estilos.nomeCategoria, categoria.inativo && estilos.inativa]}>{categoria.nome}</Text>
                       {categoria.inativo ? <Text style={estilos.selo}>INATIVA</Text> : null}
                       {categoria.automatica ? <Text style={estilos.selo}>Automática</Text> : null}
+                      {!categoria.automatica && edicao === null ? <Text style={[estilos.editar, { marginLeft: 'auto' }]}>Editar</Text> : null}
                     </Pressable>
                   ))}
                   {categorias.length === 0 ? <Text style={[estilos.nota, { padding: 12 }]}>Nenhuma categoria neste grupo.</Text> : null}

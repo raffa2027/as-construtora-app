@@ -123,7 +123,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
     .filter((item) => (item.rota === '/' ? caminho === '/' : caminho === item.rota || caminho.startsWith(`${item.rota}/`)))
     .sort((a, b) => b.rota.length - a.rota.length)[0]
   // Na tela da própria obra (que não é de nenhum grupo), abre o primeiro grupo para o menu não ficar só com títulos.
-  const grupoAtivo = (ativo ? itens.find((item) => item.id === ativo) : daRota)?.grupo ?? (escopo === 'obra' ? itens[0]?.grupo : undefined)
+  const grupoAtivo = (ativo ? itens.find((item) => item.id === ativo) : daRota)?.grupo ?? (escopo === 'obra' ? itens.find((item) => item.grupo)?.grupo : undefined)
   const aberto = (grupo: string) => abertos[grupo] ?? grupo === grupoAtivo
   function alternarGrupo(grupo: string) {
     const novo = { ...abertos, [grupo]: !aberto(grupo) }

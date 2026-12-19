@@ -66,8 +66,10 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
-  return ITENS_DA_OBRA
+  const itens = ITENS_DA_OBRA
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, item.acao ?? 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho, grupo }) => ({ id, titulo, curto, rota: caminho(obraId), grupo }))
+  // A casinha no topo leva à página inicial de qualquer tela da obra.
+  return [{ id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' }, ...itens]
 }

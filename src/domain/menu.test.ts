@@ -29,7 +29,7 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Vendas da obra', 'Orçamentos', 'Orçado × realizado', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+      'Início', 'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Vendas da obra', 'Orçamentos', 'Orçado × realizado', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
       'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Resumo de despesas', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Condições de pagamento',
     ])
   })
@@ -37,7 +37,7 @@ describe('menu lateral', () => {
   it('os itens vêm agrupados, e o engenheiro não recebe o grupo que ficaria vazio', () => {
     const grupos = (lista: { grupo?: string }[]) => [...new Set(lista.map((item) => item.grupo ?? ''))]
     expect(grupos(itensDoMenu(base, admin, perfil('admin')))).toEqual(['', 'Aprovações', 'Financeiro', 'Cadastros', 'Documentos', 'Administração'])
-    expect(grupos(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1'))).toEqual(['Obra', 'Orçamento', 'Compras e estoque', 'Mão de obra', 'Financeiro', 'Cadastros'])
+    expect(grupos(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1'))).toEqual(['', 'Obra', 'Orçamento', 'Compras e estoque', 'Mão de obra', 'Financeiro', 'Cadastros'])
     const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
     expect(grupos(itensDoMenu(base, engenheiro, perfil('engenheiro')))).not.toContain('Administração')
     expect(grupos(itensDoMenu(base, engenheiro, perfil('engenheiro')))).not.toContain('Financeiro')
@@ -47,7 +47,7 @@ describe('menu lateral', () => {
     const encarregado = { ...admin, id: 'u-enc', perfilId: perfil('encarregado').id, administradorGeral: false, obraIds: ['obra-1'] }
     expect(itensDoMenu(base, encarregado, perfil('encarregado')).map((item) => item.titulo)).toEqual(['Início', 'Alertas', 'Conversas'])
     expect(itensDoMenuDaObra(base, encarregado, perfil('encarregado'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+      'Início', 'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
     ])
   })
 

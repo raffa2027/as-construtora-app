@@ -15,6 +15,7 @@ import {
   View,
   type KeyboardTypeOptions,
 } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { Text, TextInput, type InstanciaCampo } from '@/ui/texto'
@@ -102,13 +103,12 @@ export function Tela({
                 <Text style={compacto ? estilos.seta : estilos.voltar}>{compacto ? '‹' : 'Voltar'}</Text>
               </Pressable>
             ) : null}
-            {compacto ? (
-              <Text style={estilos.tituloCompacto} numberOfLines={1}>{titulo}</Text>
-            ) : voltar && !naInicio ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={8} onPress={() => router.replace('/')}>
-                <Text style={estilos.inicio}>Início</Text>
+            {voltar && !naInicio && !lateral ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={10} onPress={() => router.replace('/')}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" stroke={tema.sobrePrimaria} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} /></Svg>
               </Pressable>
             ) : null}
+            {compacto ? <Text style={estilos.tituloCompacto} numberOfLines={1}>{titulo}</Text> : null}
           </View>
           <View style={estilos.marcaLinha}>
             {usuario ? (
@@ -618,7 +618,6 @@ const estilos = StyleSheet.create({
   seta: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 28, lineHeight: 30, paddingHorizontal: 4 },
   tituloCompacto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 17, flex: 1 },
   subtituloCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
-  inicio: { ...tipografia.texto, color: tema.sobrePrimaria, fontSize: 13, opacity: 0.75 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },
   corpo: { flex: 1, flexDirection: 'row' },

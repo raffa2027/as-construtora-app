@@ -283,7 +283,9 @@ export function definirCorretorDaVenda(base: BaseDados, autorId: string, vendaId
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, corretorId: corretor.id, comissaoPercentual: corretor.comissaoPercentual ?? null }) }
 }
 
-export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string; /** Na minuta: os dados do comprador, que vêm no próprio contrato. Obrigatórios se a venda ainda não tem cliente. */ cliente?: EntradaCliente }
+export type EntradaEtapa = { chave: ChaveEtapaVenda | 'pendencia'; data: string; observacao: string; /** Na minuta: os dados do comprador, que vêm no próprio contrato. Obrigatórios se a venda ainda não tem cliente. */ cliente?: EntradaCliente
+  /** Na minuta: o valor que a Caixa vai pagar, conforme o contrato. Obrigatório se a venda ainda não tem valor da Caixa. */
+  valorCaixa?: number | null }
 
 export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaEtapa, relogio: Relogio): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
@@ -293,11 +295,17 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   const data = interpretarData(entrada.data)
   if (data === 'invalida' || data === null) return { ok: false, erro: 'Informe a data (dia/mês/ano).', erros: { data: 'Informe a data.' } }
   let clienteDaMinuta: ClienteDaVenda | null = null
+  let valorDaMinuta: number | null = null
   if (entrada.chave === 'pendencia') {
     if (!entrada.observacao.trim()) return { ok: false, erro: 'Conte o que a Caixa pediu.', erros: { observacao: 'Conte o que foi pedido.' } }
   } else {
     const proxima = proximaEtapa(venda)
     if (entrada.chave !== proxima) return { ok: false, erro: proxima ? `A próxima etapa é "${ROTULO_ETAPA[proxima]}".` : 'Todas as etapas já foram registradas.' }
+    if (entrada.chave === 'minuta') {
+      const informado = entrada.valorCaixa ?? venda.valorCaixa
+      if (!(typeof informado === 'number' && Number.isFinite(informado) && informado > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar, conforme o contrato.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
+      valorDaMinuta = Math.round(informado * 100) / 100
+    }
     if (entrada.chave === 'minuta' && !venda.cliente) {
       if (!entrada.cliente) return { ok: false, erro: 'Preencha os dados do comprador (nome, CPF e telefone) para registrar a minuta.', erros: { nome: 'Informe o comprador.' } }
       const conferido = conferirCliente(entrada.cliente)
@@ -307,7 +315,7 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
     if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
   }
   const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
-  const nova: VendaUnidade = { ...venda, ...(clienteDaMinuta ? { cliente: clienteDaMinuta } : {}), etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
+  const nova: VendaUnidade = { ...venda, ...(clienteDaMinuta ? { cliente: clienteDaMinuta } : {}), ...(valorDaMinuta !== null ? { valorCaixa: valorDaMinuta } : {}), etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
 }
 

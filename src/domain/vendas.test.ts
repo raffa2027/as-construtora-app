@@ -108,7 +108,7 @@ describe('venda da unidade', () => {
     expect(reservarUnidade(base, 'enc', 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio).ok).toBe(false)
   })
 
-  it('anda pelas etapas em ordem; a minuta pede o comprador; recebido pede o valor da Caixa', () => {
+  it('anda pelas etapas em ordem; a minuta pede o comprador e o valor da Caixa', () => {
     const { base, eng, vendaId } = reservada()
     const etapa = (b: BaseDados, chave: Parameters<typeof registrarEtapa>[3]['chave'], data = '10/12/2026') => registrarEtapa(b, eng, vendaId, { chave, data, observacao: '' }, relogio)
     expect(etapa(base, 'minuta').ok).toBe(false)
@@ -120,12 +120,14 @@ describe('venda da unidade', () => {
     }
     expect(situacaoDaVenda(vendaAtiva(atual, 'u1'))).toBe('em_andamento')
     expect(etapa(atual, 'minuta').ok).toBe(false)
-    const minuta = (cliente: { nome: string; cpf: string; telefone: string; email: string }) => registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente }, relogio)
+    const minuta = (cliente: { nome: string; cpf: string; telefone: string; email: string }, valorCaixa: number | null = 150000) => registrarEtapa(atual, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente, valorCaixa }, relogio)
     expect(minuta({ nome: '', cpf: '111', telefone: '1', email: 'x' }).ok).toBe(false)
+    expect(minuta({ nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }, null).ok).toBe(false)
     const m = minuta({ nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: 'maria@exemplo.com' })
     if (!m.ok) throw new Error(m.erro)
     atual = m.base
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
+    expect(vendaAtiva(atual, 'u1')!.valorCaixa).toBe(150000)
     expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria S. Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(true)
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
     for (const chave of ['itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const) {
@@ -134,9 +136,9 @@ describe('venda da unidade', () => {
       atual = r.base
     }
     expect(proximaEtapa(vendaAtiva(atual, 'u1')!)).toBe('recebido')
-    expect(etapa(atual, 'recebido').ok).toBe(false)
-    const v = definirValorDaCaixa(atual, eng, vendaId, 150000)
+    const v = definirValorDaCaixa(atual, eng, vendaId, 148000)
     if (!v.ok) throw new Error(v.erro)
+    expect(vendaAtiva(v.base, 'u1')!.valorCaixa).toBe(148000)
     const fim = etapa(v.base, 'recebido', '20/12/2026')
     if (!fim.ok) throw new Error(fim.erro)
     expect(situacaoDaVenda(vendaAtiva(fim.base, 'u1'))).toBe('concluida')
@@ -242,7 +244,7 @@ describe('custos da venda e conta da comissão', () => {
     const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] as const
     for (const chave of passos) {
       const cliente = chave === 'minuta' ? { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' } : undefined
-      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente }, relogio)
+      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente, valorCaixa: chave === 'minuta' ? 100000 : undefined }, relogio)
       if (!r.ok) throw new Error(r.erro)
       atual = r.base
     }

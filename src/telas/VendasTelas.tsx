@@ -253,7 +253,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
     )
   }
   const proxima = proximaEtapa(venda)
-  const pedeComprador = proxima === 'minuta' && !venda.cliente
+  const naMinuta = proxima === 'minuta'
+  const pedeComprador = naMinuta && !venda.cliente
   const camposDoComprador = (
     <View style={{ gap: 8 }}>
       <Campo rotulo="Nome" valor={cliente.nome} onChange={(v) => setCliente((a) => ({ ...a, nome: v }))} erro={formulario.erros.nome} />
@@ -266,7 +267,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   const aberta = situacao !== 'concluida'
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
-    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' && !venda!.cliente ? { cliente } : {}) }, relogio), 'ficar')
+    const salvou = await formulario.executar(registrarEtapa(base, usuario!.id, venda!.id, { chave, data: dataEtapa, observacao: notaEtapa, ...(chave === 'minuta' ? { ...(venda!.cliente ? {} : { cliente }), valorCaixa: (() => { const n = interpretarNumero(valorCaixa); return typeof n === 'number' ? n : null })() } : {}) }, relogio), 'ficar')
     if (salvou) setNotaEtapa('')
   }
 
@@ -291,10 +292,11 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         {aberta && podeLancar ? (
           <View style={{ gap: 8 }}>
             <Text style={estilos.subtitulo}>{proxima ? `Próxima etapa: ${ROTULO_ETAPA[proxima]}` : 'Todas as etapas registradas.'}</Text>
-            {pedeComprador ? (
+            {naMinuta ? (
               <View style={{ gap: 6 }}>
-                <Text style={estilos.subtitulo}>Dados do comprador (vêm na minuta)</Text>
-                {camposDoComprador}
+                {pedeComprador ? <Text style={estilos.subtitulo}>Dados do comprador (vêm na minuta)</Text> : null}
+                {pedeComprador ? camposDoComprador : null}
+                <CampoValor rotulo="Valor que a Caixa vai pagar, conforme o contrato (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
               </View>
             ) : null}
             <CampoData rotulo="Data" valor={dataEtapa} onChange={setDataEtapa} erro={formulario.erros.data} />

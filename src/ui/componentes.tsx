@@ -90,9 +90,8 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
         <View style={estilos.barraLinha}>
           <View style={[estilos.marcaLinha, compacto && { flex: 1 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
-              <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
-            </Pressable>
+            <Marca lugar="cabecalho" altura={compacto ? 30 : 36} variante={varianteDoFundo(tema.primaria)} />
+            {voltar ? <View style={{ width: compacto ? 14 : 0 }} /> : null}
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -111,7 +110,7 @@ export function Tela({
             {compacto ? <Text style={estilos.tituloCompacto} numberOfLines={1}>{titulo}</Text> : null}
           </View>
           <View style={estilos.marcaLinha}>
-            {usuario ? (
+            {usuario && naInicio ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Minha conta" testID="avatar-logado" onPress={() => router.push(`/usuarios/${usuario.id}`)}>
                 <Avatar nome={usuario.nome} foto={usuario.foto} tamanho={32} />
               </Pressable>

@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  categoriasDeCustoDaVenda, definirValorDaUnidade, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -278,5 +278,31 @@ describe('valor de venda da unidade', () => {
     const novo = definirValorDaUnidade(reserva.base, admin, 'u1', 210000)
     if (!novo.ok) throw new Error(novo.erro)
     expect(vendaAtiva(novo.base, 'u1')!.valorCaixa).toBe(200000)
+  })
+})
+
+describe('reserva opcional', () => {
+  it('a venda começa sem reserva nenhuma, só com o corretor', () => {
+    const { base, eng } = cenario()
+    expect(iniciarVenda(base, eng, 'u1', { corretorId: null, interessado: '', observacao: '' }, relogio).ok).toBe(false)
+    const r = iniciarVenda(base, eng, 'u1', { corretorId: 'c1', interessado: '', observacao: '' }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const venda = vendaAtiva(r.base, 'u1')!
+    expect(venda.reservada).toBe(false)
+    expect(situacaoDaVenda(venda)).toBe('em_andamento')
+    expect(iniciarVenda(r.base, eng, 'u1', { corretorId: 'c1', interessado: '', observacao: '' }, relogio).ok).toBe(false)
+    const etapa = registrarEtapa(r.base, eng, venda.id, { chave: 'documentos', data: '10/12/2026', observacao: '' }, relogio)
+    expect(etapa.ok).toBe(true)
+  })
+  it('a pré-reserva é só informação: depois dela a venda começa, ou a reserva cai', () => {
+    const { base, eng, vendaId } = reservada()
+    expect(situacaoDaVenda(vendaAtiva(base, 'u1'))).toBe('reservada')
+    const r = iniciarVenda(base, eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.id).toBe(vendaId)
+    expect(situacaoDaVenda(vendaAtiva(r.base, 'u1'))).toBe('em_andamento')
+    const cancelada = desistirDaVenda(base, eng, vendaId, 'Reserva cancelada', relogio)
+    if (!cancelada.ok) throw new Error(cancelada.erro)
+    expect(situacaoDaVenda(vendaAtiva(cancelada.base, 'u1'))).toBe('livre')
   })
 })

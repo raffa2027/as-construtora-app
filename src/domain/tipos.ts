@@ -165,9 +165,14 @@ export type VendaUnidade = {
   obraId: string
   unidadeId: string
   corretorId: string | null
-  /** Quem reservou, antes de haver contrato e cadastro completo do cliente. */
+  /** Quem reservou (pré-reserva) ou o comprador, antes de haver contrato e cadastro completo do cliente. Pode ficar em branco quando a venda começa sem reserva. */
   interessado: string
+  /** Dia em que a unidade foi reservada ou a venda começou. */
   reservadaEm: string
+  /** A reserva é só uma informação. Quando é feita, fica aqui; a venda pode começar sem ela. */
+  reservada?: boolean
+  /** Dia em que o fluxo da venda começou. Sem ele (e sem etapas), a unidade está só reservada. */
+  iniciadaEm?: string
   observacao: string
   /** Só depois da minuta (contrato). */
   cliente: ClienteDaVenda | null

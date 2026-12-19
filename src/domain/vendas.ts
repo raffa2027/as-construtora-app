@@ -91,10 +91,10 @@ export const vendaAtiva = (base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: st
 export const desistenciasDaUnidade = (base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string): VendaUnidade[] =>
   base.vendasUnidade.filter((item) => item.unidadeId === unidadeId && item.desistiuEm).sort((a, b) => (b.desistiuEm ?? '').localeCompare(a.desistiuEm ?? ''))
 
-export function situacaoDaVenda(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm'> | undefined): SituacaoDaVenda {
+export function situacaoDaVenda(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm' | 'iniciadaEm'> | undefined): SituacaoDaVenda {
   if (!venda || venda.desistiuEm) return 'livre'
   if (venda.etapas.some((etapa) => etapa.chave === 'recebido')) return 'concluida'
-  return venda.etapas.length > 0 ? 'em_andamento' : 'reservada'
+  return venda.etapas.length > 0 || venda.iniciadaEm ? 'em_andamento' : 'reservada'
 }
 
 /** A próxima etapa do processo, ou null se já está tudo feito. */
@@ -235,8 +235,37 @@ export function reservarUnidade(base: BaseDados, autorId: string, unidadeId: str
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise a reserva.', erros }
   const venda: VendaUnidade = {
     id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor!.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
-    reservadaEm: relogio.agora().slice(0, 10), observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
+    reservadaEm: relogio.agora().slice(0, 10), reservada: true, observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
     comissaoPercentual: corretor!.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
+    criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
+  }
+  return { ok: true, id: venda.id, base: { ...base, vendasUnidade: [...base.vendasUnidade, venda] } }
+}
+
+export type EntradaInicioDaVenda = { corretorId: string | null; interessado: string; observacao: string }
+
+/**
+ * Começa o fluxo da venda. A reserva é só uma informação: dá para começar com a unidade reservada ou sem reserva nenhuma.
+ * Sem reserva, é preciso dizer o corretor (a comissão é dele); o nome do comprador pode ficar para o cadastro do cliente.
+ */
+export function iniciarVenda(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaInicioDaVenda, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const autor = permitido(base, autorId, unidade.obraId, 'lancar')
+  if (!autor) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  const existente = vendaAtiva(base, unidadeId)
+  if (existente) {
+    if (situacaoDaVenda(existente) !== 'reservada') return { ok: false, erro: 'A venda desta unidade já começou.' }
+    return { ok: true, id: existente.id, base: trocarVenda(base, { ...existente, iniciadaEm: relogio.agora().slice(0, 10) }) }
+  }
+  const corretor = entrada.corretorId ? base.pessoas.find((item) => item.id === entrada.corretorId && item.papeis.includes('CORRETOR')) : undefined
+  if (!corretor) return { ok: false, erro: 'Escolha o corretor.', erros: { corretorId: 'Escolha o corretor.' } }
+  const dia = relogio.agora().slice(0, 10)
+  const venda: VendaUnidade = {
+    id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
+    reservadaEm: dia, reservada: false, iniciadaEm: dia, observacao: entrada.observacao.trim(), cliente: null, etapas: [],
+    valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
+    comissaoPercentual: corretor.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
     criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
   }
   return { ok: true, id: venda.id, base: { ...base, vendasUnidade: [...base.vendasUnidade, venda] } }
@@ -260,7 +289,7 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
     if (entrada.chave === 'recebido' && !(venda.valorCaixa && venda.valorCaixa > 0)) return { ok: false, erro: 'Informe o valor que a Caixa vai pagar por esta unidade.', erros: { valorCaixa: 'Informe o valor da Caixa.' } }
   }
   const etapa = { id: relogio.novoId(), chave: entrada.chave, data, porId: autor.usuario.id, porNome: autor.usuario.nome, observacao: entrada.observacao.trim() }
-  const nova: VendaUnidade = { ...venda, etapas: [...venda.etapas, etapa], ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
+  const nova: VendaUnidade = { ...venda, etapas: [...venda.etapas, etapa], iniciadaEm: venda.iniciadaEm ?? data, ...(entrada.chave === 'recebido' ? { recebidoEm: data } : {}) }
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
 }
 

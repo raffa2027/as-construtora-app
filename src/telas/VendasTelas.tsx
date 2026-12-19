@@ -8,7 +8,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, definirValorDaUnidade, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -217,15 +217,17 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   if (!venda) {
     return (
       <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Reservar a unidade</Text>
+        <Text style={estilos.titulo}>Venda do apartamento</Text>
+        <Text style={estilos.detalhe}>A reserva é só uma informação e é opcional. Dá para registrar uma pré-reserva ou começar a venda direto, quando ela acontecer.</Text>
         {!podeLancar ? <Faixa texto="Seu perfil só consulta as vendas." /> : (
           <View style={{ gap: 10 }}>
             {corretores.length === 0 ? <Faixa texto="Ainda não há corretor cadastrado. Cadastre em Cadastros > Parceiros, tipo Corretor." /> : null}
             {corretores.length === 0 ? <Botao pequeno rotulo="Cadastrar corretor" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} /> : null}
             <Seletor rotulo="Corretor" valor={corretorId} permitirVazio rotuloVazio="Escolha o corretor" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={setCorretorId} erro={formulario.erros.corretorId} />
-            <Campo rotulo="Nome do interessado" valor={interessado} onChange={setInteressado} erro={formulario.erros.interessado} />
+            <Campo rotulo="Nome do interessado ou comprador" valor={interessado} onChange={setInteressado} erro={formulario.erros.interessado} />
             <Campo rotulo="Observação" valor={observacao} onChange={setObservacao} multilinha />
-            <Botao rotulo="Reservar" desabilitado={formulario.salvando} testID="reservar-unidade" onPress={() => void formulario.executar(reservarUnidade(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
+            <Botao rotulo="Iniciar a venda" desabilitado={formulario.salvando} testID="iniciar-venda" onPress={() => void formulario.executar(iniciarVenda(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
+            <Botao variante="secundario" rotulo="Registrar só a pré-reserva" desabilitado={formulario.salvando} testID="reservar-unidade" onPress={() => void formulario.executar(reservarUnidade(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
           </View>
         )}
       </View>
@@ -233,6 +235,23 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
   }
 
   const situacao = situacaoDaVenda(venda)
+  if (situacao === 'reservada') {
+    return (
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Pré-reserva</Text>
+        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'} · reservado em ${formatarDataIso(venda.reservadaEm)}${venda.interessado ? ` para ${venda.interessado}` : ''}`}</Text>
+        {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
+        {podeLancar ? (
+          <View style={{ gap: 8 }}>
+            <Botao rotulo="Iniciar a venda" desabilitado={formulario.salvando} testID="iniciar-venda" onPress={() => void formulario.executar(iniciarVenda(base, usuario.id, unidade.id, { corretorId: venda.corretorId, interessado: venda.interessado, observacao: venda.observacao }, relogio), 'ficar')} />
+            <Botao pequeno rotulo="Cancelar a reserva" variante="fantasma" desabilitado={formulario.salvando} testID="cancelar-reserva" onPress={async () => {
+              if (await confirmar('Cancelar a reserva?', 'A unidade volta a ficar livre.', 'Cancelar a reserva', 'Voltar')) await formulario.executar(desistirDaVenda(base, usuario.id, venda.id, 'Reserva cancelada', relogio), 'ficar')
+            }} />
+          </View>
+        ) : null}
+      </View>
+    )
+  }
   const proxima = proximaEtapa(venda)
   const temMinuta = venda.etapas.some((etapa) => etapa.chave === 'minuta')
   const calculo = comissaoDaVenda(venda)
@@ -247,7 +266,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
     <View style={{ gap: 14 }}>
       <View style={estilos.painel}>
         <Text style={estilos.titulo}>Venda</Text>
-        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'} · reservado em ${formatarDataIso(venda.reservadaEm)} para ${venda.interessado}`}</Text>
+        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
         {venda.etapas.map((etapa) => (
           <View key={etapa.id} style={estilos.etapa}>

@@ -92,6 +92,12 @@ export function Tela({
           <View style={estilos.marcaLinha}>
             <Marca lugar="cabecalho" altura={compacto ? 30 : 36} variante={varianteDoFundo(tema.primaria)} />
             {voltar ? <View style={{ width: compacto ? 14 : 0 }} /> : null}
+            {voltar && !naInicio && !lateral ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={10} onPress={() => router.replace('/')}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" stroke={tema.sobrePrimaria} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} /></Svg>
+              </Pressable>
+            ) : null}
+            {voltar && !naInicio && !lateral ? <View style={{ width: compacto ? 6 : 0 }} /> : null}
             {voltar ? (
               <Pressable
                 accessibilityRole="button"
@@ -99,12 +105,7 @@ export function Tela({
                 hitSlop={10}
                 onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               >
-                <Text style={compacto ? estilos.seta : estilos.voltar}>{compacto ? '‹' : 'Voltar'}</Text>
-              </Pressable>
-            ) : null}
-            {voltar && !naInicio && !lateral ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" hitSlop={10} onPress={() => router.replace('/')}>
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" stroke={tema.sobrePrimaria} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} /></Svg>
+                <Text style={estilos.voltar}>Voltar</Text>
               </Pressable>
             ) : null}
           </View>

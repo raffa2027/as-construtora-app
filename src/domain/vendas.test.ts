@@ -5,7 +5,7 @@ import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
-  anexarNaVenda, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -142,6 +142,7 @@ describe('venda da unidade', () => {
     expect(compradoresDaVenda(vendaAtiva(semSegundo.base, 'u1')!)).toHaveLength(1)
     expect(salvarClienteDaVenda(atual, eng, vendaId, maria, { ...maria }).ok).toBe(false)
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })
+    expect(textoDaEtapaAtual(vendaAtiva(atual, 'u1'))).toBe('Etapa 4 de 10: Contrato assinado')
     expect(vendaAtiva(atual, 'u1')!.valorCaixa).toBe(150000)
     expect(salvarClienteDaVenda(atual, eng, vendaId, { nome: 'Maria S. Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }).ok).toBe(true)
     expect(vendaAtiva(atual, 'u1')!.cliente).toMatchObject({ nome: 'Maria Silva', cpf: '39053344705' })

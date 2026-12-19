@@ -21,7 +21,7 @@ export const ROTULO_ETAPA: Record<ChaveEtapaVenda | 'pendencia', string> = {
   documentos: 'Documentos reunidos',
   conformidade: 'Enviado à Caixa para conformidade',
   conforme: 'Conforme da Caixa',
-  minuta: 'Minuta (contrato) emitida',
+  minuta: 'Contrato assinado',
   itbi: 'Guia do ITBI na prefeitura',
   cartorio: 'Registro no cartório',
   reenvio: 'Enviado de novo à Caixa',
@@ -31,8 +31,24 @@ export const ROTULO_ETAPA: Record<ChaveEtapaVenda | 'pendencia', string> = {
   pendencia: 'Pendência (a Caixa pediu ajuste)',
 }
 
+/** Nome curto da etapa, para a lista de unidades. */
+export const ROTULO_ETAPA_CURTO: Record<ChaveEtapaVenda | 'pendencia', string> = {
+  documentos: 'Documentos reunidos', conformidade: 'Na Caixa, aguardando conformidade', conforme: 'Conforme da Caixa', minuta: 'Contrato assinado', itbi: 'ITBI', cartorio: 'Cartório',
+  reenvio: 'Reenviado à Caixa', conforme_final: 'Segundo conforme', ordem_pagamento: 'Ordem de pagamento', recebido: 'Dinheiro recebido', pendencia: 'Pendência da Caixa',
+}
+
+/** Onde a venda está: "Etapa 4 de 10: Contrato assinado". Sem etapa, diz que ainda não começou o processo. */
+export function textoDaEtapaAtual(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm'> | undefined): string {
+  if (!venda || venda.desistiuEm) return ''
+  const ultima = venda.etapas[venda.etapas.length - 1]
+  if (!ultima) return 'Processo ainda não começou'
+  if (ultima.chave === 'pendencia') return ROTULO_ETAPA_CURTO.pendencia
+  return `Etapa ${ETAPAS_DA_VENDA.indexOf(ultima.chave) + 1} de ${ETAPAS_DA_VENDA.length}: ${ROTULO_ETAPA_CURTO[ultima.chave]}`
+}
+
 export type SituacaoDaVenda = 'livre' | 'reservada' | 'em_andamento' | 'concluida'
 export const ROTULO_SITUACAO_VENDA: Record<SituacaoDaVenda, string> = { livre: 'Livre', reservada: 'Reservado', em_andamento: 'Venda em andamento', concluida: 'Venda concluída' }
+export const ROTULO_CURTO_DA_SITUACAO: Record<SituacaoDaVenda, string> = { livre: 'Livres', reservada: 'Reservadas', em_andamento: 'Em venda', concluida: 'Concluídas' }
 
 export type SituacaoDoLaudo = 'sem_laudo' | 'valido' | 'vencendo' | 'vencido'
 export const ROTULO_SITUACAO_LAUDO: Record<SituacaoDoLaudo, string> = { sem_laudo: 'Sem laudo', valido: 'Laudo válido', vencendo: 'Laudo vencendo', vencido: 'Laudo vencido' }
@@ -334,7 +350,7 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
       valorDaMinuta = Math.round(informado * 100) / 100
     }
     if (entrada.chave === 'minuta' && !venda.cliente) {
-      if (!entrada.cliente) return { ok: false, erro: 'Preencha os dados do comprador (nome, CPF e telefone) para registrar a minuta.', erros: { nome: 'Informe o comprador.' } }
+      if (!entrada.cliente) return { ok: false, erro: 'Preencha os dados do comprador (nome, CPF e telefone) para registrar o contrato assinado.', erros: { nome: 'Informe o comprador.' } }
       const conferido = conferirCliente(entrada.cliente)
       if ('erros' in conferido) return { ok: false, erro: 'Revise os dados do comprador.', erros: conferido.erros }
       clienteDaMinuta = conferido.cliente
@@ -369,7 +385,7 @@ export type EntradaCliente = { nome: string; cpf: string; telefone: string; emai
 /** Os compradores da venda: o principal e, se houver, o segundo. No máximo dois. */
 export const compradoresDaVenda = (venda: Pick<VendaUnidade, 'cliente' | 'segundoComprador'>): ClienteDaVenda[] => [venda.cliente, venda.segundoComprador ?? null].filter((item): item is ClienteDaVenda => Boolean(item))
 
-/** Corrige os dados do comprador. O cadastro inicial acontece junto com a minuta, que já traz os dados dele. */
+/** Corrige os dados do comprador. O cadastro inicial acontece junto com o contrato assinado, que já traz os dados dele. */
 /** Corrige os dados dos compradores. `segundo`: dados do segundo comprador, null para tirar, ou fora para não mexer. */
 export function salvarClienteDaVenda(base: BaseDados, autorId: string, vendaId: string, entrada: EntradaCliente, segundo?: EntradaCliente | null): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)

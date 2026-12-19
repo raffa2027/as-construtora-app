@@ -10,7 +10,7 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
   anexarNaVenda, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
-  registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
+  registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
@@ -56,21 +56,30 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
           {(['livre', 'reservada', 'em_andamento', 'concluida'] as SituacaoDaVenda[]).map((chave) => (
             <View key={chave} style={estilos.caixa}>
               <Text style={estilos.numero}>{resumo[chave]}</Text>
-              <Text style={estilos.detalhe}>{ROTULO_SITUACAO_VENDA[chave]}</Text>
+              <Text style={estilos.rotuloResumo} numberOfLines={1} adjustsFontSizeToFit>{ROTULO_CURTO_DA_SITUACAO[chave]}</Text>
             </View>
           ))}
         </View>
         {linhas.length === 0 ? <Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /> : null}
         <Lista>
           {linhas.map((linha, indice) => (
-            <Linha
+            <Pressable
               key={linha.unidade.id}
-              primeira={indice === 0}
-              titulo={tituloDaUnidade(linha.unidade)}
-              detalhe={[linha.unidade.area !== null ? `${formatarNumero(linha.unidade.area)} m²` : 'sem área', nomeDoCorretor(base, linha.venda?.corretorId ?? null), linha.venda?.cliente?.nome ?? linha.venda?.interessado ?? ''].filter(Boolean).join(' · ')}
-              direita={<View style={{ gap: 4, alignItems: 'flex-end' }}><Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} /><Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} /></View>}
+              accessibilityRole="button"
+              accessibilityLabel={tituloDaUnidade(linha.unidade)}
               onPress={() => router.push(`/andamento/${obraId}/vendas/${linha.unidade.id}`)}
-            />
+              style={({ pressed }) => [estilos.unidade, indice > 0 && { borderTopWidth: 1, borderTopColor: tema.borda }, pressed && { opacity: 0.7 }]}
+            >
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={estilos.titulo}>{`${tituloDaUnidade(linha.unidade)}${linha.unidade.area !== null ? ` · ${formatarNumero(linha.unidade.area)} m²` : ''}`}</Text>
+                <View style={estilos.linha}>
+                  <Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} />
+                  <Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} />
+                </View>
+                {textoDaEtapaAtual(linha.venda) ? <Text style={estilos.detalhe}>{textoDaEtapaAtual(linha.venda)}</Text> : null}
+              </View>
+              <Text style={estilos.seta}>›</Text>
+            </Pressable>
           ))}
         </Lista>
       </View>
@@ -435,7 +444,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const painelDeDocumentos = (
       <View style={estilos.painel}>
         <Text style={estilos.titulo}>Documentos da venda</Text>
-        {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato, a guia do ITBI e o que mais for da venda.</Text> : null}
+        {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato assinado e o que mais for da venda.</Text> : null}
         {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={{ ...anexo, nomeArquivo: `${anexo.tipoDoc ?? 'Outros'} · ${anexo.nomeArquivo}` }} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
         {podeLancar ? (
           <View style={{ gap: 8 }}>
@@ -470,7 +479,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <Text style={estilos.subtitulo}>{proxima ? `Próxima etapa: ${ROTULO_ETAPA[proxima]}` : 'Todas as etapas registradas.'}</Text>
             {naMinuta ? (
               <View style={{ gap: 6 }}>
-                {pedeComprador ? <Text style={estilos.subtitulo}>Dados do comprador (vêm na minuta)</Text> : null}
+                {pedeComprador ? <Text style={estilos.subtitulo}>Dados do comprador (vêm no contrato assinado)</Text> : null}
                 {pedeComprador ? camposDoComprador : null}
                 <CampoValor rotulo="Valor que a Caixa vai pagar, conforme o contrato (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
               </View>
@@ -489,7 +498,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         {compradoresDaVenda(venda).map((comprador) => (
           <Text key={comprador.cpf} style={estilos.detalhe}>{[comprador.nome, formatarCpf(comprador.cpf), comprador.telefone, comprador.email].filter(Boolean).join(' · ')}</Text>
         ))}
-        {!venda.cliente ? <Faixa texto="Os dados do comprador são preenchidos junto com a minuta (contrato), na etapa acima." /> : null}
+        {!venda.cliente ? <Faixa texto="Os dados do comprador são preenchidos junto com o contrato assinado, na etapa acima." /> : null}
         {venda.cliente && podeLancar && aberta ? (
           <View style={{ gap: 8 }}>
             {camposDoComprador}
@@ -811,7 +820,7 @@ export function VerAnexoDeVenda({ obraId, anexoId }: { obraId: string; anexoId: 
 
 const estilos = StyleSheet.create({
   resumo: { flexDirection: 'row', gap: 8 },
-  caixa: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, alignItems: 'center', gap: 2 },
+  caixa: { flex: 1, minWidth: 0, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', gap: 2 },
   numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   linha: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -820,6 +829,9 @@ const estilos = StyleSheet.create({
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
+  unidade: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
+  seta: { color: tema.apagado, fontSize: 22 },
   abas: { flexDirection: 'row', gap: 6 },
   aba: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 4 },
   abaAtiva: { backgroundColor: tema.tinta, borderColor: tema.tinta },

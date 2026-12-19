@@ -8,7 +8,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, definirValorDaUnidade, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -104,12 +104,35 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
           <Etiqueta texto={ROTULO_SITUACAO_LAUDO[situacaoLaudo]} tom={TOM_LAUDO[situacaoLaudo]} />
         </View>
         <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
+        <SecaoValorDaUnidade base={base} unidade={unidade} />
         <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
         <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
         <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} />
         <Historico base={base} unidadeId={unidadeId} />
       </View>
     </Tela>
+  )
+}
+
+/** O valor de venda do apartamento: existe antes de qualquer reserva. */
+function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unidade }) {
+  const formulario = useFormulario()
+  const { usuario } = formulario
+  const [valor, setValor] = useState(unidade.valorPedido ? valorParaCampo(unidade.valorPedido) : '')
+  if (!usuario) return null
+  const concluida = situacaoDaVenda(vendaAtiva(base, unidade.id)) === 'concluida'
+  const edita = !concluida && definirValorDaUnidade(base, usuario.id, unidade.id, unidade.valorPedido ?? 1).ok
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Valor de venda do apartamento</Text>
+      <Text style={estilos.detalhe}>{unidade.valorPedido ? `Valor definido: ${formatarMoeda(unidade.valorPedido)}.` : 'Ainda sem valor definido.'} Vale com ou sem reserva e já vem como valor da Caixa quando a venda começa.</Text>
+      {edita ? (
+        <View style={{ gap: 8 }}>
+          <CampoValor rotulo="Valor de venda (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valorUnidade} />
+          <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-unidade" onPress={() => { const n = interpretarNumero(valor); void formulario.executar(definirValorDaUnidade(base, usuario.id, unidade.id, typeof n === 'number' ? n : null), 'ficar') }} />
+        </View>
+      ) : null}
+    </View>
   )
 }
 

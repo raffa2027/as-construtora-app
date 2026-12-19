@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, definirValorDaUnidade, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -261,5 +261,22 @@ describe('custos da venda e conta da comissão', () => {
     if (!conta.ok) throw new Error(conta.erro)
     expect(custosDaUnidade(conta.base, 'u1')[0]).toMatchObject({ valor: 3500, observacao: '' })
     expect(vendaAtiva(conta.base, 'u1')!.comissaoAdiantada).toBeUndefined()
+  })
+})
+
+describe('valor de venda da unidade', () => {
+  it('existe sem reserva, só quem cadastra unidades define, e a venda já nasce com ele', () => {
+    const { base, admin, eng } = cenario()
+    expect(definirValorDaUnidade(base, eng, 'u1', 200000).ok).toBe(false)
+    expect(definirValorDaUnidade(base, admin, 'u1', 0).ok).toBe(false)
+    const r = definirValorDaUnidade(base, admin, 'u1', 200000)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.unidades.find((u) => u.id === 'u1')!.valorPedido).toBe(200000)
+    const reserva = reservarUnidade(r.base, eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
+    if (!reserva.ok) throw new Error(reserva.erro)
+    expect(vendaAtiva(reserva.base, 'u1')!.valorCaixa).toBe(200000)
+    const novo = definirValorDaUnidade(reserva.base, admin, 'u1', 210000)
+    if (!novo.ok) throw new Error(novo.erro)
+    expect(vendaAtiva(novo.base, 'u1')!.valorCaixa).toBe(200000)
   })
 })

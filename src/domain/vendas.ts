@@ -37,6 +37,7 @@ export type SituacaoDoLaudo = 'sem_laudo' | 'valido' | 'vencendo' | 'vencido'
 export const ROTULO_SITUACAO_LAUDO: Record<SituacaoDoLaudo, string> = { sem_laudo: 'Sem laudo', valido: 'Laudo válido', vencendo: 'Laudo vencendo', vencido: 'Laudo vencido' }
 
 export const SEM_PERMISSAO_VENDAS = 'Seu perfil não pode lançar vendas desta obra.'
+export const SEM_PERMISSAO_VALOR_DA_UNIDADE = 'Só quem cadastra as unidades define o valor de venda do apartamento.'
 export const SO_ADMIN_COMISSAO = 'Só o administrador define a comissão do corretor.'
 
 // ---------------------------------------------------------------- permissões
@@ -185,6 +186,25 @@ export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string,
   return { ok: true, id: unidadeId, base: { ...base, laudosUnidade: [...base.laudosUnidade.filter((item) => item.unidadeId !== unidadeId), laudo] } }
 }
 
+/**
+ * O valor de venda do apartamento é da unidade: existe antes de qualquer reserva e vale para a venda. Quem cadastra as unidades define.
+ * Só muda enquanto a venda não foi concluída.
+ */
+export function definirValorDaUnidade(base: BaseDados, autorId: string, unidadeId: string, valor: number | null): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const atual = ator(base, autorId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar') || !obrasVisiveis(base, atual.usuario, atual.perfil).some((obra) => obra.id === unidade.obraId)) {
+    return { ok: false, erro: SEM_PERMISSAO_VALOR_DA_UNIDADE }
+  }
+  if (situacaoDaVenda(vendaAtiva(base, unidadeId)) === 'concluida') return { ok: false, erro: 'A venda já foi concluída: o valor não muda mais.' }
+  if (valor === null || !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'Informe o valor de venda, maior que zero.', erros: { valorUnidade: 'Informe o valor.' } }
+  const arredondado = Math.round(valor * 100) / 100
+  // A venda em curso que ainda não tem o valor da Caixa já nasce com o da unidade.
+  const vendas = base.vendasUnidade.map((item) => (item.unidadeId === unidadeId && !item.desistiuEm && !item.valorCaixa ? { ...item, valorCaixa: arredondado } : item))
+  return { ok: true, id: unidadeId, base: { ...base, vendasUnidade: vendas, unidades: base.unidades.map((item) => (item.id === unidadeId ? { ...item, valorPedido: arredondado } : item)) } }
+}
+
 // ---------------------------------------------------------------- venda
 
 function trocarVenda(base: BaseDados, venda: VendaUnidade): BaseDados {
@@ -215,7 +235,7 @@ export function reservarUnidade(base: BaseDados, autorId: string, unidadeId: str
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise a reserva.', erros }
   const venda: VendaUnidade = {
     id: relogio.novoId(), obraId: unidade.obraId, unidadeId, corretorId: corretor!.id, interessado: entrada.interessado.trim().replace(/\s+/g, ' '),
-    reservadaEm: relogio.agora().slice(0, 10), observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: null, recebidoEm: null,
+    reservadaEm: relogio.agora().slice(0, 10), observacao: entrada.observacao.trim(), cliente: null, etapas: [], valorCaixa: unidade.valorPedido && unidade.valorPedido > 0 ? unidade.valorPedido : null, recebidoEm: null,
     comissaoPercentual: corretor!.comissaoPercentual ?? null, comissaoExtra: 0, motivoDoExtra: '', anexos: [],
     criadoEm: relogio.agora(), criadoPorId: autor.usuario.id, criadoPorNome: autor.usuario.nome,
   }

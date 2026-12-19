@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import {
-  categoriasDeCustoDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  categoriasDeCustoDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -312,6 +312,13 @@ describe('valor extra do cliente', () => {
   const entrada = (extra: Partial<Parameters<typeof salvarExtraDoCliente>[3]> = {}) => ({
     valor: 10000, parcelas: [{ vencimento: '10/01/2027', valor: 5000 }, { vencimento: '10/02/2027', valor: 5000 }],
     credor: 'Empresa', contaDeDestino: 'Conta da empresa', jurosMensalPercentual: 1, multaPercentual: 2, avalista: null, ...extra,
+  })
+
+  it('a diferença entre o preço e a Caixa é o que o cliente paga à parte', () => {
+    expect(diferencaDaVenda(160000, 150000)).toBe(10000)
+    expect(diferencaDaVenda(150000, 150000)).toBe(0)
+    expect(diferencaDaVenda(null, 150000)).toBeNull()
+    expect(diferencaDaVenda(160000, null)).toBeNull()
   })
 
   it('divide em parcelas mensais e a última leva os centavos', () => {

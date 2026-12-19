@@ -8,7 +8,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -333,7 +333,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
         ) : null}
       </View>
 
-      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} />
+      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} />
 
       {admin ? (
         <View style={estilos.painel}>
@@ -374,7 +374,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin }: { base: B
 type ParcelaEmEdicao = { vencimento: string; valor: string }
 
 /** Valor extra combinado com o cliente, além da Caixa, em parcelas livres. Não entra no cálculo do RET. */
-function SecaoExtra({ base, venda, podeLancar, admin }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean; admin: boolean }) {
+function SecaoExtra({ base, venda, podeLancar, admin, preco }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean; admin: boolean; preco: number | null }) {
+  const diferenca = diferencaDaVenda(preco, venda.valorCaixa)
   const formulario = useFormulario()
   const { usuario } = formulario
   const extra = venda.extraDoCliente
@@ -392,7 +393,7 @@ function SecaoExtra({ base, venda, podeLancar, admin }: { base: BaseDados; venda
   if (!usuario) return null
 
   function abrir() {
-    setValor(extra ? valorParaCampo(extra.valor) : '')
+    setValor(extra ? valorParaCampo(extra.valor) : diferenca && diferenca > 0 ? valorParaCampo(diferenca) : '')
     setQuantidade(extra ? String(extra.parcelas.length) : '')
     setParcelas(extra ? extra.parcelas.map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })) : [])
     setEditando(true)
@@ -426,7 +427,10 @@ function SecaoExtra({ base, venda, podeLancar, admin }: { base: BaseDados; venda
     <View style={estilos.painel}>
       <Text style={estilos.titulo}>Valor extra do cliente</Text>
       <Text style={estilos.detalhe}>O que o cliente combinou pagar além da Caixa, em parcelas. Não entra no cálculo do RET.</Text>
-      {!extra && !editando ? <Text style={estilos.detalhe}>Nenhum valor extra nesta venda.</Text> : null}
+      {diferenca !== null && preco ? (
+        <Text style={estilos.detalhe}>{diferenca > 0 ? `Preço do apartamento ${formatarMoeda(preco)} menos Caixa ${formatarMoeda(venda.valorCaixa ?? 0)}: sobram ${formatarMoeda(diferenca)} para o cliente pagar à parte, se for combinado.` : 'A Caixa cobre o preço do apartamento: não há diferença para o cliente.'}</Text>
+      ) : null}
+      {!extra && !editando ? <Text style={estilos.detalhe}>Nenhum valor extra nesta venda. É opcional: a venda pode fechar só pelo valor da Caixa.</Text> : null}
       {extra && !editando ? (
         <View style={{ gap: 8 }}>
           <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}`}</Text>

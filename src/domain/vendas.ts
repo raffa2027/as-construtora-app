@@ -594,6 +594,12 @@ export function receberParcelaDoExtra(base: BaseDados, autorId: string, vendaId:
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: { ...extra, parcelas } }) }
 }
 
+/** Preço do apartamento menos o que a Caixa paga. Positivo: sobra para o cliente pagar à parte (o valor extra). Zero ou negativo: a venda fecha só pelo valor da Caixa. */
+export function diferencaDaVenda(precoDaUnidade: number | null | undefined, valorCaixa: number | null | undefined): number | null {
+  if (!(typeof precoDaUnidade === 'number' && precoDaUnidade > 0) || !(typeof valorCaixa === 'number' && valorCaixa > 0)) return null
+  return Math.round((precoDaUnidade - valorCaixa) * 100) / 100
+}
+
 export const totalRecebidoDoExtra = (extra: Pick<ExtraDoCliente, 'parcelas'> | undefined): number =>
   (extra?.parcelas ?? []).filter((item) => item.recebidaEm).reduce((total, item) => total + centavos(item.valor), 0) / 100
 

@@ -155,7 +155,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <CampoData rotulo="Vistoria feita em" valor={entrada.vistoriaEm} onChange={(v) => atualizar('vistoriaEm', v)} erro={formulario.erros.vistoriaEm} />
           <Campo rotulo="Quem da empresa acompanhou" valor={entrada.acompanhouNome} onChange={(v) => atualizar('acompanhouNome', v)} />
           <CampoData rotulo="Laudo emitido em" valor={entrada.laudoEm} onChange={(v) => atualizar('laudoEm', v)} erro={formulario.erros.laudoEm} />
-          <CampoData rotulo="Laudo vale até" valor={entrada.validadeAte} onChange={(v) => atualizar('validadeAte', v)} erro={formulario.erros.validadeAte} dica="Em branco: seis meses depois da data do laudo." />
+          <Text style={estilos.detalhe}>O laudo vale seis meses a partir da data em que foi emitido. O app calcula a validade.</Text>
           <Campo rotulo="Observação" valor={entrada.observacao} onChange={(v) => atualizar('observacao', v)} multilinha />
           {entrada.anexosNovos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => atualizar('anexosNovos', entrada.anexosNovos.filter((_, j) => j !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => atualizar('anexosNovos', [...entrada.anexosNovos, ...arquivos])} desabilitado={formulario.salvando} />
@@ -170,7 +170,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
 function entradaDoLaudo(laudo: BaseDados['laudosUnidade'][number] | undefined): EntradaLaudo {
   return {
     vistoriaSolicitadaEm: formatarDataIso(laudo?.vistoriaSolicitadaEm), guiaPagaEm: formatarDataIso(laudo?.guiaPagaEm), vistoriaEm: formatarDataIso(laudo?.vistoriaEm),
-    acompanhouNome: laudo?.acompanhouNome ?? '', laudoEm: formatarDataIso(laudo?.laudoEm), validadeAte: formatarDataIso(laudo?.validadeAte), observacao: laudo?.observacao ?? '', anexosNovos: [],
+    acompanhouNome: laudo?.acompanhouNome ?? '', laudoEm: formatarDataIso(laudo?.laudoEm), observacao: laudo?.observacao ?? '', anexosNovos: [],
   }
 }
 

@@ -138,9 +138,8 @@ export type EntradaLaudo = {
   guiaPagaEm: string
   vistoriaEm: string
   acompanhouNome: string
+  /** A validade não é digitada: o app calcula a data do laudo mais seis meses. */
   laudoEm: string
-  /** Em branco: vale a data do laudo mais os meses padrão. */
-  validadeAte: string
   observacao: string
   anexosNovos: ArquivoRevisao[]
 }
@@ -167,14 +166,12 @@ export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string,
   const guia = data(entrada.guiaPagaEm, 'guiaPagaEm')
   const vistoria = data(entrada.vistoriaEm, 'vistoriaEm')
   const laudoEm = data(entrada.laudoEm, 'laudoEm')
-  const validadeInformada = data(entrada.validadeAte, 'validadeAte')
   const depois = (a: string | null, b: string | null, campo: string, texto: string) => { if (a && b && b < a && !erros[campo]) erros[campo] = texto }
   depois(solicitada, guia, 'guiaPagaEm', 'O pagamento da guia não pode ser antes do pedido.')
   depois(guia ?? solicitada, vistoria, 'vistoriaEm', 'A vistoria não pode ser antes do pedido ou do pagamento.')
   depois(vistoria ?? guia ?? solicitada, laudoEm, 'laudoEm', 'O laudo não pode ser antes da vistoria.')
-  depois(laudoEm, validadeInformada, 'validadeAte', 'A validade não pode ser antes do laudo.')
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise as datas do laudo.', erros }
-  const validadeAte = laudoEm ? validadeInformada ?? somarMeses(laudoEm, MESES_DE_VALIDADE_DO_LAUDO) : null
+  const validadeAte = laudoEm ? somarMeses(laudoEm, MESES_DE_VALIDADE_DO_LAUDO) : null
   const atual = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
   const laudo: LaudoDaUnidade = {
     id: unidadeId, obraId: unidade.obraId, unidadeId,

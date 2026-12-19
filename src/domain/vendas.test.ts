@@ -27,7 +27,7 @@ function cenario() {
   return { base, admin: admin.id, eng: 'eng', enc: 'enc' }
 }
 
-const laudo = (extra: Partial<EntradaLaudo> = {}): EntradaLaudo => ({ vistoriaSolicitadaEm: '01/11/2026', guiaPagaEm: '03/11/2026', vistoriaEm: '08/11/2026', acompanhouNome: 'Yuri', laudoEm: '15/11/2026', validadeAte: '', observacao: '', anexosNovos: [], ...extra })
+const laudo = (extra: Partial<EntradaLaudo> = {}): EntradaLaudo => ({ vistoriaSolicitadaEm: '01/11/2026', guiaPagaEm: '03/11/2026', vistoriaEm: '08/11/2026', acompanhouNome: 'Yuri', laudoEm: '15/11/2026', observacao: '', anexosNovos: [], ...extra })
 
 function reservada() {
   const c = cenario()
@@ -58,13 +58,15 @@ describe('laudo da unidade', () => {
     expect(situacaoDoLaudo(salvo, '2027-05-16')).toBe('vencido')
     expect(situacaoDoLaudo(undefined, '2026-12-17')).toBe('sem_laudo')
   })
-  it('confere a ordem das datas e aceita validade informada', () => {
+  it('confere a ordem das datas e sempre calcula a validade em seis meses', () => {
     const { base, eng } = cenario()
     expect(salvarLaudo(base, eng, 'u1', laudo({ vistoriaEm: '01/10/2026' }), relogio).ok).toBe(false)
-    expect(salvarLaudo(base, eng, 'u1', laudo({ laudoEm: '15/11/2026', validadeAte: '01/11/2026' }), relogio).ok).toBe(false)
-    const r = salvarLaudo(base, eng, 'u1', laudo({ validadeAte: '30/06/2027' }), relogio)
+    const r = salvarLaudo(base, eng, 'u1', laudo({ vistoriaSolicitadaEm: '01/08/2026', guiaPagaEm: '03/08/2026', vistoriaEm: '08/08/2026', laudoEm: '31/08/2026' }), relogio)
     if (!r.ok) throw new Error(r.erro)
-    expect(r.base.laudosUnidade[0]!.validadeAte).toBe('2027-06-30')
+    expect(r.base.laudosUnidade[0]!.validadeAte).toBe('2027-02-28')
+    const semLaudo = salvarLaudo(base, eng, 'u1', laudo({ laudoEm: '' }), relogio)
+    if (!semLaudo.ok) throw new Error(semLaudo.erro)
+    expect(semLaudo.base.laudosUnidade[0]!.validadeAte).toBeNull()
   })
   it('avisa laudo vencendo ou vencido, e para quando a venda conclui', () => {
     const { base, eng } = cenario()

@@ -539,6 +539,22 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         ) : null}
       </PainelRecolhivel>
 
+      {admin ? (
+        <PainelRecolhivel titulo="Comissão do corretor" resumo={calculo.total > 0 ? formatarMoeda(calculo.total) : 'Não definida'}>
+          
+          <Text style={estilos.detalhe}>{`Pelo percentual: ${formatarMoeda(calculo.porPercentual)} · extra: ${formatarMoeda(calculo.extra)} · total: ${formatarMoeda(calculo.total)}`}</Text>
+          <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
+          <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
+          <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
+          <ComissaoConta base={base} venda={venda} concluida={situacao === 'concluida'} />
+          <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
+            const percentual = interpretarNumero(comissao.percentual)
+            const extra = interpretarNumero(comissao.extra)
+            void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
+          }} />
+        </PainelRecolhivel>
+      ) : null}
+
       <PainelRecolhivel titulo={venda.segundoComprador ? 'Compradores' : 'Cliente'} resumo={compradoresDaVenda(venda).map((item) => item.nome).join(' e ') || 'Preenchido junto com o contrato assinado'}>
         
         {compradoresDaVenda(venda).map((comprador) => (
@@ -566,21 +582,6 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
 
       <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} empresaPadraoId={obra.empresaDeVendasId ?? null} />
 
-      {admin ? (
-        <PainelRecolhivel titulo="Comissão do corretor" resumo={calculo.total > 0 ? formatarMoeda(calculo.total) : 'Não definida'}>
-          
-          <Text style={estilos.detalhe}>{`Pelo percentual: ${formatarMoeda(calculo.porPercentual)} · extra: ${formatarMoeda(calculo.extra)} · total: ${formatarMoeda(calculo.total)}`}</Text>
-          <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
-          <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
-          <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
-          <ComissaoConta base={base} venda={venda} concluida={situacao === 'concluida'} />
-          <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
-            const percentual = interpretarNumero(comissao.percentual)
-            const extra = interpretarNumero(comissao.extra)
-            void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
-          }} />
-        </PainelRecolhivel>
-      ) : null}
 
       {podeLancar && aberta ? (
         <PainelRecolhivel titulo="O cliente desistiu?" resumo={'Registrar a desistência'}>

@@ -527,6 +527,17 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         ))}
       </PainelRecolhivel>
 
+      <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>
+        
+        <Text style={estilos.detalhe}>{venda.valorCaixa ? `A Caixa paga ${formatarMoeda(venda.valorCaixa)} por esta unidade${venda.recebidoEm ? ` · recebido em ${formatarDataIso(venda.recebidoEm)}` : ''}.` : 'Informe quanto a Caixa vai pagar por esta unidade.'}</Text>
+        {podeLancar && aberta ? (
+          <View style={{ gap: 8 }}>
+            <CampoValor rotulo="Valor que a Caixa paga (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
+            <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-caixa" onPress={() => { const n = interpretarNumero(valorCaixa); void formulario.executar(definirValorDaCaixa(base, usuario.id, venda.id, typeof n === 'number' ? n : null), 'ficar') }} />
+          </View>
+        ) : null}
+      </PainelRecolhivel>
+
       <PainelRecolhivel titulo="Corretagem" resumo={`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}`}>
         
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
@@ -565,17 +576,6 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
           <View style={{ gap: 8 }}>
             {camposDoComprador}
             <Botao pequeno rotulo="Atualizar os compradores" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />
-          </View>
-        ) : null}
-      </PainelRecolhivel>
-
-      <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>
-        
-        <Text style={estilos.detalhe}>{venda.valorCaixa ? `A Caixa paga ${formatarMoeda(venda.valorCaixa)} por esta unidade${venda.recebidoEm ? ` · recebido em ${formatarDataIso(venda.recebidoEm)}` : ''}.` : 'Informe quanto a Caixa vai pagar por esta unidade.'}</Text>
-        {podeLancar && aberta ? (
-          <View style={{ gap: 8 }}>
-            <CampoValor rotulo="Valor que a Caixa paga (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
-            <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-caixa" onPress={() => { const n = interpretarNumero(valorCaixa); void formulario.executar(definirValorDaCaixa(base, usuario.id, venda.id, typeof n === 'number' ? n : null), 'ficar') }} />
           </View>
         ) : null}
       </PainelRecolhivel>

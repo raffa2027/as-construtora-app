@@ -234,6 +234,8 @@ export type ConfiguracaoDeVendas = {
   id: string
   jurosMensalPercentual: number | null
   multaPercentual: number | null
+  /** Etapas do processo que a empresa não usa. Contrato assinado e Dinheiro recebido nunca saem. */
+  etapasDesligadas?: ChaveEtapaVenda[]
 }
 
 export type ParcelaDoExtra = {

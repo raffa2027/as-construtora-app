@@ -1,8 +1,8 @@
 import type { Resultado } from '@/domain/operacoes'
 import { cnpjValido, formatarCep, formatarCnpj, soDigitos } from '@/domain/pessoa'
 import {
-  TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
-  UFS, type BaseDados, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
+  ETAPAS_DA_VENDA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
+  UFS, type BaseDados, type ChaveEtapaVenda, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
 } from '@/domain/tipos'
 
 /**
@@ -100,17 +100,27 @@ export function definirEmpresaDaObra(base: BaseDados, autorId: string, obraId: s
   return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, empresaDeVendasId: empresaId } : item)) } }
 }
 
+/** Etapas que toda empresa usa: nelas entram o comprador e o valor da Caixa, e é nela que a venda termina. */
+export const ETAPAS_OBRIGATORIAS: ChaveEtapaVenda[] = ['minuta', 'recebido']
+
+/** As etapas do processo que a empresa usa, na ordem. */
+export const etapasAtivas = (base: Pick<BaseDados, 'configuracoesVendas'>): ChaveEtapaVenda[] => {
+  const desligadas = base.configuracoesVendas.find((item) => item.id === ID_CONFIGURACAO_DE_VENDAS)?.etapasDesligadas ?? []
+  return ETAPAS_DA_VENDA.filter((chave) => ETAPAS_OBRIGATORIAS.includes(chave) || !desligadas.includes(chave))
+}
+
 export const configuracaoDeVendas = (base: Pick<BaseDados, 'configuracoesVendas'>): ConfiguracaoDeVendas =>
   base.configuracoesVendas.find((item) => item.id === ID_CONFIGURACAO_DE_VENDAS) ?? { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: null, multaPercentual: null }
 
-export function salvarConfiguracaoDeVendas(base: BaseDados, autorId: string, entrada: { jurosMensalPercentual: number | null; multaPercentual: number | null }): Resultado {
+export function salvarConfiguracaoDeVendas(base: BaseDados, autorId: string, entrada: { jurosMensalPercentual: number | null; multaPercentual: number | null; etapasDesligadas?: ChaveEtapaVenda[] }): Resultado {
   if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
   const erros: Record<string, string> = {}
   if (entrada.jurosMensalPercentual !== null && !(entrada.jurosMensalPercentual >= 0 && entrada.jurosMensalPercentual <= 100)) erros.juros = 'Juros: informe de 0 a 100.'
   if (entrada.multaPercentual !== null && !(entrada.multaPercentual >= 0 && entrada.multaPercentual <= 100)) erros.multa = 'Multa: informe de 0 a 100.'
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
-  const nova: ConfiguracaoDeVendas = { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual }
+  const desligadas = (entrada.etapasDesligadas ?? configuracaoDeVendas(base).etapasDesligadas ?? []).filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
+  const nova: ConfiguracaoDeVendas = { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual, ...(desligadas.length > 0 ? { etapasDesligadas: desligadas } : {}) }
   return { ok: true, id: nova.id, base: { ...base, configuracoesVendas: [...base.configuracoesVendas.filter((item) => item.id !== nova.id), nova] } }
 }
 

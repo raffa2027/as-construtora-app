@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { configuracaoDeVendas, empresasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
@@ -76,7 +76,7 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
                   <Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} />
                   <Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} />
                 </View>
-                {textoDaEtapaAtual(linha.venda) ? <Text style={estilos.detalhe}>{textoDaEtapaAtual(linha.venda)}</Text> : null}
+                {textoDaEtapaAtual(linha.venda, etapasAtivas(base)) ? <Text style={estilos.detalhe}>{textoDaEtapaAtual(linha.venda, etapasAtivas(base))}</Text> : null}
               </View>
               <Text style={estilos.seta}>›</Text>
             </Pressable>
@@ -445,7 +445,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
       </View>
     )
   }
-  const proxima = proximaEtapa(venda)
+  const ativas = etapasAtivas(base)
+  const proxima = proximaEtapa(venda, ativas)
   const naMinuta = proxima === 'minuta'
   const pedeComprador = naMinuta && !venda.cliente
   const camposDoComprador = (
@@ -509,9 +510,9 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         </View>
       ) : null}
 
-      <PainelRecolhivel titulo="Andamento" resumo={textoDaEtapaAtual(venda) || 'Processo ainda não começou'}>
+      <PainelRecolhivel titulo="Andamento" resumo={textoDaEtapaAtual(venda, ativas) || 'Processo ainda não começou'}>
         
-        {ETAPAS_DA_VENDA.map((chave) => {
+        {ETAPAS_DA_VENDA.filter((chave) => ativas.includes(chave) || venda.etapas.some((item) => item.chave === chave)).map((chave) => {
           const feita = [...venda.etapas].reverse().find((item) => item.chave === chave)
           const eProxima = !feita && chave === proxima
           return (

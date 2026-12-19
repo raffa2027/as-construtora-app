@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { configuracaoDeVendas, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
+import { ROTULO_ETAPA } from '@/domain/vendas'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
-import { ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, UFS, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
+import { ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, UFS, type ChaveEtapaVenda, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoDecimal, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -119,15 +120,19 @@ export function ConfiguracaoDeVendasTela() {
   const atual = base ? configuracaoDeVendas(base) : null
   const [juros, setJuros] = useState<string | null>(null)
   const [multa, setMulta] = useState<string | null>(null)
+  const [desligadas, setDesligadas] = useState<ChaveEtapaVenda[] | null>(null)
   if (!base || !usuario || !atual) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
   const textoJuros = juros ?? (atual.jurosMensalPercentual !== null ? formatarNumero(atual.jurosMensalPercentual) : '')
   const textoMulta = multa ?? (atual.multaPercentual !== null ? formatarNumero(atual.multaPercentual) : '')
+  const desligadasAgora = desligadas ?? atual.etapasDesligadas ?? []
+  const alternar = (chave: ChaveEtapaVenda) => setDesligadas(desligadasAgora.includes(chave) ? desligadasAgora.filter((item) => item !== chave) : [...desligadasAgora, chave])
+  const opcionais = ETAPAS_DA_VENDA.filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
   async function salvar() {
     const j = interpretarNumero(textoJuros)
     const m = interpretarNumero(textoMulta)
-    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null }), 'ficar')
-    if (salvou) { setJuros(null); setMulta(null) }
+    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora }), 'ficar')
+    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null) }
   }
   return (
     <Tela titulo="Configurações de vendas" subtitulo="Valores padrão, para não digitar a cada venda.">
@@ -136,6 +141,22 @@ export function ConfiguracaoDeVendasTela() {
         <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={textoJuros} onChange={setJuros} erro={formulario.erros.juros} />
         <CampoDecimal rotulo="Multa por atraso (%)" valor={textoMulta} onChange={setMulta} erro={formulario.erros.multa} />
         <Text style={estilos.detalhe}>O valor extra do cliente já vem com estes números. Em cada venda o administrador pode ajustar, e o que vale é o que foi salvo naquela venda.</Text>
+        <Text style={estilos.titulo}>Etapas do processo de venda</Text>
+        <Text style={estilos.detalhe}>Escolha as etapas que a sua empresa acompanha. As desligadas somem do Andamento e não são exigidas. Isso não muda nada na aba Custos.</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Completo" variante="secundario" onPress={() => setDesligadas([])} testID="etapas-completo" /></View>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Simples" variante="secundario" onPress={() => setDesligadas(opcionais)} testID="etapas-simples" /></View>
+        </View>
+        {ETAPAS_DA_VENDA.map((chave) => {
+          const fixa = ETAPAS_OBRIGATORIAS.includes(chave)
+          const ligada = fixa || !desligadasAgora.includes(chave)
+          return (
+            <Pressable key={chave} accessibilityRole="switch" accessibilityState={{ checked: ligada, disabled: fixa }} disabled={fixa} onPress={() => alternar(chave)} testID={`etapa-${chave}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <Text style={{ ...tipografia.titulo, color: ligada ? tema.sucesso : tema.apagado, width: 20, fontSize: 16 }}>{ligada ? '✓' : '○'}</Text>
+              <Text style={{ ...tipografia.texto, color: ligada ? tema.tinta : tema.apagado, flex: 1 }}>{`${ROTULO_ETAPA[chave]}${fixa ? ' (sempre)' : ''}`}</Text>
+            </Pressable>
+          )
+        })}
         <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-config-vendas" />
       </View>
     </Tela>

@@ -1,5 +1,5 @@
 import { chaveDaAtividade } from '@/domain/atividades'
-import { configuracaoDeVendas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
 import { salvarDespesa } from '@/domain/despesas'
 import type { Resultado } from '@/domain/operacoes'
@@ -38,12 +38,14 @@ export const ROTULO_ETAPA_CURTO: Record<ChaveEtapaVenda | 'pendencia', string> =
 }
 
 /** Onde a venda está: "Etapa 4 de 10: Contrato assinado". Sem etapa, diz que ainda não começou o processo. */
-export function textoDaEtapaAtual(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm'> | undefined): string {
+export function textoDaEtapaAtual(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm'> | undefined, ativas: readonly ChaveEtapaVenda[] = ETAPAS_DA_VENDA): string {
   if (!venda || venda.desistiuEm) return ''
   const ultima = venda.etapas[venda.etapas.length - 1]
   if (!ultima) return 'Processo ainda não começou'
   if (ultima.chave === 'pendencia') return ROTULO_ETAPA_CURTO.pendencia
-  return `Etapa ${ETAPAS_DA_VENDA.indexOf(ultima.chave) + 1} de ${ETAPAS_DA_VENDA.length}: ${ROTULO_ETAPA_CURTO[ultima.chave]}`
+  const feitasNoRoteiro = ativas.filter((chave) => venda.etapas.some((etapa) => etapa.chave === chave) || chave === ultima.chave)
+  const posicao = ativas.includes(ultima.chave) ? ativas.indexOf(ultima.chave) + 1 : feitasNoRoteiro.length
+  return `Etapa ${posicao} de ${ativas.length}: ${ROTULO_ETAPA_CURTO[ultima.chave]}`
 }
 
 export type SituacaoDaVenda = 'livre' | 'reservada' | 'em_andamento' | 'concluida'
@@ -114,10 +116,11 @@ export function situacaoDaVenda(venda: Pick<VendaUnidade, 'etapas' | 'desistiuEm
   return venda.etapas.length > 0 || venda.iniciadaEm ? 'em_andamento' : 'reservada'
 }
 
-/** A próxima etapa do processo, ou null se já está tudo feito. */
-export function proximaEtapa(venda: Pick<VendaUnidade, 'etapas'>): ChaveEtapaVenda | null {
+/** A próxima etapa do processo, ou null se já está tudo feito. Só conta as etapas que a empresa usa, depois da última já registrada. */
+export function proximaEtapa(venda: Pick<VendaUnidade, 'etapas'>, ativas: readonly ChaveEtapaVenda[] = ETAPAS_DA_VENDA): ChaveEtapaVenda | null {
   const feitas = venda.etapas.filter((etapa) => etapa.chave !== 'pendencia')
-  return ETAPAS_DA_VENDA[feitas.length] ?? null
+  const ultimaPosicao = feitas.reduce((maior, etapa) => Math.max(maior, ETAPAS_DA_VENDA.indexOf(etapa.chave as ChaveEtapaVenda)), -1)
+  return ativas.find((chave) => ETAPAS_DA_VENDA.indexOf(chave) > ultimaPosicao) ?? null
 }
 
 export type LinhaDeVenda = {
@@ -342,7 +345,7 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   if (entrada.chave === 'pendencia') {
     if (!entrada.observacao.trim()) return { ok: false, erro: 'Conte o que a Caixa pediu.', erros: { observacao: 'Conte o que foi pedido.' } }
   } else {
-    const proxima = proximaEtapa(venda)
+    const proxima = proximaEtapa(venda, etapasAtivas(base))
     if (entrada.chave !== proxima) return { ok: false, erro: proxima ? `A próxima etapa é "${ROTULO_ETAPA[proxima]}".` : 'Todas as etapas já foram registradas.' }
     if (entrada.chave === 'minuta') {
       const informado = entrada.valorCaixa ?? venda.valorCaixa

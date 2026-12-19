@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
-import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
+import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
   anexarNaVenda, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
@@ -463,6 +463,35 @@ describe('valor extra do cliente', () => {
     if (!trocado.ok) throw new Error(trocado.erro)
     expect(trocado.base.matriculasUnidade[0]!.anexos).toHaveLength(1)
     expect(trocado.base.matriculasUnidade[0]!.anexos[0]!.nomeArquivo).toBe('outro.pdf')
+  })
+
+  it('a empresa liga e desliga etapas; contrato assinado e dinheiro recebido ficam sempre', () => {
+    const { base, eng, admin, vendaId } = reservada()
+    expect(etapasAtivas(base)).toHaveLength(10)
+    expect(salvarConfiguracaoDeVendas(base, eng, { jurosMensalPercentual: null, multaPercentual: null, etapasDesligadas: ['itbi'] }).ok).toBe(false)
+    const simples = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: null, multaPercentual: null, etapasDesligadas: ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento', 'recebido'] })
+    if (!simples.ok) throw new Error(simples.erro)
+    expect(etapasAtivas(simples.base)).toEqual(['minuta', 'recebido'])
+    // a próxima etapa pula as desligadas e o app não aceita uma desligada
+    expect(proximaEtapa(vendaAtiva(simples.base, 'u1')!, etapasAtivas(simples.base))).toBe('minuta')
+    const pulou = registrarEtapa(simples.base, eng, vendaId, { chave: 'documentos', data: '10/12/2026', observacao: '' }, relogio)
+    expect(pulou.ok).toBe(false)
+    const maria = { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' }
+    const m = registrarEtapa(simples.base, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, valorCaixa: 150000 }, relogio)
+    if (!m.ok) throw new Error(m.erro)
+    expect(textoDaEtapaAtual(vendaAtiva(m.base, 'u1'), etapasAtivas(m.base))).toBe('Etapa 1 de 2: Contrato assinado')
+    expect(proximaEtapa(vendaAtiva(m.base, 'u1')!, etapasAtivas(m.base))).toBe('recebido')
+    const r = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(situacaoDaVenda(vendaAtiva(r.base, 'u1'))).toBe('concluida')
+    // salvar só juros e multa não perde as etapas escolhidas
+    const juros = salvarConfiguracaoDeVendas(simples.base, admin, { jurosMensalPercentual: 1, multaPercentual: 2 })
+    if (!juros.ok) throw new Error(juros.erro)
+    expect(etapasAtivas(juros.base)).toEqual(['minuta', 'recebido'])
+    // ligar uma etapa de volta não manda a venda para trás
+    const completo = salvarConfiguracaoDeVendas(m.base, admin, { jurosMensalPercentual: null, multaPercentual: null, etapasDesligadas: [] })
+    if (!completo.ok) throw new Error(completo.erro)
+    expect(proximaEtapa(vendaAtiva(completo.base, 'u1')!, etapasAtivas(completo.base))).toBe('itbi')
   })
 
 })

@@ -7,7 +7,7 @@ import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
 import { obrasVisiveis } from '@/domain/permissoes'
-import { ESTADOS_CIVIS, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
+import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
   anexarNaVenda, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
@@ -458,25 +458,11 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Venda</Text>
-        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
-        {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
-        {podeLancar && aberta && !venda.comissaoDespesaId ? (
+      {aberta && podeLancar ? (
+        <View style={estilos.painel}>
+          <Text style={estilos.titulo}>Registrar etapa</Text>
           <View style={{ gap: 8 }}>
-            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => { if (valor) void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar') }} erro={formulario.erros.corretorId} />
-            {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
-          </View>
-        ) : null}
-        {venda.etapas.map((etapa) => (
-          <View key={etapa.id} style={estilos.etapa}>
-            <Text style={estilos.valor}>{ROTULO_ETAPA[etapa.chave]}</Text>
-            <Text style={estilos.detalhe}>{`${formatarDataIso(etapa.data)} · ${etapa.porNome}${etapa.observacao ? ` · ${etapa.observacao}` : ''}`}</Text>
-          </View>
-        ))}
-        {aberta && podeLancar ? (
-          <View style={{ gap: 8 }}>
-            <Text style={estilos.subtitulo}>{proxima ? `Próxima etapa: ${ROTULO_ETAPA[proxima]}` : 'Todas as etapas registradas.'}</Text>
+            <Text style={estilos.destaque}>{proxima ? ROTULO_ETAPA[proxima] : 'Todas as etapas foram registradas.'}</Text>
             {naMinuta ? (
               <View style={{ gap: 6 }}>
                 {pedeComprador ? <Text style={estilos.subtitulo}>Dados do comprador (vêm no contrato assinado)</Text> : null}
@@ -489,6 +475,44 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             {proxima ? <Botao rotulo={`Registrar: ${ROTULO_ETAPA[proxima]}`} desabilitado={formulario.salvando} onPress={() => void registrar(proxima)} testID="registrar-etapa" /> : null}
             <Botao pequeno rotulo="A Caixa devolveu com pendência" variante="secundario" desabilitado={formulario.salvando} onPress={() => void registrar('pendencia')} testID="registrar-pendencia" />
             {admin && venda.etapas.length > 0 ? <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} /> : null}
+          </View>
+        </View>
+      ) : null}
+
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Andamento</Text>
+        {ETAPAS_DA_VENDA.map((chave) => {
+          const feita = [...venda.etapas].reverse().find((item) => item.chave === chave)
+          const eProxima = !feita && chave === proxima
+          return (
+            <View key={chave} style={estilos.passo}>
+              <Text style={[estilos.passoMarca, feita ? { color: tema.sucesso } : null]}>{feita ? '✓' : eProxima ? '›' : '○'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[estilos.valor, !feita && !eProxima ? { color: tema.apagado, fontFamily: tipografia.texto.fontFamily } : null]}>{ROTULO_ETAPA[chave]}</Text>
+                {feita ? <Text style={estilos.detalhe}>{`${formatarDataIso(feita.data)} · ${feita.porNome}${feita.observacao ? ` · ${feita.observacao}` : ''}`}</Text> : null}
+              </View>
+            </View>
+          )
+        })}
+        {venda.etapas.filter((item) => item.chave === 'pendencia').map((item) => (
+          <View key={item.id} style={estilos.passo}>
+            <Text style={[estilos.passoMarca, { color: tema.perigo }]}>!</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={estilos.valor}>{ROTULO_ETAPA.pendencia}</Text>
+              <Text style={estilos.detalhe}>{`${formatarDataIso(item.data)} · ${item.porNome}${item.observacao ? ` · ${item.observacao}` : ''}`}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View style={estilos.painel}>
+        <Text style={estilos.titulo}>Venda</Text>
+        <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
+        {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
+        {podeLancar && aberta && !venda.comissaoDespesaId ? (
+          <View style={{ gap: 8 }}>
+            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => { if (valor) void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar') }} erro={formulario.erros.corretorId} />
+            {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
           </View>
         ) : null}
       </View>
@@ -858,6 +882,9 @@ const estilos = StyleSheet.create({
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  passo: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  passoMarca: { ...tipografia.titulo, color: tema.apagado, fontSize: 15, width: 16, textAlign: 'center' },
   rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
   unidade: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   seta: { color: tema.apagado, fontSize: 22 },

@@ -71,7 +71,7 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
               style={({ pressed }) => [estilos.unidade, indice > 0 && { borderTopWidth: 1, borderTopColor: tema.borda }, pressed && { opacity: 0.7 }]}
             >
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={estilos.titulo}>{`${tituloDaUnidade(linha.unidade)}${linha.unidade.area !== null ? ` · ${formatarNumero(linha.unidade.area)} m²` : ''}`}</Text>
+                <Text style={estilos.titulo}>{tituloDaUnidade(linha.unidade)}</Text>
                 <View style={estilos.linha}>
                   <Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} />
                   <Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} />

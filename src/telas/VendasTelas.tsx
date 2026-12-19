@@ -259,6 +259,10 @@ export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
   const palavras = limpo(busca).split(/\s+/).filter(Boolean)
   const todos = documentosDeVendas(base, obraId)
   const achados = todos.filter((doc) => (!grupo || doc.grupo === grupo) && palavras.every((palavra) => limpo(`apto ${doc.unidade} ${doc.tipo} ${doc.origem} ${doc.grupo} ${doc.nomeArquivo}`).includes(palavra)))
+  const filtrando = palavras.length > 0 || Boolean(grupo)
+  const agrupados = new Map<string, typeof achados>()
+  for (const doc of achados) agrupados.set(doc.unidade, [...(agrupados.get(doc.unidade) ?? []), doc])
+  const porUnidade = [...agrupados.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }))
   return (
     <Tela titulo="Documentos de vendas" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
       <View style={{ gap: 10 }}>
@@ -266,17 +270,23 @@ export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
         <Seletor rotulo="Tipo de documento" valor={grupo} permitirVazio rotuloVazio="Todos" opcoes={GRUPOS_DE_DOCUMENTO.map((item) => ({ valor: item, rotulo: item }))} onChange={setGrupo} />
         <Text style={estilos.detalhe}>{`${achados.length} de ${todos.length} documentos`}</Text>
         {achados.length === 0 ? <Faixa texto={todos.length === 0 ? 'Nenhum documento de venda guardado ainda.' : 'Nada encontrado com esta busca.'} /> : (
-          <Lista>
-            {achados.map((doc, indice) => (
-              <Linha
-                key={doc.id}
-                primeira={indice === 0}
-                titulo={`Apto ${doc.unidade} · ${doc.tipo}`}
-                detalhe={`${doc.nomeArquivo} · ${doc.grupo} · ${doc.origem}`}
-                onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obraId}/despesas/anexo/${doc.id}` : `/andamento/${obraId}/vendas/anexo/${doc.id}`)}
-              />
+          <View style={{ gap: 10 }}>
+            {porUnidade.map(([numero, docs]) => (
+              <PainelRecolhivel key={`${numero}-${filtrando ? 'a' : 'f'}`} titulo={`Apto ${numero}`} aberto={filtrando} resumo={`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`}>
+                <Lista>
+                  {docs.map((doc, indice) => (
+                    <Linha
+                      key={doc.id}
+                      primeira={indice === 0}
+                      titulo={doc.tipo}
+                      detalhe={`${doc.nomeArquivo} · ${doc.grupo} · ${doc.origem}`}
+                      onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obraId}/despesas/anexo/${doc.id}` : `/andamento/${obraId}/vendas/anexo/${doc.id}`)}
+                    />
+                  ))}
+                </Lista>
+              </PainelRecolhivel>
             ))}
-          </Lista>
+          </View>
         )}
       </View>
     </Tela>

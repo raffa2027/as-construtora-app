@@ -471,7 +471,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const painelDeDocumentos = (
       <PainelRecolhivel titulo="Documentos da venda" aberto resumo={`${venda.anexos.length} ${venda.anexos.length === 1 ? 'arquivo' : 'arquivos'}`}>
         
-        <Text style={estilos.detalhe}>Escolha o tipo e anexe. Tudo o que for guardado aparece em "Todos os documentos desta venda".</Text>
+        <Text style={estilos.detalhe}>Escolha o tipo e anexe. Tudo o que for guardado aparece em Todos os documentos desta venda.</Text>
         {podeLancar ? (
           <View style={{ gap: 8 }}>
             <Seletor rotulo="Tipo do documento" valor={tipoDoc} opcoes={TIPOS_DE_DOCUMENTO_DA_VENDA.map((item) => ({ valor: item, rotulo: item }))} onChange={(v) => setTipoDoc(v ?? 'Outros')} />

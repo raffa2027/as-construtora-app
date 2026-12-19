@@ -56,10 +56,10 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   abrir: 'M9 5l7 7-7 7',
 }
 
-function Icone({ nome, cor }: { nome: keyof typeof TRACOS; cor: string }) {
+function Icone({ nome, cor, traco = 1.8 }: { nome: keyof typeof TRACOS; cor: string; traco?: number }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Path d={TRACOS[nome]} stroke={cor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={TRACOS[nome]} stroke={cor} strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   )
 }
@@ -153,7 +153,9 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           if (item.grupo && !aberto(item.grupo)) {
             return cabecalho ? <TituloDoGrupo key={`grupo-${cabecalho}`} nome={cabecalho} aberto={false} recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null
           }
-          const marcado = item.id === ativo
+          // O Início é sempre o mesmo: casinha e letra pretas, um pouco mais fortes, sem o fundo preto de item marcado.
+          const inicio = item.id === 'inicio'
+          const marcado = item.id === ativo && !inicio
           const cor = marcado ? tema.sobrePrimaria : tema.tinta
           const contagem = item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0
           return (
@@ -167,14 +169,14 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
               style={({ pressed }) => [estilos.item, recolhido && estilos.itemRecolhido, marcado && estilos.itemAtivo, pressed && estilos.apertado]}
             >
               <View>
-                <Icone nome={item.id} cor={cor} />
+                <Icone nome={item.id} cor={cor} traco={inicio ? 2.5 : 1.8} />
                 {contagem ? (
                   <View style={estilos.contagem}>
                     <Text style={estilos.contagemTexto}>{contagem > 99 ? '99+' : contagem}</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={[recolhido ? estilos.curto : estilos.titulo, { color: cor }]} numberOfLines={2}>
+              <Text style={[recolhido ? estilos.curto : estilos.titulo, { color: cor }, inicio && { ...tipografia.titulo, fontSize: recolhido ? 11 : 15 }]} numberOfLines={2}>
                 {recolhido ? item.curto : item.titulo}
               </Text>
             </Pressable>

@@ -14,6 +14,7 @@ import { cnpjsParaEncerrar, nomeDoCnpj } from '@/domain/regimeObra'
 import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
+import { laudosParaAvisar } from '@/domain/vendas'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
 export type Alerta = { id: string; titulo: string; detalhe: string; rota: string; grave: boolean; /** Texto da etiqueta, no lugar de "Atrasado" ou "Atenção". */ rotulo?: string; /** Cor da etiqueta quando não é a padrão (vermelha ou amarela). */ tom?: 'lilas'; /** Aparece antes de todos os outros, para o que alguém pediu a esta pessoa. */ topo?: boolean; /** Conta a pagar: pinta a linha de amarelo (perto do vencimento) ou de vermelho (vencida). */ destaque?: 'proxima' | 'vencida' }
@@ -166,6 +167,18 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       detalhe: [dados.cnpjDaObra?.razaoSocial, dados.cnpjDaObra?.cnpj, `a obra já terminou e o CNPJ da ${nomeDoCnpj(dados.regime)} segue ${dados.cnpjDaObra ? 'aberto' : 'sem informação'}`].filter(Boolean).join(' · '),
       rota: `/obras/${obra.id}`,
       grave: false,
+    })
+  }
+
+  for (const { unidade, laudo, situacao } of laudosParaAvisar(base, usuario.id, hoje)) {
+    const vencido = situacao === 'vencido'
+    alertas.push({
+      id: `laudo-${laudo.id}`,
+      rotulo: vencido ? 'Laudo vencido' : 'Laudo vencendo',
+      titulo: `Apto ${unidade.numero}${unidade.bloco ? ` · bloco ${unidade.bloco}` : ''}: laudo da Caixa ${vencido ? 'vencido' : 'perto de vencer'}`,
+      detalhe: [base.obras.find((item) => item.id === laudo.obraId)?.nome, `${vencido ? 'venceu' : 'vence'} em ${formatarDataIso(laudo.validadeAte)}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${laudo.obraId}/vendas/${unidade.id}`,
+      grave: vencido,
     })
   }
 

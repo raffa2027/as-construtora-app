@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { alertasDoUsuario } from '@/domain/alertas'
 import {
   comissaoDaVenda, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
@@ -72,6 +73,22 @@ describe('laudo da unidade', () => {
     expect(laudosParaAvisar(r.base, eng, '2026-12-17')).toHaveLength(0)
     expect(laudosParaAvisar(r.base, eng, '2027-05-01')).toHaveLength(1)
     expect(laudosParaAvisar(r.base, 'enc', '2027-05-01')).toHaveLength(0)
+  })
+})
+
+describe('alerta do laudo', () => {
+  it('aparece na lista de alertas de quem vê vendas, com o prazo', () => {
+    const { base, eng, admin } = cenario()
+    const r = salvarLaudo(base, eng, 'u1', laudo(), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const perfilEng = r.base.perfis.find((p) => p.codigo === 'engenheiro')!
+    const usuarioEng = r.base.usuarios.find((u) => u.id === eng)!
+    expect(alertasDoUsuario(r.base, usuarioEng, perfilEng, '2026-12-17').some((a) => a.id.startsWith('laudo-'))).toBe(false)
+    const vencendo = alertasDoUsuario(r.base, usuarioEng, perfilEng, '2027-05-01').find((a) => a.id.startsWith('laudo-'))
+    expect(vencendo).toMatchObject({ rotulo: 'Laudo vencendo', grave: false })
+    const vencido = alertasDoUsuario(r.base, usuarioEng, perfilEng, '2027-05-20').find((a) => a.id.startsWith('laudo-'))
+    expect(vencido).toMatchObject({ rotulo: 'Laudo vencido', grave: true })
+    expect(admin).toBeTruthy()
   })
 })
 

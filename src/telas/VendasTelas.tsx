@@ -288,8 +288,7 @@ function SecaoTodosOsDocumentos({ base, unidade, obra }: { base: BaseDados; unid
   const router = useRouter()
   const documentos = documentosDeVendas(base, obra.id, unidade.id)
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Todos os documentos desta venda</Text>
+    <PainelRecolhivel titulo="Todos os documentos desta venda" aberto resumo={documentos.length === 0 ? 'Nenhum documento ainda' : `${documentos.length} ${documentos.length === 1 ? 'documento' : 'documentos'}`}>
       {documentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum documento ainda.</Text> : (
         <Lista>
           {documentos.map((doc, indice) => (
@@ -303,7 +302,7 @@ function SecaoTodosOsDocumentos({ base, unidade, obra }: { base: BaseDados; unid
           ))}
         </Lista>
       )}
-    </View>
+    </PainelRecolhivel>
   )
 }
 
@@ -460,8 +459,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   }
 
   const painelDeDocumentos = (
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Documentos da venda</Text>
+      <PainelRecolhivel titulo="Documentos da venda" aberto resumo={`${venda.anexos.length} ${venda.anexos.length === 1 ? 'arquivo' : 'arquivos'}`}>
+        
         {venda.anexos.length === 0 ? <Text style={estilos.detalhe}>Guarde aqui a minuta, o contrato assinado e o que mais for da venda.</Text> : null}
         {venda.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={{ ...anexo, nomeArquivo: `${anexo.tipoDoc ?? 'Outros'} · ${anexo.nomeArquivo}` }} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
         {podeLancar ? (
@@ -470,7 +469,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio, tipoDoc), 'ficar')} desabilitado={formulario.salvando} />
           </View>
         ) : null}
-      </View>
+      </PainelRecolhivel>
   )
   if (parte === 'documentos') return painelDeDocumentos
 

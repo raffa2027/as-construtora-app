@@ -81,6 +81,7 @@ export function criarBaseInicial(): BaseDados {
     contasRecorrentes: [],
     dadosFiscaisObra: [],
     empresas: [],
+    matriculasUnidade: [],
     configuracoesVendas: [],
     laudosUnidade: [],
     vendasUnidade: [],

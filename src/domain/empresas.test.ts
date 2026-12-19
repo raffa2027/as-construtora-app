@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  configuracaoDeVendas, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
+  configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
 } from '@/domain/empresas'
+import { atualizarObra } from '@/domain/operacoes'
 import type { EntradaEmpresa } from '@/domain/empresas'
 import type { Relogio } from '@/domain/tipos'
 
@@ -13,7 +14,7 @@ function cenario() {
   const base = criarBaseInicial()
   const admin = base.usuarios.find((u) => u.administradorGeral)!
   const outro = { ...admin, id: 'outro', administradorGeral: false }
-  return { base: { ...base, usuarios: [...base.usuarios, outro], obras: [{ ...base.obras[0]!, id: 'o1' }] }, admin: admin.id, outro: outro.id }
+  return { base: { ...base, usuarios: [...base.usuarios, outro], obras: [{ id: 'o1', nome: 'Obra', endereco: '', cidade: 'Luziânia', uf: 'GO', status: 'EM EXECUÇÃO' as const, inicio: null, previsaoTermino: null, dataRealTermino: null, dataFinalizacaoEmpreendimento: null, dataInicioVendas: null, areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '', dataPesosDefinidos: null, campos: [], estrutura: { blocos: [], subsolos: 0, andares: 0, cobertura: false, andaresExtras: [] } }] }, admin: admin.id, outro: outro.id }
 }
 
 const entrada = (extra: Partial<EntradaEmpresa> = {}): EntradaEmpresa => ({
@@ -80,5 +81,32 @@ describe('configurações de vendas', () => {
     const de_novo = salvarConfiguracaoDeVendas(r.base, admin, { jurosMensalPercentual: 3, multaPercentual: null })
     if (!de_novo.ok) throw new Error(de_novo.erro)
     expect(de_novo.base.configuracoesVendas).toHaveLength(1)
+  })
+})
+
+describe('endereço e vínculo', () => {
+  it('guarda o endereço da sede e valida UF e CEP', () => {
+    const { base, admin } = cenario()
+    expect(salvarEmpresa(base, admin, entrada({ uf: 'XX' }), relogio).ok).toBe(false)
+    expect(salvarEmpresa(base, admin, entrada({ cep: '123' }), relogio).ok).toBe(false)
+    const r = salvarEmpresa(base, admin, entrada({ logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'Luziânia', uf: 'go', cep: '72800-000' }), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(enderecoDaEmpresa(r.base.empresas[0]!)).toBe('Rua A, 10, Centro, Luziânia-GO, CEP 72800-000')
+  })
+
+  it('editar a obra não perde a empresa que vende', () => {
+    const { base, admin } = cenario()
+    const r = salvarEmpresa(base, admin, entrada(), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const ligada = definirEmpresaDaObra(r.base, admin, 'o1', r.id!)
+    if (!ligada.ok) throw new Error(ligada.erro)
+    const obra = ligada.base.obras[0]!
+    const editada = atualizarObra(ligada.base, admin, 'o1', {
+      nome: obra.nome, endereco: 'Rua B', numero: '5', quadra: 'C-8', lote: '36', bairro: 'Jardim', cep: '72800-000', cidade: obra.cidade, uf: 'GO', status: obra.status,
+      inicio: '', previsaoTermino: '', dataInicioVendas: '', areaTotal: '', capitalInvestido: '', engenheiroId: null, observacoes: '', campos: [],
+      estrutura: { blocos: [], subsolos: '0', andares: '0', cobertura: false, andaresExtras: [] }, equipeIds: [],
+    })
+    if (!editada.ok) throw new Error(editada.erro)
+    expect(editada.base.obras[0]).toMatchObject({ empresaDeVendasId: r.id, quadra: 'C-8', lote: '36', cep: '72800000' })
   })
 })

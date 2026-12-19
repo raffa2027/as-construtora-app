@@ -1,7 +1,7 @@
 import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { formatarNumero, interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
-import { mudancasDoParceiro, nomeExibicaoPessoa, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
+import { mudancasDoParceiro, nomeExibicaoPessoa, soDigitos, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
 import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
 import { senhaAceita } from '@/domain/senha'
@@ -294,6 +294,11 @@ export function excluirPerfil(base: BaseDados, autorId: string, perfilId: string
 export type EntradaObra = {
   nome: string
   endereco: string
+  numero?: string
+  quadra?: string
+  lote?: string
+  bairro?: string
+  cep?: string
   cidade: string
   uf: string
   status: StatusEmpreendimento
@@ -352,6 +357,11 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
     obra: {
       nome: entrada.nome.trim(),
       endereco: entrada.endereco.trim(),
+      numero: (entrada.numero ?? '').trim(),
+      quadra: (entrada.quadra ?? '').trim(),
+      lote: (entrada.lote ?? '').trim(),
+      bairro: (entrada.bairro ?? '').trim(),
+      cep: soDigitos(entrada.cep ?? ''),
       cidade: entrada.cidade.trim(),
       uf,
       status,
@@ -369,6 +379,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       metaVisitas: atual?.metaVisitas,
       ...(atual?.contasAPagarDoEngenheiro ? { contasAPagarDoEngenheiro: atual.contasAPagarDoEngenheiro } : {}),
       ...(atual?.limiteMensalEngenheiro !== undefined ? { limiteMensalEngenheiro: atual.limiteMensalEngenheiro } : {}),
+      ...(atual?.empresaDeVendasId !== undefined ? { empresaDeVendasId: atual.empresaDeVendasId } : {}),
       campos,
       estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },

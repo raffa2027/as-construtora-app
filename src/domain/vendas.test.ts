@@ -5,7 +5,7 @@ import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import {
   categoriasDeCustoDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
-  salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
+  salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
 
@@ -385,4 +385,20 @@ describe('valor extra do cliente', () => {
     if (!desfeito.ok) throw new Error(desfeito.erro)
     expect(removerExtraDoCliente(desfeito.base, eng, vendaId).ok).toBe(true)
   })
+
+  it('só o administrador registra a matrícula do imóvel', () => {
+    const { base, eng, admin } = reservada()
+    const arquivo = { nomeArquivo: 'm.pdf', tipoMime: 'application/pdf', tamanho: 10, uri: 'x' } as never
+    expect(salvarMatricula(base, eng, 'u1', { numero: '221.512', cartorio: 'Cartório X', anexosNovos: [] }, relogio).ok).toBe(false)
+    expect(salvarMatricula(base, admin, 'u1', { numero: '', cartorio: 'Cartório X', anexosNovos: [] }, relogio).ok).toBe(false)
+    expect(salvarMatricula(base, admin, 'u1', { numero: '221.512', cartorio: '', anexosNovos: [] }, relogio).ok).toBe(false)
+    const r = salvarMatricula(base, admin, 'u1', { numero: '221.512', cartorio: 'Cartório X', anexosNovos: [arquivo] }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.matriculasUnidade[0]).toMatchObject({ unidadeId: 'u1', numero: '221.512', cartorio: 'Cartório X' })
+    const de_novo = salvarMatricula(r.base, admin, 'u1', { numero: '300', cartorio: 'Cartório Y', anexosNovos: [] }, relogio)
+    if (!de_novo.ok) throw new Error(de_novo.erro)
+    expect(de_novo.base.matriculasUnidade).toHaveLength(1)
+    expect(de_novo.base.matriculasUnidade[0]!.anexos).toHaveLength(1)
+  })
+
 })

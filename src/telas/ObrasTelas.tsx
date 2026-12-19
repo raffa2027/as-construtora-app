@@ -10,7 +10,7 @@ import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, 
 import { agruparUnidades, criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
-import { nomeExibicaoPessoa } from '@/domain/pessoa'
+import { formatarCep, nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
@@ -68,6 +68,11 @@ function entradaDaObra(obra: Obra | undefined, usuarios: Usuario[]): EntradaObra
   return {
     nome: obra?.nome ?? '',
     endereco: obra?.endereco ?? '',
+    numero: obra?.numero ?? '',
+    quadra: obra?.quadra ?? '',
+    lote: obra?.lote ?? '',
+    bairro: obra?.bairro ?? '',
+    cep: formatarCep(obra?.cep ?? ''),
     cidade: obra?.cidade ?? '',
     uf: obra?.uf ?? '',
     status: obra?.status ?? 'EM PLANEJAMENTO',
@@ -110,7 +115,12 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
     <Tela titulo={obra ? 'Editar obra' : 'Nova obra'}>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Campo rotulo="Nome" valor={entrada.nome} onChange={(valor) => atualizar('nome', valor)} erro={formulario.erros.nome} testID="obra-nome" />
-      <Campo rotulo="Endereço" valor={entrada.endereco} onChange={(valor) => atualizar('endereco', valor)} />
+      <Campo rotulo="Endereço (rua, avenida)" valor={entrada.endereco} onChange={(valor) => atualizar('endereco', valor)} />
+      <Campo rotulo="Número" valor={entrada.numero ?? ''} onChange={(valor) => atualizar('numero', valor)} />
+      <Campo rotulo="Quadra" valor={entrada.quadra ?? ''} onChange={(valor) => atualizar('quadra', valor)} />
+      <Campo rotulo="Lote" valor={entrada.lote ?? ''} onChange={(valor) => atualizar('lote', valor)} />
+      <Campo rotulo="Bairro ou loteamento" valor={entrada.bairro ?? ''} onChange={(valor) => atualizar('bairro', valor)} />
+      <Campo rotulo="CEP" valor={entrada.cep ?? ''} onChange={(valor) => atualizar('cep', formatarCep(valor))} teclado="number-pad" />
       <Campo rotulo="Cidade" valor={entrada.cidade} onChange={(valor) => atualizar('cidade', valor)} />
       <Seletor
         rotulo="UF"
@@ -211,7 +221,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
   const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
   const grupos = agruparUnidades(unidades, opcoesDeBloco(obra.estrutura), opcoesDeAndar(obra.estrutura), busca)
   const dados = [
-    { titulo: 'Endereço', valor: [obra.endereco, obra.cidade, obra.uf].filter(Boolean).join(' · ') },
+    { titulo: 'Endereço', valor: [[obra.endereco, obra.numero].filter(Boolean).join(', '), obra.quadra ? `Quadra ${obra.quadra}` : '', obra.lote ? `Lote ${obra.lote}` : '', obra.bairro, obra.cidade, obra.uf, obra.cep ? `CEP ${formatarCep(obra.cep)}` : ''].filter(Boolean).join(' · ') },
     { titulo: 'Engenheiro', valor: engenheiro ? nomeExibicaoPessoa(engenheiro) : '' },
     { titulo: 'Início', valor: obra.inicio ? formatarDataIso(obra.inicio) : '' },
     { titulo: 'Previsão de término', valor: obra.previsaoTermino ? formatarDataIso(obra.previsaoTermino) : '' },

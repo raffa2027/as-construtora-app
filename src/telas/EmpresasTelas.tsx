@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { configuracaoDeVendas, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
-import { formatarCnpj } from '@/domain/pessoa'
-import { ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
+import { formatarCep, formatarCnpj } from '@/domain/pessoa'
+import { ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, UFS, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoDecimal, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -24,6 +24,7 @@ export function EmpresasTela() {
   const [razao, setRazao] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [contas, setContas] = useState<EntradaConta[]>([])
+  const [local, setLocal] = useState({ logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' })
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
 
@@ -34,12 +35,13 @@ export function EmpresasTela() {
     setRazao(empresa?.razaoSocial ?? '')
     setCnpj(empresa ? formatarCnpj(empresa.cnpj) : '')
     setContas(empresa ? empresa.contas.map((item) => ({ ...item })) : [])
+    setLocal({ logradouro: empresa?.logradouro ?? '', numero: empresa?.numero ?? '', bairro: empresa?.bairro ?? '', cidade: empresa?.cidade ?? '', uf: empresa?.uf ?? '', cep: formatarCep(empresa?.cep ?? '') })
     formulario.setErro(null)
   }
   const mudarConta = (indice: number, mudanca: Partial<EntradaConta>) => setContas((lista) => lista.map((item, i) => (i === indice ? { ...item, ...mudanca } : item)))
 
   async function salvar() {
-    const resultado = salvarEmpresa(base!, usuario!.id, { id: edicao && edicao !== 'nova' ? edicao : null, tipo, razaoSocial: razao, cnpj, contas }, relogio)
+    const resultado = salvarEmpresa(base!, usuario!.id, { id: edicao && edicao !== 'nova' ? edicao : null, tipo, razaoSocial: razao, cnpj, ...local, contas }, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok) setEdicao(null)
   }
@@ -62,6 +64,13 @@ export function EmpresasTela() {
             <Seletor rotulo="Tipo" valor={tipo} opcoes={TIPOS_DE_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_EMPRESA[valor] }))} onChange={(valor) => setTipo((valor ?? 'SPE') as TipoDeEmpresa)} erro={formulario.erros.tipo} />
             <Campo rotulo="Razão social" valor={razao} onChange={setRazao} erro={formulario.erros.razaoSocial} />
             <Campo rotulo="CNPJ" valor={cnpj} onChange={(v) => setCnpj(formatarCnpj(v))} teclado="number-pad" erro={formulario.erros.cnpj} />
+            <Text style={estilos.titulo}>Endereço da sede</Text>
+            <Campo rotulo="Rua ou avenida" valor={local.logradouro} onChange={(v) => setLocal({ ...local, logradouro: v })} />
+            <Campo rotulo="Número" valor={local.numero} onChange={(v) => setLocal({ ...local, numero: v })} />
+            <Campo rotulo="Bairro" valor={local.bairro} onChange={(v) => setLocal({ ...local, bairro: v })} />
+            <Campo rotulo="Cidade" valor={local.cidade} onChange={(v) => setLocal({ ...local, cidade: v })} />
+            <Seletor rotulo="UF" valor={local.uf || null} permitirVazio opcoes={UFS.map((uf) => ({ valor: uf, rotulo: uf }))} onChange={(v) => setLocal({ ...local, uf: v ?? '' })} erro={formulario.erros.uf} />
+            <Campo rotulo="CEP" valor={local.cep} onChange={(v) => setLocal({ ...local, cep: formatarCep(v) })} teclado="number-pad" erro={formulario.erros.cep} />
             <Text style={estilos.titulo}>Contas bancárias</Text>
             {contas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma conta ainda.</Text> : null}
             {contas.map((conta, i) => (

@@ -1,8 +1,8 @@
 import type { Resultado } from '@/domain/operacoes'
-import { cnpjValido, formatarCnpj, soDigitos } from '@/domain/pessoa'
+import { cnpjValido, formatarCep, formatarCnpj, soDigitos } from '@/domain/pessoa'
 import {
   TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
-  type BaseDados, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
+  UFS, type BaseDados, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
 } from '@/domain/tipos'
 
 /**
@@ -29,13 +29,24 @@ export const empresasAtivas = (base: Pick<BaseDados, 'empresas'>): Empresa[] =>
   base.empresas.filter((item) => !item.inativa).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
 
 export type EntradaConta = { id?: string; apelido: string; banco: string; agencia: string; conta: string; tipoConta: TipoDeContaDaEmpresa; pix: string }
-export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; contas: EntradaConta[] }
+export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
+
+/** Endereço da sede em uma linha, para o contrato. */
+export function enderecoDaEmpresa(empresa: Pick<Empresa, 'logradouro' | 'numero' | 'bairro' | 'cidade' | 'uf' | 'cep'>): string {
+  const rua = [empresa.logradouro, empresa.numero].filter(Boolean).join(', ')
+  const cidade = [empresa.cidade, empresa.uf].filter(Boolean).join('-')
+  return [rua, empresa.bairro, cidade, empresa.cep ? `CEP ${formatarCep(empresa.cep)}` : ''].filter(Boolean).join(', ')
+}
 
 export function salvarEmpresa(base: BaseDados, autorId: string, entrada: EntradaEmpresa, relogio: Relogio): Resultado {
   if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
   const atual = entrada.id ? base.empresas.find((item) => item.id === entrada.id) : undefined
   if (entrada.id && !atual) return { ok: false, erro: 'Empresa não encontrada.' }
   const erros: Record<string, string> = {}
+  const uf = (entrada.uf ?? '').trim().toUpperCase()
+  if (uf && !(UFS as readonly string[]).includes(uf)) erros.uf = 'Escolha a UF.'
+  const cep = soDigitos(entrada.cep ?? '')
+  if (cep && cep.length !== 8) erros.cep = 'CEP com 8 números.'
   const razao = entrada.razaoSocial.trim().replace(/\s+/g, ' ')
   if (!razao) erros.razaoSocial = 'Informe a razão social.'
   if (!(TIPOS_DE_EMPRESA as readonly string[]).includes(entrada.tipo)) erros.tipo = 'Escolha o tipo da empresa.'
@@ -55,7 +66,9 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
   })
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
-  const empresa: Empresa = { id: atual?.id ?? relogio.novoId(), tipo: entrada.tipo, razaoSocial: razao, cnpj, contas, ...(atual?.inativa ? { inativa: true } : {}) }
+  const empresa: Empresa = {
+    id: atual?.id ?? relogio.novoId(), tipo: entrada.tipo, razaoSocial: razao, cnpj,
+    logradouro: (entrada.logradouro ?? '').trim(), numero: (entrada.numero ?? '').trim(), bairro: (entrada.bairro ?? '').trim(), cidade: (entrada.cidade ?? '').trim(), uf, cep, contas, ...(atual?.inativa ? { inativa: true } : {}) }
   return { ok: true, id: empresa.id, base: { ...base, empresas: atual ? base.empresas.map((item) => (item.id === empresa.id ? empresa : item)) : [...base.empresas, empresa] } }
 }
 

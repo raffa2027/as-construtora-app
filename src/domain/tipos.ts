@@ -91,7 +91,13 @@ export const STATUS_EDITAVEIS_ETAPA1 = ['EM PLANEJAMENTO', 'EM EXECUÇÃO', 'PAR
 export type Obra = {
   id: string
   nome: string
+  /** Logradouro (rua, avenida). Número, quadra, lote, bairro e CEP vêm nos campos abaixo e entram no contrato. */
   endereco: string
+  numero?: string
+  quadra?: string
+  lote?: string
+  bairro?: string
+  cep?: string
   cidade: string
   uf: string
   status: StatusEmpreendimento
@@ -117,6 +123,18 @@ export type Obra = {
   estrutura: EstruturaObra
   /** Empresa que vende e recebe as vendas desta obra (a construtora ou a SPE). Vem como credor padrão do valor extra do cliente. Só o administrador define. */
   empresaDeVendasId?: string | null
+}
+
+/** Matrícula do imóvel no cartório (id = id da unidade). Só o administrador registra; vai para o contrato. */
+export type MatriculaDaUnidade = {
+  id: string
+  obraId: string
+  unidadeId: string
+  numero: string
+  cartorio: string
+  anexos: AnexoRecebimento[]
+  atualizadoEm: string
+  atualizadoPorNome: string
 }
 
 /**
@@ -185,6 +203,13 @@ export type Empresa = {
   razaoSocial: string
   /** Só os 14 dígitos. */
   cnpj: string
+  /** Endereço da sede, para os contratos. */
+  logradouro?: string
+  numero?: string
+  bairro?: string
+  cidade?: string
+  uf?: string
+  cep?: string
   contas: ContaDaEmpresa[]
   inativa?: boolean
 }
@@ -1131,6 +1156,7 @@ export type BaseDados = {
   contasRecorrentes: ContaRecorrente[]
   dadosFiscaisObra: DadosFiscaisObra[]
   empresas: Empresa[]
+  matriculasUnidade: MatriculaDaUnidade[]
   configuracoesVendas: ConfiguracaoDeVendas[]
   laudosUnidade: LaudoDaUnidade[]
   vendasUnidade: VendaUnidade[]

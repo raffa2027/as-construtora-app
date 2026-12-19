@@ -6,7 +6,7 @@ import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { cpfValido, emailValido, formatarCpf, formatarTelefone, soDigitos, telefoneValido } from '@/domain/pessoa'
 import {
-  ETAPAS_DA_VENDA, type AnexoRecebimento, type ArquivoRevisao, type BaseDados, type ChaveEtapaVenda, type ClienteDaVenda, type LaudoDaUnidade, type ExtraDoCliente, type ParcelaDoExtra, type Perfil, type Relogio, type Unidade, type Usuario, type VendaUnidade,
+  ETAPAS_DA_VENDA, type AnexoRecebimento, type ArquivoRevisao, type BaseDados, type ChaveEtapaVenda, type ClienteDaVenda, type LaudoDaUnidade, type MatriculaDaUnidade, type ExtraDoCliente, type ParcelaDoExtra, type Perfil, type Relogio, type Unidade, type Usuario, type VendaUnidade,
 } from '@/domain/tipos'
 
 /**
@@ -150,6 +150,29 @@ export type EntradaLaudo = {
 
 function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
   return { ...arquivo, id: relogio.novoId(), criadoEm: relogio.agora(), criadoPorId: autor.id, criadoPorNome: autor.nome }
+}
+
+export type EntradaMatricula = { numero: string; cartorio: string; anexosNovos: ArquivoRevisao[] }
+
+/** Matrícula do imóvel no cartório. Só o administrador registra; ela é usada no contrato de confissão de dívida. */
+export function salvarMatricula(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaMatricula, relogio: Relogio): Resultado {
+  const unidade = base.unidades.find((item) => item.id === unidadeId)
+  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const autor = base.usuarios.find((item) => item.id === autorId)
+  if (!autor?.administradorGeral) return { ok: false, erro: 'Só o administrador registra a matrícula do imóvel.' }
+  const numero = entrada.numero.trim()
+  const cartorio = entrada.cartorio.trim()
+  const erros: Record<string, string> = {}
+  if (!numero) erros.matricula = 'Informe o número da matrícula.'
+  if (!cartorio) erros.cartorio = 'Informe o cartório de registro de imóveis.'
+  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
+  const atual = base.matriculasUnidade.find((item) => item.unidadeId === unidadeId)
+  const matricula: MatriculaDaUnidade = {
+    id: unidadeId, obraId: unidade.obraId, unidadeId, numero, cartorio,
+    anexos: [...(atual?.anexos ?? []), ...entrada.anexosNovos.map((arquivo) => novoAnexo(arquivo, autor, relogio))],
+    atualizadoEm: relogio.agora(), atualizadoPorNome: autor.nome,
+  }
+  return { ok: true, id: unidadeId, base: { ...base, matriculasUnidade: [...base.matriculasUnidade.filter((item) => item.unidadeId !== unidadeId), matricula] } }
 }
 
 export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaLaudo, relogio: Relogio): Resultado {

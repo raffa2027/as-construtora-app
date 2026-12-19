@@ -109,6 +109,12 @@ export function formatarCnpj(valor: string): string {
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
 }
 
+/** 00000-000, preenchido enquanto digita. */
+export function formatarCep(valor: string): string {
+  const d = soDigitos(valor).slice(0, 8)
+  return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`
+}
+
 /** Celular (11 dígitos): (11) 91234-5678. Fixo (10 dígitos): (11) 1234-5678. */
 export function formatarTelefone(valor: string): string {
   const d = soDigitos(valor).slice(0, 11)

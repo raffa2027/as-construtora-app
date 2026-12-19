@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Obra, Unidade, VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -106,6 +106,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         </View>
         <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
         <SecaoValorDaUnidade base={base} unidade={unidade} />
+        <SecaoMatricula base={base} unidade={unidade} obra={obra} />
         <SecaoLaudo base={base} unidade={unidade} obra={obra} podeLancar={podeLancar} situacaoLaudo={situacaoLaudo} />
         <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} />
         <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} />
@@ -186,6 +187,44 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <EscolherAnexo aoEscolher={(arquivos) => atualizar('anexosNovos', [...entrada.anexosNovos, ...arquivos])} desabilitado={formulario.salvando} />
           <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar vistoria e laudo'} desabilitado={formulario.salvando} testID="salvar-laudo" onPress={() => void formulario.executar(salvarLaudo(base, usuario.id, unidade.id, entrada, relogio), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** Matrícula do imóvel no cartório, com a cópia anexada. Todos veem; só o administrador registra. */
+function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Unidade; obra: Obra }) {
+  const formulario = useFormulario()
+  const router = useRouter()
+  const { usuario } = formulario
+  const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)
+  const [editando, setEditando] = useState(false)
+  const [numero, setNumero] = useState('')
+  const [cartorio, setCartorio] = useState('')
+  const [novos, setNovos] = useState<ArquivoRevisao[]>([])
+  if (!usuario) return null
+  const admin = ehAdministrador(base, usuario.id)
+  return (
+    <View style={estilos.painel}>
+      <Text style={estilos.titulo}>Matrícula do imóvel</Text>
+      {!editando ? (
+        <>
+          <Lista>
+            <View style={estilos.dado}><Text style={estilos.detalhe}>Matrícula nº</Text><Text style={[estilos.valor, !matricula ? { color: tema.apagado } : null]}>{matricula?.numero || 'Não informada'}</Text></View>
+            <View style={[estilos.dado, { borderTopWidth: 1, borderTopColor: tema.borda }]}><Text style={estilos.detalhe}>Cartório</Text><Text style={[estilos.valor, { flex: 1, textAlign: 'right' }, !matricula ? { color: tema.apagado } : null]}>{matricula?.cartorio || 'Não informado'}</Text></View>
+          </Lista>
+          {(matricula?.anexos ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
+          {admin ? <Botao pequeno rotulo={matricula ? 'Atualizar matrícula' : 'Registrar matrícula'} variante="secundario" onPress={() => { setNumero(matricula?.numero ?? ''); setCartorio(matricula?.cartorio ?? ''); setNovos([]); setEditando(true) }} testID="editar-matricula" /> : <Text style={estilos.detalhe}>Só o administrador registra a matrícula.</Text>}
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Campo rotulo="Número da matrícula" valor={numero} onChange={setNumero} erro={formulario.erros.matricula} />
+          <Campo rotulo="Cartório de registro de imóveis" valor={cartorio} onChange={setCartorio} erro={formulario.erros.cartorio} dica='Por exemplo: "Cartório de Registro de Imóveis da 1ª Circunscrição de Luziânia-GO".' />
+          {novos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setNovos(novos.filter((_, j) => j !== i))} />)}
+          <EscolherAnexo aoEscolher={(arquivos) => setNovos([...novos, ...arquivos])} desabilitado={formulario.salvando} />
+          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar matrícula'} desabilitado={formulario.salvando} testID="salvar-matricula" onPress={async () => { if (await formulario.executar(salvarMatricula(base, usuario.id, unidade.id, { numero, cartorio, anexosNovos: novos }, relogio), 'ficar')) setEditando(false) }} />
+          <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEditando(false); formulario.setErro(null) }} />
         </View>
       )}
     </View>
@@ -599,7 +638,7 @@ function Historico({ base, unidadeId }: { base: BaseDados; unidadeId: string }) 
 export function VerAnexoDeVenda({ obraId, anexoId }: { obraId: string; anexoId: string }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
-  const anexo = [...base.laudosUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos), ...base.vendasUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos)].find((item) => item.id === anexoId)
+  const anexo = [...base.laudosUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos), ...base.matriculasUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos), ...base.vendasUnidade.filter((item) => item.obraId === obraId).flatMap((item) => item.anexos)].find((item) => item.id === anexoId)
   return <VisorDeAnexo anexo={anexo} subtitulo="Vendas" permitido={Boolean(anexo) && podeVerVendas(base, usuario.id, obraId)} />
 }
 

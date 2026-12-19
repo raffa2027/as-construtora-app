@@ -110,6 +110,16 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
     }
     laudosUnidade.push(anexos.some((anexo, i) => anexo !== laudo.anexos[i]) ? { ...laudo, anexos } : laudo)
   }
+  const matriculasUnidade = []
+  for (const matricula of base.matriculasUnidade) {
+    const anexos = []
+    for (const anexo of matricula.anexos) {
+      const novo = await subir(anexo, `obras/${matricula.obraId}/matriculas/${matricula.id}/${anexo.id}-${nomeNoStorage(anexo.nomeArquivo)}`)
+      if (novo !== anexo) mudou = true
+      anexos.push(novo)
+    }
+    matriculasUnidade.push(anexos.some((anexo, i) => anexo !== matricula.anexos[i]) ? { ...matricula, anexos } : matricula)
+  }
   const vendasUnidade = []
   for (const venda of base.vendasUnidade) {
     const anexos = []
@@ -140,5 +150,5 @@ export async function enviarArquivosNovos(base: BaseDados): Promise<BaseDados> {
       gratificacoes: await Promise.all(contrato.gratificacoes.map(async (item) => ({ ...item, anexos: await enviar(item.anexos, `gratificacoes/${item.id}`) }))),
     })
   }
-  return mudou ? { ...base, diarios, revisoes, recebimentos, mensagens, contratosEmpreitada, pagamentosEmpreitada, despesas, contratosServico, pagamentosCompra, laudosUnidade, vendasUnidade } : base
+  return mudou ? { ...base, diarios, revisoes, recebimentos, mensagens, contratosEmpreitada, pagamentosEmpreitada, despesas, contratosServico, pagamentosCompra, laudosUnidade, matriculasUnidade, vendasUnidade } : base
 }

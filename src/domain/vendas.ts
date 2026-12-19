@@ -509,8 +509,8 @@ export type EntradaCustoDaVenda = {
   categoriaId: string; valor: number; detalhe: string
   /** Vencimento, quando é conta a pagar. */
   vencimento: string
-  /** Já foi pago: a data do pagamento. */
-  jaPago?: boolean; dataPagamento?: string
+  /** O administrador precisa dizer: true já pagou, false ainda vai pagar. Sem resposta (null), não lança. Quem não é administrador só lança conta a pagar. */
+  jaPago?: boolean | null; dataPagamento?: string
   /** Guia ou boleto (opcional). */
   guia: ArquivoRevisao[]
   /** Comprovante do pagamento, por exemplo o print (opcional). */
@@ -525,6 +525,7 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
   if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
     return { ok: false, erro: categoriasDeCustoDaVenda(base).length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
   }
+  if (entrada.jaPago == null && ehAdministrador(base, autorId)) return { ok: false, erro: 'Diga se já pagou ou se ainda vai pagar este custo.', erros: { situacao: 'Escolha: já paguei ou ainda vou pagar.' } }
   const guia = entrada.guia.map((arquivo) => ({ ...arquivo, tipoDoc: 'guia' }))
   const descricao = `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`
   if (entrada.jaPago) {

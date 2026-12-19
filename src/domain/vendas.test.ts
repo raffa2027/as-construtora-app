@@ -217,7 +217,7 @@ describe('custos da venda e conta da comissão', () => {
     if (!r.ok) throw new Error(r.erro)
     return { ...c, base: r.base }
   }
-  const custo = (categoriaId: string, valor = 1200) => ({ categoriaId, valor, vencimento: '20/12/2026', detalhe: 'guia', guia: [] as never[], comprovante: [] as never[] })
+  const custo = (categoriaId: string, valor = 1200) => ({ categoriaId, valor, vencimento: '20/12/2026', detalhe: 'guia', guia: [] as never[], comprovante: [] as never[], jaPago: false as boolean | null })
 
   it('sem as categorias de Vendas, avisa o administrador', () => {
     const { base, admin } = reservada()
@@ -245,6 +245,11 @@ describe('custos da venda e conta da comissão', () => {
     const arquivo = (nome: string) => ({ nomeArquivo: nome, mime: 'image/png', tamanho: 1, uri: 'x', conteudoBase64: null })
     const pago = (extra = {}) => ({ ...custo(itbi.id), jaPago: true, dataPagamento: '18/12/2026', vencimento: '', comprovante: [arquivo('print.png')], ...extra })
     expect(lancarCustoDaVenda(base, eng, 'u1', pago(), relogio).ok).toBe(false)
+    const semEscolha = lancarCustoDaVenda(base, admin, 'u1', pago({ jaPago: null }), relogio)
+    expect(semEscolha.ok).toBe(false)
+    if (!semEscolha.ok) expect(semEscolha.erros).toHaveProperty('situacao')
+    expect(lancarCustoDaVenda(base, admin, 'u1', pago({ jaPago: undefined }), relogio).ok).toBe(false)
+    expect(lancarCustoDaVenda(base, eng, 'u1', { ...custo(itbi.id), jaPago: null, guia: [arquivo('guia.pdf')] }, relogio).ok).toBe(true)
     const semComprovante = lancarCustoDaVenda(base, admin, 'u1', pago({ comprovante: [] }), relogio)
     expect(semComprovante.ok).toBe(true)
     expect(lancarCustoDaVenda(base, admin, 'u1', pago({ dataPagamento: '' }), relogio).ok).toBe(false)

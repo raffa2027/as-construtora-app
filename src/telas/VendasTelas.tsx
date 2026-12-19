@@ -727,7 +727,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const [detalhe, setDetalhe] = useState('')
   const [guia, setGuia] = useState<ArquivoRevisao[]>([])
   const [comprovante, setComprovante] = useState<ArquivoRevisao[]>([])
-  const [jaPago, setJaPago] = useState(false)
+  const [jaPago, setJaPago] = useState<boolean | null>(null)
   const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
@@ -735,8 +735,8 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const custos = custosDaUnidade(base, unidade.id)
   async function lancar() {
     const n = interpretarNumero(valor)
-    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: jaPago && admin, dataPagamento }, relogio), 'ficar')
-    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]) }
+    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: admin ? jaPago : false, dataPagamento }, relogio), 'ficar')
+    if (salvou) { setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]); setJaPago(null) }
   }
   return (
     <View style={estilos.painel}>
@@ -771,8 +771,18 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
           <View style={{ gap: 8 }}>
             <Seletor rotulo="Tipo do custo" valor={categoriaId} permitirVazio rotuloVazio="Escolha o tipo" opcoes={categorias.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />
             <CampoValor rotulo="Valor (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-            {admin ? <Seletor rotulo="Situação" valor={jaPago ? 'pago' : 'a_pagar'} opcoes={[{ valor: 'a_pagar', rotulo: 'Ainda vou pagar (conta a pagar)' }, { valor: 'pago', rotulo: 'Já paguei' }]} onChange={(v) => setJaPago(v === 'pago')} /> : null}
-            {jaPago && admin ? (
+            {admin ? (
+              <View style={{ gap: 6 }}>
+                <Text style={estilos.subtitulo}>Este custo já foi pago?</Text>
+                <View style={estilos.linha}>
+                  <View style={{ flex: 1 }}><Botao pequeno rotulo="Já paguei" variante={jaPago === true ? 'primario' : 'secundario'} onPress={() => setJaPago(true)} testID="custo-ja-paguei" /></View>
+                  <View style={{ flex: 1 }}><Botao pequeno rotulo="Ainda vou pagar" variante={jaPago === false ? 'primario' : 'secundario'} onPress={() => setJaPago(false)} testID="custo-vou-pagar" /></View>
+                </View>
+                {jaPago === null ? <Text style={estilos.detalhe}>Escolha uma das duas opções para continuar.</Text> : null}
+                {formulario.erros.situacao ? <Faixa tom="erro" texto={formulario.erros.situacao} /> : null}
+              </View>
+            ) : null}
+            {jaPago === true && admin ? (
               <CampoData rotulo="Data do pagamento" valor={dataPagamento} onChange={setDataPagamento} erro={formulario.erros.dataPagamento} />
             ) : (
               <CampoData rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
@@ -781,14 +791,14 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
             <Text style={estilos.subtitulo}>Guia ou boleto (opcional)</Text>
             {guia.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setGuia(guia.filter((_, j) => j !== i))} />)}
             <EscolherAnexo aoEscolher={(arquivos) => setGuia([...guia, ...arquivos])} desabilitado={formulario.salvando} />
-            {jaPago && admin ? (
+            {jaPago === true && admin ? (
               <>
                 <Text style={estilos.subtitulo}>Comprovante do pagamento (opcional; pode ser o print)</Text>
                 {comprovante.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovante(comprovante.filter((_, j) => j !== i))} />)}
                 <EscolherAnexo aoEscolher={(arquivos) => setComprovante([...comprovante, ...arquivos])} desabilitado={formulario.salvando} />
               </>
             ) : null}
-            <Botao rotulo={jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
+            <Botao rotulo={jaPago === null && admin ? 'Escolha se já pagou' : jaPago && admin ? 'Lançar custo pago' : 'Lançar conta a pagar'} desabilitado={formulario.salvando} testID="lancar-custo" onPress={() => void lancar()} />
           </View>
         )
       ) : null}

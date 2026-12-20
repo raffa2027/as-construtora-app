@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router'
-import { View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
-import { alertasDeDocumentos, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
+import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
@@ -66,6 +67,37 @@ export function ObrasEmAndamento() {
           />
         )
       })}
+    </View>
+  )
+}
+
+/** Obras concluídas, recolhidas por padrão. Servem para lançar gastos de pós-obra, acompanhar vendas e contas que continuam depois do encerramento. */
+export function ObrasConcluidas() {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  const [aberta, setAberta] = useState(false)
+  if (!base || !usuario || !perfil) return null
+  const obras = obrasConcluidas(obrasVisiveis(base, usuario, perfil))
+  if (obras.length === 0) return null
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => setAberta((valor) => !valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} testID="obras-concluidas">
+        <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', flex: 1 }}>{`Obras concluídas (${obras.length})`}</Text>
+        <Text style={{ color: tema.tinta, fontSize: 14 }}>{aberta ? '▴' : '▾'}</Text>
+      </Pressable>
+      {aberta ? obras.map((obra) => (
+        <CartaoObra
+          key={obra.id}
+          nome={obra.nome}
+          status={obra.status}
+          local={[obra.cidade, obra.uf].filter(Boolean).join(' · ')}
+          executado={null}
+          rodape={obra.dataRealTermino ? `Concluída em ${formatarDataIso(obra.dataRealTermino)}` : undefined}
+          avisos={[]}
+          onPress={() => router.push(`/andamento/${obra.id}`)}
+          testID={`obra-concluida-${obra.id}`}
+        />
+      )) : <Text style={{ color: tema.apagado }}>Toque para ver. Dá para lançar gastos de pós-obra, acompanhar vendas e contas.</Text>}
     </View>
   )
 }

@@ -25,12 +25,12 @@ export function valorDaEntrega(base: BaseDados, entrega: RecebimentoCompra): num
   return arredondar(entrega.itens.reduce((soma, linha) => soma + linha.quantidade * (linha.precoLiquido ?? rateio.find((item) => item.item.id === linha.itemId)?.precoLiquido ?? 0), 0))
 }
 
-export type Lancamento = { categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
+export type Lancamento = { posObra?: boolean; categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
 
 export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lancamento[] {
   const lista: Lancamento[] = base.despesas
     .filter((item) => item.obraId === obraId)
-    .map((item) => ({ categoriaId: item.categoriaId, valor: item.valor, mes: mesDaDespesa(item), aPagar: contaAPagar(item) }))
+    .map((item) => ({ categoriaId: item.categoriaId, valor: item.valor, mes: mesDaDespesa(item), aPagar: contaAPagar(item), ...(item.posObra ? { posObra: true } : {}) }))
   if (obraId) {
     for (const pagamento of base.pagamentosEmpreitada.filter((item) => item.obraId === obraId)) {
       lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
@@ -43,7 +43,8 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
 
 export type LinhaDoResumo = { categoriaId: string; nome: string; pago: number; aPagar: number }
 export type GrupoDoResumo = { grupoId: string; nome: string; pago: number; aPagar: number; categorias: LinhaDoResumo[] }
-export type ResumoDeDespesas = { grupos: GrupoDoResumo[]; pago: number; aPagar: number; meses: string[] }
+/** `posObra`: o que já está contado nos grupos e foi lançado depois da conclusão da obra. */
+export type ResumoDeDespesas = { grupos: GrupoDoResumo[]; pago: number; aPagar: number; meses: string[]; posObra: { pago: number; aPagar: number } }
 
 /** `mes` em branco é o acumulado. Só aparecem grupos e categorias com valor. */
 export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: string): ResumoDeDespesas {
@@ -81,7 +82,11 @@ export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: st
   if (semGrupo.length > 0) {
     grupos.push({ grupoId: 'sem-grupo', nome: 'Sem categoria', pago: arredondar(semGrupo.reduce((s, c) => s + c.pago, 0)), aPagar: arredondar(semGrupo.reduce((s, c) => s + c.aPagar, 0)), categorias: semGrupo })
   }
-  return { grupos, meses, pago: arredondar(grupos.reduce((s, g) => s + g.pago, 0)), aPagar: arredondar(grupos.reduce((s, g) => s + g.aPagar, 0)) }
+  const doPosObra = doMes.filter((item) => item.posObra)
+  return {
+    grupos, meses, pago: arredondar(grupos.reduce((s, g) => s + g.pago, 0)), aPagar: arredondar(grupos.reduce((s, g) => s + g.aPagar, 0)),
+    posObra: { pago: arredondar(doPosObra.filter((item) => !item.aPagar).reduce((s, item) => s + item.valor, 0)), aPagar: arredondar(doPosObra.filter((item) => item.aPagar).reduce((s, item) => s + item.valor, 0)) },
+  }
 }
 
 /** O relatório em HTML, para o PDF e a impressão. */
@@ -105,6 +110,6 @@ export function htmlDoResumo(base: BaseDados, obraId: string | null, mes: string
     <div class="aviso">Despesas lançadas pelo mês de referência. Mão de obra pelo mês do pagamento. Material pelo mês da entrega, no valor do pedido com o desconto. ${comAPagar ? 'Contas a pagar aparecem na coluna "A pagar" e não entram no total pago.' : ''}</div>
     ${resumo.grupos.length === 0 ? '<p>Nenhuma despesa neste período.</p>' : blocos}
     <h2>Total geral</h2>
-    <table><tr><th></th>${colunas}</tr><tr class="total"><td>Total</td>${celulas(resumo.pago, resumo.aPagar)}</tr></table>`
+    <table><tr><th></th>${colunas}</tr><tr class="total"><td>Total</td>${celulas(resumo.pago, resumo.aPagar)}</tr>${resumo.posObra.pago + resumo.posObra.aPagar > 0 ? `<tr><td>Dos quais, gastos pós-obra (lançados depois da conclusão)</td>${celulas(resumo.posObra.pago, resumo.posObra.aPagar)}</tr>` : ''}</table>`
   return documento(titulo, corpo)
 }

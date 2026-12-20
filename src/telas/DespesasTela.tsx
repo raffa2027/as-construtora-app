@@ -353,6 +353,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
                   <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
                   <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, contaAPagar(linha.despesa) ? `vence em ${formatarDataIso(linha.despesa.vencimento ?? linha.despesa.data)}` : `pago em ${formatarDataIso(linha.despesa.data)}`, linha.despesa.recebedor, reembolsoPendente(linha.despesa) && linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? 'sem comprovante' : ''].filter(Boolean).join(' · ')}</Text>
                 </View>
+                {linha.despesa.posObra ? <Text style={estilos.selo}>Pós-obra</Text> : null}
                 {reembolsoPendente(linha.despesa) ? <Text style={estilos.selo}>A reembolsar</Text> : null}
                 {contaAPagar(linha.despesa) ? <Text style={estilos.selo}>{diasParaOPrazo(linha.despesa.vencimento ?? linha.despesa.data, hoje) < 0 ? 'Vencida' : 'A pagar'}</Text> : null}
                 {!contaAPagar(linha.despesa) && !reembolsoPendente(linha.despesa) && linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? <Text style={estilos.selo}>Sem comprov.</Text> : null}

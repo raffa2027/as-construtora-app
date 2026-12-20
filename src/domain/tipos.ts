@@ -736,6 +736,8 @@ export type Despesa = {
   obraId: string | null
   /** Custo de venda de um apartamento: a conta fica ligada à unidade. */
   unidadeId?: string
+  /** Lançada depois que a obra foi concluída (retrabalho, garantia): marcada sozinha ao lançar. */
+  posObra?: boolean
   categoriaId: string
   /** Texto final: "Categoria · mês de ano" mais o detalhe, se houver. Montado ao salvar, para sair sempre igual. */
   descricao: string

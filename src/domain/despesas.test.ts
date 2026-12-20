@@ -6,6 +6,7 @@ import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
 import {
   anexarADespesa, definirLimiteMensal, limiteMensalDoEngenheiro, reembolsar, reembolsosPendentes, usadoNoMes, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, desfazerBaixa, desfazerReembolso, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
+import { resumoDeDespesas } from '@/domain/resumoDespesas'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
 let n = 0
@@ -29,6 +30,21 @@ const pago = { pagoPorEngenheiro: true, anexos: [arquivo] }
 const entrada = { categoriaId: 'c1', descricao: 'ITBI do lote', valor: 1500, data: '2026-01-10', recebedor: 'Prefeitura', etapaId: null, observacao: '' }
 
 describe('despesas da obra', () => {
+  it('despesa lançada depois da conclusão da obra é pós-obra e aparece à parte no resumo', () => {
+    const { base, admin } = cenario()
+    const antes = salvarDespesa(base, admin, 'obra-1', null, { ...entrada, categoriaId: 'c1' }, relogio)
+    if (!antes.ok) throw new Error(antes.erro)
+    expect(antes.base.despesas.every((d) => !d.posObra)).toBe(true)
+    const concluida: BaseDados = { ...antes.base, obras: antes.base.obras.map((o) => (o.id === 'obra-1' ? { ...o, status: 'OBRA CONCLUÍDA' as const } : o)) }
+    const depois = salvarDespesa(concluida, admin, 'obra-1', null, { ...entrada, descricao: 'Repintar o apto 101', valor: 800 }, relogio)
+    if (!depois.ok) throw new Error(depois.erro)
+    expect(depois.base.despesas.filter((d) => d.posObra)).toHaveLength(1)
+    expect(depois.base.despesas.find((d) => d.posObra)?.valor).toBe(800)
+    const resumo = resumoDeDespesas(depois.base, 'obra-1', '')
+    expect(resumo.posObra).toEqual({ pago: 800, aPagar: 0 })
+    expect(resumo.pago).toBe(2300)
+  })
+
   it('o engenheiro lança com categoria; categoria de empresa ou inexistente é recusada; valor e data obrigatórios', () => {
     const { base, eng } = cenario()
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio).ok).toBe(true)

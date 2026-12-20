@@ -83,6 +83,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
         <View style={estilos.cartoes}>
           <View style={estilos.cartao}><Text style={estilos.cartaoRotulo}>Pago</Text><Text style={estilos.cartaoValor}>{formatarMoeda(resumo.pago)}</Text></View>
           {comAPagar ? <View style={estilos.cartao}><Text style={estilos.cartaoRotulo}>A pagar</Text><Text style={estilos.cartaoValor}>{formatarMoeda(resumo.aPagar)}</Text></View> : null}
+          {resumo.posObra.pago + resumo.posObra.aPagar > 0 ? <View style={estilos.cartao}><Text style={estilos.cartaoRotulo}>Pós-obra</Text><Text style={estilos.cartaoValor}>{formatarMoeda(resumo.posObra.pago + resumo.posObra.aPagar)}</Text></View> : null}
         </View>
         {resumo.grupos.length === 0 ? <Faixa texto="Nenhuma despesa neste período." /> : null}
         {resumo.grupos.map((grupo) => (

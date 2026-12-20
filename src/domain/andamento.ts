@@ -8,6 +8,13 @@ export function obraEmAndamento(obra: Pick<Obra, 'status'>): boolean {
   return !ENCERRADAS.includes(obra.status)
 }
 
+/** Obras concluídas ou finalizadas, as mais recentes primeiro. Ainda têm contas, vendas e gastos de pós-obra para acompanhar. */
+export function obrasConcluidas(obras: Obra[]): Obra[] {
+  return obras
+    .filter((obra) => obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO')
+    .sort((a, b) => (b.dataRealTermino ?? '').localeCompare(a.dataRealTermino ?? '') || a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
 /** Paralisada primeiro, depois em execução, depois em planejamento. Dentro de cada grupo, por nome. */
 export function ordenarEmAndamento(obras: Obra[]): Obra[] {
   const peso: Record<string, number> = { PARALISADA: 0, 'EM EXECUÇÃO': 1, 'EM PLANEJAMENTO': 2 }

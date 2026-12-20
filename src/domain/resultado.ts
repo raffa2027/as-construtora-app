@@ -32,7 +32,7 @@ export type ResultadoDaUnidade = {
   margem: number | null
 }
 
-export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'vendida' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; aPagar: number }
+export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'vendida' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; aPagar: number; /** Do custo da obra, o que foi lançado depois da conclusão (retrabalho, garantia). */ posObra: number }
 
 export type ResultadoDaObra =
   | { pronto: false; motivos: string[] }
@@ -70,6 +70,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
   const centavosDeTodos = lancamentos.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDiretos = diretas.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDaObra = centavosDeTodos - centavosDeTerreno - centavosDiretos
+  const centavosPosObra = lancamentos.filter((item) => item.posObra && !ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0)
   const aPagarCentavos = lancamentos.filter((item) => item.aPagar).reduce((total, item) => total + centavos(item.valor), 0)
 
   const lista: ResultadoDaUnidade[] = unidades.map((unidade): ResultadoDaUnidade => {
@@ -110,7 +111,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
       receitaCaixa: soma('receitaCaixa'), receitaExtra: soma('receitaExtra'), perdaComInadimplencia: soma('perdaComInadimplencia'), recebido: soma('recebido'),
       imposto: soma('imposto'), custoDaObra: soma('custoDaObra'), terreno: soma('terreno'), custosDaVenda: soma('custosDaVenda'), resultado,
       margem: receitaTotal > 0 ? Math.round((resultado / receitaTotal) * 1000) / 10 : null,
-      unidadesVendidas: lista.filter((item) => item.vendida).length, unidades: lista.length, aPagar: reais(aPagarCentavos),
+      unidadesVendidas: lista.filter((item) => item.vendida).length, unidades: lista.length, aPagar: reais(aPagarCentavos), posObra: reais(centavosPosObra),
     },
   }
 }

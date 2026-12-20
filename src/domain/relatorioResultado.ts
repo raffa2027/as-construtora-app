@@ -145,6 +145,8 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const totalDasEtapas = porEtapaLista.reduce((soma, item) => soma + item.total, 0)
   const porEtapa = porEtapaLista.map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
 
+  const posObraLista = base.despesas.filter((d) => d.obraId === obraId && d.posObra && !d.unidadeId).sort((a, b) => a.data.localeCompare(b.data))
+  const gastosPosObra = posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Já estão no custo da obra e reduzem o resultado.</div>`
   const fluxo = totaisDoFluxo(fluxoFinanceiro(base, hoje).filter((item) => item.obraId === obraId))
   const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
     + graficoDaReceita(t, comTerreno)
@@ -165,6 +167,7 @@ ${linha('Valor extra combinado com os clientes (sem imposto)', moeda(t.receitaEx
 ${t.perdaComInadimplencia > 0 ? linha('Baixado sem pagamento (não entra na receita)', moeda(t.perdaComInadimplencia), '#8C2F2F') : ''}
 ${linha('Imposto sobre o valor da Caixa', `− ${moeda(t.imposto)}`)}
 ${linha('Custo da obra (dividido pela área privativa)', `− ${moeda(t.custoDaObra)}`)}
+${t.posObra > 0 ? linha('&nbsp;&nbsp;&nbsp;dos quais, gastos pós-obra (retrabalho e garantia)', `− ${moeda(t.posObra)}`, '#8A5A12') : ''}
 ${comTerreno ? linha('Terreno e taxas da compra', `− ${moeda(t.terreno)}`) : ''}
 ${linha('Custos das vendas (ITBI, cartório, Caixa, comissões)', `− ${moeda(t.custosDaVenda)}`)}
 ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
@@ -177,7 +180,7 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
 <h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="sub"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
 <div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>
-<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
+${gastosPosObra}<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}
 ${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão)', moeda(fluxo.pagar.previsto))}
 </table>${graficos}</body></html>`

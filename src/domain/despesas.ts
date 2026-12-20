@@ -168,6 +168,9 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const agora = relogio.agora()
   const detalhe = entrada.descricao.trim().replace(/\s+/g, ' ')
   const categoria = base.categoriasDespesa.find((item) => item.id === entrada.categoriaId)
+  // Despesa nova de uma obra já concluída é pós-obra (retrabalho, garantia). Os custos de venda de uma unidade não entram.
+  const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
+  const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
   const comum = {
     categoriaId: entrada.categoriaId, recebedor: entrada.recebedor.trim(),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
@@ -180,7 +183,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
       const mesDaParcela = lista ? lista[i].vencimento.slice(0, 7) : mes
       const sufixo = quantidade > 1 ? ` (${i + 1}/${quantidade})` : ''
       novas.push({
-        id: relogio.novoId(), obraId, ...comum, valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
+        id: relogio.novoId(), obraId, ...comum, ...(posObra ? { posObra: true } : {}), valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
         data: vencimento ?? entrada.data, mesReferencia: mesDaParcela,
         ...(aPagar ? { situacao: 'a_pagar' as const, vencimento, ...(quantidade > 1 ? { parcelaNumero: i + 1, parcelaTotal: quantidade } : {}) } : {}),
         ...(pagador ? { pagoPorEngenheiro: pagador, reembolso: { situacao: 'a_reembolsar' as const } } : {}),

@@ -806,6 +806,12 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('R$ 119.700,00')
     expect(html).toContain('R$ 139.700,00')
     expect(html).toContain('Total geral da obra')
+    expect(html).not.toContain('Gastos pós-obra')
+    const comPos: BaseDados = { ...concluida, despesas: [...concluida.despesas, { ...despesa('dpos', outra, 300), posObra: true }] }
+    expect(resultadoEmHtml(comPos, 'o1', true, '2027-01-10')).toContain('Gastos pós-obra')
+    const rPos = resultadoDaObra(comPos, 'o1', true)
+    if (!rPos.pronto) throw new Error('x')
+    expect(rPos.totais.posObra).toBe(300)
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
     expect(html).toContain('data:image/png;base64')

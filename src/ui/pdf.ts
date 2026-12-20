@@ -1,6 +1,7 @@
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
+import { molduraParaImpressaoWeb } from '@/ui/molduraWeb'
 
 /**
  * Entrega um documento em PDF. No celular, gera o arquivo e abre a folha de compartilhar (salvar, WhatsApp, imprimir).
@@ -10,7 +11,7 @@ export async function entregarPdf(html: string, titulo: string): Promise<void> {
   if (Platform.OS === 'web') {
     const janela = window.open('', '_blank')
     if (!janela) throw new Error('O navegador bloqueou a janela do documento. Libere os pop-ups deste site e tente de novo.')
-    janela.document.write(html)
+    janela.document.write(molduraParaImpressaoWeb(html))
     janela.document.title = titulo
     janela.document.close()
     janela.focus()

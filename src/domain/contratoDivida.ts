@@ -197,7 +197,15 @@ export function contratoEmHtml(contrato: TextoDoContrato): string {
     if (bloco.tipo === 'titulo') return `<h1>${escapar(bloco.texto)}</h1>`
     if (bloco.tipo === 'paragrafo') return `<p>${escapar(bloco.texto).replace(/\n/g, '<br/>')}</p>`
     if (bloco.tipo === 'tabela') {
-      return `<table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${bloco.linhas.map((l) => `<tr><td>${l.numero}</td><td>${escapar(l.vencimento)}</td><td>${escapar(l.valor)}</td></tr>`).join('')}</tbody></table>`
+      // Blocos curtos e fechados: a página nunca corta uma linha, e a última linha de cada página sempre fecha com a sua borda.
+      const TAMANHO_DO_BLOCO = 6
+      const blocos: string[] = []
+      for (let inicio = 0; inicio < bloco.linhas.length; inicio += TAMANHO_DO_BLOCO) {
+        const cabecalho = inicio === 0 ? '<thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead>' : ''
+        const linhas = bloco.linhas.slice(inicio, inicio + TAMANHO_DO_BLOCO).map((l) => `<tr><td>${l.numero}</td><td>${escapar(l.vencimento)}</td><td>${escapar(l.valor)}</td></tr>`).join('')
+        blocos.push(`<table class="parcelas">${cabecalho}<tbody>${linhas}</tbody></table>`)
+      }
+      return `<div class="tabela">${blocos.join('')}</div>`
     }
     if (bloco.tipo !== 'assinaturas') return ''
     const linhaDe = (titulo: string, detalhe: string[]) => `<div class="assina"><div class="linha"></div><strong>${escapar(titulo)}</strong>${detalhe.map((d) => `<div>${escapar(d)}</div>`).join('')}</div>`
@@ -208,10 +216,10 @@ export function contratoEmHtml(contrato: TextoDoContrato): string {
 body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.45; color: #000; }
 h1 { text-align: center; font-size: 14pt; margin: 0 0 18pt; }
 p { text-align: justify; margin: 0 0 10pt; }
-table { width: 70%; margin: 4pt auto 12pt; border-collapse: collapse; font-size: 11pt; }
-thead { display: table-header-group; }
-tr { page-break-inside: avoid; break-inside: avoid; }
-th, td { border: 1px solid #000; padding: 3pt 8pt; text-align: center; }
+.tabela { margin: 4pt 0 12pt; }
+table.parcelas { width: 70%; margin: 0 auto; border-collapse: collapse; font-size: 11pt; page-break-inside: avoid; break-inside: avoid; }
+table.parcelas ~ table.parcelas { margin-top: -1px; }
+.parcelas th, .parcelas td { border: 1px solid #000; padding: 3pt 8pt; text-align: center; }
 .assinaturas { margin-top: 26pt; display: block; }
 .assina { display: inline-block; vertical-align: top; width: 46%; margin: 0 2% 26pt 0; font-size: 11pt; page-break-inside: avoid; }
 .linha { border-top: 1px solid #000; margin-top: 34pt; margin-bottom: 4pt; }

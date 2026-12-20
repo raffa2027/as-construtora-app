@@ -343,7 +343,7 @@ function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: Ve
   )
 }
 
-/** Gera as notas promissórias em PDF: uma por parcela escolhida, três por folha. */
+/** Gera as notas promissórias em PDF: uma por parcela escolhida, quatro por folha. */
 function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
   const parcelas = venda.extraDoCliente?.parcelas ?? []
   const [escolhidas, setEscolhidas] = useState<string[] | null>(null)
@@ -371,7 +371,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   }
   return (
     <PainelRecolhivel titulo="Notas promissórias" resumo={`${marcadas.length} de ${parcelas.length} parcelas escolhidas`}>
-      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. O vencimento de cada nota é o da parcela. A cidade e a data de baixo são as da assinatura. Escolha as parcelas.</Text>
+      <Text style={estilos.detalhe}>Uma nota por parcela, quatro por folha, com linha de corte. O vencimento de cada nota é o da parcela. A cidade e a data de baixo são as da assinatura. Escolha as parcelas.</Text>
       <View style={estilos.linha}>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Todas" variante="secundario" onPress={() => setEscolhidas(ordenadas.map((item) => item.id))} testID="promissorias-todas" /></View>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="A receber" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>

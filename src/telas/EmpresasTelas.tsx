@@ -172,7 +172,7 @@ export function ConfiguracaoDeVendasTela() {
           </View>
         ) : null}
         <Text style={estilos.titulo}>Modelo da nota promissória</Text>
-        <Text style={estilos.detalhe}>O texto de cada nota promissória, uma por parcela, impressa três por folha. Use os marcadores entre chaves duplas. Combine o texto com o seu advogado.</Text>
+        <Text style={estilos.detalhe}>O texto de cada nota promissória, uma por parcela, impressa quatro por folha. Use os marcadores entre chaves duplas. Combine o texto com o seu advogado.</Text>
         {formulario.erros.modeloPromissoria ? <Faixa tom="erro" texto={formulario.erros.modeloPromissoria} /> : null}
         <Campo rotulo="Texto da nota promissória" valor={textoModeloNota} onChange={setModeloNota} multilinha />
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -182,7 +182,7 @@ export function ConfiguracaoDeVendasTela() {
         {verMarcadoresNota ? (
           <View style={{ gap: 4 }}>
             {MARCADORES_DA_PROMISSORIA.map((item) => <Text key={item.marcador} style={estilos.detalhe}>{`{{${item.marcador}}} · ${item.descricao}`}</Text>)}
-            <Text style={estilos.detalhe}>{'Uma linha que começa com # vira o título. Separe os parágrafos com uma linha em branco. Cada nota precisa caber em um terço da folha, então não escreva textos muito longos.'}</Text>
+            <Text style={estilos.detalhe}>{'Uma linha que começa com # vira o título. Separe os parágrafos com uma linha em branco. Cada nota precisa caber em um quarto da folha, então não escreva textos muito longos.'}</Text>
           </View>
         ) : null}
         <Text style={estilos.titulo}>Etapas do processo de venda</Text>

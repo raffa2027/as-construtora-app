@@ -614,7 +614,7 @@ describe('contrato de confissão de dívida', () => {
     expect(padrao.base.configuracoesVendas[0]!.modeloDoContrato).toBeUndefined()
     expect(MODELO_PADRAO_DO_CONTRATO).toContain('{{VALOR_TOTAL}}')
   })
-  it('notas promissórias: uma por parcela escolhida, três por folha', () => {
+  it('notas promissórias: uma por parcela escolhida, quatro por folha', () => {
     const { base, admin, vendaId } = pronta(true)
     const venda = base.vendasUnidade.find((item) => item.id === vendaId)!
     const ids = venda.extraDoCliente!.parcelas.map((p) => p.id)
@@ -641,8 +641,8 @@ describe('contrato de confissão de dívida', () => {
     expect(texto).toContain('JOÃO SILVA')
     expect(so1.notas[1]!.assinantes).toEqual(['MARIA SILVA', 'JOÃO SILVA'])
     expect(texto).not.toContain('{{')
-    // 4 notas = 2 folhas (3 + 1)
-    const muitas = Array.from({ length: 4 }, () => so1.notas[0]!)
+    // 5 notas = 2 folhas (4 + 1)
+    const muitas = Array.from({ length: 5 }, () => so1.notas[0]!)
     expect((promissoriasEmHtml(muitas).match(/class="folha"/g) ?? []).length).toBe(2)
     expect(promissoriasEmHtml(muitas)).toContain('dashed')
     // modelo editável, com marcador errado recusado

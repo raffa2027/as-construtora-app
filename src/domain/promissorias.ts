@@ -8,7 +8,7 @@ import { compradoresDaVenda } from '@/domain/vendas'
 export { MARCADORES_DA_PROMISSORIA } from '@/domain/marcadoresContrato'
 
 /** Quantas notas cabem numa folha A4. */
-export const NOTAS_POR_FOLHA = 3
+export const NOTAS_POR_FOLHA = 4
 
 export const MODELO_PADRAO_DA_PROMISSORIA = `# NOTA PROMISSÓRIA Nº {{NUMERO}}
 
@@ -91,7 +91,7 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
 
 const escapar = (texto: string) => texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** As notas em folhas A4, três por folha, com linha de corte entre elas. */
+/** As notas em folhas A4, quatro por folha, com linha de corte entre elas. */
 export function promissoriasEmHtml(notas: NotaPromissoria[]): string {
   const caixa = (nota: NotaPromissoria) => `<div class="nota">${nota.titulo ? `<h2>${escapar(nota.titulo)}</h2>` : ''}${nota.paragrafos.map((p) => `<p>${escapar(p).replace(/ {2,}/g, (m) => '&nbsp;'.repeat(m.length))}</p>`).join('')}${nota.assinantes.length > 0 ? `<div class="assinantes">${nota.assinantes.map((nome) => `<div class="assina"><div class="linha"></div>${escapar(nome)}</div>`).join('')}</div>` : ''}</div>`
   const folhas: string[] = []
@@ -100,14 +100,14 @@ export function promissoriasEmHtml(notas: NotaPromissoria[]): string {
   }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>
 @page { size: A4; margin: 10mm; }
-body { font-family: 'Times New Roman', serif; font-size: 10pt; line-height: 1.3; color: #000; margin: 0; }
+body { font-family: 'Times New Roman', serif; font-size: 9.5pt; line-height: 1.25; color: #000; margin: 0; }
 .folha { page-break-after: always; break-after: page; }
 .folha:last-child { page-break-after: auto; break-after: auto; }
-.nota { box-sizing: border-box; height: 86mm; padding: 4mm 5mm 3mm; border-bottom: 1px dashed #000; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
+.nota { box-sizing: border-box; height: 68mm; padding: 2.5mm 5mm 2mm; border-bottom: 1px dashed #000; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
 .folha .nota:last-child { border-bottom: 0; }
-h2 { text-align: center; font-size: 12pt; margin: 0 0 3mm; }
-p { text-align: justify; margin: 0 0 2.5mm; }
-.assinantes { margin-top: 7mm; }
+h2 { text-align: center; font-size: 11pt; margin: 0 0 2mm; }
+p { text-align: justify; margin: 0 0 1.8mm; }
+.assinantes { margin-top: 6mm; }
 .assina { display: inline-block; width: 46%; margin-right: 3%; text-align: center; font-size: 9pt; vertical-align: top; }
 .linha { border-top: 1px solid #000; margin-bottom: 1mm; }
 </style></head><body>${folhas.join('\n')}</body></html>`

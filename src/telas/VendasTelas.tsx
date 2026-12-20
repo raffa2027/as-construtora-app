@@ -864,7 +864,11 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               <View key={parcela.id}>
               <Linha
                 primeira={indice === 0}
-                titulo={`${parcela.numero}ª · ${formatarMoeda(parcela.valor)} · ${parcela.recebidaEm ? `recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)} · ${parcela.baixa.motivo}` : `vence ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}`}
+                titulo={`${parcela.numero}ª parcela · ${formatarMoeda(parcela.valor)}`}
+                detalhe={[
+                  `Vencimento: ${formatarDataIso(parcela.vencimento)}`,
+                  parcela.recebidaEm ? `Situação: recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `Situação: baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)}\nMotivo: ${parcela.baixa.motivo}` : parcela.vencimento < hojeIso() ? 'Situação: em atraso' : 'Situação: a receber',
+                ].join('\n')}
                 direita={admin ? (
                   <View style={{ flexDirection: 'row', gap: 6 }}>
                     {parcela.baixa ? (

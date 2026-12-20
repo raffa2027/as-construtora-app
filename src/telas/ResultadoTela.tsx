@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
+import { hojeLocal } from '@/telas/hoje'
+import { resultadoEmHtml } from '@/domain/relatorioResultado'
 import { resultadoDaObra, type ResultadoDaUnidade } from '@/domain/resultado'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { entregarPdf } from '@/ui/pdf'
 import { Filtros } from '@/ui/lista'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -14,7 +17,8 @@ const sinal = (valor: number) => `${valor < 0 ? '−' : ''}${formatarMoeda(Math.
 
 /** Resultado da obra e de cada apartamento. Só o administrador, e só com a obra concluída. */
 export function ResultadoTela() {
-  const { base, usuario } = useFormulario()
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
   const [obraId, setObraId] = useState('')
   const [terreno, setTerreno] = useState<'com' | 'sem'>('com')
   const [abertas, setAbertas] = useState<string[]>([])
@@ -23,11 +27,17 @@ export function ResultadoTela() {
   const obras = base.obras.filter((obra) => base.unidades.some((item) => item.obraId === obra.id))
   const escolhida = obras.find((item) => item.id === obraId) ?? obras[0]
   const resultado = escolhida ? resultadoDaObra(base, escolhida.id, terreno === 'com') : null
+  const gerarPdf = async () => {
+    const html = escolhida ? resultadoEmHtml(base, escolhida.id, terreno === 'com', hojeLocal()) : null
+    if (!html) return
+    try { await entregarPdf(html, `Resultado - ${escolhida?.nome ?? 'obra'}`) } catch (e) { formulario.setErro(e instanceof Error ? e.message : 'Não foi possível gerar o PDF.') }
+  }
   const alternar = (id: string) => setAbertas((lista) => (lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id]))
 
   return (
     <Tela titulo="Resultado das obras" subtitulo="Receita, imposto e custos de cada apartamento e da obra inteira.">
       <View style={{ gap: 12 }}>
+        {formulario.erro ? <Faixa tom="alerta" texto={formulario.erro} /> : null}
         {obras.length === 0 ? <Faixa texto="Nenhuma obra com unidades cadastradas." /> : (
           <>
             {obras.length > 1 ? <Seletor rotulo="Obra" valor={escolhida?.id ?? null} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} /> : null}
@@ -53,6 +63,7 @@ export function ResultadoTela() {
                   <Linha rotulo="Resultado" valor={sinal(resultado.totais.resultado)} cor={cor(resultado.totais.resultado)} forte />
                   <Text style={estilos.rotulo}>{`Já recebido da receita: ${formatarMoeda(resultado.totais.recebido)}. Contas da obra ainda a pagar, já contadas nos custos: ${formatarMoeda(resultado.totais.aPagar)}.`}</Text>
                 </View>
+                <Botao rotulo="Gerar PDF do resultado" variante="secundario" testID="gerar-pdf-resultado" onPress={() => void gerarPdf()} />
                 <Text style={estilos.secao}>Por apartamento</Text>
                 {resultado.unidades.map((item) => <Unidade key={item.unidadeId} item={item} aberta={abertas.includes(item.unidadeId)} comTerreno={resultado.comTerreno} onAlternar={() => alternar(item.unidadeId)} />)}
                 <Text style={estilos.rotulo}>O custo da obra e o terreno são divididos pela área privativa de cada unidade. O imposto incide só sobre o valor da Caixa. Despesas da empresa que não são de nenhuma obra ficam de fora. A comissão do corretor ainda sem conta entra como custo previsto.</Text>

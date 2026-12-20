@@ -8,6 +8,7 @@ import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { resultadoDaObra } from '@/domain/resultado'
 import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, totaisDoFluxo } from '@/domain/fluxo'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
+import { resultadoEmHtml } from '@/domain/relatorioResultado'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
   anexarNaVenda, completarRecebimentoDaCaixa, definirAliquotaDoRet, definirCredorDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
@@ -798,6 +799,13 @@ describe('contrato de confissão de dívida', () => {
     const sem = resultadoDaObra(concluida, 'o1', false)
     if (!sem.pronto) throw new Error('x')
     expect(sem.totais.resultado).toBe(139700)
+    // relatório em HTML (PDF): nulo sem resultado, e com os totais quando pronto
+    expect(resultadoEmHtml(base, 'o1', true, '2027-01-10')).toBeNull()
+    const html = resultadoEmHtml(concluida, 'o1', true, '2027-01-10')!
+    expect(html).toContain('Resultado da obra')
+    expect(html).toContain('R$ 119.700,00')
+    expect(html).toContain('R$ 139.700,00')
+    expect(resultadoEmHtml(concluida, 'o1', false, '2027-01-10')).toContain('R$ 139.700,00')
     // parcela baixada sem pagamento sai da receita e aparece como perda
     const venda = concluida.vendasUnidade.find((v) => v.id === vendaId)!
     const bx = baixarParcelaDoExtra(concluida, admin, vendaId, venda.extraDoCliente!.parcelas[0]!.id, { data: '10/03/2027', motivo: 'sem condições' })

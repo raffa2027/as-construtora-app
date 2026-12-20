@@ -807,6 +807,17 @@ export function definirCredorDoExtra(base: BaseDados, autorId: string, vendaId: 
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: novo }) }
 }
 
+/** Alíquota do RET desta venda: 1% ou 4%, conforme a renda do comprador. Só o administrador, e só em obra RET. */
+export function definirAliquotaDoRet(base: BaseDados, autorId: string, vendaId: string, aliquota: 1 | 4): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador define a alíquota do RET.' }
+  const { venda } = achada
+  if ((base.dadosFiscaisObra ?? []).find((item) => item.obraId === venda.obraId)?.regime !== 'ret') return { ok: false, erro: 'Esta obra não é RET: a alíquota de 1% ou 4% só vale em obra RET.' }
+  if (aliquota !== 1 && aliquota !== 4) return { ok: false, erro: 'A alíquota do RET é 1% ou 4%.' }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, aliquotaRet: aliquota }) }
+}
+
 /** Remove o valor extra, desde que nenhuma parcela tenha sido recebida. */
 export function removerExtraDoCliente(base: BaseDados, autorId: string, vendaId: string): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)

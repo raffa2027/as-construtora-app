@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, definirAliquotaDoRet, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -697,6 +697,9 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <CampoValor rotulo="Valor que a Caixa paga (R$)" valor={valorCaixa} onChange={setValorCaixa} erro={formulario.erros.valorCaixa} />
             <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-caixa" onPress={() => { const n = interpretarNumero(valorCaixa); void formulario.executar(definirValorDaCaixa(base, usuario.id, venda.id, typeof n === 'number' ? n : null), 'ficar') }} />
           </View>
+        ) : null}
+        {admin && (base.dadosFiscaisObra ?? []).find((item) => item.obraId === venda.obraId)?.regime === 'ret' ? (
+          <Seletor rotulo="Alíquota do RET desta venda (conforme a renda do comprador)" valor={String(venda.aliquotaRet ?? 1)} opcoes={[{ valor: '1', rotulo: '1% (padrão)' }, { valor: '4', rotulo: '4%' }]} onChange={(valor) => void formulario.executar(definirAliquotaDoRet(base, usuario!.id, venda.id, valor === '4' ? 4 : 1), 'ficar')} />
         ) : null}
       </PainelRecolhivel>
 

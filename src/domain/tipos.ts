@@ -323,6 +323,8 @@ export type VendaUnidade = {
   anexos: AnexoRecebimento[]
   /** Conta a pagar da comissão, quando gerada. A venda concluída libera; antes disso só o administrador, como adiantamento. */
   comissaoDespesaId?: string
+  /** Alíquota do RET desta venda, 1% ou 4% conforme a renda do comprador. Sem valor, 1%. Só vale em obra RET. */
+  aliquotaRet?: 1 | 4
   comissaoAdiantada?: boolean
   desistiuEm?: string
   motivoDaDesistencia?: string
@@ -339,6 +341,8 @@ export type DadosFiscaisObra = {
   regime: RegimeDaObra
   /** CNPJ próprio da obra (filial do RET ou SPE). Só existe nesses dois regimes. */
   cnpjDaObra?: CnpjDaObra
+  /** Imposto sobre o valor da Caixa nas obras que não são RET (venda convencional e SPE), em %. Sem valor, vale o padrão de 6%. */
+  impostoPercentual?: number
 }
 
 export type RegimeDaObra = 'convencional' | 'ret' | 'spe'

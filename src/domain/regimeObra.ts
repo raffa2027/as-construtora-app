@@ -1,5 +1,5 @@
 import type { Resultado } from '@/domain/operacoes'
-import { interpretarData } from '@/domain/datas'
+import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { cnpjValido, formatarCnpj } from '@/domain/pessoa'
 import type { BaseDados, CnpjDaObra, DadosFiscaisObra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 
@@ -39,9 +39,24 @@ export type EntradaRegime = {
   situacao: SituacaoCnpjDaObra
   abertoEm: string
   encerradoEm: string
+  /** Imposto em % para obra que não é RET. Vazio: padrão de 6%. */
+  imposto?: string
 }
 
-export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDaObra'> | undefined, formatarData: (iso: string | null | undefined) => string): EntradaRegime {
+export const IMPOSTO_PADRAO_FORA_DO_RET = 6
+export const ALIQUOTAS_DO_RET = [1, 4] as const
+
+/** O imposto sobre o valor da Caixa: RET usa a alíquota da venda (1% ou 4%); as outras obras, o percentual da obra (padrão 6%). */
+export function impostoDaVenda(dados: Pick<DadosFiscaisObra, 'regime' | 'impostoPercentual'> | undefined, aliquotaRet: 1 | 4 | undefined): { percentual: number; rotulo: string } {
+  if (dados?.regime === 'ret') {
+    const percentual = aliquotaRet ?? 1
+    return { percentual, rotulo: `RET ${percentual}%` }
+  }
+  const percentual = dados?.impostoPercentual ?? IMPOSTO_PADRAO_FORA_DO_RET
+  return { percentual, rotulo: `Imposto ${String(percentual).replace('.', ',')}%` }
+}
+
+export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDaObra' | 'impostoPercentual'> | undefined, formatarData: (iso: string | null | undefined) => string): EntradaRegime {
   return {
     regime: dados?.regime ?? null,
     cnpj: dados?.cnpjDaObra?.cnpj ?? '',
@@ -49,6 +64,7 @@ export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDa
     situacao: dados?.cnpjDaObra?.situacao ?? 'em_abertura',
     abertoEm: formatarData(dados?.cnpjDaObra?.abertoEm),
     encerradoEm: formatarData(dados?.cnpjDaObra?.encerradoEm),
+    imposto: dados?.impostoPercentual !== undefined ? String(dados.impostoPercentual).replace('.', ',') : '',
   }
 }
 
@@ -78,7 +94,13 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
       encerradoEm: entrada.situacao === 'encerrado' && encerrado !== 'invalida' ? encerrado : null,
     }
   }
-  const novo: DadosFiscaisObra = { id: obraId, obraId, regime: entrada.regime, ...(cnpjDaObra ? { cnpjDaObra } : {}) }
+  let impostoPercentual: number | undefined
+  if (entrada.regime !== 'ret' && (entrada.imposto ?? '').trim()) {
+    const lido = interpretarNumero(entrada.imposto!)
+    if (typeof lido !== 'number' || lido < 0 || lido > 100) return { ok: false, erro: 'Imposto: informe um percentual de 0 a 100.', erros: { imposto: 'Informe um percentual de 0 a 100.' } }
+    impostoPercentual = lido
+  }
+  const novo: DadosFiscaisObra = { id: obraId, obraId, regime: entrada.regime, ...(cnpjDaObra ? { cnpjDaObra } : {}), ...(impostoPercentual !== undefined ? { impostoPercentual } : {}) }
   return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...(base.dadosFiscaisObra ?? []).filter((item) => item.obraId !== obraId), novo] } }
 }
 

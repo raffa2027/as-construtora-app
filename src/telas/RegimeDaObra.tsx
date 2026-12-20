@@ -22,6 +22,7 @@ export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
   const cnpj = dados?.cnpjDaObra
   const linhas = [
     { titulo: 'Regime', valor: dados?.regime ? ROTULO_REGIME[dados?.regime] : '' },
+    ...(dados?.regime && dados.regime !== 'ret' ? [{ titulo: 'Imposto sobre a Caixa', valor: `${String(dados.impostoPercentual ?? 6).replace('.', ',')}%${dados.impostoPercentual === undefined ? ' (padrão)' : ''}` }] : []),
     ...(temCnpjProprio(dados?.regime) ? [
       { titulo: `CNPJ da ${nomeDoCnpj(dados?.regime)}`, valor: cnpj?.cnpj ?? '' },
       { titulo: 'Razão social', valor: cnpj?.razaoSocial ?? '' },
@@ -60,6 +61,10 @@ export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
               {entrada.situacao === 'encerrado' ? <CampoData rotulo={entrada.regime === 'spe' ? 'Data da baixa' : 'Data do encerramento'} valor={entrada.encerradoEm} onChange={(valor) => atualizar('encerradoEm', valor)} erro={formulario.erros.encerradoEm} /> : null}
             </>
           ) : null}
+          {entrada.regime && entrada.regime !== 'ret' ? (
+            <Campo rotulo="Imposto sobre o valor da Caixa (%)" valor={entrada.imposto ?? ''} onChange={(valor) => atualizar('imposto', valor.replace(/[^\d,]/g, ''))} teclado="decimal-pad" erro={formulario.erros.imposto} dica="Vazio: vale 6%. Combine o percentual com o seu contador." />
+          ) : null}
+          {entrada.regime === 'ret' ? <Faixa texto="No RET, a alíquota (1% ou 4%) é escolhida em cada venda, no cartão Valor da Caixa." /> : null}
           <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar regime'} desabilitado={formulario.salvando} testID="salvar-regime" onPress={() => void formulario.executar(salvarRegimeDaObra(base, usuario.id, obra.id, entrada), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>

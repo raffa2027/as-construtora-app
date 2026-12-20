@@ -5,11 +5,12 @@ import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import { carneEmHtml, montarCarne } from '@/domain/carne'
+import { resultadoDaObra } from '@/domain/resultado'
 import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, totaisDoFluxo } from '@/domain/fluxo'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, definirCredorDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, completarRecebimentoDaCaixa, definirAliquotaDoRet, definirCredorDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -769,6 +770,62 @@ describe('contrato de confissão de dívida', () => {
     expect(periodoDoAtalho('30dias', '2027-01-20')).toEqual({ de: '2027-01-20', ate: '2027-02-19' })
     expect(periodoDoAtalho('ano', '2027-05-05')).toEqual({ de: '2027-01-01', ate: '2027-12-31' })
     expect(periodoDoAtalho('tudo', '2027-05-05')).toEqual({ de: '', ate: '' })
+  })
+
+  it('resultado da obra: só com a obra concluída, rateio por área, imposto só sobre a Caixa', () => {
+    const { base: pronta1, admin, vendaId } = pronta(false)
+    const comCat = incluirCategoriasDeVendas(pronta1, admin, () => `cat-${++n}`)
+    if (!comCat.ok) throw new Error(comCat.erro)
+    const catDe = (nome: string) => comCat.base.categoriasDespesa.find((c) => c.nome === nome)!.id
+    const despesa = (id: string, categoriaId: string, valor: number, unidadeId?: string) => ({
+      id, obraId: 'o1', categoriaId, descricao: id, valor, data: '2026-11-10', recebedor: '', etapaId: null, observacao: '', anexos: [], criadoEm: '2026-11-10T10:00:00Z', criadoPorId: admin, criadoPorNome: 'A',
+      ...(unidadeId ? { unidadeId } : {}),
+    })
+    const outra = comCat.base.categoriasDespesa.find((c) => c.nome !== 'Valor do terreno' && !c.automatica && c.grupoId !== comCat.base.gruposDespesa.find((g) => g.nome === 'Terreno')!.id)!.id
+    const base: BaseDados = { ...comCat.base, despesas: [...comCat.base.despesas, despesa('d1', outra, 10000), despesa('d2', catDe('Valor do terreno'), 20000), despesa('d3', catDe('ITBI da venda'), 1200, 'u1')] }
+    // obra em execução: sem resultado
+    const antes = resultadoDaObra(base, 'o1', true)
+    expect(antes.pronto).toBe(false)
+    const concluida: BaseDados = { ...base, obras: base.obras.map((o) => ({ ...o, status: 'OBRA CONCLUÍDA' as const })) }
+    const r = resultadoDaObra(concluida, 'o1', true)
+    if (!r.pronto) throw new Error(r.motivos.join(' | '))
+    const u1 = r.unidades.find((u) => u.unidadeId === 'u1')!
+    const u2 = r.unidades.find((u) => u.unidadeId === 'u2')!
+    expect(u1).toMatchObject({ receitaCaixa: 150000, receitaExtra: 14400, imposto: 9000, custoDaObra: 5000, terreno: 10000, custosDaVenda: 5700, resultado: 134700, vendida: true })
+    expect(u1.rotuloDoImposto).toBe('Imposto 6%')
+    expect(u2).toMatchObject({ receitaCaixa: 0, imposto: 0, custoDaObra: 5000, terreno: 10000, resultado: -15000, vendida: false })
+    expect(r.totais.resultado).toBe(119700)
+    const sem = resultadoDaObra(concluida, 'o1', false)
+    if (!sem.pronto) throw new Error('x')
+    expect(sem.totais.resultado).toBe(139700)
+    // parcela baixada sem pagamento sai da receita e aparece como perda
+    const venda = concluida.vendasUnidade.find((v) => v.id === vendaId)!
+    const bx = baixarParcelaDoExtra(concluida, admin, vendaId, venda.extraDoCliente!.parcelas[0]!.id, { data: '10/03/2027', motivo: 'sem condições' })
+    if (!bx.ok) throw new Error(bx.erro)
+    const rb = resultadoDaObra(bx.base, 'o1', true)
+    if (!rb.pronto) throw new Error('x')
+    expect(rb.totais).toMatchObject({ receitaExtra: 7200, perdaComInadimplencia: 7200, resultado: 112500 })
+    // RET: alíquota por venda (1% padrão, 4% escolhido); fora do RET não aceita
+    expect(definirAliquotaDoRet(concluida, admin, vendaId, 4).ok).toBe(false)
+    const ret: BaseDados = { ...concluida, dadosFiscaisObra: [{ id: 'o1', obraId: 'o1', regime: 'ret' }] }
+    const r1 = resultadoDaObra(ret, 'o1', true)
+    if (!r1.pronto) throw new Error('x')
+    expect(r1.unidades.find((u) => u.unidadeId === 'u1')).toMatchObject({ imposto: 1500, rotuloDoImposto: 'RET 1%' })
+    const a4 = definirAliquotaDoRet(ret, admin, vendaId, 4)
+    if (!a4.ok) throw new Error(a4.erro)
+    const r4 = resultadoDaObra(a4.base, 'o1', true)
+    if (!r4.pronto) throw new Error('x')
+    expect(r4.unidades.find((u) => u.unidadeId === 'u1')).toMatchObject({ imposto: 6000, rotuloDoImposto: 'RET 4%' })
+    // percentual da obra fora do RET
+    const doze: BaseDados = { ...concluida, dadosFiscaisObra: [{ id: 'o1', obraId: 'o1', regime: 'spe', impostoPercentual: 4.5 }] }
+    const r45 = resultadoDaObra(doze, 'o1', true)
+    if (!r45.pronto) throw new Error('x')
+    expect(r45.unidades.find((u) => u.unidadeId === 'u1')!.imposto).toBe(6750)
+    // unidade sem área bloqueia
+    const semArea: BaseDados = { ...concluida, unidades: concluida.unidades.map((u) => (u.id === 'u2' ? { ...u, area: null } : u)) }
+    const bloq = resultadoDaObra(semArea, 'o1', true)
+    expect(bloq.pronto).toBe(false)
+    if (!bloq.pronto) expect(bloq.motivos.join(' ')).toContain('área privativa')
   })
 
 })

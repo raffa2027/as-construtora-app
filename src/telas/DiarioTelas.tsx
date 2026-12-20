@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Image, Modal, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
+import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import { useUriDaFoto } from '@/dados/usarFoto'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
 import { obraEmAndamento } from '@/domain/andamento'
@@ -11,11 +12,13 @@ import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, met
 import { funcoesAtivas } from '@/domain/equipes'
 import { etapasDaObra } from '@/domain/etapas'
 import { relogioReal } from '@/domain/operacoes'
+import { diarioEmHtml } from '@/domain/relatorioDiario'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { CLIMAS, type Clima, type DiarioDeObra, type FotoDiario } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
+import { entregarPdf } from '@/ui/pdf'
 import { Botao, Campo, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Etiqueta, Linha, Lista } from '@/ui/lista'
 import { tema, tipografia } from '@/ui/tema'
@@ -316,6 +319,7 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
 export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: string }) {
   const router = useRouter()
   const contexto = useDiario(obraId)
+  const [erroPdf, setErroPdf] = useState<string | null>(null)
   if (!contexto) return null
   const { base, obra, ver, lancar } = contexto
   if (!ver) return <SemPermissao />
@@ -333,6 +337,14 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
     { titulo: 'Ocorrências', texto: diario.ocorrencias },
   ].filter((item) => item.texto)
   const podeCorrigir = lancar && diarioEditavel(diario, hojeLocal())
+  const gerarPdf = async () => {
+    try {
+      const html = diarioEmHtml(base, obraId, diario.id, await fotosParaPdf(diario.fotos))
+      if (html) await entregarPdf(html, `Diário de obra - ${obra.nome} - ${formatarDataIso(diario.data)}`)
+    } catch (e) {
+      setErroPdf(e instanceof Error ? e.message : 'Não foi possível gerar o PDF.')
+    }
+  }
   return (
     <Tela
       titulo={textoDia(diario.data)}
@@ -362,6 +374,8 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
         ))}
       </View>
       {diario.fotos.length ? <GradeDeFotos fotos={diario.fotos} /> : null}
+      {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
+      <Botao rotulo="Gerar PDF do dia" variante="secundario" testID="gerar-pdf-diario" onPress={() => void gerarPdf()} />
     </Tela>
   )
 }
@@ -384,14 +398,36 @@ function GradeDeFotos({ fotos }: { fotos: FotoDiario[] }) {
           </Pressable>
         ))}
       </View>
-      <Modal visible={atual !== null} transparent animationType="fade" onRequestClose={() => setAberta(null)}>
-        <Pressable style={estilos.fundoFoto} onPress={() => setAberta(null)} accessibilityLabel="Fechar foto">
-          {atual ? <FotoDoDiario foto={atual} rotulo={atual.legenda || 'Foto'} grande /> : null}
-          {atual?.legenda ? <Text style={estilos.legendaFoto}>{atual.legenda}</Text> : null}
-          <Text style={estilos.legendaFoto}>Toque para fechar</Text>
-        </Pressable>
-      </Modal>
+      <VisualizadorDeFotos fotos={fotos} indice={aberta} onMudar={setAberta} />
     </View>
+  )
+}
+
+/** Foto em tela cheia, com a legenda e setas para a anterior e a próxima. `indice` nulo mantém fechado. */
+export function VisualizadorDeFotos({ fotos, indice, onMudar }: { fotos: FotoDiario[]; indice: number | null; onMudar: (indice: number | null) => void }) {
+  const atual = indice !== null ? fotos[indice] : null
+  const temAnterior = indice !== null && indice > 0
+  const temProxima = indice !== null && indice < fotos.length - 1
+  return (
+    <Modal visible={atual !== null} transparent animationType="fade" onRequestClose={() => onMudar(null)}>
+      <View style={estilos.fundoFoto}>
+        <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => onMudar(null)} accessibilityLabel="Fechar foto" />
+        {atual ? <FotoDoDiario foto={atual} rotulo={atual.legenda || 'Foto'} grande /> : null}
+        {atual?.legenda ? <Text style={estilos.legendaFoto}>{atual.legenda}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 24 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Foto anterior" disabled={!temAnterior} hitSlop={12} onPress={() => onMudar((indice ?? 0) - 1)}>
+            <Text style={[estilos.seta, !temAnterior && { opacity: 0.25 }]}>‹</Text>
+          </Pressable>
+          <Text style={estilos.legendaFoto}>{indice !== null ? `${indice + 1} de ${fotos.length}` : ''}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Próxima foto" disabled={!temProxima} hitSlop={12} onPress={() => onMudar((indice ?? 0) + 1)}>
+            <Text style={[estilos.seta, !temProxima && { opacity: 0.25 }]}>›</Text>
+          </Pressable>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fechar" hitSlop={12} onPress={() => onMudar(null)}>
+          <Text style={estilos.legendaFoto}>Fechar</Text>
+        </Pressable>
+      </View>
+    </Modal>
   )
 }
 
@@ -419,7 +455,8 @@ const estilos = StyleSheet.create({
   tituloParagrafo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   paragrafo: { gap: 4, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 10 },
   fundoFoto: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
-  fotoGrande: { width: '100%', height: '78%' },
+  fotoGrande: { width: '100%', height: '68%' },
+  seta: { color: '#FFFFFF', fontSize: 44, lineHeight: 48 },
   legendaFoto: { ...tipografia.texto, color: '#FFFFFF', fontSize: 14, textAlign: 'center' },
   miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
   linhaEquipe: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingLeft: 12, paddingRight: 6 },

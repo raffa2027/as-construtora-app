@@ -2,14 +2,17 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
+import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
 import { formatarDataIso, interpretarData } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
+import { atendimentoEmHtml } from '@/domain/relatorioDiario'
+import { entregarPdf } from '@/ui/pdf'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { atendimentosDaObra, ROTULO_SITUACAO_ATENDIMENTO, salvarAtendimento, SITUACOES_DO_ATENDIMENTO } from '@/domain/posObra'
 import { obraConcluida, type FotoDiario, type SituacaoDoAtendimento } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { FotoDoDiario } from '@/telas/DiarioTelas'
+import { FotoDoDiario, VisualizadorDeFotos } from '@/telas/DiarioTelas'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
@@ -101,6 +104,8 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
   const [situacao, setSituacao] = useState<SituacaoDoAtendimento>(existente?.situacao ?? 'aberto')
   const [fotos, setFotos] = useState<FotoDiario[]>(existente?.fotos ?? [])
   const [erroFoto, setErroFoto] = useState<string | null>(null)
+  const [fotoAberta, setFotoAberta] = useState<number | null>(null)
+  const [erroPdf, setErroPdf] = useState<string | null>(null)
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
   const iso = interpretarData(data)
@@ -113,6 +118,17 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
       setFotos((atual) => [...atual, ...escolha.fotos.map((foto) => ({ ...foto, id: relogioReal().novoId(), legenda: '' }))])
     } catch {
       setErroFoto('Não foi possível incluir a foto.')
+    }
+  }
+
+  async function gerarPdf() {
+    if (!base || !id) return
+    try {
+      const salvo = base.atendimentosPosObra.find((item) => item.id === id)
+      const html = atendimentoEmHtml(base, obraId, id, await fotosParaPdf(salvo?.fotos ?? []))
+      if (html) await entregarPdf(html, `Pós-obra - ${obra?.nome ?? ''} - ${local}`)
+    } catch (e) {
+      setErroPdf(e instanceof Error ? e.message : 'Não foi possível gerar o PDF.')
     }
   }
 
@@ -153,7 +169,9 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
       {erroFoto ? <Text style={estilos.erro}>{erroFoto}</Text> : <Text style={estilos.detalhe}>Antes e depois, se tiver.</Text>}
       {fotos.map((foto, indice) => (
         <View key={foto.id} style={[estilos.bloco, { flexDirection: 'row', gap: 10, alignItems: 'flex-start' }]}>
-          <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Ampliar foto ${indice + 1}`} onPress={() => setFotoAberta(indice)}>
+            <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
+          </Pressable>
           <View style={{ flex: 1, gap: 4 }}>
             <Campo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
             {somenteLeitura ? null : (
@@ -164,6 +182,13 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
           </View>
         </View>
       ))}
+      <VisualizadorDeFotos fotos={fotos} indice={fotoAberta} onMudar={setFotoAberta} />
+      {existente ? (
+        <>
+          {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
+          <Botao rotulo="Gerar PDF do atendimento" variante="secundario" testID="gerar-pdf-atendimento" onPress={() => void gerarPdf()} />
+        </>
+      ) : null}
       <Text style={estilos.titulo}>Custo</Text>
       <Text style={estilos.detalhe}>Material comprado: use Pedidos de compra. Mão de obra e outros serviços deste atendimento: use Despesas da obra, que ficam marcadas como pós-obra.</Text>
       <Botao rotulo="Ir para os pedidos de compra" variante="secundario" testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)} />

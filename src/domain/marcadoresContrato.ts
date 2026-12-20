@@ -20,9 +20,22 @@ export const MARCADORES_DO_CONTRATO: { marcador: string; descricao: string }[] =
 ]
 
 /** Marcadores {{X}} do texto que o app não conhece (provável erro de digitação). */
-export function marcadoresDesconhecidos(texto: string): string[] {
-  const conhecidos = new Set(MARCADORES_DO_CONTRATO.map((item) => item.marcador))
+export function marcadoresDesconhecidos(texto: string, lista: { marcador: string }[] = MARCADORES_DO_CONTRATO): string[] {
+  const conhecidos = new Set(lista.map((item) => item.marcador))
   const achados = [...texto.matchAll(/\{\{\s*([A-Za-z_]+)\s*\}\}/g)].map((m) => m[1]!)
   return [...new Set(achados.filter((nome) => !conhecidos.has(nome)))]
 }
 
+
+/** Marcadores do modelo da nota promissória. */
+export const MARCADORES_DA_PROMISSORIA: { marcador: string; descricao: string }[] = [
+  { marcador: 'NUMERO', descricao: 'Número da nota: parcela e total, como 3/20.' },
+  { marcador: 'VENCIMENTO', descricao: 'Data do vencimento da parcela.' },
+  { marcador: 'VALOR_NUMERICO', descricao: 'O valor em números, como R$ 250,00.' },
+  { marcador: 'VALOR', descricao: 'O valor em números e por extenso.' },
+  { marcador: 'CREDOR', descricao: 'A empresa que recebe: razão social e CNPJ.' },
+  { marcador: 'EMITENTES', descricao: 'Quem emite a nota: nome, CPF e endereço de cada comprador.' },
+  { marcador: 'PRACA', descricao: 'A praça de pagamento: a comarca da obra.' },
+  { marcador: 'CIDADE_E_DATA', descricao: 'Cidade da obra e a data de emissão por extenso.' },
+  { marcador: 'ASSINATURAS', descricao: 'A linha de assinatura de cada emitente.' },
+]

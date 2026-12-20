@@ -4,6 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
+import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
   anexarNaVenda, completarRecebimentoDaCaixa, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
@@ -612,4 +613,39 @@ describe('contrato de confissão de dívida', () => {
     expect(padrao.base.configuracoesVendas[0]!.modeloDoContrato).toBeUndefined()
     expect(MODELO_PADRAO_DO_CONTRATO).toContain('{{VALOR_TOTAL}}')
   })
+  it('notas promissórias: uma por parcela escolhida, três por folha', () => {
+    const { base, admin, vendaId } = pronta(true)
+    const venda = base.vendasUnidade.find((item) => item.id === vendaId)!
+    const ids = venda.extraDoCliente!.parcelas.map((p) => p.id)
+    expect(montarPromissorias(base, vendaId, [], '2026-12-20').ok).toBe(false)
+    expect(montarPromissorias(base, vendaId, ids, '').ok).toBe(false)
+    const comEmpresa: BaseDados = { ...base, obras: base.obras.map((obra) => ({ ...obra, empresaDeVendasId: 'e1', cidade: 'Luziânia', uf: 'GO' })) }
+    const so1 = montarPromissorias(comEmpresa, vendaId, [ids[1]!], '2026-12-20')
+    if (!so1.ok) throw new Error(so1.faltas.join(' | '))
+    expect(so1.notas).toHaveLength(1)
+    expect(so1.notas[0]!.titulo).toBe('NOTA PROMISSÓRIA Nº 2/2')
+    const texto = so1.notas[0]!.paragrafos.join('\n').replace(/\u00a0/g, ' ')
+    expect(texto).toContain('Vencimento: 05/08/2027')
+    expect(texto).toContain('R$ 7.200,00')
+    expect(texto).toContain('sete mil e duzentos reais')
+    expect(texto).toContain('SPE TABATA LTDA')
+    expect(texto).toContain('MARIA SILVA, CPF nº 390.533.447-05')
+    expect(texto).toContain('JOÃO SILVA')
+    expect(texto).toContain('Luziânia-GO, 20 de dezembro de 2026.')
+    expect(so1.notas[0]!.assinantes).toEqual(['MARIA SILVA', 'JOÃO SILVA'])
+    expect(texto).not.toContain('{{')
+    // 4 notas = 2 folhas (3 + 1)
+    const muitas = Array.from({ length: 4 }, () => so1.notas[0]!)
+    expect((promissoriasEmHtml(muitas).match(/class="folha"/g) ?? []).length).toBe(2)
+    expect(promissoriasEmHtml(muitas)).toContain('dashed')
+    // modelo editável, com marcador errado recusado
+    expect(salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDaPromissoria: 'Nota {{NADA}}' }).ok).toBe(false)
+    const editado = salvarConfiguracaoDeVendas(comEmpresa, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDaPromissoria: 'Pague {{VALOR_NUMERICO}} em {{VENCIMENTO}}' })
+    if (!editado.ok) throw new Error(editado.erro)
+    const nota = montarPromissorias(editado.base, vendaId, [ids[0]!], '2026-12-20')
+    if (!nota.ok) throw new Error(nota.faltas.join(' | '))
+    expect(nota.notas[0]!.paragrafos.map((p) => p.replace(/\u00a0/g, ' '))).toEqual(['Pague R$ 7.200,00 em 05/07/2027'])
+    expect(MODELO_PADRAO_DA_PROMISSORIA).toContain('{{VALOR}}')
+  })
+
 })

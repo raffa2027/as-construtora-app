@@ -244,6 +244,8 @@ export type ConfiguracaoDeVendas = {
   comarcaPadrao?: string
   /** Texto do contrato de confissão de dívida, com marcadores {{ASSIM}}. Vazio: vale o modelo padrão do app. */
   modeloDoContrato?: string
+  /** Texto da nota promissória, com marcadores {{ASSIM}}. Vazio: vale o modelo padrão do app. */
+  modeloDaPromissoria?: string
 }
 
 export type ParcelaDoExtra = {

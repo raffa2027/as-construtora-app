@@ -17,6 +17,7 @@ import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosT
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
 import { contratoEmHtml, montarContrato } from '@/domain/contratoDivida'
+import { montarPromissorias, promissoriasEmHtml } from '@/domain/promissorias'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, Linha, Lista, type Tom } from '@/ui/lista'
@@ -139,6 +140,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
           <>
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
             {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
+            {venda ? <SecaoPromissorias base={base} venda={venda} podeLancar={podeLancar} /> : null}
             <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
           </>
         ) : null}
@@ -335,6 +337,58 @@ function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: Ve
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar contrato (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-contrato" /> : null}
       <Text style={estilos.detalhe}>Depois de assinado, guarde o contrato no cartão Incluir documento, no alto, com o tipo Contrato de confissão de dívida (assinado).</Text>
+    </PainelRecolhivel>
+  )
+}
+
+/** Gera as notas promissórias em PDF: uma por parcela escolhida, três por folha. */
+function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
+  const parcelas = venda.extraDoCliente?.parcelas ?? []
+  const [escolhidas, setEscolhidas] = useState<string[] | null>(null)
+  const [emissao, setEmissao] = useState(formatarDataIso(hojeIso()))
+  const [erro, setErro] = useState('')
+  const [gerando, setGerando] = useState(false)
+  if (parcelas.length === 0) return null
+  const ordenadas = [...parcelas].sort((a, b) => a.numero - b.numero)
+  const abertas = ordenadas.filter((item) => !item.recebidaEm).map((item) => item.id)
+  const marcadas = escolhidas ?? abertas
+  const alternar = (id: string) => setEscolhidas(marcadas.includes(id) ? marcadas.filter((item) => item !== id) : [...marcadas, id])
+  const data = interpretarData(emissao)
+  const emissaoIso = data === 'invalida' || data === null ? '' : data
+  const preparado = montarPromissorias(base, venda.id, marcadas, emissaoIso)
+  async function gerar() {
+    if (!preparado.ok) return
+    setErro('')
+    setGerando(true)
+    try {
+      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', 10)
+    } catch (falha) {
+      setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
+    } finally {
+      setGerando(false)
+    }
+  }
+  return (
+    <PainelRecolhivel titulo="Notas promissórias" resumo={`${marcadas.length} de ${parcelas.length} parcelas escolhidas`}>
+      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. Escolha quais parcelas imprimir.</Text>
+      <View style={estilos.linha}>
+        <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Todas" variante="secundario" onPress={() => setEscolhidas(ordenadas.map((item) => item.id))} testID="promissorias-todas" /></View>
+        <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Só as não recebidas" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>
+      </View>
+      {ordenadas.map((parcela) => {
+        const ligada = marcadas.includes(parcela.id)
+        return (
+          <Pressable key={parcela.id} accessibilityRole="checkbox" accessibilityState={{ checked: ligada }} onPress={() => alternar(parcela.id)} testID={`promissoria-${parcela.numero}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
+            <Text style={[estilos.valor, { width: 20, color: ligada ? tema.sucesso : tema.apagado }]}>{ligada ? '✓' : '○'}</Text>
+            <Text style={[estilos.detalhe, { flex: 1 }]}>{`Parcela ${parcela.numero} · vence em ${formatarDataIso(parcela.vencimento)} · ${formatarMoeda(parcela.valor)}${parcela.recebidaEm ? ' · recebida' : ''}`}</Text>
+          </Pressable>
+        )
+      })}
+      <CampoData rotulo="Data de emissão das notas" valor={emissao} onChange={setEmissao} />
+      {!preparado.ok ? <View style={{ gap: 4 }}>{preparado.faltas.map((falta) => <Text key={falta} style={estilos.detalhe}>{`• ${falta}`}</Text>)}</View> : null}
+      {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar notas promissórias (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-promissorias" /> : null}
+      <Text style={estilos.detalhe}>Depois de assinadas, guarde no cartão Incluir documento, no alto, com o tipo Promissórias (assinadas).</Text>
     </PainelRecolhivel>
   )
 }

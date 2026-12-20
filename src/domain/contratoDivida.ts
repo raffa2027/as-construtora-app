@@ -64,6 +64,14 @@ export function valorPorExtenso(valor: number): string {
 
 // ------------------------------------------------------------- modelo
 
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "Luziânia-GO, 20 de dezembro de 2026." */
+export function cidadeEData(obra: Pick<Obra, 'cidade' | 'uf'>, iso: string): string {
+  const data = new Date(`${iso}T12:00:00`)
+  return `${obra.cidade}${obra.uf ? `-${obra.uf}` : ''}, ${data.getDate()} de ${MESES[data.getMonth()]} de ${data.getFullYear()}.`
+}
+
 const SO_COM_DOIS = '[só com 2 devedores]'
 
 export const MODELO_PADRAO_DO_CONTRATO = `# CONTRATO DE CONFISSÃO DE DÍVIDA
@@ -106,7 +114,6 @@ export const modeloDoContrato = (base: Pick<BaseDados, 'configuracoesVendas'>): 
 
 // ------------------------------------------------------------- dados
 
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 export function enderecoDaObra(obra: Pick<Obra, 'endereco' | 'numero' | 'quadra' | 'lote' | 'bairro' | 'cidade' | 'uf' | 'cep'>): string {
   const rua = [obra.endereco, obra.numero].filter(Boolean).join(', ')

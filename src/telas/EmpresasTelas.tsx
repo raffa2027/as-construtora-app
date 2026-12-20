@@ -4,6 +4,7 @@ import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEm
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
+import { MARCADORES_DA_PROMISSORIA, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { ROTULO_ETAPA } from '@/domain/vendas'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, UFS, type ChaveEtapaVenda, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
@@ -125,6 +126,8 @@ export function ConfiguracaoDeVendasTela() {
   const [comarca, setComarca] = useState<string | null>(null)
   const [modelo, setModelo] = useState<string | null>(null)
   const [verMarcadores, setVerMarcadores] = useState(false)
+  const [modeloNota, setModeloNota] = useState<string | null>(null)
+  const [verMarcadoresNota, setVerMarcadoresNota] = useState(false)
   const [desligadas, setDesligadas] = useState<ChaveEtapaVenda[] | null>(null)
   if (!base || !usuario || !atual) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
@@ -133,14 +136,15 @@ export function ConfiguracaoDeVendasTela() {
   const textoHonorarios = honorarios ?? formatarNumero(atual.honorariosPercentual ?? HONORARIOS_PADRAO)
   const textoComarca = comarca ?? atual.comarcaPadrao ?? ''
   const textoModelo = modelo ?? atual.modeloDoContrato ?? MODELO_PADRAO_DO_CONTRATO
+  const textoModeloNota = modeloNota ?? atual.modeloDaPromissoria ?? MODELO_PADRAO_DA_PROMISSORIA
   const desligadasAgora = desligadas ?? atual.etapasDesligadas ?? []
   const alternar = (chave: ChaveEtapaVenda) => setDesligadas(desligadasAgora.includes(chave) ? desligadasAgora.filter((item) => item !== chave) : [...desligadasAgora, chave])
   const opcionais = ETAPAS_DA_VENDA.filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
   async function salvar() {
     const j = interpretarNumero(textoJuros)
     const m = interpretarNumero(textoMulta)
-    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora, honorariosPercentual: (() => { const h = interpretarNumero(textoHonorarios); return typeof h === 'number' ? h : null })(), comarcaPadrao: textoComarca, modeloDoContrato: textoModelo.trim() === MODELO_PADRAO_DO_CONTRATO.trim() ? '' : textoModelo }), 'ficar')
-    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null); setHonorarios(null); setComarca(null); setModelo(null) }
+    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora, honorariosPercentual: (() => { const h = interpretarNumero(textoHonorarios); return typeof h === 'number' ? h : null })(), comarcaPadrao: textoComarca, modeloDoContrato: textoModelo.trim() === MODELO_PADRAO_DO_CONTRATO.trim() ? '' : textoModelo, modeloDaPromissoria: textoModeloNota.trim() === MODELO_PADRAO_DA_PROMISSORIA.trim() ? '' : textoModeloNota }), 'ficar')
+    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null); setHonorarios(null); setComarca(null); setModelo(null); setModeloNota(null) }
   }
   return (
     <Tela titulo="Configurações de vendas" subtitulo="Valores padrão, para não digitar a cada venda.">
@@ -164,6 +168,20 @@ export function ConfiguracaoDeVendasTela() {
           <View style={{ gap: 4 }}>
             {MARCADORES_DO_CONTRATO.map((item) => <Text key={item.marcador} style={estilos.detalhe}>{`{{${item.marcador}}} · ${item.descricao}`}</Text>)}
             <Text style={estilos.detalhe}>{'Uma linha que começa com [só com 2 devedores] só entra no contrato quando houver dois compradores (é como está a cláusula de solidariedade). Uma linha que começa com # vira o título. Separe os parágrafos com uma linha em branco.'}</Text>
+          </View>
+        ) : null}
+        <Text style={estilos.titulo}>Modelo da nota promissória</Text>
+        <Text style={estilos.detalhe}>O texto de cada nota promissória, uma por parcela, impressa três por folha. Use os marcadores entre chaves duplas. Combine o texto com o seu advogado.</Text>
+        {formulario.erros.modeloPromissoria ? <Faixa tom="erro" texto={formulario.erros.modeloPromissoria} /> : null}
+        <Campo rotulo="Texto da nota promissória" valor={textoModeloNota} onChange={setModeloNota} multilinha />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Voltar ao modelo padrão" variante="secundario" onPress={() => setModeloNota(MODELO_PADRAO_DA_PROMISSORIA)} testID="nota-padrao" /></View>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo={verMarcadoresNota ? 'Esconder marcadores' : 'Ver marcadores'} variante="secundario" onPress={() => setVerMarcadoresNota((v) => !v)} testID="ver-marcadores-nota" /></View>
+        </View>
+        {verMarcadoresNota ? (
+          <View style={{ gap: 4 }}>
+            {MARCADORES_DA_PROMISSORIA.map((item) => <Text key={item.marcador} style={estilos.detalhe}>{`{{${item.marcador}}} · ${item.descricao}`}</Text>)}
+            <Text style={estilos.detalhe}>{'Uma linha que começa com # vira o título. Separe os parágrafos com uma linha em branco. Cada nota precisa caber em um terço da folha, então não escreva textos muito longos.'}</Text>
           </View>
         ) : null}
         <Text style={estilos.titulo}>Etapas do processo de venda</Text>

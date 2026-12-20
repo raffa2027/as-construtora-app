@@ -4,6 +4,7 @@ import { formatarDataIso } from '@/domain/datas'
 import { concluirObra } from '@/domain/encerramento'
 import { confirmarPesos, criarEtapasDoModelo, etapasDaObra, salvarPesos, sugerirPesos } from '@/domain/etapas'
 import { etapasAtivas } from '@/domain/empresas'
+import { subetapasDaEtapa } from '@/domain/subetapas'
 import { criarObra, type Resultado } from '@/domain/operacoes'
 import type { BaseDados, Despesa, Empresa, Pessoa, Relogio, Unidade } from '@/domain/tipos'
 import {
@@ -81,7 +82,7 @@ export function criarObraDeVendasDeTeste(base: BaseDados, autorId: string, hoje:
   const sugestoes = sugerirPesos(etapas)
   if ((erro = falhou(salvarPesos(atual, autorId, obraId, Object.fromEntries(etapas.map((etapa) => [etapa.id, String(sugestoes[etapa.id] ?? 0).replace('.', ',')])))))) return erro
   if ((erro = falhou(confirmarPesos(atual, autorId, obraId, relogio)))) return erro
-  if ((erro = falhou(salvarAvanco(atual, autorId, obraId, { semana: inicioDaSemana(hoje), percentuais: Object.fromEntries(etapas.map((etapa) => [etapa.id, 100])), observacao: 'Avanço fictício de teste.', justificativa: '' }, hoje, relogio)))) return erro
+  if ((erro = falhou(salvarAvanco(atual, autorId, obraId, { semana: inicioDaSemana(hoje), percentuais: Object.fromEntries(etapas.flatMap((etapa) => [[etapa.id, 100], ...subetapasDaEtapa(etapa).map((sub) => [sub.id, 100])])), observacao: 'Avanço fictício de teste.', justificativa: '' }, hoje, relogio)))) return erro
   if ((erro = falhou(concluirObra(atual, autorId, obraId, hoje)))) return erro
   atual = { ...atual, dadosFiscaisObra: [...(atual.dadosFiscaisObra ?? []), { id: obraId, obraId, regime: 'ret' }] }
 

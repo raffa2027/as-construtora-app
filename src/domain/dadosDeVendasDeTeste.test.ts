@@ -10,7 +10,9 @@ const relogio: Relogio = { novoId: () => `t-${++n}`, agora: () => '2026-12-20T12
 
 describe('obra fictícia de vendas', () => {
   it('cria a obra concluída, com vendas e custos, e o resultado fecha', () => {
-    const inicial = criarBaseInicial()
+    const base0 = criarBaseInicial()
+    // com sub-etapas no modelo, como na base real
+    const inicial = { ...base0, modeloEtapas: base0.modeloEtapas.map((item, i) => (i === 0 ? { ...item, subetapas: ['Escavação', 'Formas', 'Armação'] } : item)) }
     const admin = inicial.usuarios.find((u) => u.administradorGeral)!
     const feito = criarObraDeVendasDeTeste(inicial, admin.id, '2026-12-20', relogio)
     if (!feito.ok) throw new Error(feito.erro)
@@ -18,6 +20,7 @@ describe('obra fictícia de vendas', () => {
     expect(criarObraDeVendasDeTeste(feito.base, admin.id, '2026-12-20', relogio).ok).toBe(false)
     const obra = feito.base.obras.find((o) => o.nome.includes('[teste vendas]'))!
     expect(obra.status).toBe('OBRA CONCLUÍDA')
+    expect(feito.base.etapas.some((e) => e.obraId === obra.id && (e.subetapas ?? []).length > 0)).toBe(true)
     const r = resultadoDaObra(feito.base, obra.id, true)
     if (!r.pronto) throw new Error(r.motivos.join(' | '))
     expect(r.unidades).toHaveLength(6)
@@ -32,6 +35,5 @@ describe('obra fictícia de vendas', () => {
     // as contas a receber trazem a Caixa prevista (venda em andamento) e a parcela vencida
     const contas = contasAReceber(feito.base, '2026-12-20')
     expect(contas.some((c) => c.tipo === 'caixa' && c.situacao === 'a_receber')).toBe(true)
-    console.log(JSON.stringify({ totais: r.totais, sem: sem.totais.resultado, un: r.unidades.map((u) => [u.titulo, u.resultado]) }))
   })
 })

@@ -55,6 +55,8 @@ export function ContasAPagarTela() {
   const [busca, setBusca] = useState('')
   const [obraId, setObraId] = useState('')
   const [mes, setMes] = useState('')
+  const [expandidas, setExpandidas] = useState<string[]>([])
+  const alternar = (chave: string) => setExpandidas((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
   if (!base || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   const hoje = relogio.agora().slice(0, 10)
@@ -199,69 +201,107 @@ export function ContasAPagarTela() {
           </View>
         ) : null}
         <Text style={estilos.total}>{filtradas.length + parcelasFiltradas.length + comprasFiltradas.length} {filtradas.length + parcelasFiltradas.length + comprasFiltradas.length === 1 ? 'conta' : 'contas'} · {formatarMoeda(soma(filtradas) + somaParcelas(parcelasFiltradas) + somaCompras(comprasFiltradas))}</Text>
+        {filtradas.length + parcelasFiltradas.length + comprasFiltradas.length > 1 ? (
+          <Pressable accessibilityRole="button" onPress={() => {
+            const todas = [...comprasFiltradas.map((item) => `c-${item.pedido.id}`), ...parcelasFiltradas.map((item) => `p-${item.chave}`), ...filtradas.map((item) => `d-${item.despesa.id}`)]
+            setExpandidas(todas.every((chave) => expandidas.includes(chave)) ? [] : todas)
+          }} hitSlop={8}>
+            <Text style={estilos.expandirTodas}>{[...comprasFiltradas.map((item) => `c-${item.pedido.id}`), ...parcelasFiltradas.map((item) => `p-${item.chave}`), ...filtradas.map((item) => `d-${item.despesa.id}`)].every((chave) => expandidas.includes(chave)) ? 'Recolher todas' : 'Expandir todas'}</Text>
+          </Pressable>
+        ) : null}
         {erro ? <Faixa tom="erro" texto={erro} /> : null}
         {daAba.length + parcelasDaAba.length + comprasDaAba.length === 0 ? <Faixa texto={aba === 'pagas' ? 'Nenhuma conta paga ainda.' : aba === 'reembolsar' ? 'Nenhum reembolso pendente.' : aba === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta a pagar. Lance uma em Despesas, escolhendo "A pagar".'} /> : null}
         {daAba.length + parcelasDaAba.length + comprasDaAba.length > 0 && filtradas.length + parcelasFiltradas.length + comprasFiltradas.length === 0 ? <Faixa texto="Nenhuma conta com esses filtros." /> : null}
         {comprasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
-            {comprasFiltradas.map((item, indice) => (
-              <View key={item.pedido.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
-                </Pressable>
-                <View style={estilos.rodape}>
-                  <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
-                  <View style={{ flex: 1 }} />
-                  <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
+            {comprasFiltradas.map((item, indice) => {
+              const chave = `c-${item.pedido.id}`
+              const aberta = expandidas.includes(chave)
+              return (
+                <View key={item.pedido.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
+                    <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
+                    <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
+                    <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
+                  </Pressable>
+                  {aberta ? (
+                    <>
+                      <Text style={estilos.linhaDetalhe}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
+                      <View style={estilos.rodape}>
+                        <Botao pequeno rotulo="Abrir pedido" variante="suave" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} />
+                        <View style={{ flex: 1 }} />
+                        <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
+                      </View>
+                    </>
+                  ) : null}
                 </View>
-              </View>
-            ))}
+              )
+            })}
           </View>
         ) : null}
         {parcelasFiltradas.length > 0 ? (
           <View style={estilos.lista}>
-            {parcelasFiltradas.map((item, indice) => (
-              <View key={item.chave} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(item.rota)}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{item.titulo}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>
-                    {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : '', item.situacao === 'paga' && item.pagoEm ? `pago em ${formatarDataIso(item.pagoEm)}` : ''].filter(Boolean).join(' · ')}
-                  </Text>
-                </Pressable>
-                <View style={estilos.rodape}>
-                  <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
-                  {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
-                  <View style={{ flex: 1 }} />
-                  {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
-                  {item.situacao === 'paga' ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} /> : null}
+            {parcelasFiltradas.map((item, indice) => {
+              const chave = `p-${item.chave}`
+              const aberta = expandidas.includes(chave)
+              return (
+                <View key={item.chave} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
+                    <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{item.titulo}</Text>
+                    {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
+                    <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
+                    <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
+                  </Pressable>
+                  {aberta ? (
+                    <>
+                      <Text style={estilos.linhaDetalhe}>
+                        {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : '', item.situacao === 'paga' && item.pagoEm ? `pago em ${formatarDataIso(item.pagoEm)}` : ''].filter(Boolean).join(' · ')}
+                      </Text>
+                      <View style={estilos.rodape}>
+                        <Botao pequeno rotulo="Abrir contrato" variante="suave" onPress={() => router.push(item.rota)} />
+                        <View style={{ flex: 1 }} />
+                        {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
+                        {item.situacao === 'paga' ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} /> : null}
+                      </View>
+                    </>
+                  ) : null}
                 </View>
-              </View>
-            ))}
+              )
+            })}
           </View>
         ) : null}
         {filtradas.length > 0 ? (
           <View style={estilos.lista}>
-            {filtradas.map((item, indice) => (
-              <View key={item.despesa.id} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(rota(item.despesa))}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{item.despesa.descricao}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>
-                    {(aba === 'reembolsar'
+            {filtradas.map((item, indice) => {
+              const chave = `d-${item.despesa.id}`
+              const aberta = expandidas.includes(chave)
+              return (
+                <View key={item.despesa.id} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
+                    <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{item.despesa.descricao}</Text>
+                    {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                    {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
+                    <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+                    <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
+                  </Pressable>
+                  {aberta ? (
+                    <>
+                      <Text style={estilos.linhaDetalhe}>
+                        {(aba === 'reembolsar'
                       ? [nomeDoLugar(item.despesa), item.despesa.pagoPorEngenheiro?.nome ?? '', `pago em ${formatarDataIso(item.despesa.data)}`]
                       : [nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)]
                     ).filter(Boolean).join(' · ')}
-                  </Text>
-                </Pressable>
-                <View style={estilos.rodape}>
-                  <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
-                  {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
-                  {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
-                  <View style={{ flex: 1 }} />
-                  {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
+                      </Text>
+                      <View style={estilos.rodape}>
+                        <Botao pequeno rotulo={aba === 'pagas' ? 'Abrir conta' : 'Abrir e dar baixa'} variante="secundario" onPress={() => router.push(rota(item.despesa))} />
+                        <View style={{ flex: 1 }} />
+                        {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
+                      </View>
+                    </>
+                  ) : null}
                 </View>
-              </View>
-            ))}
+              )
+            })}
           </View>
         ) : null}
       </View>
@@ -285,6 +325,9 @@ const estilos = StyleSheet.create({
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { gap: 6, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
+  expandirTodas: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  setaLinha: { fontSize: 14, color: tema.tinta },
   rodape: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

@@ -160,7 +160,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           // O Início é sempre o mesmo: casinha e letra pretas, um pouco mais fortes, sem o fundo preto de item marcado.
           const inicio = item.id === 'inicio'
           const marcado = item.id === ativo && !inicio
-          const cor = marcado ? tema.sobrePrimaria : tema.tinta
+          const cor = marcado ? tema.sobrePrimaria : '#5A5A5A'
           const contagem = item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0
           return (
             <View key={item.id}>
@@ -212,9 +212,9 @@ const estilos = StyleSheet.create({
   curto: { ...tipografia.texto, color: tema.tinta, fontSize: 10, textAlign: 'center' },
   grupo: { paddingHorizontal: 12, paddingVertical: 4, backgroundColor: tema.fundo, borderTopWidth: 1, borderTopColor: tema.borda, minHeight: 26, justifyContent: 'center' },
   grupoRecolhido: { paddingHorizontal: 2, paddingVertical: 4, alignItems: 'center', minHeight: 30 },
-  grupoTexto: { ...tipografia.titulo, color: '#4A4A4A', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.1 },
+  grupoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.1 },
   grupoTextoCurto: { fontSize: 10, letterSpacing: 0, textAlign: 'center' },
-  grupoSeta: { ...tipografia.titulo, color: '#4A4A4A', fontSize: 11, lineHeight: 12 },
+  grupoSeta: { ...tipografia.titulo, color: tema.tinta, fontSize: 11, lineHeight: 12 },
   rodape: { borderTopWidth: 1, borderTopColor: tema.borda },
   contagem: { position: 'absolute', top: -6, right: -10, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   contagemTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },

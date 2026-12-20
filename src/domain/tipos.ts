@@ -242,6 +242,8 @@ export type ConfiguracaoDeVendas = {
   honorariosPercentual?: number | null
   /** Foro padrão dos contratos. Cada obra pode ter o seu. */
   comarcaPadrao?: string
+  /** Texto do contrato de confissão de dívida, com marcadores {{ASSIM}}. Vazio: vale o modelo padrão do app. */
+  modeloDoContrato?: string
 }
 
 export type ParcelaDoExtra = {

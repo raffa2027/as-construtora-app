@@ -15,6 +15,8 @@ import {
 } from '@/domain/vendas'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
+import { entregarPdf } from '@/ui/pdf'
+import { contratoEmHtml, montarContrato } from '@/domain/contratoDivida'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, Linha, Lista, type Tom } from '@/ui/lista'
@@ -135,6 +137,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         {aba === 'custos' ? <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} /> : null}
         {aba === 'documentos' ? (
           <>
+            {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
             <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
           </>
@@ -295,6 +298,47 @@ export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
 }
 
 /** Tudo o que pertence à venda desta unidade, num lugar só: matrícula, laudo, documentos da venda, guias e comprovantes dos custos e da comissão. */
+/** Gera o contrato de confissão de dívida em PDF com os dados da venda. Sem dados completos, diz o que falta. */
+function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
+  const [erro, setErro] = useState('')
+  const [gerando, setGerando] = useState(false)
+  if (!venda.extraDoCliente || venda.extraDoCliente.parcelas.length === 0) {
+    return (
+      <PainelRecolhivel titulo="Contrato de confissão de dívida" resumo="Sem valor extra a confessar">
+        <Text style={estilos.detalhe}>O contrato nasce do valor extra do cliente. Quando houver parcelas lançadas, ele pode ser gerado aqui.</Text>
+      </PainelRecolhivel>
+    )
+  }
+  const preparado = montarContrato(base, venda.id, hojeIso())
+  async function gerar() {
+    if (!preparado.ok) return
+    setErro('')
+    setGerando(true)
+    try {
+      await entregarPdf(contratoEmHtml(preparado.contrato), 'Contrato de confissão de dívida')
+    } catch (falha) {
+      setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
+    } finally {
+      setGerando(false)
+    }
+  }
+  return (
+    <PainelRecolhivel titulo="Contrato de confissão de dívida" aberto resumo={preparado.ok ? 'Pronto para gerar' : `Faltam ${preparado.faltas.length} informações`}>
+      {preparado.ok ? (
+        <Text style={estilos.detalhe}>Os dados do comprador, das parcelas, do imóvel e da empresa já estão completos. O texto vem do modelo das Configurações de vendas.</Text>
+      ) : (
+        <View style={{ gap: 4 }}>
+          <Faixa texto="Para gerar o contrato, complete:" />
+          {preparado.faltas.map((falta) => <Text key={falta} style={estilos.detalhe}>{`• ${falta}`}</Text>)}
+        </View>
+      )}
+      {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar contrato (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-contrato" /> : null}
+      <Text style={estilos.detalhe}>Depois de assinado, guarde o contrato abaixo, em Documentos da venda, com o tipo Contrato de confissão de dívida (assinado).</Text>
+    </PainelRecolhivel>
+  )
+}
+
 function SecaoTodosOsDocumentos({ base, unidade, obra }: { base: BaseDados; unidade: Unidade; obra: Obra }) {
   const router = useRouter()
   const documentos = documentosDeVendas(base, obra.id, unidade.id)

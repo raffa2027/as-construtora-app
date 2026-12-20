@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
+import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
 import { ROTULO_ETAPA } from '@/domain/vendas'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA, UFS, type ChaveEtapaVenda, type Obra, type TipoDeContaDaEmpresa, type TipoDeEmpresa } from '@/domain/tipos'
@@ -122,6 +123,8 @@ export function ConfiguracaoDeVendasTela() {
   const [multa, setMulta] = useState<string | null>(null)
   const [honorarios, setHonorarios] = useState<string | null>(null)
   const [comarca, setComarca] = useState<string | null>(null)
+  const [modelo, setModelo] = useState<string | null>(null)
+  const [verMarcadores, setVerMarcadores] = useState(false)
   const [desligadas, setDesligadas] = useState<ChaveEtapaVenda[] | null>(null)
   if (!base || !usuario || !atual) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
@@ -129,14 +132,15 @@ export function ConfiguracaoDeVendasTela() {
   const textoMulta = multa ?? (atual.multaPercentual !== null ? formatarNumero(atual.multaPercentual) : '')
   const textoHonorarios = honorarios ?? formatarNumero(atual.honorariosPercentual ?? HONORARIOS_PADRAO)
   const textoComarca = comarca ?? atual.comarcaPadrao ?? ''
+  const textoModelo = modelo ?? atual.modeloDoContrato ?? MODELO_PADRAO_DO_CONTRATO
   const desligadasAgora = desligadas ?? atual.etapasDesligadas ?? []
   const alternar = (chave: ChaveEtapaVenda) => setDesligadas(desligadasAgora.includes(chave) ? desligadasAgora.filter((item) => item !== chave) : [...desligadasAgora, chave])
   const opcionais = ETAPAS_DA_VENDA.filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
   async function salvar() {
     const j = interpretarNumero(textoJuros)
     const m = interpretarNumero(textoMulta)
-    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora, honorariosPercentual: (() => { const h = interpretarNumero(textoHonorarios); return typeof h === 'number' ? h : null })(), comarcaPadrao: textoComarca }), 'ficar')
-    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null); setHonorarios(null); setComarca(null) }
+    const salvou = await formulario.executar(salvarConfiguracaoDeVendas(base!, usuario!.id, { jurosMensalPercentual: typeof j === 'number' ? j : null, multaPercentual: typeof m === 'number' ? m : null, etapasDesligadas: desligadasAgora, honorariosPercentual: (() => { const h = interpretarNumero(textoHonorarios); return typeof h === 'number' ? h : null })(), comarcaPadrao: textoComarca, modeloDoContrato: textoModelo.trim() === MODELO_PADRAO_DO_CONTRATO.trim() ? '' : textoModelo }), 'ficar')
+    if (salvou) { setJuros(null); setMulta(null); setDesligadas(null); setHonorarios(null); setComarca(null); setModelo(null) }
   }
   return (
     <Tela titulo="Configurações de vendas" subtitulo="Valores padrão, para não digitar a cada venda.">
@@ -148,6 +152,20 @@ export function ConfiguracaoDeVendasTela() {
         <CampoDecimal rotulo="Honorários de advogado no contrato (%)" valor={textoHonorarios} onChange={setHonorarios} erro={formulario.erros.honorarios} />
         <Campo rotulo="Comarca padrão dos contratos (foro)" valor={textoComarca} onChange={setComarca} />
         <Text style={estilos.detalhe}>A comarca pode ser trocada em cada obra, em Dados da obra. Sem nenhuma, vale a cidade da obra.</Text>
+        <Text style={estilos.titulo}>Modelo do contrato de confissão de dívida</Text>
+        <Text style={estilos.detalhe}>Um texto só, para todas as obras e empresas. Os marcadores entre chaves duplas, como {'{{DEVEDORES}}'}, são trocados pelos dados de cada venda ao gerar o PDF. Combine o texto com o seu advogado antes de usar.</Text>
+        {formulario.erros.modelo ? <Faixa tom="erro" texto={formulario.erros.modelo} /> : null}
+        <Campo rotulo="Texto do contrato" valor={textoModelo} onChange={setModelo} multilinha />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Voltar ao modelo padrão" variante="secundario" onPress={() => setModelo(MODELO_PADRAO_DO_CONTRATO)} testID="modelo-padrao" /></View>
+          <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo={verMarcadores ? 'Esconder marcadores' : 'Ver marcadores'} variante="secundario" onPress={() => setVerMarcadores((v) => !v)} testID="ver-marcadores" /></View>
+        </View>
+        {verMarcadores ? (
+          <View style={{ gap: 4 }}>
+            {MARCADORES_DO_CONTRATO.map((item) => <Text key={item.marcador} style={estilos.detalhe}>{`{{${item.marcador}}} · ${item.descricao}`}</Text>)}
+            <Text style={estilos.detalhe}>{'Uma linha que começa com [só com 2 devedores] só entra no contrato quando houver dois compradores (é como está a cláusula de solidariedade). Uma linha que começa com # vira o título. Separe os parágrafos com uma linha em branco.'}</Text>
+          </View>
+        ) : null}
         <Text style={estilos.titulo}>Etapas do processo de venda</Text>
         <Text style={estilos.detalhe}>Escolha as etapas que a sua empresa acompanha. As desligadas somem do Andamento e não são exigidas. Isso não muda nada na aba Custos.</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>

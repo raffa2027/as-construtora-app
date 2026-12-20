@@ -1,3 +1,4 @@
+import { marcadoresDesconhecidos } from '@/domain/marcadoresContrato'
 import type { Resultado } from '@/domain/operacoes'
 import { cnpjValido, formatarCep, formatarCnpj, soDigitos } from '@/domain/pessoa'
 import {
@@ -121,19 +122,22 @@ export const comarcaDaObra = (base: Pick<BaseDados, 'configuracoesVendas'>, obra
 export const configuracaoDeVendas = (base: Pick<BaseDados, 'configuracoesVendas'>): ConfiguracaoDeVendas =>
   base.configuracoesVendas.find((item) => item.id === ID_CONFIGURACAO_DE_VENDAS) ?? { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: null, multaPercentual: null }
 
-export function salvarConfiguracaoDeVendas(base: BaseDados, autorId: string, entrada: { jurosMensalPercentual: number | null; multaPercentual: number | null; etapasDesligadas?: ChaveEtapaVenda[]; honorariosPercentual?: number | null; comarcaPadrao?: string }): Resultado {
+export function salvarConfiguracaoDeVendas(base: BaseDados, autorId: string, entrada: { jurosMensalPercentual: number | null; multaPercentual: number | null; etapasDesligadas?: ChaveEtapaVenda[]; honorariosPercentual?: number | null; comarcaPadrao?: string; modeloDoContrato?: string }): Resultado {
   if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
   const erros: Record<string, string> = {}
   if (entrada.jurosMensalPercentual !== null && !(entrada.jurosMensalPercentual >= 0 && entrada.jurosMensalPercentual <= 100)) erros.juros = 'Juros: informe de 0 a 100.'
   if (entrada.multaPercentual !== null && !(entrada.multaPercentual >= 0 && entrada.multaPercentual <= 100)) erros.multa = 'Multa: informe de 0 a 100.'
   if (entrada.honorariosPercentual !== undefined && entrada.honorariosPercentual !== null && !(entrada.honorariosPercentual >= 0 && entrada.honorariosPercentual <= 100)) erros.honorarios = 'Honorários: informe de 0 a 100.'
+  const desconhecidos = entrada.modeloDoContrato ? marcadoresDesconhecidos(entrada.modeloDoContrato) : []
+  if (desconhecidos.length > 0) erros.modelo = `O modelo tem marcadores que o app não conhece: ${desconhecidos.map((nome) => `{{${nome}}}`).join(', ')}.`
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const antiga = configuracaoDeVendas(base)
   const honorarios = entrada.honorariosPercentual === undefined ? antiga.honorariosPercentual ?? null : entrada.honorariosPercentual
   const comarca = (entrada.comarcaPadrao ?? antiga.comarcaPadrao ?? '').trim()
+  const modelo = (entrada.modeloDoContrato ?? antiga.modeloDoContrato ?? '').trim()
   const desligadas = (entrada.etapasDesligadas ?? configuracaoDeVendas(base).etapasDesligadas ?? []).filter((chave) => !ETAPAS_OBRIGATORIAS.includes(chave))
-  const nova: ConfiguracaoDeVendas = { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual, ...(desligadas.length > 0 ? { etapasDesligadas: desligadas } : {}), ...(honorarios !== null ? { honorariosPercentual: honorarios } : {}), ...(comarca ? { comarcaPadrao: comarca } : {}) }
+  const nova: ConfiguracaoDeVendas = { id: ID_CONFIGURACAO_DE_VENDAS, jurosMensalPercentual: entrada.jurosMensalPercentual, multaPercentual: entrada.multaPercentual, ...(desligadas.length > 0 ? { etapasDesligadas: desligadas } : {}), ...(honorarios !== null ? { honorariosPercentual: honorarios } : {}), ...(comarca ? { comarcaPadrao: comarca } : {}), ...(modelo ? { modeloDoContrato: modelo } : {}) }
   return { ok: true, id: nova.id, base: { ...base, configuracoesVendas: [...base.configuracoesVendas.filter((item) => item.id !== nova.id), nova] } }
 }
 

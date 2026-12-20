@@ -4,6 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
+import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
   anexarNaVenda, completarRecebimentoDaCaixa, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
@@ -525,4 +526,90 @@ describe('valor extra do cliente', () => {
     expect(contasAReceber(desfeita.base, '2026-12-20')[0]).toMatchObject({ situacao: 'a_receber', conta: '' })
   })
 
+})
+
+describe('contrato de confissão de dívida', () => {
+  it('escreve o valor por extenso', () => {
+    expect(inteiroPorExtenso(0)).toBe('zero')
+    expect(inteiroPorExtenso(100)).toBe('cem')
+    expect(inteiroPorExtenso(101)).toBe('cento e um')
+    expect(inteiroPorExtenso(1000)).toBe('mil')
+    expect(inteiroPorExtenso(2021)).toBe('dois mil e vinte e um')
+    expect(inteiroPorExtenso(14400)).toBe('quatorze mil e quatrocentos')
+    expect(inteiroPorExtenso(1250000)).toBe('um milhão, duzentos e cinquenta mil')
+    expect(valorPorExtenso(14400)).toContain('(quatorze mil e quatrocentos reais)')
+    expect(valorPorExtenso(1)).toContain('(um real)')
+    expect(valorPorExtenso(2000000)).toContain('(dois milhões de reais)')
+    expect(valorPorExtenso(10.5)).toContain('(dez reais e cinquenta centavos)')
+    expect(valorPorExtenso(0.01)).toContain('(um centavo)')
+  })
+
+  function pronta(dois: boolean) {
+    const { base, eng, admin, vendaId } = reservada()
+    const simples = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, etapasDesligadas: ['documentos', 'conformidade', 'conforme', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'], honorariosPercentual: 20, comarcaPadrao: 'Luziânia-GO' })
+    if (!simples.ok) throw new Error(simples.erro)
+    const maria = { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '', nacionalidade: 'brasileira', estadoCivil: 'casado(a)', profissao: 'do lar', identidade: '1.521.945 SSP/DF', endereco: 'casa 01, quadra C-8, lote 36, Luziânia-GO' }
+    const joao = { ...maria, nome: 'João Silva', cpf: '529.982.247-25', profissao: 'marceneiro', identidade: '1.320.662 SSP/DF' }
+    const m = registrarEtapa(simples.base, eng, vendaId, { chave: 'minuta', data: '10/12/2026', observacao: '', cliente: maria, ...(dois ? { segundoComprador: joao } : {}), valorCaixa: 150000 }, relogio)
+    if (!m.ok) throw new Error(m.erro)
+    const e = salvarExtraDoCliente(m.base, admin, vendaId, { valor: 14400, parcelas: [{ vencimento: '05/07/2027', valor: 7200 }, { vencimento: '05/08/2027', valor: 7200 }], credorId: 'e1', contaId: 'cta1', jurosMensalPercentual: 3, multaPercentual: 10, avalista: null }, relogio)
+    if (!e.ok) throw new Error(e.erro)
+    return { base: e.base, admin, vendaId }
+  }
+
+  it('lista o que falta e não gera o contrato pela metade', () => {
+    const { base, vendaId } = pronta(false)
+    const r = montarContrato(base, vendaId, '2026-12-20')
+    expect(r.ok).toBe(false)
+    if (!r.ok) {
+      expect(r.faltas.some((f) => f.includes('Matrícula'))).toBe(true)
+      expect(r.faltas.some((f) => f.includes('sede'))).toBe(true)
+    }
+  })
+
+  it('preenche o modelo com um comprador, e com dois inclui a solidariedade', () => {
+    for (const dois of [false, true]) {
+      const { base, admin, vendaId } = pronta(dois)
+      const mat = salvarMatricula(base, admin, 'u1', { numero: '221.512', cartorio: 'Cartório de Registro de Imóveis da 1ª Circunscrição de Luziânia-GO', anexosNovos: [{ nomeArquivo: 'mat.pdf', mime: 'application/pdf', tamanho: 1, uri: 'x', conteudoBase64: null }] }, relogio)
+      if (!mat.ok) throw new Error(mat.erro)
+      const comSede: BaseDados = { ...mat.base, empresas: mat.base.empresas.map((item) => ({ ...item, logradouro: 'Rua 10', cidade: 'Luziânia', uf: 'GO' })), obras: mat.base.obras.map((obra) => ({ ...obra, empresaDeVendasId: 'e1', endereco: 'Rua das Flores', cidade: 'Luziânia', uf: 'GO' })) }
+      const r = montarContrato(comSede, vendaId, '2026-12-20')
+      if (!r.ok) throw new Error(r.faltas.join(' | '))
+      const texto = r.contrato.blocos.map((b) => ('texto' in b ? b.texto : '')).join('\n')
+      expect(texto).toContain('MARIA SILVA, brasileira, casado(a), do lar')
+      expect(texto).toContain('quatorze mil e quatrocentos reais')
+      expect(texto).toContain('matrícula nº 221.512')
+      expect(texto).toContain('multa moratória de 10%')
+      expect(texto).toContain('juros de 3% ao mês')
+      expect(texto).toContain('na base de 20%')
+      expect(texto).toContain('foro da comarca de Luziânia-GO')
+      expect(texto).toContain('Luziânia-GO, 20 de dezembro de 2026.')
+      expect(texto).not.toContain('{{')
+      expect(texto.includes('solidária')).toBe(dois)
+      expect(texto.includes('JOÃO SILVA')).toBe(dois)
+      expect(texto.includes('DEVEDORES')).toBe(dois)
+      const tabela = r.contrato.blocos.find((b) => b.tipo === 'tabela')
+      expect(tabela && 'linhas' in tabela ? tabela.linhas : []).toHaveLength(2)
+      const html = contratoEmHtml(r.contrato)
+      expect(html).toContain('<table>')
+      expect(html).toContain('TESTEMUNHA')
+    }
+  })
+
+  it('aceita um modelo editado e recusa marcador desconhecido', () => {
+    const { base, admin } = pronta(false)
+    const ruim = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDoContrato: 'Olá {{DEVEDORX}}' })
+    expect(ruim.ok).toBe(false)
+    const bom = salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDoContrato: 'Contrato de {{CREDOR}}' })
+    expect(bom.ok).toBe(true)
+    // salvar sem o modelo mantém o editado; vazio volta ao padrão
+    if (!bom.ok) return
+    const manteve = salvarConfiguracaoDeVendas(bom.base, admin, { jurosMensalPercentual: 3, multaPercentual: 10 })
+    if (!manteve.ok) throw new Error(manteve.erro)
+    expect(manteve.base.configuracoesVendas[0]!.modeloDoContrato).toBe('Contrato de {{CREDOR}}')
+    const padrao = salvarConfiguracaoDeVendas(manteve.base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDoContrato: '' })
+    if (!padrao.ok) throw new Error(padrao.erro)
+    expect(padrao.base.configuracoesVendas[0]!.modeloDoContrato).toBeUndefined()
+    expect(MODELO_PADRAO_DO_CONTRATO).toContain('{{VALOR_TOTAL}}')
+  })
 })

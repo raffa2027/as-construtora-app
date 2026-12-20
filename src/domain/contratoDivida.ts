@@ -153,6 +153,7 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
   const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)
   if (!matricula) faltas.push('Matrícula do imóvel (aba Imóvel).')
   if (!(obra.endereco ?? '').trim()) faltas.push('Endereço da obra (Dados da obra).')
+  if (!(obra.cidade ?? '').trim()) faltas.push('Cidade da obra (Dados da obra), usada na data do contrato.')
   const pagamento = empresa ? dadosParaPagamento(empresa, empresa.contas.find((item) => item.id === extra?.contaId)) : ''
   if (!pagamento && modeloDoContrato(base).includes('{{DADOS_PARA_PAGAMENTO}}')) faltas.push('Conta de recebimento do credor (cartão Valor extra do cliente).')
   if (extra && (extra.jurosMensalPercentual === null || extra.multaPercentual === null)) faltas.push('Juros e multa por atraso (cartão Valor extra do cliente).')

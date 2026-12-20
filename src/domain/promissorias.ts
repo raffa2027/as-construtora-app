@@ -53,6 +53,7 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
   if (!empresa) faltas.push('Empresa que recebe (cartão Valor extra do cliente, ou empresa da obra).')
   const escolhidas = [...extra.parcelas].sort((a, b) => a.numero - b.numero).filter((p) => parcelaIds.includes(p.id))
   if (escolhidas.length === 0) faltas.push('Escolha ao menos uma parcela.')
+  if (!(obra.cidade ?? '').trim()) faltas.push('Cidade da obra (Dados da obra), usada na data das notas.')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(assinaturaIso)) faltas.push('Data da assinatura válida.')
   if (faltas.length > 0 || !empresa) return { ok: false, faltas }
 

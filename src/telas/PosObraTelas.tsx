@@ -165,8 +165,9 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
         </View>
       ))}
       <Text style={estilos.titulo}>Custo</Text>
-      <Text style={estilos.detalhe}>Gasto deste atendimento entra em Despesas da obra e fica marcado como pós-obra. Material comprado vai por Pedidos de compra.</Text>
-      <Botao rotulo="Ir para as despesas da obra" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/despesas`)} />
+      <Text style={estilos.detalhe}>Material comprado: use Pedidos de compra. Mão de obra e outros serviços deste atendimento: use Despesas da obra, que ficam marcadas como pós-obra.</Text>
+      <Botao rotulo="Ir para os pedidos de compra" variante="secundario" testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)} />
+      <Botao rotulo="Ir para as despesas da obra" variante="secundario" testID="ir-despesas-obra" onPress={() => router.push(`/andamento/${obraId}/despesas`)} />
     </Tela>
   )
 }

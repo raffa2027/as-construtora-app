@@ -878,6 +878,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               />
             ))}
           </Lista>
+          {formulario.erros.motivoBaixa || formulario.erros.recebidaEm ? <Faixa tom="erro" texto={formulario.erros.motivoBaixa ? 'Escreva o motivo da baixa no campo "Motivo da baixa sem pagamento", acima da lista de parcelas.' : 'Informe a data certa no campo da data, acima da lista de parcelas.'} /> : null}
           <Text style={estilos.detalhe}>{[extra.credor ? `Credor: ${extra.credor}` : '', extra.contaDeDestino ? `Conta: ${extra.contaDeDestino}` : '', extra.jurosMensalPercentual != null ? `Juros: ${formatarNumero(extra.jurosMensalPercentual)}% ao mês` : '', extra.multaPercentual != null ? `Multa: ${formatarNumero(extra.multaPercentual)}%` : '', extra.avalista ? `Avalista: ${extra.avalista.nome}` : 'Sem avalista'].filter(Boolean).join(' · ')}</Text>
           {podeLancar ? (
             <View style={{ gap: 6 }}>

@@ -47,10 +47,15 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
   const compradores = compradoresDaVenda(venda)
   if (compradores.length === 0) faltas.push('Dados do comprador (etapa Contrato assinado).')
   compradores.forEach((c, i) => {
+    const quem = compradores.length > 1 ? `${i + 1}º comprador` : 'Comprador'
+    if (!c.nome?.trim()) faltas.push(`${quem}: falta o nome.`)
+    if (!(c.cpf ?? '').replace(/\D/g, '')) faltas.push(`${quem}${c.nome ? ` (${c.nome})` : ''}: falta o CPF.`)
     if (!c.endereco?.trim()) faltas.push(`${compradores.length > 1 ? `${i + 1}º comprador (${c.nome})` : `Comprador ${c.nome}`}: falta o endereço onde mora.`)
   })
   const empresa = base.empresas.find((item) => item.id === (extra.credorId ?? credorPadraoDoExtra(base, obra)))
   if (!empresa) faltas.push('Empresa que recebe (cartão Valor extra do cliente, ou empresa da obra).')
+  else if (!empresa.cnpj.replace(/\D/g, '')) faltas.push(`CNPJ de ${empresa.razaoSocial} (menu Financeiro > Empresas e contas).`)
+  if (!comarcaDaObra(base, obra).trim()) faltas.push('Comarca do contrato (Dados da obra ou Configurações de vendas), usada como praça de pagamento.')
   const escolhidas = [...extra.parcelas].sort((a, b) => a.numero - b.numero).filter((p) => parcelaIds.includes(p.id))
   if (escolhidas.length === 0) faltas.push('Escolha ao menos uma parcela.')
   if (!(obra.cidade ?? '').trim()) faltas.push('Cidade da obra (Dados da obra), usada na data das notas.')

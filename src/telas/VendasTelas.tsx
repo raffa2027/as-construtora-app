@@ -650,7 +650,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
           <Text key={comprador.cpf} style={estilos.detalhe}>{[comprador.nome, formatarCpf(comprador.cpf), comprador.telefone, comprador.email].filter(Boolean).join(' · ')}</Text>
         ))}
         {!venda.cliente ? <Faixa texto="Os dados do comprador são preenchidos junto com o contrato assinado, na etapa acima." /> : null}
-        {venda.cliente && podeLancar && aberta ? (
+        {venda.cliente && podeLancar ? (
           <View style={{ gap: 8 }}>
             {camposDoComprador}
             <Botao pequeno rotulo="Atualizar os compradores" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />

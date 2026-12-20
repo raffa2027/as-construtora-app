@@ -16,7 +16,7 @@ import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
 
-const contaVazia = (): EntradaConta => ({ apelido: '', banco: '', agencia: '', conta: '', tipoConta: 'CORRENTE', pix: '' })
+const contaVazia = (): EntradaConta => ({ apelido: '', banco: '', codigoBanco: '', agencia: '', conta: '', tipoConta: 'CORRENTE', pix: '' })
 
 /** Empresas que vendem e recebem (construtora, SPEs, filiais do RET) e as contas bancárias de cada uma. Só o administrador cadastra. */
 export function EmpresasTela() {
@@ -81,7 +81,8 @@ export function EmpresasTela() {
                 <Text style={estilos.nome}>{`Conta ${i + 1}`}</Text>
                 <Campo rotulo="Nome da conta" valor={conta.apelido} onChange={(v) => mudarConta(i, { apelido: v })} erro={formulario.erros[`conta${i}apelido`]} dica='Por exemplo: "Conta SPE Tabata".' />
                 <Seletor rotulo="Tipo da conta" valor={conta.tipoConta} opcoes={TIPOS_DE_CONTA_DA_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_CONTA[valor] }))} onChange={(valor) => mudarConta(i, { tipoConta: (valor ?? 'CORRENTE') as TipoDeContaDaEmpresa })} />
-                <Campo rotulo="Banco" valor={conta.banco} onChange={(v) => mudarConta(i, { banco: v })} />
+                <Campo rotulo="Código do banco (opcional)" valor={conta.codigoBanco ?? ''} onChange={(v) => mudarConta(i, { codigoBanco: v.replace(/\D/g, '').slice(0, 4) })} teclado="number-pad" erro={formulario.erros[`conta${i}codigo`]} dica="Por exemplo: 104 (Caixa), 001 (Banco do Brasil), 341 (Itaú)." />
+                <Campo rotulo="Nome do banco" valor={conta.banco} onChange={(v) => mudarConta(i, { banco: v })} dica='Por exemplo: "Caixa Econômica Federal".' />
                 <Campo rotulo="Agência" valor={conta.agencia} onChange={(v) => mudarConta(i, { agencia: v })} />
                 <Campo rotulo="Conta" valor={conta.conta} onChange={(v) => mudarConta(i, { conta: v })} />
                 <Campo rotulo="PIX (opcional)" valor={conta.pix} onChange={(v) => mudarConta(i, { pix: v })} />

@@ -21,28 +21,33 @@ const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, 
 
 export const nomeDaEmpresa = (empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>) => `${empresa.razaoSocial} · ${formatarCnpj(empresa.cnpj)}`
 
-export function rotuloDaConta(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'agencia' | 'conta'>): string {
-  const dados = [conta.banco, conta.agencia ? `ag. ${conta.agencia}` : '', conta.conta ? `conta ${conta.conta}` : ''].filter(Boolean).join(' ')
+/** "104 · Caixa Econômica Federal", só com o que existir. */
+export function descricaoDoBanco(conta: { banco: string; codigoBanco?: string }): string {
+  return [conta.codigoBanco, conta.banco].filter(Boolean).join(' · ')
+}
+
+export function rotuloDaConta(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'codigoBanco' | 'agencia' | 'conta'>): string {
+  const dados = [conta.banco || conta.codigoBanco, conta.agencia ? `ag. ${conta.agencia}` : '', conta.conta ? `conta ${conta.conta}` : ''].filter(Boolean).join(' ')
   return dados ? `${conta.apelido} (${dados})` : conta.apelido
 }
 
 /** Para escolher a conta de uma empresa já escolhida: banco, agência e conta, sem repetir o nome da empresa. */
-export function rotuloDaContaParaEscolher(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'agencia' | 'conta' | 'tipoConta'>): string {
-  const partes = [conta.banco ? `Banco ${conta.banco}` : '', conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean)
+export function rotuloDaContaParaEscolher(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'codigoBanco' | 'agencia' | 'conta' | 'tipoConta'>): string {
+  const partes = [descricaoDoBanco(conta) ? `Banco ${descricaoDoBanco(conta)}` : '', conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean)
   return partes.join(' · ') || conta.apelido
 }
 
 export const empresasAtivas = (base: Pick<BaseDados, 'empresas'>): Empresa[] =>
   base.empresas.filter((item) => !item.inativa).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
 
-export type EntradaConta = { id?: string; apelido: string; banco: string; agencia: string; conta: string; tipoConta: TipoDeContaDaEmpresa; pix: string }
+export type EntradaConta = { id?: string; apelido: string; banco: string; codigoBanco?: string; agencia: string; conta: string; tipoConta: TipoDeContaDaEmpresa; pix: string }
 export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
 
 /** Endereço da sede em uma linha, para o contrato. */
 /** Para o cliente pagar: titular, banco, agência, conta e PIX. Vazio se a conta não foi escolhida. */
-export function dadosParaPagamento(empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>, conta: Pick<ContaDaEmpresa, 'banco' | 'agencia' | 'conta' | 'tipoConta' | 'pix'> | undefined): string {
+export function dadosParaPagamento(empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>, conta: Pick<ContaDaEmpresa, 'banco' | 'codigoBanco' | 'agencia' | 'conta' | 'tipoConta' | 'pix'> | undefined): string {
   if (!conta) return ''
-  const banco = [conta.banco, conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `conta ${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean).join(', ')
+  const banco = [descricaoDoBanco(conta) ? `Banco ${descricaoDoBanco(conta)}` : '', conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `conta ${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean).join(', ')
   const pix = conta.pix ? `PIX (chave): ${conta.pix}` : ''
   return [`Favorecido: ${empresa.razaoSocial}, CNPJ ${formatarCnpj(empresa.cnpj)}`, banco, pix].filter(Boolean).join('. ')
 }
@@ -74,8 +79,10 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
     if (!conta.apelido.trim()) erros[`conta${i}apelido`] = `Dê um nome para a conta ${i + 1}.`
     else if (entrada.contas.some((outra, j) => j < i && semAcento(outra.apelido.trim()) === semAcento(conta.apelido.trim()))) erros[`conta${i}apelido`] = 'Já existe uma conta com este nome nesta empresa.'
     if (!(TIPOS_DE_CONTA_DA_EMPRESA as readonly string[]).includes(conta.tipoConta)) erros[`conta${i}tipo`] = 'Escolha o tipo da conta.'
+    const codigo = (conta.codigoBanco ?? '').trim()
+    if (codigo && !/^\d{1,4}$/.test(codigo)) erros[`conta${i}codigo`] = 'O código do banco tem só números (por exemplo, 104).'
     contas.push({
-      id: conta.id && atual?.contas.some((item) => item.id === conta.id) ? conta.id : relogio.novoId(), apelido: conta.apelido.trim(), banco: conta.banco.trim(),
+      id: conta.id && atual?.contas.some((item) => item.id === conta.id) ? conta.id : relogio.novoId(), apelido: conta.apelido.trim(), banco: conta.banco.trim(), ...(codigo ? { codigoBanco: codigo } : {}),
       agencia: conta.agencia.trim(), conta: conta.conta.trim(), tipoConta: conta.tipoConta, pix: conta.pix.trim(),
     })
   })

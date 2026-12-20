@@ -207,7 +207,10 @@ export type ContaDaEmpresa = {
   id: string
   /** Nome para reconhecer a conta na escolha: "Conta SPE Tabata". */
   apelido: string
+  /** Nome do banco: "Caixa Econômica Federal". Nas contas antigas pode ter só o número. */
   banco: string
+  /** Código do banco, só números: 104, 001, 341. */
+  codigoBanco?: string
   agencia: string
   conta: string
   tipoConta: TipoDeContaDaEmpresa

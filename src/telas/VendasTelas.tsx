@@ -137,8 +137,8 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         {aba === 'custos' ? <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} /> : null}
         {aba === 'documentos' ? (
           <>
-            {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
+            {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
             <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
           </>
         ) : null}
@@ -334,7 +334,7 @@ function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: Ve
       )}
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar contrato (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-contrato" /> : null}
-      <Text style={estilos.detalhe}>Depois de assinado, guarde o contrato abaixo, em Documentos da venda, com o tipo Contrato de confissão de dívida (assinado).</Text>
+      <Text style={estilos.detalhe}>Depois de assinado, guarde o contrato no cartão Incluir documento, no alto, com o tipo Contrato de confissão de dívida (assinado).</Text>
     </PainelRecolhivel>
   )
 }
@@ -519,7 +519,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   }
 
   const painelDeDocumentos = (
-      <PainelRecolhivel titulo="Documentos da venda" aberto resumo={`${venda.anexos.length} ${venda.anexos.length === 1 ? 'arquivo' : 'arquivos'}`}>
+      <PainelRecolhivel titulo="Incluir documento" aberto resumo={`${venda.anexos.length} ${venda.anexos.length === 1 ? 'arquivo' : 'arquivos'}`}>
         
         <Text style={estilos.detalhe}>Escolha o tipo e anexe. Tudo o que for guardado aparece em Todos os documentos desta venda.</Text>
         {podeLancar ? (

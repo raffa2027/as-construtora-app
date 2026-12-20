@@ -206,12 +206,15 @@ export function ContasAPagarTela() {
           <View style={estilos.lista}>
             {comprasFiltradas.map((item, indice) => (
               <View key={item.pedido.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} style={{ flex: 1 }}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
                 </Pressable>
-                <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
-                <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
+                <View style={estilos.rodape}>
+                  <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
+                  <View style={{ flex: 1 }} />
+                  <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
+                </View>
               </View>
             ))}
           </View>
@@ -220,16 +223,19 @@ export function ContasAPagarTela() {
           <View style={estilos.lista}>
             {parcelasFiltradas.map((item, indice) => (
               <View key={item.chave} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(item.rota)} style={{ flex: 1 }}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.titulo}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>
+                <Pressable accessibilityRole="button" onPress={() => router.push(item.rota)}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{item.titulo}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>
                     {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : '', item.situacao === 'paga' && item.pagoEm ? `pago em ${formatarDataIso(item.pagoEm)}` : ''].filter(Boolean).join(' · ')}
                   </Text>
                 </Pressable>
-                {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
-                {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
-                <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
-                {item.situacao === 'paga' ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} /> : null}
+                <View style={estilos.rodape}>
+                  <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
+                  {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
+                  <View style={{ flex: 1 }} />
+                  {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
+                  {item.situacao === 'paga' ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} /> : null}
+                </View>
               </View>
             ))}
           </View>
@@ -238,19 +244,22 @@ export function ContasAPagarTela() {
           <View style={estilos.lista}>
             {filtradas.map((item, indice) => (
               <View key={item.despesa.id} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(rota(item.despesa))} style={{ flex: 1 }}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{item.despesa.descricao}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>
+                <Pressable accessibilityRole="button" onPress={() => router.push(rota(item.despesa))}>
+                  <Text style={estilos.linhaTitulo} numberOfLines={2}>{item.despesa.descricao}</Text>
+                  <Text style={estilos.linhaDetalhe} numberOfLines={3}>
                     {(aba === 'reembolsar'
                       ? [nomeDoLugar(item.despesa), item.despesa.pagoPorEngenheiro?.nome ?? '', `pago em ${formatarDataIso(item.despesa.data)}`]
                       : [nomeDoLugar(item.despesa), `vence ${formatarDataIso(item.despesa.vencimento ?? item.despesa.data)}`, aba === 'pagas' ? `pago em ${formatarDataIso(item.despesa.data)}` : textoDoVencimento(item.dias)]
                     ).filter(Boolean).join(' · ')}
                   </Text>
                 </Pressable>
-                {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
-                {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
-                <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
-                {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
+                <View style={estilos.rodape}>
+                  <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+                  {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                  {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
+                  <View style={{ flex: 1 }} />
+                  {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
+                </View>
               </View>
             ))}
           </View>
@@ -275,7 +284,8 @@ const estilos = StyleSheet.create({
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
+  linha: { gap: 6, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
+  rodape: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   linhaDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },

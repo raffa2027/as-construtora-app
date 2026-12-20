@@ -15,7 +15,7 @@ const ESTILO = `@page { size: A4; margin: 14mm; }
 body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1A1A1A; }
 h1 { font-size: 17pt; margin: 0 0 2pt; } h2 { font-size: 12pt; margin: 14pt 0 5pt; border-bottom: 1px solid #1A1A1A; padding-bottom: 2pt; }
 table { width: 100%; border-collapse: collapse; } td, th { padding: 3.5pt 5pt; border-bottom: 1px solid #D0D0D0; vertical-align: top; text-align: left; }
-th { background: #F2F2F2; font-size: 8.5pt; } .d { text-align: right; white-space: nowrap; } .i { padding-left: 16pt; } tr.g td { font-weight: 700; background: #F7F7F7; }
+th { background: #F2F2F2; font-size: 8.5pt; } .d { text-align: right; white-space: nowrap; } .i { padding-left: 16pt; } tr.g td { font-weight: 700; background: #F7F7F7; } tr.sub td { font-weight: 700; border-top: 1px solid #1A1A1A; } tr.total td { font-weight: 700; font-size: 11pt; background: #E8E8E8; border-top: 2px solid #1A1A1A; }
 small { color: #4A4A4A; font-size: 7.5pt; } .grande { font-size: 24pt; font-weight: 700; } .cx { border: 1px solid #D0D0D0; border-radius: 6pt; padding: 8pt 10pt; margin: 6pt 0; } .nota { margin-top: 5pt; color: #4A4A4A; }
 tr { page-break-inside: avoid; }`
 
@@ -51,8 +51,8 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   }).join('')
 
   const resumo = resumoDeDespesas(base, obraId, '')
-  const grupos = resumo.grupos.map((g) => `<tr class="g"><td>${escaparHtml(g.nome)}</td><td class="d">${moeda(g.pago + g.aPagar)}</td></tr>`
-    + g.categorias.map((c) => `<tr><td class="i">${escaparHtml(c.nome)}</td><td class="d">${moeda(c.pago + c.aPagar)}${c.aPagar > 0 ? ` <small>(a pagar ${moeda(c.aPagar)})</small>` : ''}</td></tr>`).join('')).join('')
+  const grupos = resumo.grupos.map((g) => `<tr class="g"><td colspan="2">${escaparHtml(g.nome)}</td></tr>`
+    + g.categorias.map((c) => `<tr><td class="i">${escaparHtml(c.nome)}</td><td class="d">${moeda(c.pago + c.aPagar)}${c.aPagar > 0 ? ` <small>(a pagar ${moeda(c.aPagar)})</small>` : ''}</td></tr>`).join('') + `<tr class="sub"><td>Subtotal · ${escaparHtml(g.nome)}</td><td class="d">${moeda(g.pago + g.aPagar)}</td></tr>`).join('')
 
   const porEtapaLista = base.etapas.filter((e) => e.obraId === obraId)
     .map((e) => ({ nome: e.nome, total: base.despesas.filter((d) => d.obraId === obraId && !d.unidadeId && d.etapaId === e.id).reduce((soma, d) => soma + d.valor, 0) }))
@@ -82,9 +82,9 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <h2>Resultado por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Terreno</th><th class="d">Custos venda</th><th class="d">Resultado</th></tr>${unidades}</table>
 <div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
 <h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table>
-<h2>Custos da obra por categoria</h2><table>${grupos}<tr class="g"><td>Total das despesas da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
+<h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
 <div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
-<h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="g"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
+<h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="sub"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
 <div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>
 <h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}

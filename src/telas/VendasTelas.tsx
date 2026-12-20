@@ -849,6 +849,9 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
       {!extra && !editando && podeLancar ? <Botao pequeno rotulo="Incluir valor extra" variante="secundario" onPress={abrir} testID="incluir-extra" /> : null}
       {editando ? (
         <View style={{ gap: 8 }}>
+          {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra no menu Financeiro > Empresas e contas." /> : null}
+          <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
+          <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
           <CampoValor rotulo="Valor extra (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valorExtra} />
           <Campo rotulo="Quantidade de parcelas" valor={quantidade} onChange={(v) => setQuantidade(v.replace(/\D/g, ''))} teclado="number-pad" />
           <CampoData rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} />
@@ -873,9 +876,6 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
             </View>
           ) : null}
           {parcelas.length > 0 ? <Text style={estilos.detalhe}>{`Soma das parcelas: ${formatarMoeda(soma)}`}</Text> : null}
-          {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra em Empresas e contas." /> : null}
-          <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
-          <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
           {admin ? (
             <>
               <CampoDecimal rotulo="Juros por atraso (% ao mês)" valor={juros} onChange={setJuros} erro={formulario.erros.juros} />

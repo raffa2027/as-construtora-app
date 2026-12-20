@@ -784,6 +784,10 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   const [avalista, setAvalista] = useState({ nome: extra?.avalista?.nome ?? '', cpf: extra?.avalista ? formatarCpf(extra.avalista.cpf) : '', telefone: extra?.avalista?.telefone ?? '', endereco: extra?.avalista?.endereco ?? '' })
   const [recebidaEm, setRecebidaEm] = useState(formatarDataIso(hojeIso()))
   const [motivoBaixa, setMotivoBaixa] = useState('')
+  const [dataBaixa, setDataBaixa] = useState(formatarDataIso(hojeIso()))
+  const [baixando, setBaixando] = useState(false)
+  const [avisoBaixa, setAvisoBaixa] = useState('')
+  const [parcelaDaBaixa, setParcelaDaBaixa] = useState<string | null>(null)
   if (!usuario) return null
 
   function abrir() {
@@ -848,8 +852,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
         <View style={{ gap: 8 }}>
           <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}${totalBaixadoDoExtra(extra) > 0 ? ` · baixado sem pagamento ${formatarMoeda(totalBaixadoDoExtra(extra))}` : ''}`}</Text>
           {parcelasDoExtraEmAtraso(extra, hojeIso()).length > 0 ? <Faixa tom="alerta" texto={`${parcelasDoExtraEmAtraso(extra, hojeIso()).length} parcela(s) em atraso.`} /> : null}
-          {admin ? <CampoData rotulo="Data do recebimento (ou da baixa)" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
-          {admin ? <Campo rotulo="Motivo da baixa sem pagamento (só para dar baixa)" valor={motivoBaixa} onChange={setMotivoBaixa} erro={formulario.erros.motivoBaixa} dica="A baixa vale para a parcela inteira. Escreva por que ela deixa de ser cobrada." /> : null}
+          {admin ? <CampoData rotulo="Data do recebimento" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
           {podeLancar ? (
             <View style={{ gap: 6 }}>
               {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra no menu Financeiro > Empresas e contas." /> : null}
@@ -870,7 +873,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
                     ) : (
                       <>
                         <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
-                        {parcela.recebidaEm ? null : <Botao pequeno rotulo="Baixar" variante="fantasma" desabilitado={formulario.salvando} onPress={() => void formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcela.id, { data: recebidaEm, motivo: motivoBaixa }), 'ficar').then((salvou) => { if (salvou) setMotivoBaixa('') })} />}
+                        {parcela.recebidaEm ? null : <Botao pequeno rotulo="Baixar" variante="fantasma" desabilitado={formulario.salvando} onPress={() => { setParcelaDaBaixa(parcela.id); setBaixando(true) }} testID={`baixar-${parcela.numero}`} />}
                       </>
                     )}
                   </View>
@@ -878,7 +881,26 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               />
             ))}
           </Lista>
-          {formulario.erros.motivoBaixa || formulario.erros.recebidaEm ? <Faixa tom="erro" texto={formulario.erros.motivoBaixa ? 'Escreva o motivo da baixa no campo "Motivo da baixa sem pagamento", acima da lista de parcelas.' : 'Informe a data certa no campo da data, acima da lista de parcelas.'} /> : null}
+          {admin && extra.parcelas.some((item) => !item.recebidaEm && !item.baixa) ? (
+            baixando ? (
+              <View style={{ gap: 8, borderWidth: 1, borderColor: tema.borda, borderRadius: 8, padding: 10 }}>
+                <Text style={estilos.subtitulo}>Dar baixa sem pagamento</Text>
+                <Text style={estilos.detalhe}>A baixa vale para a parcela inteira. Ela deixa de ser cobrada e fica registrada com o motivo.</Text>
+                <Seletor rotulo="Qual parcela?" valor={parcelaDaBaixa} permitirVazio rotuloVazio="Escolher a parcela" opcoes={extra.parcelas.filter((item) => !item.recebidaEm && !item.baixa).map((item) => ({ valor: item.id, rotulo: `${item.numero}ª · ${formatarMoeda(item.valor)} · vence ${formatarDataIso(item.vencimento)}` }))} onChange={setParcelaDaBaixa} erro={avisoBaixa || undefined} />
+                <CampoData rotulo="Data da baixa" valor={dataBaixa} onChange={setDataBaixa} erro={formulario.erros.recebidaEm} />
+                <Campo rotulo="Motivo" valor={motivoBaixa} onChange={setMotivoBaixa} erro={formulario.erros.motivoBaixa} dica="Por que esta parcela deixa de ser cobrada?" multilinha />
+                <Botao rotulo="Confirmar baixa" desabilitado={formulario.salvando} onPress={async () => {
+                  if (!parcelaDaBaixa) { setAvisoBaixa('Escolha qual parcela vai receber a baixa.'); return }
+                  setAvisoBaixa('')
+                  const salvou = await formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcelaDaBaixa, { data: dataBaixa, motivo: motivoBaixa }), 'ficar')
+                  if (salvou) { setMotivoBaixa(''); setParcelaDaBaixa(null); setBaixando(false) }
+                }} testID="confirmar-baixa" />
+                <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => { setBaixando(false); setParcelaDaBaixa(null); setMotivoBaixa(''); setAvisoBaixa('') }} />
+              </View>
+            ) : (
+              <Botao pequeno rotulo="Dar baixa sem pagamento" variante="secundario" onPress={() => { setParcelaDaBaixa(null); setBaixando(true) }} testID="abrir-baixa" />
+            )
+          ) : null}
           <Text style={estilos.detalhe}>{[extra.credor ? `Credor: ${extra.credor}` : '', extra.contaDeDestino ? `Conta: ${extra.contaDeDestino}` : '', extra.jurosMensalPercentual != null ? `Juros: ${formatarNumero(extra.jurosMensalPercentual)}% ao mês` : '', extra.multaPercentual != null ? `Multa: ${formatarNumero(extra.multaPercentual)}%` : '', extra.avalista ? `Avalista: ${extra.avalista.nome}` : 'Sem avalista'].filter(Boolean).join(' · ')}</Text>
           {podeLancar ? (
             <View style={{ gap: 6 }}>

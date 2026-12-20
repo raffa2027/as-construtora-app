@@ -7,7 +7,14 @@ import { molduraParaImpressaoWeb } from '@/ui/molduraWeb'
  * Entrega um documento em PDF. No celular, gera o arquivo e abre a folha de compartilhar (salvar, WhatsApp, imprimir).
  * Na web, abre a janela de impressão do navegador, de onde se salva como PDF.
  */
-export async function entregarPdf(html: string, titulo: string, margemMm = 20): Promise<void> {
+type OpcoesDoPdf = {
+  margemMm?: number
+  /** Pede a página no tamanho A4 em pixels de tela (794 x 1123). Sem isso, o celular usa 595 x 842, e medidas em mm saem maiores do que o previsto. */
+  larguraA4Real?: boolean
+}
+
+export async function entregarPdf(html: string, titulo: string, opcoes: OpcoesDoPdf = {}): Promise<void> {
+  const margemMm = opcoes.margemMm ?? 20
   if (Platform.OS === 'web') {
     const janela = window.open('', '_blank')
     if (!janela) throw new Error('O navegador bloqueou a janela do documento. Libere os pop-ups deste site e tente de novo.')
@@ -18,7 +25,9 @@ export async function entregarPdf(html: string, titulo: string, margemMm = 20): 
     janela.print()
     return
   }
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842, margins: { top: margemMm * 2.835, right: margemMm * 2.835, bottom: margemMm * 2.835, left: margemMm * 2.835 } })
+  const ponto = opcoes.larguraA4Real ? 3.7795 : 2.835
+  const margem = margemMm * ponto
+  const { uri } = await Print.printToFileAsync({ html, width: opcoes.larguraA4Real ? 794 : 595, height: opcoes.larguraA4Real ? 1123 : 842, margins: { top: margem, right: margem, bottom: margem, left: margem } })
   if (!(await Sharing.isAvailableAsync())) throw new Error('Este aparelho não consegue compartilhar arquivos.')
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: '.pdf', dialogTitle: titulo })
 }

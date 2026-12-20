@@ -345,7 +345,6 @@ function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: Ve
 function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
   const parcelas = venda.extraDoCliente?.parcelas ?? []
   const [escolhidas, setEscolhidas] = useState<string[] | null>(null)
-  const [emissao, setEmissao] = useState(formatarDataIso(hojeIso()))
   const [erro, setErro] = useState('')
   const [gerando, setGerando] = useState(false)
   if (parcelas.length === 0) return null
@@ -353,15 +352,13 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   const abertas = ordenadas.filter((item) => !item.recebidaEm).map((item) => item.id)
   const marcadas = escolhidas ?? abertas
   const alternar = (id: string) => setEscolhidas(marcadas.includes(id) ? marcadas.filter((item) => item !== id) : [...marcadas, id])
-  const data = interpretarData(emissao)
-  const emissaoIso = data === 'invalida' || data === null ? '' : data
-  const preparado = montarPromissorias(base, venda.id, marcadas, emissaoIso)
+  const preparado = montarPromissorias(base, venda.id, marcadas)
   async function gerar() {
     if (!preparado.ok) return
     setErro('')
     setGerando(true)
     try {
-      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', 10)
+      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', { margemMm: 10, larguraA4Real: true })
     } catch (falha) {
       setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
     } finally {
@@ -370,7 +367,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   }
   return (
     <PainelRecolhivel titulo="Notas promissórias" resumo={`${marcadas.length} de ${parcelas.length} parcelas escolhidas`}>
-      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. Escolha quais parcelas imprimir.</Text>
+      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. Cada nota leva a data do vencimento da parcela. Escolha quais parcelas imprimir.</Text>
       <View style={estilos.linha}>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Todas" variante="secundario" onPress={() => setEscolhidas(ordenadas.map((item) => item.id))} testID="promissorias-todas" /></View>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="A receber" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>
@@ -384,7 +381,6 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
           </Pressable>
         )
       })}
-      <CampoData rotulo="Data de emissão das notas" valor={emissao} onChange={setEmissao} />
       {!preparado.ok ? <View style={{ gap: 4 }}>{preparado.faltas.map((falta) => <Text key={falta} style={estilos.detalhe}>{`• ${falta}`}</Text>)}</View> : null}
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar notas promissórias (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-promissorias" /> : null}

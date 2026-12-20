@@ -812,6 +812,11 @@ describe('contrato de confissão de dívida', () => {
     const rPos = resultadoDaObra(comPos, 'o1', true)
     if (!rPos.pronto) throw new Error('x')
     expect(rPos.totais.posObra).toBe(300)
+    expect(resultadoEmHtml(comPos, 'o1', true, '2027-01-10')).not.toContain('Atendimentos de pós-obra')
+    const comAtendimento: BaseDados = { ...comPos, atendimentosPosObra: [{ id: 'at1', obraId: 'o1', data: '2027-01-05', local: 'Apto 101', pedido: 'Infiltração', feito: 'Refeito o reboco', quemFez: 'João', situacao: 'resolvido', fotos: [], autorId: 'x', autorNome: 'X', criadoEm: '2027-01-05T10:00:00.000Z' }] }
+    const htmlAt = resultadoEmHtml(comAtendimento, 'o1', true, '2027-01-10')
+    expect(htmlAt).toContain('Atendimentos de pós-obra')
+    expect(htmlAt).toContain('Refeito o reboco')
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
     expect(html).toContain('data:image/png;base64')

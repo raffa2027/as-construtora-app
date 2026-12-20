@@ -32,6 +32,7 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   materiais: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   atividades: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   diario: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16M12 9h4M12 13h4',
+  'pos-obra': 'M14 6l4 4-9 9H5v-4zM12 8l4 4M5 21h14',
   orcamento: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   compras: 'M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01',
   notas: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',

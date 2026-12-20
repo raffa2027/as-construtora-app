@@ -41,7 +41,7 @@ function useDiario(obraId: string) {
 }
 
 /** Foto do diário: usa a do aparelho ou baixa da nuvem (quando foi tirada em outro aparelho). */
-function FotoDoDiario({ foto, rotulo, miniatura, lado, grande }: { foto: FotoDiario; rotulo: string; miniatura?: boolean; lado?: number; grande?: boolean }) {
+export function FotoDoDiario({ foto, rotulo, miniatura, lado, grande }: { foto: FotoDiario; rotulo: string; miniatura?: boolean; lado?: number; grande?: boolean }) {
   const uri = useUriDaFoto(foto)
   const medida = grande ? estilos.fotoGrande : lado ? { width: lado, height: lado, borderRadius: 8, backgroundColor: tema.suave } : miniatura ? estilos.miniatura : estilos.foto
   if (!uri) return <View style={[medida, { alignItems: 'center', justifyContent: 'center', backgroundColor: tema.fundo }]}><Text style={estilos.detalhe}>Carregando foto…</Text></View>

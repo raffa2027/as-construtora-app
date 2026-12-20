@@ -16,6 +16,14 @@ describe('menu lateral', () => {
     ])
   })
 
+  it('o Diário de pós-obra só aparece no menu de obra concluída', () => {
+    const obra = { ...base.obras[0], id: 'obra-p', status: 'EM EXECUÇÃO' as const }
+    const emObra = { ...base, obras: [obra] }
+    const concluida = { ...base, obras: [{ ...obra, status: 'OBRA CONCLUÍDA' as const }] }
+    expect(itensDoMenuDaObra(emObra, admin, perfil('admin'), 'obra-p').map((item) => item.id)).not.toContain('pos-obra')
+    expect(itensDoMenuDaObra(concluida, admin, perfil('admin'), 'obra-p').map((item) => item.id)).toContain('pos-obra')
+  })
+
   it('o engenheiro não vê usuários, perfis nem documentos da empresa', () => {
     const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
     const ids = itensDoMenu(base, engenheiro, perfil('engenheiro')).map((item) => item.id)

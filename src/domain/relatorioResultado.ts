@@ -3,6 +3,7 @@ import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { LOGO_PDF } from '@/domain/logoPdf'
 import { fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
+import { atendimentosDaObra, ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
 import { resultadoDaObra } from '@/domain/resultado'
 import { resumoDeDespesas } from '@/domain/resumoDespesas'
 import { situacaoDaVenda } from '@/domain/vendas'
@@ -146,7 +147,9 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const porEtapa = porEtapaLista.map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
 
   const posObraLista = base.despesas.filter((d) => d.obraId === obraId && d.posObra && !d.unidadeId).sort((a, b) => a.data.localeCompare(b.data))
-  const gastosPosObra = posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Já estão no custo da obra e reduzem o resultado.</div>`
+  const atendimentos = atendimentosDaObra(base, obraId).reverse()
+  const atendimentosHtml = atendimentos.length === 0 ? '' : `<h2>Atendimentos de pós-obra</h2><table><tr><th>Data</th><th>Local</th><th>Pedido e o que foi feito</th><th>Situação</th></tr>${atendimentos.map((a) => `<tr><td style="white-space:nowrap">${formatarDataIso(a.data)}</td><td>${escaparHtml(a.local)}</td><td>${escaparHtml(a.pedido)}${a.feito ? `<br/><small>Feito: ${escaparHtml(a.feito)}${a.quemFez ? ` (${escaparHtml(a.quemFez)})` : ''}</small>` : ''}${a.fotos.length ? `<br/><small>${a.fotos.length} ${a.fotos.length === 1 ? 'foto' : 'fotos'} no aplicativo</small>` : ''}</td><td>${ROTULO_SITUACAO_ATENDIMENTO[a.situacao]}</td></tr>`).join('')}</table>`
+  const gastosPosObra = atendimentosHtml + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Já estão no custo da obra e reduzem o resultado.</div>`)
   const fluxo = totaisDoFluxo(fluxoFinanceiro(base, hoje).filter((item) => item.obraId === obraId))
   const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
     + graficoDaReceita(t, comTerreno)

@@ -631,6 +631,29 @@ export type ItemEquipe = { funcao: string; quantidade: number }
 
 export type FotoDiario = ArquivoRevisao & { id: string; legenda: string }
 
+export type SituacaoDoAtendimento = 'aberto' | 'em_andamento' | 'resolvido'
+
+/** Um atendimento depois da obra concluída: reparo, retrabalho ou visita. Como o diário de obra, com fotos e data. */
+export type AtendimentoPosObra = {
+  id: string
+  obraId: string
+  /** aaaa-mm-dd. */
+  data: string
+  /** Texto livre: "Apto 101", "Área comum · portaria". */
+  local: string
+  /** O que foi pedido: a reclamação ou o motivo da visita. */
+  pedido: string
+  /** O que foi feito. */
+  feito: string
+  quemFez: string
+  situacao: SituacaoDoAtendimento
+  fotos: FotoDiario[]
+  autorId: string
+  autorNome: string
+  criadoEm: string
+  corrigidoEm?: string
+}
+
 export type DiarioDeObra = {
   id: string
   obraId: string
@@ -1173,6 +1196,7 @@ export type BaseDados = {
   etapas: Etapa[]
   avancos: LancamentoAvanco[]
   diarios: DiarioDeObra[]
+  atendimentosPosObra: AtendimentoPosObra[]
   avisos: ConfiguracaoAvisos
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]

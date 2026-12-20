@@ -2,7 +2,7 @@ import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
 export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
-  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'equipe-tecnica'
+  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'equipe-tecnica' | 'pos-obra'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string; grupo?: string }
@@ -46,12 +46,13 @@ export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): 
 }
 
 /** Menu lateral de uma obra. Basta ver um dos módulos para o item aparecer. */
-const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[]; /** A ação que o módulo precisa dar (ver, por padrão). */ acao?: Acao; soAdministrador?: boolean })[] = [
+const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => string; modulos: Modulo[]; /** A ação que o módulo precisa dar (ver, por padrão). */ acao?: Acao; soAdministrador?: boolean; /** Só aparece quando a obra está concluída. */ soConcluida?: boolean })[] = [
   { id: 'dados-obra', titulo: 'Dados da obra', curto: 'Dados', grupo: 'Obra', caminho: (id) => `/obras/${id}`, modulos: ['obras'], acao: 'lancar' },
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', grupo: 'Obra', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', grupo: 'Obra', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', grupo: 'Obra', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
   { id: 'conversas', titulo: 'Conversas da obra', curto: 'Conversas', grupo: 'Obra', caminho: (id) => `/andamento/${id}/conversas`, modulos: [] },
+  { id: 'pos-obra', titulo: 'Diário de pós-obra', curto: 'Pós-obra', grupo: 'Pós-obra', caminho: (id) => `/andamento/${id}/pos-obra`, modulos: ['diario'], soConcluida: true },
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
   { id: 'vendas', titulo: 'Vendas da obra', curto: 'Vendas', grupo: 'Vendas', caminho: (id) => `/andamento/${id}/vendas`, modulos: ['vendas'] },
@@ -70,7 +71,10 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
 ]
 
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
+  const obra = base.obras.find((item) => item.id === obraId)
+  const concluida = Boolean(obra && (obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'))
   const itens = ITENS_DA_OBRA
+    .filter((item) => !item.soConcluida || concluida)
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, item.acao ?? 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho, grupo }) => ({ id, titulo, curto, rota: caminho(obraId), grupo }))

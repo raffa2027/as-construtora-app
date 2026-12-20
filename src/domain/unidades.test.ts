@@ -40,6 +40,7 @@ function base(): BaseDados {
     etapas: [],
     avancos: [],
     diarios: [],
+    atendimentosPosObra: [],
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],

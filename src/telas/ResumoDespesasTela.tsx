@@ -41,7 +41,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
     setErro(null)
     setGerando(true)
     try {
-      await gerarPdf(html, obraId ? 'Resumo de despesas' : 'Resumo da empresa')
+      await gerarPdf(html, obraId ? 'Resumo de despesas' : 'Despesas administrativas')
     } catch {
       setErro('Não foi possível gerar o PDF neste aparelho.')
     } finally {
@@ -51,7 +51,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
 
   return (
     <Tela
-      titulo={obraId ? 'Resumo de despesas' : 'Resumo da empresa'}
+      titulo={obraId ? 'Resumo de despesas' : 'Despesas administrativas'}
       subtitulo={obra?.nome ?? 'Sem relação com uma obra'}
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >

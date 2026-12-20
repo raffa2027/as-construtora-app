@@ -88,7 +88,7 @@ export function resumoDeDespesas(base: BaseDados, obraId: string | null, mes: st
 export function htmlDoResumo(base: BaseDados, obraId: string | null, mes: string, hoje: string): string {
   const resumo = resumoDeDespesas(base, obraId, mes)
   const obra = obraId ? base.obras.find((item) => item.id === obraId) : null
-  const titulo = obra ? `Resumo de despesas · ${obra.nome}` : 'Resumo de despesas da empresa'
+  const titulo = obra ? `Resumo de despesas · ${obra.nome}` : 'Despesas administrativas'
   const periodo = mes ? `Mês: ${nomeDoMes(mes)}` : resumo.meses.length > 0 ? `Acumulado: ${nomeDoMes(resumo.meses[0]!)} a ${nomeDoMes(resumo.meses.at(-1)!)}` : 'Acumulado'
   const comAPagar = resumo.aPagar > 0
   const colunas = comAPagar ? '<th class="n">Pago</th><th class="n">A pagar</th>' : '<th class="n">Pago</th>'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import { criarObraDeVendasDeTeste, obraDeVendasDeTeste } from '@/domain/dadosDeVendasDeTeste'
 import { resultadoDaObra } from '@/domain/resultado'
 import { contasAReceber } from '@/domain/vendas'
@@ -36,4 +37,16 @@ describe('obra fictícia de vendas', () => {
     const contas = contasAReceber(feito.base, '2026-12-20')
     expect(contas.some((c) => c.tipo === 'caixa' && c.situacao === 'a_receber')).toBe(true)
   })
+  it('funciona também com as etapas simples ligadas (só contrato e dinheiro recebido)', () => {
+    const base0 = criarBaseInicial()
+    const admin = base0.usuarios.find((u) => u.administradorGeral)!
+    const simples = salvarConfiguracaoDeVendas(base0, admin.id, { jurosMensalPercentual: 1, multaPercentual: 2, etapasDesligadas: ['documentos', 'conformidade', 'conforme', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento'] })
+    if (!simples.ok) throw new Error(simples.erro)
+    const feito = criarObraDeVendasDeTeste(simples.base, admin.id, '2026-12-20', relogio)
+    if (!feito.ok) throw new Error(feito.erro)
+    const obra = feito.base.obras.find((o) => o.nome.includes('[teste vendas]'))!
+    const r = resultadoDaObra(feito.base, obra.id, true)
+    expect(r.pronto).toBe(true)
+  })
+
 })

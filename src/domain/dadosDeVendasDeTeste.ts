@@ -158,6 +158,8 @@ export function criarObraDeVendasDeTeste(base: BaseDados, autorId: string, hoje:
       const venda = vendaDa(unidadeId)
       const chave = proximaEtapa(venda, ativas())
       if (!chave) return null
+      // Com as etapas simples, a primeira é a minuta, que pede comprador e valor da Caixa: a quinta unidade fica só reservada.
+      if (ate === 'primeira' && chave === 'minuta') return null
       const entrada: EntradaEtapa = { chave, data: br(somarDias(hoje, -(diasDaVenda[indice] ?? 100) + passo * 7)), observacao: 'Dado de teste.' }
       if (chave === 'minuta') { entrada.cliente = compradores[indice]; entrada.valorCaixa = caixa[indice] ?? null }
       if (chave === 'recebido') entrada.contaId = filial.contas[0]!.id

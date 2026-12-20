@@ -4,7 +4,7 @@ import { erroDaHora } from '@/domain/datas'
 import { etapasDaObra } from '@/domain/etapas'
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import { CHAVES_AVISO, type BaseDados, type ChaveAviso, type ConfiguracaoAvisos, type Obra, type Perfil, type RegraAviso, type Usuario } from '@/domain/tipos'
+import { CHAVES_AVISO, obraConcluida, type BaseDados, type ChaveAviso, type ConfiguracaoAvisos, type Obra, type Perfil, type RegraAviso, type Usuario } from '@/domain/tipos'
 
 export const ROTULO_AVISO: Record<ChaveAviso, string> = {
   nenhumaVisita: 'Nenhuma visita na semana',
@@ -13,6 +13,7 @@ export const ROTULO_AVISO: Record<ChaveAviso, string> = {
   avanco: 'Avanço semanal',
   etapaPrazo: 'Etapa perto do prazo',
   etapaAtrasada: 'Etapa atrasada',
+  posObra: 'Pós-obra em aberto',
 }
 
 /** Quantos dias antes da previsão de término a etapa entra em "perto do prazo". */
@@ -28,6 +29,7 @@ export function avisosPadrao(): ConfiguracaoAvisos {
       avanco: { ligado: true, dia: 5, hora: '16:00' },
       etapaPrazo: { ligado: true, dia: 1, hora: '08:00' },
       etapaAtrasada: { ligado: true, dia: 1, hora: '08:00' },
+      posObra: { ligado: true, dia: 1, hora: '08:00' },
     },
     horasPorUsuario: {},
   }
@@ -80,7 +82,7 @@ function semanaAnteriorAbaixo(base: BaseDados, obra: Obra, semana: string): bool
   return emUso && diasComVisita(base, obra.id, anterior).length < metaDeVisitas(obra)
 }
 
-export type PendenciaDeVisita = { obra: Obra; chave: Exclude<ChaveAviso, 'avanco' | 'etapaPrazo' | 'etapaAtrasada'>; titulo: string; detalhe: string }
+export type PendenciaDeVisita = { obra: Obra; chave: Exclude<ChaveAviso, 'avanco' | 'etapaPrazo' | 'etapaAtrasada' | 'posObra'>; titulo: string; detalhe: string }
 
 /** O que aparece hoje na tela Alertas sobre as visitas. */
 export function pendenciasDeVisita(base: BaseDados, usuario: Usuario, perfil: Perfil, hoje: string): PendenciaDeVisita[] {
@@ -114,6 +116,7 @@ const TEXTO_NOTIFICACAO: Record<ChaveAviso, string> = {
   avanco: 'Dia de lançar o avanço semanal',
   etapaPrazo: `Etapa perto do prazo (${DIAS_AVISO_PRAZO} dias)`,
   etapaAtrasada: 'Etapa atrasada',
+  posObra: 'Atendimento de pós-obra ainda em aberto',
 }
 
 /** Limite de notificações agendadas que o iPhone aceita é 64. */
@@ -167,6 +170,15 @@ export function planoDeAvisos(base: BaseDados, usuario: Usuario, perfil: Perfil,
       for (let indice = 0; indice < semanas; indice += 1) {
         const repeticao = somarDias(somarDias(atual, 7 * indice), regras.etapaAtrasada.dia - 1)
         if (repeticao > primeiro) agendarEm('etapaAtrasada', repeticao, rotulo)
+      }
+    }
+  }
+  // Atendimentos de pós-obra que ainda não foram resolvidos: aviso toda semana, até marcar como resolvido.
+  if (pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')) {
+    for (const obra of obrasVisiveis(base, usuario, perfil).filter(obraConcluida)) {
+      for (const atendimento of base.atendimentosPosObra.filter((item) => item.obraId === obra.id && item.situacao !== 'resolvido')) {
+        const rotulo = `${atendimento.local} (${obra.nome})`
+        for (let indice = 0; indice < semanas; indice += 1) agendarEm('posObra', somarDias(somarDias(atual, 7 * indice), regras.posObra.dia - 1), rotulo)
       }
     }
   }

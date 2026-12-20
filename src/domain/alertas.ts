@@ -15,7 +15,7 @@ import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferenc
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { laudosParaAvisar } from '@/domain/vendas'
-import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
+import { obraConcluida, type Acao, type BaseDados, type Modulo, type Perfil, type Usuario } from '@/domain/tipos'
 
 export type Alerta = { id: string; titulo: string; detalhe: string; rota: string; grave: boolean; /** Texto da etiqueta, no lugar de "Atrasado" ou "Atenção". */ rotulo?: string; /** Cor da etiqueta quando não é a padrão (vermelha ou amarela). */ tom?: 'lilas'; /** Aparece antes de todos os outros, para o que alguém pediu a esta pessoa. */ topo?: boolean; /** Conta a pagar: pinta a linha de amarelo (perto do vencimento) ou de vermelho (vencida). */ destaque?: 'proxima' | 'vencida' }
 
@@ -45,6 +45,21 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
         if (dias < 0 || dias > DIAS_AVISO_PRAZO) continue
         const quando = dias === 0 ? 'termina hoje' : `${dias === 1 ? 'falta' : 'faltam'} ${dias} ${dias === 1 ? 'dia' : 'dias'}`
         alertas.push({ id: `etapa-prazo-${etapa.id}`, titulo: `Etapa perto do prazo: ${etapa.nome}`, detalhe: `${obra.nome} · ${quando} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: false })
+      }
+    }
+  }
+
+  if (permite('diario', 'ver') && regrasDoUsuario(base, usuario.id).posObra.ligado) {
+    for (const obra of obras.filter(obraConcluida)) {
+      for (const atendimento of base.atendimentosPosObra.filter((item) => item.obraId === obra.id && item.situacao !== 'resolvido')) {
+        const dias = Math.max(0, Math.round((Date.parse(hoje) - Date.parse(atendimento.data)) / 86_400_000))
+        alertas.push({
+          id: `pos-obra-${atendimento.id}`,
+          titulo: `Pós-obra em aberto: ${atendimento.local}`,
+          detalhe: `${obra.nome} · ${atendimento.situacao === 'aberto' ? 'aberto' : 'em andamento'} há ${dias} ${dias === 1 ? 'dia' : 'dias'}`,
+          rota: `/andamento/${obra.id}/pos-obra/${atendimento.id}`,
+          grave: dias > 7,
+        })
       }
     }
   }

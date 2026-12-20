@@ -677,7 +677,7 @@ export type DiarioDeObra = {
   atualizadoEm: string
 }
 
-export const CHAVES_AVISO = ['nenhumaVisita', 'faltamVisitas', 'abaixoDaMeta', 'avanco', 'etapaPrazo', 'etapaAtrasada'] as const
+export const CHAVES_AVISO = ['nenhumaVisita', 'faltamVisitas', 'abaixoDaMeta', 'avanco', 'etapaPrazo', 'etapaAtrasada', 'posObra'] as const
 export type ChaveAviso = (typeof CHAVES_AVISO)[number]
 
 /** Dia: 1 = segunda … 7 = domingo. Hora em hh:mm. */

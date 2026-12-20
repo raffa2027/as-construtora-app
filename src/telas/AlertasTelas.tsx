@@ -96,7 +96,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
                     <Text style={{ color: tema.apagado, fontSize: 13 }}>Avisa 3 dias antes da previsão de término de cada etapa que ainda não foi concluída.</Text>
                   ) : (
                     <Seletor
-                      rotulo={chave === 'etapaAtrasada' ? 'Repetir toda semana em' : 'Dia'}
+                      rotulo={chave === 'etapaAtrasada' || chave === 'posObra' ? 'Repetir toda semana em' : 'Dia'}
                       editavel={admin}
                       valor={String(atuais[chave].dia)}
                       opcoes={NOMES_DIA.map((nome, indice) => ({ valor: String(indice + 1), rotulo: nome }))}

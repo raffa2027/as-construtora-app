@@ -591,7 +591,7 @@ describe('contrato de confissão de dívida', () => {
       const tabela = r.contrato.blocos.find((b) => b.tipo === 'tabela')
       expect(tabela && 'linhas' in tabela ? tabela.linhas : []).toHaveLength(2)
       const html = contratoEmHtml(r.contrato)
-      expect(html).toContain('<table>')
+      expect(html).toContain('<table class="parcelas">')
       expect(html).toContain('TESTEMUNHA')
     }
   })

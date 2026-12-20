@@ -2,9 +2,10 @@ import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
 import { molduraParaImpressaoWeb } from '@/ui/molduraWeb'
+import { abrirPrevia } from '@/ui/previaPdf'
 
 /**
- * Entrega um documento em PDF. No celular, gera o arquivo e abre a folha de compartilhar (salvar, WhatsApp, imprimir).
+ * Entrega um documento em PDF. No celular, gera o arquivo, mostra a prévia e, ao tocar em Enviar, abre a folha de compartilhar (salvar, WhatsApp, imprimir).
  * Na web, abre a janela de impressão do navegador, de onde se salva como PDF.
  */
 type OpcoesDoPdf = {
@@ -29,5 +30,7 @@ export async function entregarPdf(html: string, titulo: string, opcoes: OpcoesDo
   const margem = margemMm * ponto
   const { uri } = await Print.printToFileAsync({ html, width: opcoes.larguraA4Real ? 794 : 595, height: opcoes.larguraA4Real ? 1123 : 842, margins: { top: margem, right: margem, bottom: margem, left: margem } })
   if (!(await Sharing.isAvailableAsync())) throw new Error('Este aparelho não consegue compartilhar arquivos.')
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: '.pdf', dialogTitle: titulo })
+  const enviar = () => Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: '.pdf', dialogTitle: titulo })
+  // Primeiro mostra o documento; só envia quando a pessoa tocar em Enviar.
+  abrirPrevia({ uri, html, titulo, aoEnviar: enviar })
 }

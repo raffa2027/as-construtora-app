@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ProvedorSessao } from '@/estado/sessao'
 import { ConfirmacaoFlutuante } from '@/ui/confirmacao'
 import { fontesCarregadas } from '@/ui/fontes'
+import { PreviaDePdf } from '@/ui/previaPdf'
 import { tema } from '@/ui/tema'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -26,6 +27,7 @@ export default function LayoutRaiz() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tema.fundo } }} />
         <ConfirmacaoFlutuante />
+        <PreviaDePdf />
       </ProvedorSessao>
     </SafeAreaProvider>
   )

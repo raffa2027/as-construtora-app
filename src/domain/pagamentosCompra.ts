@@ -147,15 +147,25 @@ export function desfazerBaixaDaParcelaDeCompra(base: BaseDados, autorId: string,
  * Com combinado de parcelas, o a pagar cai no mês do vencimento de cada parcela; a "na entrega" cai no mês da primeira entrega (ou da aprovação, se nada chegou).
  * Sem combinado (pedido antigo), tudo no mês da aprovação.
  */
-export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean }[] {
-  const lista: { valor: number; mes: string; aPagar: boolean }[] = []
-  for (const pagamento of base.pagamentosCompra.filter((item) => item.obraId === obraId)) lista.push({ valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
+/** Pedido cujo material foi comprado para o pós-obra (destino Pós-obra nos itens). */
+export function pedidoDePosObra(base: Pick<BaseDados, 'pedidos'>, obraId: string, numero: number): boolean {
+  return base.pedidos.some((item) => item.obraId === obraId && item.numero === numero && item.itens.some((linha) => linha.destino?.tipo === 'pos_obra'))
+}
+
+export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean; posObra?: boolean }[] {
+  const lista = lancamentosDeMaterialBruto(base, obraId)
+  return lista.map((item) => (item.numeroPedido !== undefined && pedidoDePosObra(base, obraId, item.numeroPedido) ? { valor: item.valor, mes: item.mes, aPagar: item.aPagar, posObra: true } : { valor: item.valor, mes: item.mes, aPagar: item.aPagar }))
+}
+
+function lancamentosDeMaterialBruto(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean; numeroPedido?: number }[] {
+  const lista: { valor: number; mes: string; aPagar: boolean; numeroPedido?: number }[] = []
+  for (const pagamento of base.pagamentosCompra.filter((item) => item.obraId === obraId)) lista.push({ valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false, numeroPedido: pagamento.numeroPedido })
   for (const saldo of saldosDosPedidos(base, obraId)) {
     if (saldo.aPagar <= 0.004) continue
     const mesDaAprovacao = (saldo.pedido.decididoEm ?? saldo.pedido.criadoEm).slice(0, 7)
     const plano = planoDoPedido(base, obraId, saldo.pedido.numero)
     if (!plano) {
-      lista.push({ valor: saldo.aPagar, mes: mesDaAprovacao, aPagar: true })
+      lista.push({ valor: saldo.aPagar, mes: mesDaAprovacao, aPagar: true, numeroPedido: saldo.pedido.numero })
       continue
     }
     const primeiraEntrega = base.recebimentos.filter((item) => item.obraId === obraId && item.numeroPedido === saldo.pedido.numero && item.tipo === 'entrega').map((item) => item.data).sort()[0]
@@ -165,9 +175,9 @@ export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor:
       if (valor <= 0.004) continue
       restante = Math.round((restante - valor) * 100) / 100
       const mes = linha.parcela.naEntrega || !linha.parcela.data ? (primeiraEntrega ?? saldo.pedido.decididoEm ?? saldo.pedido.criadoEm).slice(0, 7) : linha.parcela.data.slice(0, 7)
-      lista.push({ valor, mes, aPagar: true })
+      lista.push({ valor, mes, aPagar: true, numeroPedido: saldo.pedido.numero })
     }
-    if (restante > 0.004) lista.push({ valor: restante, mes: mesDaAprovacao, aPagar: true })
+    if (restante > 0.004) lista.push({ valor: restante, mes: mesDaAprovacao, aPagar: true, numeroPedido: saldo.pedido.numero })
   }
   return lista
 }

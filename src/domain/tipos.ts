@@ -997,8 +997,8 @@ export type ItemPedido = {
   destino: DestinoPedido | null
 }
 
-/** Para onde vai o material: gasto direto de uma etapa ou o estoque da obra. */
-export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoque' }
+/** Para onde vai o material: gasto direto de uma etapa, o estoque da obra ou, em obra concluída, o pós-obra (sem etapa e sem estoque). */
+export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoque' } | { tipo: 'pos_obra' }
 
 /**
  * Pedido de compra de uma obra: uma linha por revisão, como o orçamento. O engenheiro monta e envia, o administrador aprova
@@ -1375,3 +1375,8 @@ export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[]
     modulos: ['indicadores_m2', 'fechamento', 'ranking'],
   },
 ]
+
+/** Obra já concluída ou finalizada: é quando valem o diário de pós-obra e o destino Pós-obra nos pedidos. */
+export function obraConcluida(obra: Pick<Obra, 'status'>): boolean {
+  return obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'
+}

@@ -1,15 +1,11 @@
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { dataValida } from '@/domain/recebimentos'
-import type { AtendimentoPosObra, BaseDados, FotoDiario, Obra, Relogio, SituacaoDoAtendimento } from '@/domain/tipos'
+import { obraConcluida } from '@/domain/tipos'
+import type { AtendimentoPosObra, BaseDados, FotoDiario, Relogio, SituacaoDoAtendimento } from '@/domain/tipos'
 
 export const SITUACOES_DO_ATENDIMENTO: SituacaoDoAtendimento[] = ['aberto', 'em_andamento', 'resolvido']
 export const ROTULO_SITUACAO_ATENDIMENTO: Record<SituacaoDoAtendimento, string> = { aberto: 'Aberto', em_andamento: 'Em andamento', resolvido: 'Resolvido' }
-
-/** Obra já concluída ou finalizada: é quando o diário de pós-obra vale. */
-export function obraConcluida(obra: Pick<Obra, 'status'>): boolean {
-  return obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'
-}
 
 /** Atendimentos da obra, os mais recentes primeiro. */
 export function atendimentosDaObra(base: BaseDados, obraId: string): AtendimentoPosObra[] {

@@ -20,6 +20,7 @@ export const ROTULO_TIPO: Record<TipoDeDocumentoDeCompra, string> = {
 /** Chave do destino: "estoque" ou "etapa:<id>". Item sem destino fica em "sem". */
 export function chaveDoDestino(destino: DestinoPedido | null | undefined): string {
   if (!destino) return 'sem'
+  if (destino.tipo === 'pos_obra') return 'pos_obra'
   return destino.tipo === 'estoque' ? 'estoque' : `etapa:${destino.etapaId}`
 }
 

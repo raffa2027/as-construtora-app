@@ -1,3 +1,4 @@
+import { obraConcluida } from '@/domain/tipos'
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -126,11 +127,13 @@ function pagamentoParaOFormulario(base: BaseDados | null, pagamento: PagamentoPr
 
 function chaveDoDestino(destino: DestinoPedido | null): string {
   if (!destino) return ''
+  if (destino.tipo === 'pos_obra') return 'pos_obra'
   return destino.tipo === 'estoque' ? 'estoque' : `etapa:${destino.etapaId}`
 }
 
 function destinoDaChave(chave: string): DestinoPedido | null {
   if (chave === 'estoque') return { tipo: 'estoque' }
+  if (chave === 'pos_obra') return { tipo: 'pos_obra' }
   if (chave.startsWith('etapa:')) return { tipo: 'etapa', etapaId: chave.slice(6) }
   return null
 }
@@ -189,7 +192,9 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const somaDoPagamento = pagamentoDoPedido ? Math.round(pagamentoDoPedido.parcelas.reduce((soma, parcela) => soma + parcela.valor, 0) * 100) / 100 : 0
   const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao, pagamento: pagamentoDoPedido }
   const materiais = materiaisOrdenados(base).filter((material) => !material.inativo)
-  const opcoesDeDestino = [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
+  const posObra = obraConcluida(base.obras.find((item) => item.id === obraId) ?? { status: 'EM EXECUÇÃO' })
+  // Obra concluída: o material do reparo é gasto de pós-obra, sem etapa e sem estoque.
+  const opcoesDeDestino = posObra ? [{ valor: 'pos_obra', rotulo: 'Pós-obra' }] : [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
 
   function mudar(parcial: Partial<Conteudo>) {
     setConteudo((atual) => ({ ...atual, ...parcial }))

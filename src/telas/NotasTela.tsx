@@ -29,7 +29,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   const contar = (tipo: FiltroDeDocumentoDeCompra) => (tipo === 'todos' ? todos.length : todos.filter((item) => item.tipo === tipo).length)
   const lista = filtrarDocumentosDeCompra(todos, filtro, busca, destino)
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
-  const nomeDoDestino = destino === 'estoque' ? 'Estoque da obra' : etapas.find((item) => `etapa:${item.id}` === destino)?.nome ?? ''
+  const nomeDoDestino = destino === 'estoque' ? 'Estoque da obra' : destino === 'pos_obra' ? 'Pós-obra' : etapas.find((item) => `etapa:${item.id}` === destino)?.nome ?? ''
   const irParaPedido = (pedidoId: string | null) => router.push(pedidoId ? `/andamento/${obraId}/compras/${pedidoId}` : `/andamento/${obraId}/compras`)
 
   return (

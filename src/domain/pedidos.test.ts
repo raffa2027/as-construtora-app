@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CONDICOES_INICIAIS, pagamentoDaCondicao } from '@/domain/condicoesPagamento'
 import { normalizarBase } from '@/dados/normalizar'
+import { pedidoDePosObra } from '@/domain/pagamentosCompra'
+import { lancamentosDoResumo } from '@/domain/resumoDespesas'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { removerEtapa } from '@/domain/etapas'
@@ -140,6 +142,18 @@ describe('pedido: montar, enviar e decidir', () => {
     const b = pedidoSalvo(a, eng, [linha(m.id, 2, 10, { tipo: 'etapa', etapaId: 'e1' })])
     expect(b.pedidos.map((p) => p.numero)).toEqual([1, 2])
     expect(salvarPedido(b, eng, 'obra-1', null, entrada([linha(m.id, 1, 1, { tipo: 'etapa', etapaId: 'e3' })]), relogio).ok).toBe(false)
+  })
+
+  it('destino pós-obra só vale em obra concluída e entra no resumo como pós-obra', () => {
+    const { base, admin } = cenario()
+    const m = comMaterial(base, admin)
+    expect(salvarPedido(m.base, admin, 'obra-1', null, entrada([linha(m.id, 1, 100, { tipo: 'pos_obra' })]), relogio).ok).toBe(false)
+    const concluida: BaseDados = { ...m.base, obras: m.base.obras.map((o) => (o.id === 'obra-1' ? { ...o, status: 'OBRA CONCLUÍDA' as const } : o)) }
+    const salvo = salvarPedido(concluida, admin, 'obra-1', null, entrada([linha(m.id, 2, 100, { tipo: 'pos_obra' })]), relogio)
+    expect(salvo.ok).toBe(true)
+    if (!salvo.ok) return
+    expect(pedidoDePosObra(salvo.base, 'obra-1', 1)).toBe(true)
+    expect(lancamentosDoResumo(salvo.base, 'obra-1').filter((item) => item.posObra)).toEqual([])
   })
 
   it('no mesmo pedido, um item vai para a etapa e outro para o estoque', () => {

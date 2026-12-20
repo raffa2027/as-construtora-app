@@ -1,3 +1,4 @@
+import { obraConcluida } from '@/domain/tipos'
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -219,6 +220,7 @@ export function pedidosDevolvidos(base: BaseDados, usuarioId: string): PedidoCom
 export function rotuloDoDestino(base: Pick<BaseDados, 'etapas'>, destino: DestinoPedido | null): string {
   if (!destino) return 'Destino não escolhido'
   if (destino.tipo === 'estoque') return 'Estoque da obra'
+  if (destino.tipo === 'pos_obra') return 'Pós-obra'
   return base.etapas.find((item) => item.id === destino.etapaId)?.nome ?? 'Etapa'
 }
 
@@ -281,6 +283,7 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
     if (!base.materiais.some((material) => material.id === item.materialId)) return `${nome}: o material não está na lista de materiais.`
     if (!Number.isFinite(item.quantidade) || item.quantidade < 0) return `${nome}: a quantidade não pode ser negativa.`
     if (!Number.isFinite(item.precoUnitario) || item.precoUnitario < 0) return `${nome}: o preço não pode ser negativo.`
+    if (item.destino?.tipo === 'pos_obra' && !obraConcluida(base.obras.find((o) => o.id === obraId) ?? { status: 'EM EXECUÇÃO' })) return `${nome}: pós-obra só vale para obra concluída.`
     if (item.destino?.tipo === 'etapa') {
       const etapaId = item.destino.etapaId
       if (!base.etapas.some((etapa) => etapa.id === etapaId && etapa.obraId === obraId)) return `${nome}: a etapa escolhida não é desta obra.`

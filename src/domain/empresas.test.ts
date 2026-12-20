@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
+  configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, rotuloDaContaParaEscolher, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
   comarcaDaObra, credorPadraoDoExtra, honorariosDoContrato,
 } from '@/domain/empresas'
 import { atualizarObra } from '@/domain/operacoes'
@@ -49,6 +49,7 @@ describe('cadastro de empresas', () => {
     expect(dois.base.empresas[0]!.contas).toHaveLength(2)
     expect(salvarEmpresa(r.base, admin, entrada({ id: empresa.id, contas: [conta, { ...conta, id: undefined }] }), relogio).ok).toBe(false)
     expect(rotuloDaConta(conta)).toBe('Conta SPE (Caixa ag. 1234 conta 5678-9)')
+    expect(rotuloDaContaParaEscolher({ ...conta, tipoConta: 'CORRENTE' })).toBe('Conta corrente · Caixa · ag. 1234 · conta 5678-9')
   })
 
   it('liga a obra a uma empresa ativa; empresa em uso só inativa', () => {

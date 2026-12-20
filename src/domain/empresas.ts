@@ -26,6 +26,12 @@ export function rotuloDaConta(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 
   return dados ? `${conta.apelido} (${dados})` : conta.apelido
 }
 
+/** Para escolher a conta de uma empresa já escolhida: tipo, banco, agência e conta, sem repetir o nome da empresa. */
+export function rotuloDaContaParaEscolher(conta: Pick<ContaDaEmpresa, 'apelido' | 'banco' | 'agencia' | 'conta' | 'tipoConta'>): string {
+  const partes = [ROTULO_TIPO_DE_CONTA[conta.tipoConta], conta.banco, conta.agencia ? `ag. ${conta.agencia}` : '', conta.conta ? `conta ${conta.conta}` : ''].filter(Boolean)
+  return partes.join(' · ') || conta.apelido
+}
+
 export const empresasAtivas = (base: Pick<BaseDados, 'empresas'>): Empresa[] =>
   base.empresas.filter((item) => !item.inativa).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
 

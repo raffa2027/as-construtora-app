@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { configuracaoDeVendas, credorPadraoDoExtra, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, credorPadraoDoExtra, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
@@ -824,7 +824,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
         ) : (
           <>
             {contasDoCredor.length > 1 ? <Text style={estilos.detalhe}>{`Esta empresa tem ${contasDoCredor.length} contas. Escolha qual vai no carnê e no contrato.`}</Text> : null}
-            <Seletor rotulo="Escolher conta para recebimento" valor={contaId} permitirVazio rotuloVazio="Escolher a conta" opcoes={contasDoCredor.map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+            <Seletor rotulo="Escolher conta para recebimento" valor={contaId} permitirVazio rotuloVazio="Escolher a conta" opcoes={contasDoCredor.map((item) => ({ valor: item.id, rotulo: rotuloDaContaParaEscolher(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
             <Text style={estilos.detalhe}>Observação: a conta escolhida aparece no carnê e no contrato.</Text>
             {contaEscolhida ? <Text style={estilos.detalhe}>{`${contaEscolhida.banco}, agência ${contaEscolhida.agencia}, conta ${contaEscolhida.conta}${contaEscolhida.pix ? ` · PIX: ${contaEscolhida.pix}` : ' · sem PIX cadastrado'}`}</Text> : null}
           </>

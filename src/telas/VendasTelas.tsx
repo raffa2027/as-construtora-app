@@ -813,10 +813,22 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
     if (salvou) setEditando(false)
   }
 
+  const contasDoCredor = base.empresas.find((item) => item.id === credorId)?.contas ?? []
+  const contaEscolhida = contasDoCredor.find((item) => item.id === contaId)
   const seletores = (
     <>
       <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
-      <Seletor rotulo="Conta para pagamento (vai no carnê e no contrato)" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+      {credorId ? (
+        contasDoCredor.length === 0 ? (
+          <Faixa tom="alerta" texto="Esta empresa não tem conta cadastrada. Cadastre em Financeiro > Empresas e contas, com o PIX." />
+        ) : (
+          <>
+            {contasDoCredor.length > 1 ? <Text style={estilos.detalhe}>{`Esta empresa tem ${contasDoCredor.length} contas. Escolha qual vai no carnê e no contrato.`}</Text> : null}
+            <Seletor rotulo="Conta para pagamento (vai no carnê e no contrato)" valor={contaId} permitirVazio rotuloVazio="Escolher a conta" opcoes={contasDoCredor.map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+            {contaEscolhida ? <Text style={estilos.detalhe}>{`${contaEscolhida.banco}, agência ${contaEscolhida.agencia}, conta ${contaEscolhida.conta}${contaEscolhida.pix ? ` · PIX: ${contaEscolhida.pix}` : ' · sem PIX cadastrado'}`}</Text> : null}
+          </>
+        )
+      ) : null}
     </>
   )
   return (

@@ -2,7 +2,7 @@ import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
 export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
-  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
+  | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string; grupo?: string }
@@ -63,7 +63,6 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'equipe-tecnica', titulo: 'Equipe técnica', curto: 'Equipe', grupo: 'Mão de obra', caminho: (id) => `/andamento/${id}/equipe`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'valores', titulo: 'Despesas da obra', curto: 'Despesas', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/despesas`, modulos: ['pedidos'] },
   { id: 'pagamentos', titulo: 'Pagamentos e comprovantes', curto: 'Pagamentos', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/pagamentos`, modulos: ['pedidos'] },
-  { id: 'resumo-despesas', titulo: 'Resumo de despesas', curto: 'Resumo', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/resumo`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', grupo: 'Cadastros', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', grupo: 'Cadastros', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Cadastros', caminho: () => '/cadastros/categorias-despesa', modulos: ['pedidos'], soAdministrador: true },

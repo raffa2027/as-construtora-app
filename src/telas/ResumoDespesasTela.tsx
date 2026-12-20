@@ -1,4 +1,4 @@
-import { AbasDespesasAdministrativas } from '@/telas/AbasDespesasAdministrativas'
+import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
 import { createElement, useState } from 'react'
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
@@ -57,7 +57,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >
       <View style={{ gap: 10 }}>
-        {!obraId ? <AbasDespesasAdministrativas ativa="resumo" /> : null}
+        <AbasDeDespesas ativa="resumo" obraId={obraId} />
         <Text style={estilos.detalhe}>
           {obraId ? 'Despesas pelo mês de referência, mão de obra pelo mês do pagamento e material pelo mês da entrega.' : 'Despesas da empresa pelo mês de referência.'}
         </Text>

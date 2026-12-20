@@ -1,4 +1,4 @@
-import { AbasDespesasAdministrativas } from '@/telas/AbasDespesasAdministrativas'
+import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -270,7 +270,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
     >
       <RolarParaOTopoQuando quando={novo} />
       <View style={{ gap: 10 }}>
-        {!obraId && !novo ? <AbasDespesasAdministrativas ativa="lancamentos" /> : null}
+        {!novo ? <AbasDeDespesas ativa="lancamentos" obraId={obraId} /> : null}
         {!novo ? <Text style={estilos.detalhe}>{obraId ? 'Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.' : 'Contabilidade, taxas e documentos da empresa e outras despesas que não são de uma obra. Só o administrador vê e lança.'}</Text> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />

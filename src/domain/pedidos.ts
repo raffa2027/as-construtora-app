@@ -249,6 +249,8 @@ export type EntradaPedido = {
   itens: ItemPedido[]
   desconto: number
   observacao: string
+  /** Atendimento de pós-obra a que o material pertence (opcional). */
+  atendimentoId?: string | null
   /** Condição e parcelas de pagamento já negociadas com o fornecedor. Obrigatório para gravar. */
   pagamento: PagamentoPrevisto | null
 }
@@ -289,6 +291,7 @@ function erroAoSalvar(base: BaseDados, obraId: string, entrada: EntradaPedido): 
       if (!base.etapas.some((etapa) => etapa.id === etapaId && etapa.obraId === obraId)) return `${nome}: a etapa escolhida não é desta obra.`
     }
   }
+  if (entrada.atendimentoId && !base.atendimentosPosObra.some((item) => item.id === entrada.atendimentoId && item.obraId === obraId)) return 'Este atendimento não é desta obra.'
   if (!Number.isFinite(entrada.desconto) || entrada.desconto < 0) return 'O desconto não pode ser negativo.'
   if (entrada.desconto > totaisDoPedido(entrada).subtotal + 0.005) return 'O desconto não pode ser maior que o valor dos itens.'
   return null
@@ -366,7 +369,7 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   const erroDoPagamento = erroNoPagamento(entrada.pagamento)
   if (erroDoPagamento) return { ok: false, erro: erroDoPagamento, erros: { condicao: erroDoPagamento } }
   const agora = relogio.agora()
-  const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim(), pagamento: entrada.pagamento ?? undefined }
+  const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim(), pagamento: entrada.pagamento ?? undefined, atendimentoId: entrada.atendimentoId || undefined }
   if (numero === null) {
     const proximo = Math.max(0, ...revisoesDaObra(base, obraId).map((item) => item.numero)) + 1
     const novo = { ...revisaoNova(obraId, proximo, 1, atual.usuario.id, agora, relogio.novoId()), ...dados }
@@ -400,6 +403,7 @@ export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: str
     itens: grupo.vigente.itens.map((item) => ({ ...item, destino: item.destino ? { ...item.destino } : null })),
     desconto: grupo.vigente.desconto,
     observacao: grupo.vigente.observacao,
+    atendimentoId: grupo.vigente.atendimentoId,
     // O combinado vigente (com os ajustes do administrador) é o ponto de partida da revisão.
     pagamento: (() => {
       const plano = base.planosPagamentoCompra.find((item) => item.obraId === obraId && item.numeroPedido === numero)

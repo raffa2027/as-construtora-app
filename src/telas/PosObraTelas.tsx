@@ -4,12 +4,12 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
-import { formatarDataIso, interpretarData } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { atendimentoEmHtml } from '@/domain/relatorioDiario'
 import { entregarPdf } from '@/ui/pdf'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import { atendimentosDaObra, ROTULO_SITUACAO_ATENDIMENTO, salvarAtendimento, SITUACOES_DO_ATENDIMENTO } from '@/domain/posObra'
+import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO, salvarAtendimento, SITUACOES_DO_ATENDIMENTO } from '@/domain/posObra'
 import { obraConcluida, type FotoDiario, type SituacaoDoAtendimento } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { FotoDoDiario, VisualizadorDeFotos } from '@/telas/DiarioTelas'
@@ -71,7 +71,7 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
               key={item.id}
               primeira={indice === 0}
               titulo={item.local}
-              detalhe={[formatarDataIso(item.data), item.feito || item.pedido, item.fotos.length ? `${item.fotos.length} ${item.fotos.length === 1 ? 'foto' : 'fotos'}` : ''].filter(Boolean).join(' · ')}
+              detalhe={[formatarDataIso(item.data), item.feito || item.pedido, custoDoAtendimento(base, obraId, item.id).total > 0 ? formatarMoeda(custoDoAtendimento(base, obraId, item.id).total) : '', item.fotos.length ? `${item.fotos.length} ${item.fotos.length === 1 ? 'foto' : 'fotos'}` : ''].filter(Boolean).join(' · ')}
               direita={<Etiqueta texto={ROTULO_SITUACAO_ATENDIMENTO[item.situacao]} tom={TOM[item.situacao]} />}
               onPress={() => router.push(`/andamento/${obraId}/pos-obra/${item.id}`)}
             />
@@ -109,6 +109,7 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
   const iso = interpretarData(data)
+  const custo = existente ? custoDoAtendimento(base, obraId, existente.id) : null
 
   async function incluirFotos(origem: OrigemDaFoto) {
     setErroFoto(null)
@@ -190,6 +191,13 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
         </>
       ) : null}
       <Text style={estilos.titulo}>Custo</Text>
+      {custo && custo.total > 0 ? (
+        <View style={estilos.bloco}>
+          {custo.despesas.map((item) => <Text key={item.id} style={estilos.detalhe}>{`${formatarDataIso(item.data)} · ${item.descricao} · ${formatarMoeda(item.valor)}`}</Text>)}
+          {custo.pedidos.map((item) => <Text key={item.numero} style={estilos.detalhe}>{`Material · Pedido ${item.numero} · ${formatarMoeda(item.valor)}`}</Text>)}
+          <Text style={estilos.titulo}>{`Total: ${formatarMoeda(custo.total)}`}</Text>
+        </View>
+      ) : <Text style={estilos.detalhe}>Nenhum gasto ligado a este atendimento ainda. Ao lançar a despesa ou o pedido, escolha este atendimento.</Text>}
       <Text style={estilos.detalhe}>Material comprado: use Pedidos de compra. Mão de obra e outros serviços deste atendimento: use Despesas da obra, que ficam marcadas como pós-obra.</Text>
       <Botao rotulo="Ir para os pedidos de compra" variante="secundario" testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)} />
       <Botao rotulo="Ir para as despesas da obra" variante="secundario" testID="ir-despesas-obra" onPress={() => router.push(`/andamento/${obraId}/despesas`)} />

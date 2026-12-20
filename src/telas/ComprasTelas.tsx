@@ -1,3 +1,4 @@
+import { atendimentosDaObra } from '@/domain/posObra'
 import { obraConcluida } from '@/domain/tipos'
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
@@ -115,7 +116,7 @@ export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId:
 /** Parcela do pagamento no formulário. Valor nulo = automático: acompanha a divisão igual do total do pedido. */
 type ParcelaForm = { id: string; rotulo: string; naEntrega: boolean; data: string; valor: string | null }
 type PagamentoForm = { condicaoId: string | null; condicaoNome: string; parcelas: ParcelaForm[] }
-type Conteudo = { fornecedorId: string | null; itens: ItemPedido[]; desconto: number; observacao: string; pagamento: PagamentoForm | null }
+type Conteudo = { fornecedorId: string | null; itens: ItemPedido[]; desconto: number; observacao: string; atendimentoId: string | null; pagamento: PagamentoForm | null }
 
 function pagamentoParaOFormulario(base: BaseDados | null, pagamento: PagamentoPrevisto | undefined): PagamentoForm | null {
   if (!pagamento) return null
@@ -147,6 +148,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     itens: pedido?.itens ?? [],
     desconto: pedido?.desconto ?? 0,
     observacao: pedido?.observacao ?? '',
+    atendimentoId: pedido?.atendimentoId ?? null,
     pagamento: pagamentoParaOFormulario(base, pedido?.pagamento),
   }
   const [conteudo, setConteudo] = useState<Conteudo>(inicial)
@@ -190,8 +192,9 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     }),
   } : null
   const somaDoPagamento = pagamentoDoPedido ? Math.round(pagamentoDoPedido.parcelas.reduce((soma, parcela) => soma + parcela.valor, 0) * 100) / 100 : 0
-  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao, pagamento: pagamentoDoPedido }
+  const entrada = { fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, observacao: conteudo.observacao, atendimentoId: conteudo.atendimentoId, pagamento: pagamentoDoPedido }
   const materiais = materiaisOrdenados(base).filter((material) => !material.inativo)
+  const atendimentos = atendimentosDaObra(base, obraId)
   const posObra = obraConcluida(base.obras.find((item) => item.id === obraId) ?? { status: 'EM EXECUÇÃO' })
   // Obra concluída: o material do reparo é gasto de pós-obra, sem etapa e sem estoque.
   const opcoesDeDestino = posObra ? [{ valor: 'pos_obra', rotulo: 'Pós-obra' }] : [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: `Etapa: ${etapa.nome}` }))]
@@ -401,6 +404,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         ) : (
           <CampoReaisLivre rotulo="Desconto em reais (R$)" valor={conteudo.desconto} onChange={(valor) => mudar({ desconto: valor })} editavel={editavel} dica="É abatido de todos os itens, na proporção do valor de cada um." />
         )}
+        {posObra && atendimentos.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={conteudo.atendimentoId} opcoes={atendimentos.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={(valor) => mudar({ atendimentoId: valor })} permitirVazio rotuloVazio="Nenhum" editavel={editavel} /> : null}
         <Campo rotulo="Observação" valor={conteudo.observacao} onChange={(texto) => mudar({ observacao: texto })} multilinha editavel={editavel} />
 
         <View style={estilos.cartao}>

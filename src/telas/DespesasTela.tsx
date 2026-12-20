@@ -1,3 +1,4 @@
+import { atendimentosDaObra } from '@/domain/posObra'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -54,10 +55,12 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
   const [etapaId, setEtapaId] = useState<string | null>(despesa?.etapaId ?? null)
+  const [atendimentoId, setAtendimentoId] = useState<string | null>(despesa?.atendimentoId ?? null)
   const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   if (!usuario) return null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
+  const atendimentosPosObra = obraId ? atendimentosDaObra(base, obraId) : []
   const grupos = gruposOrdenados(base)
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
   const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
@@ -129,7 +132,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
-      aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, observacao, anexos,
+      aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, atendimentoId, observacao, anexos,
     }, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok && resultado.id) aoConcluir(resultado.id)
@@ -197,6 +200,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
       {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
       <Campo semRolar rotulo={pagoPeloEngenheiro && !despesa ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
+      {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
       {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       {!despesa ? (

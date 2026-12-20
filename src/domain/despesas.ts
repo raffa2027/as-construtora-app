@@ -51,6 +51,8 @@ export type EntradaDespesa = {
   data: string
   recebedor: string
   etapaId: string | null
+  /** Atendimento de pós-obra a que o gasto pertence (opcional). */
+  atendimentoId?: string | null
   observacao: string
   /** Só ao lançar: os arquivos já guardados no aparelho. */
   anexos?: ArquivoRevisao[]
@@ -149,6 +151,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   }
   if (!dataValida(dataBase)) erros[aPagar ? 'vencimento' : 'data'] = aPagar ? 'Informe o vencimento.' : 'Informe a data da despesa.'
   if (!empresa && entrada.etapaId && !base.etapas.some((item) => item.id === entrada.etapaId && item.obraId === obraId)) erros.etapaId = 'Esta etapa não é desta obra.'
+  if (!empresa && entrada.atendimentoId && !base.atendimentosPosObra.some((item) => item.id === entrada.atendimentoId && item.obraId === obraId)) erros.atendimentoId = 'Este atendimento não é desta obra.'
   const lista = !atual && aPagar && (entrada.parcelasLista?.length ?? 0) > 1 ? entrada.parcelasLista! : null
   const quantidade = lista ? lista.length : 1
   if (quantidade > MAXIMO_DE_PARCELAS) erros.parcelas = `No máximo ${MAXIMO_DE_PARCELAS} parcelas.`
@@ -175,6 +178,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     categoriaId: entrada.categoriaId, recebedor: entrada.recebedor.trim(),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
     ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
+    ...(!empresa && entrada.atendimentoId ? { atendimentoId: entrada.atendimentoId } : {}),
   }
   if (!atual) {
     const novas: Despesa[] = []
@@ -194,8 +198,9 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     return { ok: true, id: novas[0].id, base: { ...base, despesas: [...base.despesas, ...novas] } }
   }
   const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
+  const { atendimentoId: _anterior, ...semAtendimento } = atual
   const novo: Despesa = {
-    ...atual, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
+    ...semAtendimento, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
     data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,
   }
   return { ok: true, id: novo.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) } }

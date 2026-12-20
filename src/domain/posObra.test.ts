@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
-import { atendimentosDaObra, salvarAtendimento } from '@/domain/posObra'
+import { atendimentosDaObra, custoDoAtendimento, salvarAtendimento } from '@/domain/posObra'
+import { salvarDespesa } from '@/domain/despesas'
 import type { BaseDados, Relogio } from '@/domain/tipos'
 
 let n = 0
@@ -41,5 +42,25 @@ describe('diário de pós-obra', () => {
     const { base, admin } = cenario('EM EXECUÇÃO')
     const r = salvarAtendimento(base, admin, 'o1', null, entrada, relogio)
     expect(r.ok).toBe(false)
+  })
+
+  it('liga a despesa ao atendimento e soma o custo de cada reparo', () => {
+    const { base, admin } = cenario('OBRA CONCLUÍDA')
+    const a = salvarAtendimento(base, admin, 'o1', null, entrada, relogio)
+    if (!a.ok) throw new Error(a.erro)
+    const comCategoria: BaseDados = {
+      ...a.base,
+      gruposDespesa: [{ id: 'g1', nome: 'Obra', uso: 'obra' }],
+      categoriasDespesa: [{ id: 'c1', grupoId: 'g1', nome: 'Pintura' }],
+    }
+    const despesa = { categoriaId: 'c1', descricao: 'Pintor', valor: 800, data: '2026-12-11', recebedor: 'João', etapaId: null, observacao: '', pagoPorEngenheiro: false }
+    expect(salvarDespesa(comCategoria, admin, 'o1', null, { ...despesa, atendimentoId: 'outro' }, relogio).ok).toBe(false)
+    const d = salvarDespesa(comCategoria, admin, 'o1', null, { ...despesa, atendimentoId: a.id }, relogio)
+    if (!d.ok) throw new Error(d.erro)
+    const custo = custoDoAtendimento(d.base, 'o1', a.id!)
+    expect(custo.total).toBe(800)
+    expect(custo.despesas).toHaveLength(1)
+    expect(d.base.despesas[0]!.posObra).toBe(true)
+    expect(custoDoAtendimento(d.base, 'o1', 'nada').total).toBe(0)
   })
 })

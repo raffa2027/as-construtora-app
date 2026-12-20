@@ -761,6 +761,8 @@ export type Despesa = {
   unidadeId?: string
   /** Lançada depois que a obra foi concluída (retrabalho, garantia): marcada sozinha ao lançar. */
   posObra?: boolean
+  /** Atendimento de pós-obra a que o gasto pertence (para saber o custo de cada reparo). */
+  atendimentoId?: string
   categoriaId: string
   /** Texto final: "Categoria · mês de ano" mais o detalhe, se houver. Montado ao salvar, para sair sempre igual. */
   descricao: string
@@ -1007,6 +1009,8 @@ export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoqu
 export type PedidoCompra = {
   id: string
   obraId: string
+  /** Atendimento de pós-obra a que o material pertence. */
+  atendimentoId?: string
   /** Condição e parcelas de pagamento previstas. Pedidos antigos não têm. */
   pagamento?: PagamentoPrevisto
   /** Número do pedido dentro da obra. */

@@ -1,4 +1,5 @@
 import type { Resultado } from '@/domain/operacoes'
+import { gruposDePedidos, totaisDoPedido } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { dataValida } from '@/domain/recebimentos'
 import { obraConcluida } from '@/domain/tipos'
@@ -12,6 +13,25 @@ export function atendimentosDaObra(base: BaseDados, obraId: string): Atendimento
   return base.atendimentosPosObra
     .filter((item) => item.obraId === obraId)
     .sort((a, b) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm))
+}
+
+export type CustoDoAtendimento = {
+  despesas: { id: string; descricao: string; data: string; valor: number }[]
+  pedidos: { numero: number; valor: number }[]
+  total: number
+}
+
+/** O que foi gasto neste atendimento: despesas ligadas a ele e pedidos de material aprovados (revisão vigente). */
+export function custoDoAtendimento(base: BaseDados, obraId: string, atendimentoId: string): CustoDoAtendimento {
+  const despesas = base.despesas
+    .filter((item) => item.obraId === obraId && item.atendimentoId === atendimentoId)
+    .map((item) => ({ id: item.id, descricao: item.descricao, data: item.data, valor: item.valor }))
+    .sort((a, b) => a.data.localeCompare(b.data))
+  const pedidos = gruposDePedidos(base, obraId)
+    .filter((grupo) => grupo.vigente?.atendimentoId === atendimentoId)
+    .map((grupo) => ({ numero: grupo.numero, valor: totaisDoPedido(grupo.vigente!).total }))
+  const total = Math.round([...despesas, ...pedidos].reduce((soma, item) => soma + item.valor, 0) * 100) / 100
+  return { despesas, pedidos, total }
 }
 
 export type EntradaAtendimento = {

@@ -1,8 +1,9 @@
-import { formatarDataIso } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { etapasDaObra } from '@/domain/etapas'
 import { LOGO_PDF } from '@/domain/logoPdf'
 import { ROTULO_CLIMA } from '@/domain/diario'
-import { ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
+import { tituloDoPedido } from '@/domain/pedidos'
+import { custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
 import type { BaseDados, FotoDiario } from '@/domain/tipos'
 
@@ -23,6 +24,16 @@ function blocoDeFotos(fotos: FotoDiario[], imagens: (string | null)[] | undefine
     return `<div class="foto">${imagem ? `<img src="${imagem}" alt="${legenda}"/>` : '<div style="height:120px;background:#eee;border-radius:4px"></div>'}<div>${legenda}</div></div>`
   }).join('')
   return `<h2>Fotos (${fotos.length})</h2><div class="fotos">${itens}</div>`
+}
+
+function blocoDeCusto(base: BaseDados, obraId: string, atendimentoId: string): string {
+  const custo = custoDoAtendimento(base, obraId, atendimentoId)
+  if (custo.total <= 0) return ''
+  const linhas = [
+    ...custo.despesas.map((item) => `<tr><td>${formatarDataIso(item.data)}</td><td>${escaparHtml(item.descricao)}</td><td style="text-align:right">${formatarMoeda(item.valor)}</td></tr>`),
+    ...custo.pedidos.map((item) => `<tr><td></td><td>Material · ${tituloDoPedido(item.numero)}</td><td style="text-align:right">${formatarMoeda(item.valor)}</td></tr>`),
+  ].join('')
+  return `<h2>Custo do atendimento</h2><table>${linhas}<tr class="total"><td colspan="2">Total</td><td style="text-align:right">${formatarMoeda(custo.total)}</td></tr></table>`
 }
 
 function cabecalho(titulo: string, subtitulo: string): string {
@@ -58,6 +69,7 @@ export function atendimentoEmHtml(base: BaseDados, obraId: string, atendimentoId
     <div class="dado"><b>Situação</b><span class="selo">${ROTULO_SITUACAO_ATENDIMENTO[atendimento.situacao]}</span></div>
     ${dado('Quem fez', atendimento.quemFez)}${dado('Registrado', `por ${atendimento.autorNome}`)}
     ${texto('O que foi pedido', atendimento.pedido)}${texto('O que foi feito', atendimento.feito)}
+    ${blocoDeCusto(base, obraId, atendimento.id)}
     ${blocoDeFotos(atendimento.fotos, imagens)}`
   return documento(`Pós-obra - ${obra.nome} - ${atendimento.local}`, corpo)
 }

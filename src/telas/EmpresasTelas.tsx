@@ -198,7 +198,7 @@ export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Empresa que vende a obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas em Cadastros &gt; Empresas e contas.</Text>
+      <Text style={{ color: tema.apagado, fontSize: 13 }}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas no menu Financeiro &gt; Empresas e contas.</Text>
       {empresas.length === 0 && !atual ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : (
         <Seletor
           rotulo="Empresa" valor={obra.empresaDeVendasId ?? null} permitirVazio rotuloVazio="Nenhuma"

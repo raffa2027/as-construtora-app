@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { criarObrasDeTeste, obrasDeTeste } from '@/domain/dadosDeTeste'
-import { criarObraDeVendasDeTeste, obraDeVendasDeTeste } from '@/domain/dadosDeVendasDeTeste'
 import { descreverUsoLogo, logoPara, validarLogo } from '@/domain/imagens'
 import { definirLogo, relogioReal } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
@@ -140,20 +139,6 @@ export function ConfiguracoesTela() {
               desabilitado={formulario.salvando}
               testID="criar-dados-de-teste"
               onPress={() => void formulario.executar(criarObrasDeTeste(base, usuario.id, hojeLocal(), relogioReal()), 'ficar')}
-            />
-          )}
-          <Text style={{ color: tema.apagado, fontSize: 13 }}>
-            Cria uma obra fictícia já concluída, com seis apartamentos, vendas em várias situações, valor extra com parcelas recebidas, atrasada e baixada, custos por etapa, terreno e custos de venda. Serve para ver o relatório de Resultado das obras. Cria também a construtora e a filial do RET de teste.
-          </Text>
-          {obraDeVendasDeTeste(base) ? (
-            <Faixa texto="A obra de teste de vendas já foi criada. Procure por [teste vendas] no Cadastro de obras e em Financeiro > Resultado das obras." />
-          ) : (
-            <Botao
-              rotulo="Criar obra de teste com vendas e custos"
-              variante="secundario"
-              desabilitado={formulario.salvando}
-              testID="criar-obra-de-vendas-de-teste"
-              onPress={() => void formulario.executar(criarObraDeVendasDeTeste(base, usuario.id, hojeLocal(), relogioReal()), 'ficar')}
             />
           )}
         </View>

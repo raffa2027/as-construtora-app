@@ -808,6 +808,7 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('Total geral da obra')
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
+    expect(html).toContain('data:image/png;base64')
     expect(html).toContain('1. Para onde foi a receita da obra')
     expect(html).toContain('3. Resultado por apartamento')
     expect(html).toContain('Orçado × realizado')

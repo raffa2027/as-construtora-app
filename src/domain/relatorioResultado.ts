@@ -1,5 +1,6 @@
 import { comparativoDaObra } from '@/domain/comparativo'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { LOGO_PDF } from '@/domain/logoPdf'
 import { fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { resultadoDaObra } from '@/domain/resultado'
@@ -118,7 +119,7 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const unidades = resultado.unidades.map((u) => {
     const venda = base.vendasUnidade.find((v) => v.unidadeId === u.unidadeId && !v.desistiuEm)
     const situacao = venda ? NOME_DA_SITUACAO[situacaoDaVenda(venda)] : 'Sem venda'
-    return `<tr><td>${escaparHtml(u.titulo)}</td><td>${formatarNumero(u.area)} m²</td><td>${situacao}</td><td class="d">${moeda(u.receitaCaixa + u.receitaExtra)}</td>`
+    return `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td style="white-space:nowrap">${formatarNumero(u.area)} m²</td><td>${situacao}</td><td class="d">${moeda(u.receitaCaixa + u.receitaExtra)}</td>`
       + `<td class="d">${moeda(u.imposto)}<br/><small>${escaparHtml(u.rotuloDoImposto)}</small></td><td class="d">${moeda(u.custoDaObra)}</td>`
       + `<td class="d">${comTerreno ? moeda(u.terreno) : '—'}</td><td class="d">${moeda(u.custosDaVenda)}</td>`
       + `<td class="d" style="color:${corDe(u.resultado)};font-weight:700">${sinal(u.resultado)}<br/><small>${u.margem !== null ? `${formatarNumero(u.margem)}%` : '—'}</small></td></tr>`
@@ -153,7 +154,8 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>${ESTILO}</style></head><body>
-<h1>Resultado da obra</h1>
+<table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%"><img src="${LOGO_PDF}" alt="A&amp;S Construtora" style="height:46pt;display:block"/></td>
+<td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Resultado da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
 <div class="cx"><div>Resultado da obra, ${comTerreno ? 'com' : 'sem'} terreno</div><div class="grande" style="color:${corDe(t.resultado)}">${sinal(t.resultado)}</div>
 <div>${t.margem !== null ? `Margem de ${formatarNumero(t.margem)}% sobre a receita · ` : ''}${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos · com terreno: <b style="color:${corDe(comT.totais.resultado)}">${sinal(comT.totais.resultado)}</b> · sem terreno: <b style="color:${corDe(semT.totais.resultado)}">${sinal(semT.totais.resultado)}</b></div></div>

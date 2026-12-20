@@ -8,7 +8,7 @@ import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, completarRecebimentoDaCaixa, definirCredorDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -680,6 +680,20 @@ describe('contrato de confissão de dívida', () => {
     const contrato = montarContrato(modelo.base, vendaId, '2026-12-20')
     expect(contrato.ok).toBe(false)
     if (!contrato.ok) expect(contrato.faltas.some((f) => f.includes('Conta de recebimento'))).toBe(false)
+  })
+
+  it('troca só o credor e a conta do valor extra, sem mexer nas parcelas', () => {
+    const { base, admin, vendaId } = pronta(true)
+    const venda = base.vendasUnidade.find((v) => v.id === vendaId)!
+    const empresa = base.empresas[0]!
+    const r = definirCredorDoExtra(base, admin, vendaId, { credorId: empresa.id, contaId: empresa.contas[0]?.id ?? null }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    const novo = r.base.vendasUnidade.find((v) => v.id === vendaId)!.extraDoCliente!
+    expect(novo.credorId).toBe(empresa.id)
+    expect(novo.parcelas).toEqual(venda.extraDoCliente!.parcelas)
+    expect(novo.valor).toBe(venda.extraDoCliente!.valor)
+    expect(definirCredorDoExtra(base, admin, vendaId, { credorId: 'x', contaId: null }, relogio).ok).toBe(false)
+    expect(definirCredorDoExtra(base, admin, vendaId, { credorId: empresa.id, contaId: 'y' }, relogio).ok).toBe(false)
   })
 
 })

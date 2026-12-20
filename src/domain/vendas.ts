@@ -787,6 +787,25 @@ export function salvarExtraDoCliente(base: BaseDados, autorId: string, vendaId: 
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: extra }) }
 }
 
+/** Troca só o credor e a conta do valor extra, sem mexer nas parcelas (vale também com parcelas já recebidas). */
+export function definirCredorDoExtra(base: BaseDados, autorId: string, vendaId: string, entrada: { credorId: string | null; contaId: string | null }, relogio: Relogio): Resultado {
+  const achada = vendaEditavel(base, autorId, vendaId)
+  if (typeof achada === 'string') return { ok: false, erro: achada }
+  const { venda, autor } = achada
+  const extra = venda.extraDoCliente
+  if (!extra) return { ok: false, erro: 'Esta venda não tem valor extra.' }
+  const credor = entrada.credorId ? base.empresas.find((item) => item.id === entrada.credorId) : undefined
+  if (entrada.credorId && !credor) return { ok: false, erro: 'Escolha uma empresa da lista.', erros: { credorId: 'Escolha uma empresa da lista.' } }
+  const conta = credor && entrada.contaId ? credor.contas.find((item) => item.id === entrada.contaId) : undefined
+  if (entrada.contaId && !conta) return { ok: false, erro: 'Escolha uma conta da empresa.', erros: { contaId: 'Escolha uma conta da empresa.' } }
+  const novo: ExtraDoCliente = {
+    ...extra, credorId: credor?.id ?? null, contaId: conta?.id ?? null,
+    credor: credor ? nomeDaEmpresa(credor) : '', contaDeDestino: conta ? rotuloDaConta(conta) : '',
+    atualizadoEm: relogio.agora(), atualizadoPorNome: autor.usuario.nome,
+  }
+  return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, extraDoCliente: novo }) }
+}
+
 /** Remove o valor extra, desde que nenhuma parcela tenha sido recebida. */
 export function removerExtraDoCliente(base: BaseDados, autorId: string, vendaId: string): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)

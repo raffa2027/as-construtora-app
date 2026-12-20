@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, definirCredorDoExtra, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -769,7 +769,8 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   const [primeiro, setPrimeiro] = useState('')
   const [parcelas, setParcelas] = useState<ParcelaEmEdicao[]>(extra ? extra.parcelas.map((item) => ({ vencimento: formatarDataIso(item.vencimento), valor: valorParaCampo(item.valor) })) : [])
   const padraoDeVendas = configuracaoDeVendas(base)
-  const credorInicial = extra ? extra.credorId ?? null : empresaPadraoId && base.empresas.some((item) => item.id === empresaPadraoId && !item.inativa) ? empresaPadraoId : null
+  const padraoValido = empresaPadraoId && base.empresas.some((item) => item.id === empresaPadraoId && !item.inativa) ? empresaPadraoId : null
+  const credorInicial = extra ? extra.credorId ?? padraoValido : padraoValido
   const contaUnica = (empresaId: string | null) => { const contas = base.empresas.find((item) => item.id === empresaId)?.contas ?? []; return contas.length === 1 ? contas[0]!.id : null }
   const [credorId, setCredorId] = useState<string | null>(credorInicial)
   const [contaId, setContaId] = useState<string | null>(extra ? extra.contaId ?? null : contaUnica(credorInicial))
@@ -812,6 +813,12 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
     if (salvou) setEditando(false)
   }
 
+  const seletores = (
+    <>
+      <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
+      <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+    </>
+  )
   return (
     <PainelRecolhivel titulo="Valor extra do cliente" resumo={extra ? `${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'}` : 'Nenhum'}>
       
@@ -825,6 +832,13 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}`}</Text>
           {parcelasDoExtraEmAtraso(extra, hojeIso()).length > 0 ? <Faixa tom="alerta" texto={`${parcelasDoExtraEmAtraso(extra, hojeIso()).length} parcela(s) em atraso.`} /> : null}
           {admin ? <CampoData rotulo="Data do recebimento" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
+          {podeLancar ? (
+            <View style={{ gap: 6 }}>
+              {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra no menu Financeiro > Empresas e contas." /> : null}
+              {seletores}
+              <Botao pequeno rotulo="Salvar credor e conta" variante="secundario" desabilitado={formulario.salvando || (credorId === (extra.credorId ?? null) && contaId === (extra.contaId ?? null))} onPress={() => void formulario.executar(definirCredorDoExtra(base, usuario!.id, venda.id, { credorId, contaId }, relogio), 'ficar')} testID="salvar-credor-extra" />
+            </View>
+          ) : null}
           <Lista>
             {extra.parcelas.map((parcela, indice) => (
               <Linha
@@ -850,8 +864,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
       {editando ? (
         <View style={{ gap: 8 }}>
           {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra no menu Financeiro > Empresas e contas." /> : null}
-          <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
-          <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+          {seletores}
           <CampoValor rotulo="Valor extra (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valorExtra} />
           <Campo rotulo="Quantidade de parcelas" valor={quantidade} onChange={(v) => setQuantidade(v.replace(/\D/g, ''))} teclado="number-pad" />
           <CampoData rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} />

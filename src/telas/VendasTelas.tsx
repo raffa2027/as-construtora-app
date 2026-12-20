@@ -653,7 +653,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         {venda.cliente && podeLancar ? (
           <View style={{ gap: 8 }}>
             {camposDoComprador}
-            <Botao pequeno rotulo="Salvar os dados dos compradores" variante="secundario" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />
+            <Botao rotulo="Salvar os dados dos compradores" desabilitado={formulario.salvando} testID="salvar-cliente" onPress={() => void formulario.executar(salvarClienteDaVenda(base, usuario.id, venda.id, cliente, segundo), 'ficar')} />
           </View>
         ) : null}
       </PainelRecolhivel>

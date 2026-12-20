@@ -8,7 +8,7 @@ import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, definirCredorDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
+  anexarNaVenda, completarRecebimentoDaCaixa, definirCredorDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, contasAReceber, textoDaEtapaAtual, categoriasDeCustoDaVenda, documentosDeVendas, compradoresDaVenda, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, comissaoDaVenda, custosDaUnidade, definirComissaoDaVenda, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirValorDaCaixa, desfazerUltimaEtapa, desistirDaVenda, laudosParaAvisar, linhasDeVendas, podeLancarVendas, proximaEtapa, registrarEtapa, reservarUnidade, resumoDeVendas,
   salvarClienteDaVenda, salvarLaudo, salvarMatricula, situacaoDaVenda, situacaoDoLaudo, somarMeses, vendaAtiva, type EntradaLaudo,
 } from '@/domain/vendas'
 import type { BaseDados, Pessoa, Relogio, Unidade } from '@/domain/tipos'
@@ -699,6 +699,37 @@ describe('contrato de confissão de dívida', () => {
     expect(novo.valor).toBe(venda.extraDoCliente!.valor)
     expect(definirCredorDoExtra(base, admin, vendaId, { credorId: 'x', contaId: null }, relogio).ok).toBe(false)
     expect(definirCredorDoExtra(base, admin, vendaId, { credorId: empresa.id, contaId: 'y' }, relogio).ok).toBe(false)
+  })
+
+  it('baixa de parcela sem pagamento: motivo obrigatório, sai das contas a receber e do falta pagar', () => {
+    const { base, admin, vendaId } = pronta(true)
+    const venda = base.vendasUnidade.find((v) => v.id === vendaId)!
+    const [p1, p2] = venda.extraDoCliente!.parcelas
+    expect(baixarParcelaDoExtra(base, admin, vendaId, p1!.id, { data: '10/03/2027', motivo: '  ' }).ok).toBe(false)
+    expect(baixarParcelaDoExtra(base, admin, vendaId, p1!.id, { data: 'x', motivo: 'sem condições' }).ok).toBe(false)
+    const r = baixarParcelaDoExtra(base, admin, vendaId, p1!.id, { data: '10/03/2027', motivo: 'Cliente sem condições de pagar' })
+    if (!r.ok) throw new Error(r.erro)
+    const extra = r.base.vendasUnidade.find((v) => v.id === vendaId)!.extraDoCliente!
+    expect(extra.parcelas[0]!.baixa).toMatchObject({ em: '2027-03-10', motivo: 'Cliente sem condições de pagar' })
+    expect(totalBaixadoDoExtra(extra)).toBe(p1!.valor)
+    expect(parcelasDoExtraEmAtraso(extra, '2030-01-01').map((p) => p.id)).toEqual([p2!.id])
+    expect(contasAReceber(r.base, '2030-01-01').filter((c) => c.tipo === 'parcela')).toHaveLength(1)
+    // não recebe parcela baixada, nem baixa parcela recebida
+    expect(receberParcelaDoExtra(r.base, admin, vendaId, p1!.id, '10/04/2027').ok).toBe(false)
+    const rec = receberParcelaDoExtra(base, admin, vendaId, p2!.id, '10/04/2027')
+    if (!rec.ok) throw new Error(rec.erro)
+    expect(baixarParcelaDoExtra(rec.base, admin, vendaId, p2!.id, { data: '10/05/2027', motivo: 'x' }).ok).toBe(false)
+    // carnê
+    const carne = montarCarne(r.base, vendaId)
+    if (!carne.ok) throw new Error(carne.faltas.join(' | '))
+    expect(carne.carne.linhas[0]!.situacao).toBe('Baixada')
+    expect(carne.carne.aPagar.replace(/\u00a0/g, ' ')).toBe('R$ 7.200,00')
+    // edição das parcelas mantém a baixa; desfazer limpa
+    const desfeita = baixarParcelaDoExtra(r.base, admin, vendaId, p1!.id, null)
+    if (!desfeita.ok) throw new Error(desfeita.erro)
+    expect(desfeita.base.vendasUnidade.find((v) => v.id === vendaId)!.extraDoCliente!.parcelas[0]!.baixa).toBeUndefined()
+    // a baixa não impede remover o valor extra
+    expect(removerExtraDoCliente(r.base, admin, vendaId).ok).toBe(true)
   })
 
 })

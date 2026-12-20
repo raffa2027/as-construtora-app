@@ -259,6 +259,8 @@ export type ParcelaDoExtra = {
   valor: number
   /** aaaa-mm-dd. Preenchido quando a parcela foi recebida. */
   recebidaEm?: string
+  /** Baixa sem pagamento: a parcela deixou de ser cobrada, com o motivo. */
+  baixa?: { em: string; motivo: string; porNome: string }
 }
 
 export type AvalistaDoExtra = { nome: string; cpf: string; telefone: string; endereco: string }

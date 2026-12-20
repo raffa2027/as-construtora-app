@@ -9,7 +9,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, removerExtraDoCliente, definirCredorDoExtra, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -352,7 +352,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   const [gerando, setGerando] = useState(false)
   if (parcelas.length === 0) return null
   const ordenadas = [...parcelas].sort((a, b) => a.numero - b.numero)
-  const abertas = ordenadas.filter((item) => !item.recebidaEm).map((item) => item.id)
+  const abertas = ordenadas.filter((item) => !item.recebidaEm && !item.baixa).map((item) => item.id)
   const marcadas = escolhidas ?? abertas
   const alternar = (id: string) => setEscolhidas(marcadas.includes(id) ? marcadas.filter((item) => item !== id) : [...marcadas, id])
   const dataAssinatura = interpretarData(assinatura)
@@ -381,7 +381,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
         return (
           <Pressable key={parcela.id} accessibilityRole="checkbox" accessibilityState={{ checked: ligada }} onPress={() => alternar(parcela.id)} testID={`promissoria-${parcela.numero}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
             <Text style={[estilos.valor, { width: 20, color: ligada ? tema.sucesso : tema.apagado }]}>{ligada ? '✓' : '○'}</Text>
-            <Text style={[estilos.detalhe, { flex: 1 }]}>{`Parcela ${parcela.numero} · vence em ${formatarDataIso(parcela.vencimento)} · ${formatarMoeda(parcela.valor)}${parcela.recebidaEm ? ' · recebida' : ''}`}</Text>
+            <Text style={[estilos.detalhe, { flex: 1 }]}>{`Parcela ${parcela.numero} · vence em ${formatarDataIso(parcela.vencimento)} · ${formatarMoeda(parcela.valor)}${parcela.recebidaEm ? ' · recebida' : parcela.baixa ? ' · baixada' : ''}`}</Text>
           </Pressable>
         )
       })}
@@ -783,6 +783,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   const [multa, setMulta] = useState(multaInicial != null ? formatarNumero(multaInicial) : '')
   const [avalista, setAvalista] = useState({ nome: extra?.avalista?.nome ?? '', cpf: extra?.avalista ? formatarCpf(extra.avalista.cpf) : '', telefone: extra?.avalista?.telefone ?? '', endereco: extra?.avalista?.endereco ?? '' })
   const [recebidaEm, setRecebidaEm] = useState(formatarDataIso(hojeIso()))
+  const [motivoBaixa, setMotivoBaixa] = useState('')
   if (!usuario) return null
 
   function abrir() {
@@ -845,9 +846,10 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
       {!extra && !editando ? <Text style={estilos.detalhe}>Nenhum valor extra nesta venda. É opcional: a venda pode fechar só pelo valor da Caixa.</Text> : null}
       {extra && !editando ? (
         <View style={{ gap: 8 }}>
-          <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}`}</Text>
+          <Text style={estilos.subtitulo}>{`${formatarMoeda(extra.valor)} em ${extra.parcelas.length} ${extra.parcelas.length === 1 ? 'parcela' : 'parcelas'} · recebido ${formatarMoeda(totalRecebidoDoExtra(extra))}${totalBaixadoDoExtra(extra) > 0 ? ` · baixado sem pagamento ${formatarMoeda(totalBaixadoDoExtra(extra))}` : ''}`}</Text>
           {parcelasDoExtraEmAtraso(extra, hojeIso()).length > 0 ? <Faixa tom="alerta" texto={`${parcelasDoExtraEmAtraso(extra, hojeIso()).length} parcela(s) em atraso.`} /> : null}
-          {admin ? <CampoData rotulo="Data do recebimento" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
+          {admin ? <CampoData rotulo="Data do recebimento (ou da baixa)" valor={recebidaEm} onChange={setRecebidaEm} erro={formulario.erros.recebidaEm} /> : null}
+          {admin ? <Campo rotulo="Motivo da baixa sem pagamento (só para dar baixa)" valor={motivoBaixa} onChange={setMotivoBaixa} erro={formulario.erros.motivoBaixa} dica="A baixa vale para a parcela inteira. Escreva por que ela deixa de ser cobrada." /> : null}
           {podeLancar ? (
             <View style={{ gap: 6 }}>
               {base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada. O administrador cadastra no menu Financeiro > Empresas e contas." /> : null}
@@ -860,9 +862,18 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               <Linha
                 key={parcela.id}
                 primeira={indice === 0}
-                titulo={`${parcela.numero}ª · ${formatarMoeda(parcela.valor)} · ${parcela.recebidaEm ? `recebida em ${formatarDataIso(parcela.recebidaEm)}` : `vence ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}`}
+                titulo={`${parcela.numero}ª · ${formatarMoeda(parcela.valor)} · ${parcela.recebidaEm ? `recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)} · ${parcela.baixa.motivo}` : `vence ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}`}
                 direita={admin ? (
-                  <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {parcela.baixa ? (
+                      <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" desabilitado={formulario.salvando} onPress={() => void formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcela.id, null), 'ficar')} />
+                    ) : (
+                      <>
+                        <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
+                        {parcela.recebidaEm ? null : <Botao pequeno rotulo="Baixar" variante="fantasma" desabilitado={formulario.salvando} onPress={() => void formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcela.id, { data: recebidaEm, motivo: motivoBaixa }), 'ficar').then((salvou) => { if (salvou) setMotivoBaixa('') })} />}
+                      </>
+                    )}
+                  </View>
                 ) : undefined}
               />
             ))}

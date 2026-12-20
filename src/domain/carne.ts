@@ -37,7 +37,7 @@ export function montarCarne(base: BaseDados, vendaId: string): CarnePreparado {
   const pagamento = dadosParaPagamento(empresa, empresa.contas.find((item) => item.id === extra.contaId))
   if (!pagamento) avisos.push('Sem conta de recebimento escolhida no valor extra: o carnê sai sem os dados para pagar.')
   const parcelas = [...extra.parcelas].sort((a, b) => a.numero - b.numero)
-  const aPagar = parcelas.filter((p) => !p.recebidaEm).reduce((total, p) => total + p.valor, 0)
+  const aPagar = parcelas.filter((p) => !p.recebidaEm && !p.baixa).reduce((total, p) => total + p.valor, 0)
   const percentual = (n: number | null) => (n === null ? '' : `${String(n).replace('.', ',')}%`)
   const atraso = [extra.multaPercentual !== null ? `multa de ${percentual(extra.multaPercentual)}` : '', extra.jurosMensalPercentual !== null ? `juros de ${percentual(extra.jurosMensalPercentual)} ao mês` : ''].filter(Boolean).join(' e ')
   return {
@@ -50,7 +50,7 @@ export function montarCarne(base: BaseDados, vendaId: string): CarnePreparado {
       total: formatarMoeda(extra.valor),
       pagamento,
       atraso: atraso ? `Em caso de atraso: ${atraso}, além de atualização monetária.` : '',
-      linhas: parcelas.map((p) => ({ numero: p.numero, vencimento: formatarDataIso(p.vencimento), valor: formatarMoeda(p.valor), situacao: p.recebidaEm ? `Paga em ${formatarDataIso(p.recebidaEm)}` : 'A pagar' })),
+      linhas: parcelas.map((p) => ({ numero: p.numero, vencimento: formatarDataIso(p.vencimento), valor: formatarMoeda(p.valor), situacao: p.recebidaEm ? `Paga em ${formatarDataIso(p.recebidaEm)}` : p.baixa ? 'Baixada' : 'A pagar' })),
       aPagar: formatarMoeda(aPagar),
     },
   }

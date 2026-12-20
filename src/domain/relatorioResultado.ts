@@ -54,10 +54,11 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const grupos = resumo.grupos.map((g) => `<tr class="g"><td>${escaparHtml(g.nome)}</td><td class="d">${moeda(g.pago + g.aPagar)}</td></tr>`
     + g.categorias.map((c) => `<tr><td class="i">${escaparHtml(c.nome)}</td><td class="d">${moeda(c.pago + c.aPagar)}${c.aPagar > 0 ? ` <small>(a pagar ${moeda(c.aPagar)})</small>` : ''}</td></tr>`).join('')).join('')
 
-  const porEtapa = base.etapas.filter((e) => e.obraId === obraId)
+  const porEtapaLista = base.etapas.filter((e) => e.obraId === obraId)
     .map((e) => ({ nome: e.nome, total: base.despesas.filter((d) => d.obraId === obraId && !d.unidadeId && d.etapaId === e.id).reduce((soma, d) => soma + d.valor, 0) }))
     .filter((item) => item.total > 0)
-    .map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
+  const totalDasEtapas = porEtapaLista.reduce((soma, item) => soma + item.total, 0)
+  const porEtapa = porEtapaLista.map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
 
   const fluxo = totaisDoFluxo(fluxoFinanceiro(base, hoje).filter((item) => item.obraId === obraId))
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
@@ -81,8 +82,9 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <h2>Resultado por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Terreno</th><th class="d">Custos venda</th><th class="d">Resultado</th></tr>${unidades}</table>
 <div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
 <h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table>
-<h2>Custos da obra por categoria</h2><table>${grupos}</table>
-<h2>Custos da obra por etapa</h2><table>${porEtapa}</table>
+<h2>Custos da obra por categoria</h2><table>${grupos}<tr class="g"><td>Total das despesas da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
+<div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
+<h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="g"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
 <div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>
 <h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}

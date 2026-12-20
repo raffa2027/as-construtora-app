@@ -209,6 +209,8 @@ body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.45
 h1 { text-align: center; font-size: 14pt; margin: 0 0 18pt; }
 p { text-align: justify; margin: 0 0 10pt; }
 table { width: 70%; margin: 4pt auto 12pt; border-collapse: collapse; font-size: 11pt; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; break-inside: avoid; }
 th, td { border: 1px solid #000; padding: 3pt 8pt; text-align: center; }
 .assinaturas { margin-top: 26pt; display: block; }
 .assina { display: inline-block; vertical-align: top; width: 46%; margin: 0 2% 26pt 0; font-size: 11pt; page-break-inside: avoid; }

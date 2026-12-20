@@ -221,15 +221,16 @@ export function ContasAPagarTela() {
                 <View key={item.pedido.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
                     <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{`${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}`}</Text>
-                    <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
+                    {aberta ? null : <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>}
                     <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
                   </Pressable>
                   {aberta ? (
                     <>
                       <Text style={estilos.linhaDetalhe}>{[nomeDaObra(item.pedido.obraId), 'pagar na entrega', `recebido ${formatarMoeda(item.recebido)}`, item.pago > 0 ? `já pago ${formatarMoeda(item.pago)}` : ''].filter(Boolean).join(' · ')}</Text>
                       <View style={estilos.rodape}>
-                        <Botao pequeno rotulo="Abrir pedido" variante="suave" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} />
+                        <Text style={estilos.linhaValor}>{formatarMoeda(item.aPagarNaEntrega)}</Text>
                         <View style={{ flex: 1 }} />
+                        <Botao pequeno rotulo="Abrir" variante="suave" onPress={() => router.push(`/andamento/${item.pedido.obraId}/compras/${item.pedido.id}`)} />
                         <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => baixaDaCompra(item)} desabilitado={salvando} />
                       </View>
                     </>
@@ -248,8 +249,12 @@ export function ContasAPagarTela() {
                 <View key={item.chave} style={[estilos.linha, indice > 0 && estilos.separador]}>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
                     <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{item.titulo}</Text>
-                    {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
-                    <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
+                    {aberta ? null : (
+                      <>
+                        {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
+                        <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
+                      </>
+                    )}
                     <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
                   </Pressable>
                   {aberta ? (
@@ -258,8 +263,10 @@ export function ContasAPagarTela() {
                         {[nomeDaObra(item.obraId), item.contrato, item.naEntrega ? 'na entrega' : `vence ${formatarDataIso(item.data)}`, item.situacao === 'paga' || item.naEntrega ? '' : textoDoVencimento(item.dias), item.situacao === 'parcial' ? 'paga em parte' : '', item.situacao === 'paga' && item.pagoEm ? `pago em ${formatarDataIso(item.pagoEm)}` : ''].filter(Boolean).join(' · ')}
                       </Text>
                       <View style={estilos.rodape}>
-                        <Botao pequeno rotulo="Abrir contrato" variante="suave" onPress={() => router.push(item.rota)} />
+                        <Text style={estilos.linhaValor}>{formatarMoeda(valorDaParcela(item))}</Text>
+                        {item.situacao === 'atrasada' ? <Text style={estilos.selo}>Vencida</Text> : null}
                         <View style={{ flex: 1 }} />
+                        <Botao pequeno rotulo="Abrir" variante="suave" onPress={() => router.push(item.rota)} />
                         {item.situacao !== 'paga' ? <Botao pequeno rotulo="Dar baixa" variante="secundario" onPress={() => darBaixa(item)} desabilitado={salvando} /> : null}
                         {item.situacao === 'paga' ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixa(item)} desabilitado={salvando} /> : null}
                       </View>
@@ -279,9 +286,13 @@ export function ContasAPagarTela() {
                 <View key={item.despesa.id} style={[estilos.linha, indice > 0 && estilos.separador, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'vencida' && { backgroundColor: tema.contaVencidaFundo }, (aba === 'abertas' || aba === 'vencidas') && destaqueDaConta(item.dias) === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`conta-${item.despesa.id}`}>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(chave)} style={estilos.cabecalho}>
                     <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{item.despesa.descricao}</Text>
-                    {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
-                    {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
-                    <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+                    {aberta ? null : (
+                      <>
+                        {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                        {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
+                        <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+                      </>
+                    )}
                     <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
                   </Pressable>
                   {aberta ? (
@@ -293,8 +304,11 @@ export function ContasAPagarTela() {
                     ).filter(Boolean).join(' · ')}
                       </Text>
                       <View style={estilos.rodape}>
-                        <Botao pequeno rotulo={aba === 'pagas' ? 'Abrir conta' : 'Abrir e dar baixa'} variante="secundario" onPress={() => router.push(rota(item.despesa))} />
+                        <Text style={estilos.linhaValor}>{formatarMoeda(item.despesa.valor)}</Text>
+                        {(aba === 'abertas' || aba === 'vencidas') && item.dias < 0 ? <Text style={estilos.selo}>Vencida</Text> : null}
+                        {aba === 'reembolsar' && item.despesa.anexos.length === 0 ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
                         <View style={{ flex: 1 }} />
+                        <Botao pequeno rotulo={aba === 'pagas' ? 'Abrir' : 'Abrir e dar baixa'} variante="secundario" onPress={() => router.push(rota(item.despesa))} />
                         {aba === 'pagas' && item.despesa.vencimento ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazerBaixaDaDespesa(item.despesa)} desabilitado={salvando} /> : null}
                       </View>
                     </>

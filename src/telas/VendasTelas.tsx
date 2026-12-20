@@ -872,7 +872,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
                     ) : (
                       <>
                         <Botao pequeno rotulo={parcela.recebidaEm ? 'Desfazer' : 'Recebida'} variante={parcela.recebidaEm ? 'fantasma' : 'secundario'} desabilitado={formulario.salvando} onPress={() => void formulario.executar(receberParcelaDoExtra(base, usuario.id, venda.id, parcela.id, parcela.recebidaEm ? null : recebidaEm), 'ficar')} />
-                        {parcela.recebidaEm ? null : <Botao pequeno rotulo="Baixar" variante="fantasma" desabilitado={formulario.salvando} onPress={() => { setParcelaDaBaixa(parcela.id); setBaixando(true) }} testID={`baixar-${parcela.numero}`} />}
+                        {parcela.recebidaEm ? null : <Botao pequeno rotulo="Baixar" variante="secundario" desabilitado={formulario.salvando} onPress={() => { setParcelaDaBaixa(parcela.id); setBaixando(true) }} testID={`baixar-${parcela.numero}`} />}
                       </>
                     )}
                   </View>

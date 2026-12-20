@@ -868,7 +868,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
                 {[
                   `Vencimento: ${formatarDataIso(parcela.vencimento)}`,
                   parcela.recebidaEm ? `Situação: recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `Situação: baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)}\nMotivo: ${parcela.baixa.motivo}` : parcela.vencimento < hojeIso() ? 'Situação: em atraso' : 'Situação: a receber',
-                ].map((linha) => <Text key={linha} style={estilos.detalhe}>{linha}</Text>)}
+                ].map((linha) => <Text key={linha} style={linha === 'Situação: em atraso' ? [estilos.detalhe, { color: tema.perigo, fontWeight: '700' }] : estilos.detalhe}>{linha}</Text>)}
                 {admin ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                     {parcela.baixa ? (

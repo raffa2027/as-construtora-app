@@ -107,7 +107,7 @@ body { font-family: 'Times New Roman', serif; font-size: 9.5pt; line-height: 1.2
 .folha .nota:last-child { border-bottom: 0; }
 h2 { text-align: center; font-size: 11pt; margin: 0 0 2mm; }
 p { text-align: justify; margin: 0 0 1.8mm; }
-.assinantes { margin-top: 6mm; }
+.assinantes { margin-top: 13mm; }
 .assina { display: inline-block; width: 46%; margin-right: 3%; text-align: center; font-size: 9pt; vertical-align: top; }
 .linha { border-top: 1px solid #000; margin-bottom: 1mm; }
 </style></head><body>${folhas.join('\n')}</body></html>`

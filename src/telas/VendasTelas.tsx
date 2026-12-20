@@ -816,7 +816,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   const seletores = (
     <>
       <Seletor rotulo="Credor (quem recebe)" valor={credorId} permitirVazio rotuloVazio="Escolher a empresa" opcoes={empresasAtivas(base).map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))} onChange={(valor) => { setCredorId(valor); setContaId(contaUnica(valor)) }} erro={formulario.erros.credorId} />
-      <Seletor rotulo="Conta onde as parcelas caem" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+      <Seletor rotulo="Conta para pagamento (vai no carnê e no contrato)" valor={contaId} permitirVazio rotuloVazio={credorId ? 'Escolher a conta' : 'Escolha primeiro o credor'} opcoes={(base.empresas.find((item) => item.id === credorId)?.contas ?? []).map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
     </>
   )
   return (

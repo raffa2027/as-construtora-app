@@ -859,6 +859,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               <Botao pequeno rotulo="Salvar credor e conta" variante="secundario" desabilitado={formulario.salvando || (credorId === (extra.credorId ?? null) && contaId === (extra.contaId ?? null))} onPress={() => void formulario.executar(definirCredorDoExtra(base, usuario!.id, venda.id, { credorId, contaId }, relogio), 'ficar')} testID="salvar-credor-extra" />
             </View>
           ) : null}
+          <PainelRecolhivel titulo="Parcelas" resumo={`${extra.parcelas.filter((item) => item.recebidaEm).length} recebidas · ${extra.parcelas.filter((item) => item.baixa).length} baixadas · ${extra.parcelas.filter((item) => !item.recebidaEm && !item.baixa).length} a receber`} aberto>
           <Lista>
             {extra.parcelas.map((parcela, indice) => (
               <View key={parcela.id}>
@@ -897,6 +898,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               </View>
             ))}
           </Lista>
+          </PainelRecolhivel>
           <Text style={estilos.detalhe}>{[extra.credor ? `Credor: ${extra.credor}` : '', extra.contaDeDestino ? `Conta: ${extra.contaDeDestino}` : '', extra.jurosMensalPercentual != null ? `Juros: ${formatarNumero(extra.jurosMensalPercentual)}% ao mês` : '', extra.multaPercentual != null ? `Multa: ${formatarNumero(extra.multaPercentual)}%` : '', extra.avalista ? `Avalista: ${extra.avalista.nome}` : 'Sem avalista'].filter(Boolean).join(' · ')}</Text>
           {podeLancar ? (
             <View style={{ gap: 6 }}>

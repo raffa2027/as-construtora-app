@@ -862,15 +862,14 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           <Lista>
             {extra.parcelas.map((parcela, indice) => (
               <View key={parcela.id}>
-              <Linha
-                primeira={indice === 0}
-                titulo={`${parcela.numero}ª parcela · ${formatarMoeda(parcela.valor)}`}
-                detalhe={[
+              <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderTopWidth: indice === 0 ? 0 : 1, borderTopColor: tema.borda }}>
+                <Text style={estilos.subtitulo}>{`${parcela.numero}ª parcela · ${formatarMoeda(parcela.valor)}`}</Text>
+                {[
                   `Vencimento: ${formatarDataIso(parcela.vencimento)}`,
                   parcela.recebidaEm ? `Situação: recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `Situação: baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)}\nMotivo: ${parcela.baixa.motivo}` : parcela.vencimento < hojeIso() ? 'Situação: em atraso' : 'Situação: a receber',
-                ].join('\n')}
-                direita={admin ? (
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                ].map((linha) => <Text key={linha} style={estilos.detalhe}>{linha}</Text>)}
+                {admin ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                     {parcela.baixa ? (
                       <Botao pequeno rotulo="Desfazer baixa" variante="fantasma" desabilitado={formulario.salvando} onPress={() => void formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcela.id, null), 'ficar')} />
                     ) : (
@@ -880,8 +879,8 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
                       </>
                     )}
                   </View>
-                ) : undefined}
-              />
+                ) : null}
+              </View>
               {baixando && parcelaDaBaixa === parcela.id ? (
                 <View style={{ gap: 8, padding: 10, backgroundColor: tema.fundo }}>
                   <Text style={estilos.subtitulo}>{`Baixa sem pagamento da ${parcela.numero}ª parcela`}</Text>

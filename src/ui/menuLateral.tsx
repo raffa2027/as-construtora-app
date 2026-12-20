@@ -210,7 +210,7 @@ const estilos = StyleSheet.create({
   apertado: { opacity: 0.7 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   curto: { ...tipografia.texto, color: tema.tinta, fontSize: 10, textAlign: 'center' },
-  grupo: { paddingHorizontal: 12, paddingVertical: 4, backgroundColor: '#EBEBEB', borderTopWidth: 1, borderTopColor: tema.borda, minHeight: 26, justifyContent: 'center' },
+  grupo: { paddingHorizontal: 12, paddingVertical: 4, backgroundColor: tema.fundo, borderTopWidth: 1, borderTopColor: tema.borda, minHeight: 26, justifyContent: 'center' },
   grupoRecolhido: { paddingHorizontal: 2, paddingVertical: 4, alignItems: 'center', minHeight: 30 },
   grupoTexto: { ...tipografia.titulo, color: '#4A4A4A', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.1 },
   grupoTextoCurto: { fontSize: 10, letterSpacing: 0, textAlign: 'center' },

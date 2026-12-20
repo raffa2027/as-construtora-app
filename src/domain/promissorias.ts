@@ -92,7 +92,8 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
 const escapar = (texto: string) => texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** As notas em folhas A4, quatro por folha, com linha de corte entre elas. */
-export function promissoriasEmHtml(notas: NotaPromissoria[]): string {
+/** `ampliar` compensa o iPhone, que imprime o conteúdo em cerca de 83% do tamanho previsto: lá usa-se 1,18. */
+export function promissoriasEmHtml(notas: NotaPromissoria[], ampliar = 1): string {
   const caixa = (nota: NotaPromissoria) => `<div class="nota">${nota.titulo ? `<h2>${escapar(nota.titulo)}</h2>` : ''}${nota.paragrafos.map((p) => `<p>${escapar(p).replace(/ {2,}/g, (m) => '&nbsp;'.repeat(m.length))}</p>`).join('')}${nota.assinantes.length > 0 ? `<div class="assinantes">${nota.assinantes.map((nome) => `<div class="assina"><div class="linha"></div>${escapar(nome)}</div>`).join('')}</div>` : ''}</div>`
   const folhas: string[] = []
   for (let i = 0; i < notas.length; i += NOTAS_POR_FOLHA) {
@@ -110,5 +111,5 @@ p { text-align: justify; margin: 0 0 1.8mm; }
 .assinantes { margin-top: 11mm; }
 .assina { display: inline-block; width: 46%; margin-right: 3%; text-align: center; font-size: 9pt; vertical-align: top; }
 .linha { border-top: 1px solid #000; margin-bottom: 1mm; }
-</style></head><body>${folhas.join('\n')}</body></html>`
+</style></head><body${ampliar !== 1 ? ` style="zoom: ${ampliar}"` : ''}>${folhas.join('\n')}</body></html>`
 }

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -362,7 +362,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
     setErro('')
     setGerando(true)
     try {
-      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', { margemMm: 6, larguraA4Real: true })
+      await entregarPdf(promissoriasEmHtml(preparado.notas, Platform.OS === 'web' ? 1 : 1.18), 'Notas promissórias', { margemMm: 6, larguraA4Real: true })
     } catch (falha) {
       setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
     } finally {

@@ -1,3 +1,4 @@
+import { comparativoDaObra } from '@/domain/comparativo'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
@@ -10,6 +11,88 @@ const moeda = (valor: number) => formatarMoeda(valor).replace(/ /g, ' ')
 const sinal = (valor: number) => `${valor < 0 ? '− ' : ''}${moeda(Math.abs(valor))}`
 const corDe = (valor: number) => (valor < 0 ? '#8C2F2F' : '#1B5E20')
 const NOME_DA_SITUACAO = { livre: 'Livre', reservada: 'Reservada', em_andamento: 'Em andamento', concluida: 'Concluída' } as const
+
+const AZUL = '#2F5D8A'
+const AZUL_CLARO = '#A9C4DE'
+const TERRA = '#A66A3F'
+const AMBAR = '#D9A21B'
+const ROXO = '#7B5EA7'
+const VERDE = '#2E7D32'
+const VERMELHO = '#B3392F'
+const titulo = (texto: string, margem = 16) => `<h3 style="font-size:10.5pt;margin:${margem}pt 0 4pt">${texto}</h3>`
+const quadrado = (cor: string) => `<span style="display:inline-block;width:10pt;height:10pt;background:${cor};vertical-align:middle"></span>`
+
+/** Rosca com o destino da receita. Com prejuízo, a rosca mostra só os custos e o centro avisa. */
+function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custoDaObra: number; terreno: number; imposto: number; custosDaVenda: number; resultado: number }, comTerreno: boolean): string {
+  const partes = [
+    { nome: 'Custo da obra', v: t.custoDaObra, cor: AZUL },
+    ...(comTerreno ? [{ nome: 'Terreno e taxas', v: t.terreno, cor: TERRA }] : []),
+    { nome: 'Imposto', v: t.imposto, cor: AMBAR },
+    { nome: 'Custos das vendas', v: t.custosDaVenda, cor: ROXO },
+    { nome: 'Resultado', v: Math.max(t.resultado, 0), cor: VERDE },
+  ]
+  const base = partes.reduce((soma, item) => soma + item.v, 0)
+  if (!(base > 0)) return ''
+  let acumulado = 0
+  const fatias = partes.filter((item) => item.v > 0).map((item) => {
+    const parte = (item.v / base) * 100
+    const desenho = `<circle r="15.9155" cx="21" cy="21" fill="transparent" stroke="${item.cor}" stroke-width="7" stroke-dasharray="${parte} ${100 - parte}" stroke-dashoffset="${25 - acumulado}"/>`
+    acumulado += parte
+    return desenho
+  }).join('')
+  const perdeu = t.resultado < 0
+  const centro = `<text x="21" y="20" text-anchor="middle" font-size="3.2" fill="#4A4A4A" font-family="Helvetica">${perdeu ? 'Prejuízo' : 'Resultado'}</text>`
+    + `<text x="21" y="25" text-anchor="middle" font-size="${perdeu ? 3.6 : 4.6}" font-weight="bold" fill="${perdeu ? VERMELHO : VERDE}" font-family="Helvetica">${perdeu ? sinal(t.resultado) : `${formatarNumero((t.resultado / base) * 100)}%`}</text>`
+  const legenda = partes.map((item) => `<tr><td style="width:14pt">${quadrado(item.cor)}</td><td>${item.nome}</td><td class="d">${moeda(item.v)}</td><td class="d" style="width:50pt">${formatarNumero((item.v / base) * 100)}%</td></tr>`).join('')
+  const receita = t.receitaCaixa + t.receitaExtra
+  return titulo('1. Para onde foi a receita da obra', 10)
+    + `<table><tr><td style="width:200pt;border:0"><svg viewBox="0 0 42 42" width="190" height="190">${fatias}${centro}</svg></td><td style="border:0;vertical-align:middle"><table>${legenda}</table></td></tr></table>`
+    + `<div class="nota">Receita total (Caixa mais valor extra): ${moeda(receita)}. ${perdeu ? 'Com prejuízo, os percentuais são sobre o total dos custos.' : 'As partes somam 100%.'}</div>`
+}
+
+function graficoDosGrupos(grupos: { nome: string; v: number }[], total: number): string {
+  const lista = grupos.filter((item) => item.v > 0).sort((a, b) => b.v - a.v)
+  if (!lista.length || !(total > 0)) return ''
+  const maior = lista[0]!.v
+  const linhas = lista.map((g) => `<tr><td style="width:34%">${escaparHtml(g.nome)}</td><td><div style="background:${AZUL};height:13pt;width:${(g.v / maior) * 100}%"></div></td><td class="d" style="width:92pt">${moeda(g.v)} <small>${formatarNumero((g.v / total) * 100)}%</small></td></tr>`).join('')
+  return titulo('2. Custos da obra por grupo') + `<table>${linhas}</table><div class="nota">Total: ${moeda(total)} (percentual sobre o total geral da obra).</div>`
+}
+
+function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[]): string {
+  const maior = Math.max(0, ...unidades.map((u) => Math.abs(u.resultado)))
+  if (!(maior > 0)) return ''
+  const linhas = unidades.map((u) => {
+    const largura = (Math.abs(u.resultado) / maior) * 100
+    const lucro = u.resultado >= 0
+    return `<tr><td style="width:17%">${escaparHtml(u.titulo.replace(/ · bloco .*/, ''))}</td>`
+      + `<td style="width:36%;text-align:right;border-right:2px solid #1A1A1A"><div style="display:inline-block;background:${VERMELHO};height:13pt;width:${lucro ? 0 : largura}%"></div></td>`
+      + `<td style="width:36%"><div style="background:${VERDE};height:13pt;width:${lucro ? largura : 0}%"></div></td>`
+      + `<td class="d" style="color:${lucro ? VERDE : VERMELHO};font-weight:700">${sinal(u.resultado)}</td></tr>`
+  }).join('')
+  return titulo('3. Resultado por apartamento') + `<table>${linhas}</table><div class="nota">Verde: lucro. Vermelho: prejuízo. A linha preta é o zero.</div>`
+}
+
+/** Orçado × realizado por etapa, com a mesma conta da tela de orçado × realizado (material e empreitadas). */
+function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
+  const comparativo = comparativoDaObra(base, obraId)
+  const linhas = comparativo.linhas.filter((linha) => linha.orcado > 0 || linha.realizado > 0)
+  if (!linhas.length) return `<h2>Orçado × realizado</h2><div class="nota">A obra não tem orçamento aprovado nem gasto de material ou empreitada ligado às etapas.</div>`
+  const cabecalho = '<div style="page-break-before:always"></div><h2>Orçado × realizado</h2>'
+  const maior = Math.max(...linhas.map((l) => Math.max(l.orcado, l.realizado)))
+  const diferenca = (orcado: number, realizado: number) => {
+    if (!(orcado > 0)) return realizado > 0 ? '<small>sem orçado</small>' : '—'
+    const d = ((realizado - orcado) / orcado) * 100
+    return `<span style="color:${d > 0.05 ? VERMELHO : VERDE};font-weight:700">${d > 0.05 ? '+' : d < -0.05 ? '− ' : ''}${formatarNumero(Math.abs(d))}%</span>`
+  }
+  const valores = (orcado: number, realizado: number) => `<small>orçado</small> ${moeda(orcado)}<br/><small>realizado</small> ${moeda(realizado)}`
+  const barras = linhas.map((l) => `<tr><td style="width:24%">${escaparHtml(l.etapa.nome)}</td><td><div style="background:${AZUL_CLARO};height:8pt;width:${(l.orcado / maior) * 100}%"></div><div style="background:${AZUL};height:8pt;margin-top:1.5pt;width:${(l.realizado / maior) * 100}%"></div></td><td class="d" style="width:112pt">${valores(l.orcado, l.realizado)}</td><td class="d" style="width:40pt">${diferenca(l.orcado, l.realizado)}</td></tr>`).join('')
+  const orcado = linhas.reduce((soma, l) => soma + l.orcado, 0)
+  const realizado = linhas.reduce((soma, l) => soma + l.realizado, 0)
+  return cabecalho + titulo('4. Por etapa da obra', 10)
+    + `<div class="nota" style="margin:0 0 4pt">${quadrado(AZUL_CLARO)} Orçado &nbsp;&nbsp; ${quadrado(AZUL)} Realizado</div>`
+    + `<table>${barras}<tr class="total"><td>Total das etapas</td><td></td><td class="d">${valores(orcado, realizado)}</td><td class="d">${diferenca(orcado, realizado)}</td></tr></table>`
+    + '<div class="nota">Vermelho: gasto acima do orçado. Verde: dentro do orçado. O orçado e o realizado são os da tela de orçado × realizado: material e empreitadas de mão de obra.</div>'
+}
 
 const ESTILO = `@page { size: A4; margin: 14mm; }
 body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1A1A1A; }
@@ -61,6 +144,11 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const porEtapa = porEtapaLista.map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
 
   const fluxo = totaisDoFluxo(fluxoFinanceiro(base, hoje).filter((item) => item.obraId === obraId))
+  const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
+    + graficoDaReceita(t, comTerreno)
+    + graficoDosGrupos(resumo.grupos.map((g) => ({ nome: g.nome, v: g.pago + g.aPagar })), resumo.pago + resumo.aPagar)
+    + graficoDosApartamentos(resultado.unidades)
+    + graficoOrcadoRealizado(base, obraId)
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>${ESTILO}</style></head><body>
@@ -89,5 +177,5 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}
 ${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão)', moeda(fluxo.pagar.previsto))}
-</table></body></html>`
+</table>${graficos}</body></html>`
 }

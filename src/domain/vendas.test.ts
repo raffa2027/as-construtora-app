@@ -807,6 +807,9 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('R$ 139.700,00')
     expect(html).toContain('Total geral da obra')
     expect(html).toContain('Subtotal · ')
+    expect(html).toContain('1. Para onde foi a receita da obra')
+    expect(html).toContain('3. Resultado por apartamento')
+    expect(html).toContain('Orçado × realizado')
     expect(html).toContain('Total das etapas')
     expect(resultadoEmHtml(concluida, 'o1', false, '2027-01-10')).toContain('R$ 139.700,00')
     // parcela baixada sem pagamento sai da receita e aparece como perda

@@ -347,6 +347,7 @@ function SecaoContrato({ base, venda, podeLancar }: { base: BaseDados; venda: Ve
 function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
   const parcelas = venda.extraDoCliente?.parcelas ?? []
   const [escolhidas, setEscolhidas] = useState<string[] | null>(null)
+  const [assinatura, setAssinatura] = useState(formatarDataIso(hojeIso()))
   const [erro, setErro] = useState('')
   const [gerando, setGerando] = useState(false)
   if (parcelas.length === 0) return null
@@ -354,7 +355,8 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   const abertas = ordenadas.filter((item) => !item.recebidaEm).map((item) => item.id)
   const marcadas = escolhidas ?? abertas
   const alternar = (id: string) => setEscolhidas(marcadas.includes(id) ? marcadas.filter((item) => item !== id) : [...marcadas, id])
-  const preparado = montarPromissorias(base, venda.id, marcadas)
+  const dataAssinatura = interpretarData(assinatura)
+  const preparado = montarPromissorias(base, venda.id, marcadas, typeof dataAssinatura === 'string' ? dataAssinatura : '')
   async function gerar() {
     if (!preparado.ok) return
     setErro('')
@@ -369,7 +371,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
   }
   return (
     <PainelRecolhivel titulo="Notas promissórias" resumo={`${marcadas.length} de ${parcelas.length} parcelas escolhidas`}>
-      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. Cada nota leva a data do vencimento da parcela. Escolha quais parcelas imprimir.</Text>
+      <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. O vencimento de cada nota é o da parcela. A cidade e a data de baixo são as da assinatura. Escolha as parcelas.</Text>
       <View style={estilos.linha}>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Todas" variante="secundario" onPress={() => setEscolhidas(ordenadas.map((item) => item.id))} testID="promissorias-todas" /></View>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="A receber" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>
@@ -383,6 +385,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
           </Pressable>
         )
       })}
+      <CampoData rotulo="Data da assinatura" valor={assinatura} onChange={setAssinatura} />
       {!preparado.ok ? <View style={{ gap: 4 }}>{preparado.faltas.map((falta) => <Text key={falta} style={estilos.detalhe}>{`• ${falta}`}</Text>)}</View> : null}
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar notas promissórias (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-promissorias" /> : null}

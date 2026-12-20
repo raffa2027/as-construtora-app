@@ -618,14 +618,16 @@ describe('contrato de confissão de dívida', () => {
     const { base, admin, vendaId } = pronta(true)
     const venda = base.vendasUnidade.find((item) => item.id === vendaId)!
     const ids = venda.extraDoCliente!.parcelas.map((p) => p.id)
-    expect(montarPromissorias(base, vendaId, []).ok).toBe(false)
+    expect(montarPromissorias(base, vendaId, [], '2026-12-20').ok).toBe(false)
     const comEmpresa: BaseDados = { ...base, obras: base.obras.map((obra) => ({ ...obra, empresaDeVendasId: 'e1', cidade: 'Luziânia', uf: 'GO' })) }
-    const so1 = montarPromissorias(comEmpresa, vendaId, [ids[0]!, ids[1]!])
+    const so1 = montarPromissorias(comEmpresa, vendaId, [ids[0]!, ids[1]!], '2026-12-20')
     if (!so1.ok) throw new Error(so1.faltas.join(' | '))
     expect(so1.notas).toHaveLength(2)
-    // cada nota leva a data do próprio vencimento
-    expect(so1.notas[0]!.paragrafos.join(' ')).toContain('Luziânia-GO, 5 de julho de 2027.')
-    expect(so1.notas[1]!.paragrafos.join(' ')).toContain('Luziânia-GO, 5 de agosto de 2027.')
+    // o vencimento é de cada parcela; a data de baixo é a da assinatura, igual nas duas
+    expect(so1.notas[0]!.paragrafos.join(' ')).toContain('Vencimento: 05/07/2027')
+    expect(so1.notas[0]!.paragrafos.join(' ')).toContain('Luziânia-GO, 20 de dezembro de 2026.')
+    expect(so1.notas[1]!.paragrafos.join(' ')).toContain('Luziânia-GO, 20 de dezembro de 2026.')
+    expect(montarPromissorias(comEmpresa, vendaId, [ids[0]!], '').ok).toBe(false)
     expect(so1.notas[1]!.titulo).toBe('NOTA PROMISSÓRIA Nº 2/2')
     const texto = so1.notas[1]!.paragrafos.join('\n').replace(/\u00a0/g, ' ')
     expect(texto).toContain('Vencimento: 05/08/2027')
@@ -644,7 +646,7 @@ describe('contrato de confissão de dívida', () => {
     expect(salvarConfiguracaoDeVendas(base, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDaPromissoria: 'Nota {{NADA}}' }).ok).toBe(false)
     const editado = salvarConfiguracaoDeVendas(comEmpresa, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDaPromissoria: 'Pague {{VALOR_NUMERICO}} em {{VENCIMENTO}}' })
     if (!editado.ok) throw new Error(editado.erro)
-    const nota = montarPromissorias(editado.base, vendaId, [ids[0]!])
+    const nota = montarPromissorias(editado.base, vendaId, [ids[0]!], '2026-12-20')
     if (!nota.ok) throw new Error(nota.faltas.join(' | '))
     expect(nota.notas[0]!.paragrafos.map((p) => p.replace(/\u00a0/g, ' '))).toEqual(['Pague R$ 7.200,00 em 05/07/2027'])
     expect(MODELO_PADRAO_DA_PROMISSORIA).toContain('{{VALOR}}')

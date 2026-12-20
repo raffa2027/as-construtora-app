@@ -35,8 +35,8 @@ export type NotaPromissoria = {
 
 export type PromissoriasPreparadas = { ok: true; notas: NotaPromissoria[] } | { ok: false; faltas: string[] }
 
-/** Uma nota por parcela escolhida, datada no vencimento dela. Se faltar dado de quem emite ou de quem recebe, devolve a lista do que falta. */
-export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds: string[]): PromissoriasPreparadas {
+/** Uma nota por parcela escolhida: o vencimento é o da parcela e a data de baixo, com a cidade da obra, é a da assinatura. Se faltar dado de quem emite ou de quem recebe, devolve a lista do que falta. */
+export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds: string[], assinaturaIso: string): PromissoriasPreparadas {
   const venda = base.vendasUnidade.find((item) => item.id === vendaId)
   if (!venda) return { ok: false, faltas: ['Venda não encontrada.'] }
   const obra = base.obras.find((item) => item.id === venda.obraId)
@@ -53,6 +53,7 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
   if (!empresa) faltas.push('Empresa que recebe (cartão Valor extra do cliente, ou empresa da obra).')
   const escolhidas = [...extra.parcelas].sort((a, b) => a.numero - b.numero).filter((p) => parcelaIds.includes(p.id))
   if (escolhidas.length === 0) faltas.push('Escolha ao menos uma parcela.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(assinaturaIso)) faltas.push('Data da assinatura válida.')
   if (faltas.length > 0 || !empresa) return { ok: false, faltas }
 
   const total = extra.parcelas.length
@@ -67,7 +68,7 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
       CREDOR: `${empresa.razaoSocial.toUpperCase()}, CNPJ nº ${formatarCnpj(empresa.cnpj)}`,
       EMITENTES: emitentes,
       PRACA: comarcaDaObra(base, obra),
-      CIDADE_E_DATA: cidadeEData(obra, parcela.vencimento),
+      CIDADE_E_DATA: cidadeEData(obra, assinaturaIso),
     }
     const preencher = (texto: string) => texto.replace(/\{\{\s*([A-Za-z_]+)\s*\}\}/g, (inteiro, nome: string) => valores[nome] ?? inteiro)
     let titulo = ''

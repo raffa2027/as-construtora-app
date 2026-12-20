@@ -37,6 +37,6 @@ export const MARCADORES_DA_PROMISSORIA: { marcador: string; descricao: string }[
   { marcador: 'CREDOR', descricao: 'A empresa que recebe: razão social e CNPJ.' },
   { marcador: 'EMITENTES', descricao: 'Quem emite a nota: nome, CPF e endereço de cada comprador.' },
   { marcador: 'PRACA', descricao: 'A praça de pagamento: a comarca da obra.' },
-  { marcador: 'CIDADE_E_DATA', descricao: 'Cidade da obra e a data do vencimento da nota, por extenso.' },
+  { marcador: 'CIDADE_E_DATA', descricao: 'Cidade da obra e a data da assinatura, por extenso.' },
   { marcador: 'ASSINATURAS', descricao: 'A linha de assinatura de cada emitente.' },
 ]

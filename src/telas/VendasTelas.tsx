@@ -373,7 +373,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
       <Text style={estilos.detalhe}>Uma nota por parcela, três por folha, com linha de corte. Escolha quais parcelas imprimir.</Text>
       <View style={estilos.linha}>
         <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Todas" variante="secundario" onPress={() => setEscolhidas(ordenadas.map((item) => item.id))} testID="promissorias-todas" /></View>
-        <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="Só as não recebidas" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>
+        <View style={{ flex: 1, flexBasis: 0 }}><Botao pequeno rotulo="A receber" variante="secundario" onPress={() => setEscolhidas(abertas)} testID="promissorias-abertas" /></View>
       </View>
       {ordenadas.map((parcela) => {
         const ligada = marcadas.includes(parcela.id)

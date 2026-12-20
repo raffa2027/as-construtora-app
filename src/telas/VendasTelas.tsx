@@ -362,7 +362,7 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
     setErro('')
     setGerando(true)
     try {
-      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', { margemMm: 10, larguraA4Real: true })
+      await entregarPdf(promissoriasEmHtml(preparado.notas), 'Notas promissórias', { margemMm: 6, larguraA4Real: true })
     } catch (falha) {
       setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
     } finally {

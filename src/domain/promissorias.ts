@@ -99,15 +99,15 @@ export function promissoriasEmHtml(notas: NotaPromissoria[]): string {
     folhas.push(`<div class="folha">${notas.slice(i, i + NOTAS_POR_FOLHA).map(caixa).join('')}</div>`)
   }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>
-@page { size: A4; margin: 10mm; }
+@page { size: A4; margin: 6mm; }
 body { font-family: 'Times New Roman', serif; font-size: 9.5pt; line-height: 1.25; color: #000; margin: 0; }
 .folha { page-break-after: always; break-after: page; }
 .folha:last-child { page-break-after: auto; break-after: auto; }
-.nota { box-sizing: border-box; height: 68mm; padding: 2.5mm 5mm 2mm; border-bottom: 1px dashed #000; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
+.nota { box-sizing: border-box; height: 70mm; padding: 4mm 6mm 3mm; border-bottom: 1px dashed #000; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
 .folha .nota:last-child { border-bottom: 0; }
 h2 { text-align: center; font-size: 11pt; margin: 0 0 2mm; }
 p { text-align: justify; margin: 0 0 1.8mm; }
-.assinantes { margin-top: 13mm; }
+.assinantes { margin-top: 11mm; }
 .assina { display: inline-block; width: 46%; margin-right: 3%; text-align: center; font-size: 9pt; vertical-align: top; }
 .linha { border-top: 1px solid #000; margin-bottom: 1mm; }
 </style></head><body>${folhas.join('\n')}</body></html>`

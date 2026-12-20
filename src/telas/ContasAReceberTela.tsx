@@ -6,6 +6,7 @@ import { nomeDoMes } from '@/domain/despesas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { relogioReal } from '@/domain/operacoes'
 import { contasAReceber, type SituacaoDoRecebimento } from '@/domain/vendas'
+import { FiltroDePeriodo, usePeriodo } from '@/telas/periodo'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros } from '@/ui/lista'
@@ -23,19 +24,23 @@ export function ContasAReceberTela() {
   const [obraId, setObraId] = useState('')
   const [expandidas, setExpandidas] = useState<string[]>([])
   const [mes, setMes] = useState('')
+  const hoje = relogio.agora().slice(0, 10)
+  // Em aberto mostra tudo (a lista encolhe quando se recebe); as recebidas abrem no ano atual, para não acumular.
+  const periodo = usePeriodo(hoje, 'tudo')
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
-  const hoje = relogio.agora().slice(0, 10)
   const doObra = contasAReceber(base, hoje).filter((item) => !obraId || item.obraId === obraId)
   // O mês de cada conta: o do recebimento, se já recebida; senão o do vencimento. A Caixa sem data combinada só aparece com "todos os meses".
   const dataDaConta = (item: (typeof doObra)[number]) => (item.situacao === 'recebida' ? item.recebidoEm : item.vencimento) ?? ''
-  const daAbaDoObra = doObra.filter((item) => (aba === 'abertas' ? item.situacao !== 'recebida' : aba === 'atrasadas' ? item.situacao === 'atrasada' : item.situacao === 'recebida'))
+  const noPeriodo = doObra.filter((item) => periodo.dentro(dataDaConta(item)))
+  const daAbaDoObra = noPeriodo.filter((item) => (aba === 'abertas' ? item.situacao !== 'recebida' : aba === 'atrasadas' ? item.situacao === 'atrasada' : item.situacao === 'recebida'))
   const meses = [...new Set(daAbaDoObra.map((item) => dataDaConta(item).slice(0, 7)))].filter(Boolean).sort()
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1]! : posicao === -1 ? (meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1]! : posicao === -1 ? (meses[0] ?? '') : mes)
   const rotuloDoMes = aba === 'recebidas' ? 'Recebimento' : 'Vencimento'
-  const todas = mes ? doObra.filter((item) => dataDaConta(item).slice(0, 7) === mes) : doObra
+  const todas = mes ? noPeriodo.filter((item) => dataDaConta(item).slice(0, 7) === mes) : noPeriodo
+  const semDataForaDoPeriodo = periodo.limitado ? doObra.filter((item) => item.situacao !== 'recebida' && !item.vencimento).length : 0
   const soma = (situacoes: SituacaoDoRecebimento[]) => todas.filter((item) => situacoes.includes(item.situacao)).reduce((total, item) => total + item.valor, 0)
   const abertas = todas.filter((item) => item.situacao !== 'recebida')
   const atrasadas = todas.filter((item) => item.situacao === 'atrasada')
@@ -58,13 +63,15 @@ export function ContasAReceberTela() {
         ) : null}
         <Filtros
           valor={aba}
-          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
+          onChange={(valor) => { setAba(valor as Aba); setMes(''); periodo.escolher(valor === 'recebidas' ? 'ano' : 'tudo') }}
           opcoes={[
             { valor: 'abertas', nome: 'A receber', quantidade: abertas.length },
             { valor: 'atrasadas', nome: 'Em atraso', quantidade: atrasadas.length },
             { valor: 'recebidas', nome: 'Recebidas', quantidade: recebidas.length },
           ]}
         />
+        <FiltroDePeriodo periodo={periodo} />
+        {semDataForaDoPeriodo > 0 ? <Text style={estilos.rotulo}>{`${semDataForaDoPeriodo} ${semDataForaDoPeriodo === 1 ? 'valor previsto da Caixa, sem data combinada, não aparece' : 'valores previstos da Caixa, sem data combinada, não aparecem'} num período com datas. Escolha "Tudo" para ver.`}</Text> : null}
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>

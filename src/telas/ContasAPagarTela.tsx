@@ -11,6 +11,7 @@ import { parcelasDeCompraParaPagar } from '@/domain/condicoesPagamento'
 import { comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra, desfazerBaixaDaParcelaDeCompra } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
+import { FiltroDePeriodo, usePeriodo } from '@/telas/periodo'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -55,6 +56,8 @@ export function ContasAPagarTela() {
   const [busca, setBusca] = useState('')
   const [obraId, setObraId] = useState('')
   const [mes, setMes] = useState('')
+  // Pendentes mostram tudo (a lista encolhe quando se paga); as pagas abrem no ano atual, para não acumular.
+  const periodo = usePeriodo(relogio.agora().slice(0, 10), 'tudo')
   const [expandidas, setExpandidas] = useState<string[]>([])
   const alternar = (chave: string) => setExpandidas((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
   if (!base || !usuario) return null
@@ -113,13 +116,14 @@ export function ContasAPagarTela() {
   if (aba === 'pagas') parcelasDaAba.sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
   const parcelasFiltradas = parcelasDaAba.filter((item) => {
     if (obraId === 'empresa' ? true : obraId && item.obraId !== obraId) return false
+    if (!periodo.dentro(aba === 'pagas' ? item.pagoEm : item.data)) return false
     if (mes && !(aba === 'pagas' ? item.pagoEm : item.data).startsWith(mes)) return false
     const texto = semAcento([item.titulo, nomeDaObra(item.obraId), item.tipo].join(' '))
     return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
   })
   // Material já recebido e ainda não pago: sem vencimento, só entra em "A pagar" e não aparece quando um mês está escolhido.
   const comprasTodas = comprasAPagarNaEntrega(base, usuario.id)
-  const comprasDaAba = aba === 'abertas' && !mes ? comprasTodas : []
+  const comprasDaAba = aba === 'abertas' && !mes && !periodo.limitado ? comprasTodas : []
   const nomeDoFornecedor = (item: (typeof comprasTodas)[number]) => {
     const pessoa = base.pessoas.find((p) => p.id === item.pedido.fornecedorId)
     return pessoa ? nomeDaPessoa(pessoa) : 'Fornecedor'
@@ -135,11 +139,12 @@ export function ContasAPagarTela() {
   const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
   const filtradas = daAba.filter((item) => {
     if (obraId === 'empresa' ? item.despesa.obraId : obraId && item.despesa.obraId !== obraId) return false
+    if (!periodo.dentro(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '')) return false
     if (mes && !(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '').startsWith(mes)) return false
     const texto = semAcento([item.despesa.descricao, item.despesa.recebedor, item.despesa.observacao, nomeDoLugar(item.despesa)].join(' '))
     return palavras.every((palavra) => texto.includes(palavra))
   })
-  const meses = [...new Set([...daAba.map((item) => (aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '').slice(0, 7)), ...parcelasDaAba.map((item) => (aba === 'pagas' ? item.pagoEm : item.data).slice(0, 7))])].filter(Boolean).sort()
+  const meses = [...new Set([...daAba.map((item) => (aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '')).filter((data) => periodo.dentro(data)).map((data) => data.slice(0, 7)), ...parcelasDaAba.map((item) => (aba === 'pagas' ? item.pagoEm : item.data)).filter((data) => periodo.dentro(data)).map((data) => data.slice(0, 7))])].filter(Boolean).sort()
   const rotuloDoMes = aba === 'pagas' ? 'Pagamento' : 'Vencimento'
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
@@ -171,13 +176,13 @@ export function ContasAPagarTela() {
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas) + somaParcelas(parcelasAbertas) + somaCompras(comprasTodas))}</Text></View>
         </View>
         {reembolsos.length > 0 && aba !== 'reembolsar' ? (
-          <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes('') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
+          <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes(''); periodo.escolher('tudo') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
             <Text style={estilos.avisoReembolsoTexto}>{`${reembolsos.length} ${reembolsos.length === 1 ? 'reembolso' : 'reembolsos'} a fazer a engenheiros · ${formatarMoeda(reembolsos.reduce((total, item) => total + item.despesa.valor, 0))}. Toque para ver.`}</Text>
           </Pressable>
         ) : null}
         <Filtros
           valor={aba}
-          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
+          onChange={(valor) => { setAba(valor as Aba); setMes(''); periodo.escolher(valor === 'pagas' ? 'ano' : 'tudo') }}
           opcoes={[
             { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length + parcelasAbertas.length + comprasTodas.length },
             { valor: 'vencidas', nome: 'Vencidas', quantidade: vencidas.length + parcelasVencidas.length },
@@ -190,6 +195,7 @@ export function ContasAPagarTela() {
           compacto rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas e a empresa" comBusca onChange={(valor) => setObraId(valor ?? '')}
           opcoes={[{ valor: 'empresa', rotulo: 'Empresa' }, ...base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))]}
         />
+        <FiltroDePeriodo periodo={periodo} />
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>

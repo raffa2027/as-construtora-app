@@ -94,13 +94,14 @@ function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
     + '<div class="nota">Vermelho: gasto acima do orçado. Verde: dentro do orçado. O orçado e o realizado são os da tela de orçado × realizado: material e empreitadas de mão de obra.</div>'
 }
 
-const ESTILO = `@page { size: A4; margin: 14mm; }
+const ESTILO = `* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: A4; margin: 14mm; }
 body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1A1A1A; }
 h1 { font-size: 17pt; margin: 0 0 2pt; } h2 { font-size: 12pt; margin: 14pt 0 5pt; border-bottom: 1px solid #1A1A1A; padding-bottom: 2pt; }
 table { width: 100%; border-collapse: collapse; } td, th { padding: 3.5pt 5pt; border-bottom: 1px solid #D0D0D0; vertical-align: top; text-align: left; }
 th { background: #F2F2F2; font-size: 8.5pt; } .d { text-align: right; white-space: nowrap; } .i { padding-left: 16pt; } tr.g td { font-weight: 700; background: #F7F7F7; } tr.sub td { font-weight: 700; border-top: 1px solid #1A1A1A; } tr.total td { font-weight: 700; font-size: 11pt; background: #E8E8E8; border-top: 2px solid #1A1A1A; }
 small { color: #4A4A4A; font-size: 7.5pt; } .grande { font-size: 24pt; font-weight: 700; } .cx { border: 1px solid #D0D0D0; border-radius: 6pt; padding: 8pt 10pt; margin: 6pt 0; } .nota { margin-top: 5pt; color: #4A4A4A; }
-tr { page-break-inside: avoid; }`
+tr { page-break-inside: avoid; } table.moldura > tbody > tr, table.moldura > thead > tr, table.moldura > tfoot > tr { page-break-inside: auto; }`
 
 /** O relatório de resultado da obra em HTML, para virar PDF. Nulo quando o resultado ainda não está pronto. */
 export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boolean, hoje: string): string | null {

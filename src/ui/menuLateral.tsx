@@ -45,6 +45,7 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   'resumo-empresa': 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   'contas-a-pagar': 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM8 8h8M8 12h8',
   'contas-a-receber': 'M12 3v12M7 10l5 5 5-5M5 20h14',
+  fluxo: 'M4 8h13l-3-3M20 16H7l3 3',
   'despesas-empresa': 'M3 7h18v10H3zM3 11h18M16 15h2',
   'categorias-despesa': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13v7M13.5 16.5h7',
   'condicoes-pagamento': 'M3 6h18v12H3zM3 10h18M7 14h4M15 14h2',

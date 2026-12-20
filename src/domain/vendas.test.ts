@@ -5,6 +5,7 @@ import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import { carneEmHtml, montarCarne } from '@/domain/carne'
+import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, totaisDoFluxo } from '@/domain/fluxo'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
@@ -730,6 +731,44 @@ describe('contrato de confissão de dívida', () => {
     expect(desfeita.base.vendasUnidade.find((v) => v.id === vendaId)!.extraDoCliente!.parcelas[0]!.baixa).toBeUndefined()
     // a baixa não impede remover o valor extra
     expect(removerExtraDoCliente(r.base, admin, vendaId).ok).toBe(true)
+  })
+
+  it('fluxo: a receber, a pagar e previstos, com filtros de data e obra', () => {
+    const { base, admin, vendaId } = pronta(false)
+    const venda = base.vendasUnidade.find((v) => v.id === vendaId)!
+    const [p1, p2] = venda.extraDoCliente!.parcelas
+    const itens = fluxoFinanceiro(base, '2027-07-20')
+    const caixa = itens.find((i) => i.id.endsWith('-caixa'))!
+    expect(caixa).toMatchObject({ lado: 'receber', situacao: 'previsto', data: null, valor: 150000 })
+    const comissao = itens.find((i) => i.id === `c-${vendaId}`)!
+    expect(comissao).toMatchObject({ lado: 'pagar', situacao: 'previsto', data: null, valor: 4500 })
+    expect(itens.find((i) => i.id.endsWith(p1!.id))!.situacao).toBe('atrasada')
+    expect(itens.find((i) => i.id.endsWith(p2!.id))!.situacao).toBe('a_vencer')
+    let t = totaisDoFluxo(itens)
+    expect(t.receber).toMatchObject({ aReceber: 14400, atrasado: 7200, quitado: 0, previsto: 150000 })
+    expect(t.pagar.previsto).toBe(4500)
+    expect(t.saldoConfirmado).toBe(14400)
+    expect(t.saldoComPrevisto).toBe(14400 + 150000 - 4500)
+    // o previsto não sai pelo filtro de datas
+    const julho = filtrarFluxo(itens, { obraId: '', de: '2027-07-01', ate: '2027-07-31' })
+    expect(julho.map((i) => i.situacao).sort()).toEqual(['atrasada', 'previsto', 'previsto'])
+    expect(filtrarFluxo(itens, { obraId: 'outra', de: '', ate: '' })).toHaveLength(0)
+    // por mês: só o que tem data; por obra: tudo junto
+    expect(agruparPorMes(itens).map((g) => g.titulo)).toEqual(['Julho/2027', 'Agosto/2027'])
+    expect(agruparPorObra(itens)).toHaveLength(1)
+    // baixa sem pagamento sai do fluxo; recebimento vira quitado
+    const baixa = baixarParcelaDoExtra(base, admin, vendaId, p1!.id, { data: '20/07/2027', motivo: 'sem condições' })
+    if (!baixa.ok) throw new Error(baixa.erro)
+    expect(fluxoFinanceiro(baixa.base, '2027-07-20').some((i) => i.id.endsWith(p1!.id))).toBe(false)
+    const rec = receberParcelaDoExtra(base, admin, vendaId, p1!.id, '10/07/2027')
+    if (!rec.ok) throw new Error(rec.erro)
+    t = totaisDoFluxo(fluxoFinanceiro(rec.base, '2027-07-20'))
+    expect(t.receber).toMatchObject({ aReceber: 7200, atrasado: 0, quitado: 7200 })
+    // atalhos de período
+    expect(periodoDoAtalho('mes', '2027-02-10')).toEqual({ de: '2027-02-01', ate: '2027-02-28' })
+    expect(periodoDoAtalho('30dias', '2027-01-20')).toEqual({ de: '2027-01-20', ate: '2027-02-19' })
+    expect(periodoDoAtalho('ano', '2027-05-05')).toEqual({ de: '2027-01-01', ate: '2027-12-31' })
+    expect(periodoDoAtalho('tudo', '2027-05-05')).toEqual({ de: '', ate: '' })
   })
 
 })

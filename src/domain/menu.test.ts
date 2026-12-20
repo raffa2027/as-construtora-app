@@ -10,7 +10,7 @@ const perfil = (codigo: string) => base.perfis.find((item) => item.codigo === co
 describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
-      'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'Despesas da empresa', 'Contas recorrentes', 'Resumo da empresa', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
+      'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'A pagar e a receber', 'Despesas da empresa', 'Contas recorrentes', 'Resumo da empresa', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
       'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
       'Documentos da empresa', 'Documentos de obras', 'Usuários', 'Perfis', 'Configurações',
     ])

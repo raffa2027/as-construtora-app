@@ -41,7 +41,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
     setErro(null)
     setGerando(true)
     try {
-      await gerarPdf(html)
+      await gerarPdf(html, obraId ? 'Resumo de despesas' : 'Resumo da empresa')
     } catch {
       setErro('Não foi possível gerar o PDF neste aparelho.')
     } finally {

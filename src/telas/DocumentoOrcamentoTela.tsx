@@ -37,7 +37,7 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
     setAviso(null)
     setGerando(true)
     try {
-      await gerarPdf(html)
+      await gerarPdf(html, 'Orçamento')
     } catch {
       setAviso({ tom: 'erro', texto: 'Não foi possível gerar o PDF neste aparelho.' })
     } finally {

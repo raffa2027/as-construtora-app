@@ -1,6 +1,7 @@
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform, Share } from 'react-native'
+import { abrirPrevia } from '@/ui/previaPdf'
 
 /**
  * No navegador, `Print.printAsync` imprime a página inteira do aplicativo e ignora o HTML. Aqui o HTML vai para um quadro invisível
@@ -28,16 +29,18 @@ async function imprimirNoNavegador(html: string): Promise<void> {
 }
 
 /**
- * Gera o PDF do HTML e abre a folha de compartilhar do celular (salvar, enviar por WhatsApp, imprimir).
+ * Gera o PDF do HTML, mostra a prévia e, ao tocar em Enviar, abre a folha de compartilhar do celular (salvar, enviar por WhatsApp, imprimir).
  * No navegador abre a janela de impressão, de onde se salva como PDF.
  */
-export async function gerarPdf(html: string): Promise<void> {
+export async function gerarPdf(html: string, titulo = 'Documento'): Promise<void> {
   if (Platform.OS === 'web') {
     await imprimirNoNavegador(html)
     return
   }
   const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842, margins: { top: 40, bottom: 40, left: 24, right: 24 } })
-  if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { UTI: 'com.adobe.pdf', mimeType: 'application/pdf', dialogTitle: 'Orçamento' })
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Este aparelho não consegue compartilhar arquivos.')
+  // Primeiro mostra o documento; só envia quando a pessoa tocar em Enviar.
+  abrirPrevia({ uri, html, titulo, aoEnviar: () => Sharing.shareAsync(uri, { UTI: 'com.adobe.pdf', mimeType: 'application/pdf', dialogTitle: titulo }) })
 }
 
 /** Abre a folha de compartilhar com o texto, para mandar por WhatsApp, e-mail ou outro app. No navegador copia para a área de transferência. */

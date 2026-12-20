@@ -68,7 +68,7 @@ const SO_COM_DOIS = '[só com 2 devedores]'
 
 export const MODELO_PADRAO_DO_CONTRATO = `# CONTRATO DE CONFISSÃO DE DÍVIDA
 
-{{DEVEDOR}}: {{DEVEDORES}}, doravante simplesmente denominado {{DEVEDOR}}.
+{{TITULO_DOS_DEVEDORES}}: {{DEVEDORES}}, doravante simplesmente denominado {{DEVEDOR}}.
 
 CREDOR: {{CREDOR}}, doravante simplesmente denominada CREDOR, ajustam entre si o presente Contrato de Confissão de Dívida, que se regerá pelas cláusulas seguintes e pelas condições descritas no presente.
 
@@ -153,7 +153,8 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
   const percentual = (n: number) => `${String(n).replace('.', ',')}%`
   const hojeData = new Date(`${hoje}T12:00:00`)
   const valores: Record<string, string> = {
-    DEVEDOR: compradores.length > 1 ? 'DEVEDORES' : 'DEVEDOR',
+    DEVEDOR: 'DEVEDOR',
+    TITULO_DOS_DEVEDORES: compradores.length > 1 ? 'DEVEDORES' : 'DEVEDOR',
     DEVEDORES: compradores.map(qualificacao).join(', e '),
     CREDOR: `${empresa.razaoSocial.toUpperCase()}, inscrita no CNPJ nº ${formatarCnpj(empresa.cnpj)}, com sua sede em ${enderecoDaEmpresa(empresa)}`,
     VALOR_TOTAL: valorPorExtenso(extra.valor),
@@ -203,7 +204,7 @@ export function contratoEmHtml(contrato: TextoDoContrato): string {
       for (let inicio = 0; inicio < bloco.linhas.length; inicio += TAMANHO_DO_BLOCO) {
         const cabecalho = inicio === 0 ? '<thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead>' : ''
         const linhas = bloco.linhas.slice(inicio, inicio + TAMANHO_DO_BLOCO).map((l) => `<tr><td>${l.numero}</td><td>${escapar(l.vencimento)}</td><td>${escapar(l.valor)}</td></tr>`).join('')
-        blocos.push(`<table class="parcelas">${cabecalho}<tbody>${linhas}</tbody></table>`)
+        blocos.push(`<table class="parcelas"><colgroup><col style="width:20%"/><col style="width:45%"/><col style="width:35%"/></colgroup>${cabecalho}<tbody>${linhas}</tbody></table>`)
       }
       return `<div class="tabela">${blocos.join('')}</div>`
     }
@@ -217,7 +218,7 @@ body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.45
 h1 { text-align: center; font-size: 14pt; margin: 0 0 18pt; }
 p { text-align: justify; margin: 0 0 10pt; }
 .tabela { margin: 4pt 0 12pt; }
-table.parcelas { width: 70%; margin: 0 auto; border-collapse: collapse; font-size: 11pt; page-break-inside: avoid; break-inside: avoid; }
+table.parcelas { width: 70%; table-layout: fixed; margin: 0 auto; border-collapse: collapse; font-size: 11pt; page-break-inside: avoid; break-inside: avoid; }
 table.parcelas ~ table.parcelas { margin-top: -1px; }
 .parcelas th, .parcelas td { border: 1px solid #000; padding: 3pt 8pt; text-align: center; }
 .assinaturas { margin-top: 26pt; display: block; }

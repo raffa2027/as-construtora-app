@@ -786,7 +786,6 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
   const [motivoBaixa, setMotivoBaixa] = useState('')
   const [dataBaixa, setDataBaixa] = useState(formatarDataIso(hojeIso()))
   const [baixando, setBaixando] = useState(false)
-  const [avisoBaixa, setAvisoBaixa] = useState('')
   const [parcelaDaBaixa, setParcelaDaBaixa] = useState<string | null>(null)
   if (!usuario) return null
 
@@ -862,8 +861,8 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           ) : null}
           <Lista>
             {extra.parcelas.map((parcela, indice) => (
+              <View key={parcela.id}>
               <Linha
-                key={parcela.id}
                 primeira={indice === 0}
                 titulo={`${parcela.numero}ª · ${formatarMoeda(parcela.valor)} · ${parcela.recebidaEm ? `recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)} · ${parcela.baixa.motivo}` : `vence ${formatarDataIso(parcela.vencimento)}${parcela.vencimento < hojeIso() ? ' · em atraso' : ''}`}`}
                 direita={admin ? (
@@ -879,28 +878,22 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
                   </View>
                 ) : undefined}
               />
+              {baixando && parcelaDaBaixa === parcela.id ? (
+                <View style={{ gap: 8, padding: 10, backgroundColor: tema.fundo }}>
+                  <Text style={estilos.subtitulo}>{`Baixa sem pagamento da ${parcela.numero}ª parcela`}</Text>
+                  <Text style={estilos.detalhe}>A parcela inteira deixa de ser cobrada e fica registrada com o motivo.</Text>
+                  <CampoData rotulo="Data da baixa" valor={dataBaixa} onChange={setDataBaixa} erro={formulario.erros.recebidaEm} />
+                  <Campo rotulo="Motivo" valor={motivoBaixa} onChange={setMotivoBaixa} erro={formulario.erros.motivoBaixa} dica="Por que esta parcela deixa de ser cobrada?" multilinha />
+                  <Botao rotulo="Confirmar baixa" desabilitado={formulario.salvando} testID="confirmar-baixa" onPress={async () => {
+                    const salvou = await formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcela.id, { data: dataBaixa, motivo: motivoBaixa }), 'ficar')
+                    if (salvou) { setMotivoBaixa(''); setParcelaDaBaixa(null); setBaixando(false) }
+                  }} />
+                  <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => { setBaixando(false); setParcelaDaBaixa(null); setMotivoBaixa('') }} />
+                </View>
+              ) : null}
+              </View>
             ))}
           </Lista>
-          {admin && extra.parcelas.some((item) => !item.recebidaEm && !item.baixa) ? (
-            baixando ? (
-              <View style={{ gap: 8, borderWidth: 1, borderColor: tema.borda, borderRadius: 8, padding: 10 }}>
-                <Text style={estilos.subtitulo}>Dar baixa sem pagamento</Text>
-                <Text style={estilos.detalhe}>A baixa vale para a parcela inteira. Ela deixa de ser cobrada e fica registrada com o motivo.</Text>
-                <Seletor rotulo="Qual parcela?" valor={parcelaDaBaixa} permitirVazio rotuloVazio="Escolher a parcela" opcoes={extra.parcelas.filter((item) => !item.recebidaEm && !item.baixa).map((item) => ({ valor: item.id, rotulo: `${item.numero}ª · ${formatarMoeda(item.valor)} · vence ${formatarDataIso(item.vencimento)}` }))} onChange={setParcelaDaBaixa} erro={avisoBaixa || undefined} />
-                <CampoData rotulo="Data da baixa" valor={dataBaixa} onChange={setDataBaixa} erro={formulario.erros.recebidaEm} />
-                <Campo rotulo="Motivo" valor={motivoBaixa} onChange={setMotivoBaixa} erro={formulario.erros.motivoBaixa} dica="Por que esta parcela deixa de ser cobrada?" multilinha />
-                <Botao rotulo="Confirmar baixa" desabilitado={formulario.salvando} onPress={async () => {
-                  if (!parcelaDaBaixa) { setAvisoBaixa('Escolha qual parcela vai receber a baixa.'); return }
-                  setAvisoBaixa('')
-                  const salvou = await formulario.executar(baixarParcelaDoExtra(base, usuario.id, venda.id, parcelaDaBaixa, { data: dataBaixa, motivo: motivoBaixa }), 'ficar')
-                  if (salvou) { setMotivoBaixa(''); setParcelaDaBaixa(null); setBaixando(false) }
-                }} testID="confirmar-baixa" />
-                <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => { setBaixando(false); setParcelaDaBaixa(null); setMotivoBaixa(''); setAvisoBaixa('') }} />
-              </View>
-            ) : (
-              <Botao pequeno rotulo="Dar baixa sem pagamento" variante="secundario" onPress={() => { setParcelaDaBaixa(null); setBaixando(true) }} testID="abrir-baixa" />
-            )
-          ) : null}
           <Text style={estilos.detalhe}>{[extra.credor ? `Credor: ${extra.credor}` : '', extra.contaDeDestino ? `Conta: ${extra.contaDeDestino}` : '', extra.jurosMensalPercentual != null ? `Juros: ${formatarNumero(extra.jurosMensalPercentual)}% ao mês` : '', extra.multaPercentual != null ? `Multa: ${formatarNumero(extra.multaPercentual)}%` : '', extra.avalista ? `Avalista: ${extra.avalista.nome}` : 'Sem avalista'].filter(Boolean).join(' · ')}</Text>
           {podeLancar ? (
             <View style={{ gap: 6 }}>

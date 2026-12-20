@@ -385,7 +385,6 @@ function GradeDeFotos({ fotos }: { fotos: FotoDiario[] }) {
   const { width } = useWindowDimensions()
   const [aberta, setAberta] = useState<number | null>(null)
   const lado = (Math.min(width, 880) - 32 - 16) / 3
-  const atual = aberta !== null ? fotos[aberta] : null
   return (
     <View style={{ gap: 8 }}>
       <Text style={estilos.titulo}>Fotos ({fotos.length})</Text>

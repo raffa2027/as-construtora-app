@@ -11,7 +11,7 @@ import { parcelasDeCompraParaPagar } from '@/domain/condicoesPagamento'
 import { comprasAPagarNaEntrega, darBaixaNaCompra, darBaixaNaParcelaDeCompra, desfazerBaixaDaParcelaDeCompra } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { Despesa } from '@/domain/tipos'
-import { FiltroDePeriodo, usePeriodo } from '@/telas/periodo'
+import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -56,8 +56,11 @@ export function ContasAPagarTela() {
   const [busca, setBusca] = useState('')
   const [obraId, setObraId] = useState('')
   const [mes, setMes] = useState('')
-  // Pendentes mostram tudo (a lista encolhe quando se paga); as pagas abrem no ano atual, para não acumular.
-  const periodo = usePeriodo(relogio.agora().slice(0, 10), 'tudo')
+  const [visao, setVisao] = useState<'resumo' | 'contas'>('resumo')
+  const [obraResumo, setObraResumo] = useState('')
+  // Cada aba tem o seu período. As vencidas aparecem sempre, de qualquer data.
+  const periodo = usePeriodo(relogio.agora().slice(0, 10), 'ano')
+  const periodoResumo = usePeriodo(relogio.agora().slice(0, 10), 'ano')
   const [expandidas, setExpandidas] = useState<string[]>([])
   const alternar = (chave: string) => setExpandidas((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
   if (!base || !usuario) return null
@@ -106,6 +109,8 @@ export function ContasAPagarTela() {
       }
     }),
   ].sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999'))
+  // As vencidas, as dos reembolsos e a lista de vencidas valem de qualquer data; nas abertas o período vale, mais todas as vencidas; nas pagas só o período.
+  const valePeriodo = (data: string, vencida: boolean) => (aba === 'vencidas' || aba === 'reembolsar' ? true : aba === 'abertas' ? vencida || periodo.dentro(data) : periodo.dentro(data))
   const parcelasAbertas = todasAsParcelas.filter((item) => item.situacao !== 'paga')
   const parcelasVencidas = parcelasAbertas.filter((item) => item.dias < 0)
   const parcelasPagas = todasAsParcelas.filter((item) => item.situacao === 'paga')
@@ -116,14 +121,14 @@ export function ContasAPagarTela() {
   if (aba === 'pagas') parcelasDaAba.sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
   const parcelasFiltradas = parcelasDaAba.filter((item) => {
     if (obraId === 'empresa' ? true : obraId && item.obraId !== obraId) return false
-    if (!periodo.dentro(aba === 'pagas' ? item.pagoEm : item.data)) return false
+    if (!valePeriodo(aba === 'pagas' ? item.pagoEm : item.data, item.dias < 0)) return false
     if (mes && !(aba === 'pagas' ? item.pagoEm : item.data).startsWith(mes)) return false
     const texto = semAcento([item.titulo, nomeDaObra(item.obraId), item.tipo].join(' '))
     return semAcento(busca).split(/\s+/).filter(Boolean).every((palavra) => texto.includes(palavra))
   })
   // Material já recebido e ainda não pago: sem vencimento, só entra em "A pagar" e não aparece quando um mês está escolhido.
   const comprasTodas = comprasAPagarNaEntrega(base, usuario.id)
-  const comprasDaAba = aba === 'abertas' && !mes && !periodo.limitado ? comprasTodas : []
+  const comprasDaAba = aba === 'abertas' && !mes ? comprasTodas : []
   const nomeDoFornecedor = (item: (typeof comprasTodas)[number]) => {
     const pessoa = base.pessoas.find((p) => p.id === item.pedido.fornecedorId)
     return pessoa ? nomeDaPessoa(pessoa) : 'Fornecedor'
@@ -139,12 +144,14 @@ export function ContasAPagarTela() {
   const nomeDoLugar = (despesa: Despesa) => (despesa.obraId ? base.obras.find((item) => item.id === despesa.obraId)?.nome ?? '' : 'Empresa')
   const filtradas = daAba.filter((item) => {
     if (obraId === 'empresa' ? item.despesa.obraId : obraId && item.despesa.obraId !== obraId) return false
-    if (!periodo.dentro(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '')) return false
+    if (!valePeriodo(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '', item.dias < 0)) return false
     if (mes && !(aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '').startsWith(mes)) return false
     const texto = semAcento([item.despesa.descricao, item.despesa.recebedor, item.despesa.observacao, nomeDoLugar(item.despesa)].join(' '))
     return palavras.every((palavra) => texto.includes(palavra))
   })
-  const meses = [...new Set([...daAba.map((item) => (aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '')).filter((data) => periodo.dentro(data)).map((data) => data.slice(0, 7)), ...parcelasDaAba.map((item) => (aba === 'pagas' ? item.pagoEm : item.data)).filter((data) => periodo.dentro(data)).map((data) => data.slice(0, 7))])].filter(Boolean).sort()
+  const dataDaDespesa = (item: (typeof daAba)[number]) => (aba === 'pagas' ? item.despesa.data : item.despesa.vencimento ?? '')
+  const dataDaParcela = (item: ParcelaParaPagar) => (aba === 'pagas' ? item.pagoEm : item.data)
+  const meses = [...new Set([...daAba.filter((item) => valePeriodo(dataDaDespesa(item), item.dias < 0)).map((item) => dataDaDespesa(item).slice(0, 7)), ...parcelasDaAba.filter((item) => valePeriodo(dataDaParcela(item), item.dias < 0)).map((item) => dataDaParcela(item).slice(0, 7))])].filter(Boolean).sort()
   const rotuloDoMes = aba === 'pagas' ? 'Pagamento' : 'Vencimento'
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
@@ -165,24 +172,72 @@ export function ContasAPagarTela() {
     const sim = await confirmar(`Dar baixa em ${formatarMoeda(item.aPagarNaEntrega)}?`, `${nomeDoFornecedor(item)} · ${tituloDoPedido(item.pedido.numero)}. O pagamento do que já chegou é registrado com a data de hoje. Para anexar o comprovante, abra o pedido.`, 'Dar baixa', 'Cancelar')
     if (sim) await executar(darBaixaNaCompra(base!, usuario!.id, item.pedido.obraId, item.pedido.numero, hoje, relogio), 'ficar')
   }
+  // Resumo: o que vence em cada mês do período escolhido, só do que está em aberto.
+  const doResumo = (obraDoItem: string | null) => (obraResumo === '' ? true : obraResumo === 'empresa' ? !obraDoItem : obraDoItem === obraResumo)
+  const porMes = new Map<string, number>()
+  const somarNoMes = (data: string, valor: number) => { if (data) porMes.set(data.slice(0, 7), (porMes.get(data.slice(0, 7)) ?? 0) + valor) }
+  for (const item of abertas) if (doResumo(item.despesa.obraId) && item.despesa.vencimento && periodoResumo.dentro(item.despesa.vencimento)) somarNoMes(item.despesa.vencimento, item.despesa.valor)
+  for (const item of parcelasAbertas) if (!item.naEntrega && doResumo(item.obraId) && item.data && periodoResumo.dentro(item.data)) somarNoMes(item.data, item.falta)
+  const mesesDoResumo = [...porMes.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const totalDoResumo = mesesDoResumo.reduce((total, [, valor]) => total + valor, 0)
+  const maiorMes = Math.max(0, ...mesesDoResumo.map(([, valor]) => valor))
+  const naEntregaDoResumo = comprasTodas.filter((item) => doResumo(item.pedido.obraId)).reduce((total, item) => total + item.aPagarNaEntrega, 0)
+  function abrirMes(mesEscolhido: string) {
+    const limites = limitesDoMes(mesEscolhido)
+    periodo.definir(limites.de, limites.ate)
+    setObraId(obraResumo)
+    setAba('abertas')
+    setMes('')
+    setVisao('contas')
+  }
   const rota = (despesa: Despesa) => (despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`)
 
   return (
     <Tela titulo="Contas a pagar" subtitulo="Obras e empresa. Só o administrador vê.">
       <View style={{ gap: 10 }}>
+        <Filtros valor={visao} onChange={(valor) => setVisao(valor as 'resumo' | 'contas')} opcoes={[{ valor: 'resumo', nome: 'Resumo' }, { valor: 'contas', nome: 'Contas' }]} />
+        {visao === 'resumo' ? (
+        <>
         <View style={estilos.resumo}>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Vencidas</Text><Text style={[estilos.resumoValor, vencidas.length > 0 && { color: tema.perigo }]}>{formatarMoeda(soma(vencidas) + somaParcelas(parcelasVencidas))}</Text></View>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em 7 dias</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(emSeteDias) + somaParcelas(parcelasEmSeteDias))}</Text></View>
           <View style={estilos.resumoItem}><Text style={estilos.resumoRotulo}>Em aberto</Text><Text style={estilos.resumoValor}>{formatarMoeda(soma(abertas) + somaParcelas(parcelasAbertas) + somaCompras(comprasTodas))}</Text></View>
         </View>
+        <Seletor
+          compacto rotulo="Obra" valor={obraResumo || null} permitirVazio rotuloVazio="Todas e a empresa" comBusca onChange={(valor) => setObraResumo(valor ?? '')}
+          opcoes={[{ valor: 'empresa', rotulo: 'Empresa' }, ...base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))]}
+        />
+        <FiltroDePeriodo periodo={periodoResumo} />
+        <Text style={estilos.secao}>A pagar por mês de vencimento</Text>
+        {mesesDoResumo.length === 0 ? <Faixa texto="Nada a pagar com vencimento neste período." /> : (
+          <View style={estilos.lista}>
+            {mesesDoResumo.map(([mesDaLinha, valor], indice) => (
+              <Pressable key={mesDaLinha} accessibilityRole="button" onPress={() => abrirMes(mesDaLinha)} style={[estilos.linha, estilos.linhaMes, indice > 0 && estilos.separador]}>
+                <Text style={estilos.mesNome}>{nomeDoMes(mesDaLinha)}</Text>
+                <View style={estilos.mesFaixa}><View style={[estilos.mesBarra, { width: `${maiorMes > 0 ? Math.max(4, (valor / maiorMes) * 100) : 0}%` }]} /></View>
+                <Text style={estilos.linhaValor}>{formatarMoeda(valor)}</Text>
+              </Pressable>
+            ))}
+            <View style={[estilos.linha, estilos.linhaMes, estilos.separador]}>
+              <Text style={[estilos.linhaTitulo, { flex: 1 }]}>Total do período</Text>
+              <Text style={estilos.linhaValor}>{formatarMoeda(totalDoResumo)}</Text>
+            </View>
+          </View>
+        )}
+        {naEntregaDoResumo > 0 ? <Text style={estilos.linhaDetalhe}>{`Material já recebido e a pagar na entrega, sem data: ${formatarMoeda(naEntregaDoResumo)}.`}</Text> : null}
+        <Text style={estilos.linhaDetalhe}>Toque num mês para ver as contas dele na aba Contas.</Text>
+        </>
+        ) : null}
+        {visao === 'contas' ? (
+        <>
         {reembolsos.length > 0 && aba !== 'reembolsar' ? (
-          <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes(''); periodo.escolher('tudo') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
+          <Pressable accessibilityRole="button" onPress={() => { setAba('reembolsar'); setMes('') }} style={estilos.avisoReembolso} testID="ver-reembolsos">
             <Text style={estilos.avisoReembolsoTexto}>{`${reembolsos.length} ${reembolsos.length === 1 ? 'reembolso' : 'reembolsos'} a fazer a engenheiros · ${formatarMoeda(reembolsos.reduce((total, item) => total + item.despesa.valor, 0))}. Toque para ver.`}</Text>
           </Pressable>
         ) : null}
         <Filtros
           valor={aba}
-          onChange={(valor) => { setAba(valor as Aba); setMes(''); periodo.escolher(valor === 'pagas' ? 'ano' : 'tudo') }}
+          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
           opcoes={[
             { valor: 'abertas', nome: 'A pagar', quantidade: abertas.length + parcelasAbertas.length + comprasTodas.length },
             { valor: 'vencidas', nome: 'Vencidas', quantidade: vencidas.length + parcelasVencidas.length },
@@ -195,7 +250,7 @@ export function ContasAPagarTela() {
           compacto rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas e a empresa" comBusca onChange={(valor) => setObraId(valor ?? '')}
           opcoes={[{ valor: 'empresa', rotulo: 'Empresa' }, ...base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))]}
         />
-        <FiltroDePeriodo periodo={periodo} />
+        {aba === 'vencidas' || aba === 'reembolsar' ? (aba === 'vencidas' ? <Text style={estilos.linhaDetalhe}>As contas vencidas aparecem sempre, de qualquer data.</Text> : null) : <FiltroDePeriodo periodo={periodo} />}
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>
@@ -324,6 +379,8 @@ export function ContasAPagarTela() {
             })}
           </View>
         ) : null}
+        </>
+        ) : null}
       </View>
     </Tela>
   )
@@ -352,6 +409,11 @@ const estilos = StyleSheet.create({
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   linhaDetalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  linhaMes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mesNome: { ...tipografia.texto, color: tema.tinta, fontSize: 13, width: 112 },
+  mesFaixa: { flex: 1, height: 10, borderRadius: 3, backgroundColor: tema.suave },
+  mesBarra: { height: 10, borderRadius: 3, backgroundColor: tema.info },
   linhaValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   selo: { ...tipografia.texto, color: tema.perigo, fontSize: 11, borderWidth: 1, borderColor: tema.perigoBorda, backgroundColor: tema.perigoFundo, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
 })

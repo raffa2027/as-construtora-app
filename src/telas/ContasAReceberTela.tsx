@@ -6,7 +6,7 @@ import { nomeDoMes } from '@/domain/despesas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { relogioReal } from '@/domain/operacoes'
 import { contasAReceber, type SituacaoDoRecebimento } from '@/domain/vendas'
-import { FiltroDePeriodo, usePeriodo } from '@/telas/periodo'
+import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros } from '@/ui/lista'
@@ -25,26 +25,54 @@ export function ContasAReceberTela() {
   const [expandidas, setExpandidas] = useState<string[]>([])
   const [mes, setMes] = useState('')
   const hoje = relogio.agora().slice(0, 10)
-  // Em aberto mostra tudo (a lista encolhe quando se recebe); as recebidas abrem no ano atual, para não acumular.
-  const periodo = usePeriodo(hoje, 'tudo')
+  const [visao, setVisao] = useState<'resumo' | 'contas'>('resumo')
+  const [obraResumo, setObraResumo] = useState('')
+  // Cada aba tem o seu período. Em atraso aparece sempre, de qualquer data.
+  const periodo = usePeriodo(hoje, 'ano')
+  const periodoResumo = usePeriodo(hoje, 'ano')
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
-  const doObra = contasAReceber(base, hoje).filter((item) => !obraId || item.obraId === obraId)
-  // O mês de cada conta: o do recebimento, se já recebida; senão o do vencimento. A Caixa sem data combinada só aparece com "todos os meses".
+  const todasContas = contasAReceber(base, hoje)
+  const doObra = todasContas.filter((item) => !obraId || item.obraId === obraId)
+  // O mês de cada conta: o do recebimento, se já recebida; senão o do vencimento. A Caixa sem data combinada fica só em "A receber", quando nenhum mês está escolhido.
   const dataDaConta = (item: (typeof doObra)[number]) => (item.situacao === 'recebida' ? item.recebidoEm : item.vencimento) ?? ''
-  const noPeriodo = doObra.filter((item) => periodo.dentro(dataDaConta(item)))
-  const daAbaDoObra = noPeriodo.filter((item) => (aba === 'abertas' ? item.situacao !== 'recebida' : aba === 'atrasadas' ? item.situacao === 'atrasada' : item.situacao === 'recebida'))
-  const meses = [...new Set(daAbaDoObra.map((item) => dataDaConta(item).slice(0, 7)))].filter(Boolean).sort()
+  const valePeriodo = (item: (typeof doObra)[number], daAba: Aba) => {
+    if (daAba === 'atrasadas') return item.situacao === 'atrasada'
+    if (daAba === 'abertas') return item.situacao !== 'recebida' && (item.situacao === 'atrasada' || periodo.dentro(dataDaConta(item)) || !dataDaConta(item))
+    return item.situacao === 'recebida' && periodo.dentro(dataDaConta(item))
+  }
+  const doMes = (itens: typeof doObra) => (mes ? itens.filter((item) => dataDaConta(item).slice(0, 7) === mes) : itens)
+  const abertasSemMes = doObra.filter((item) => valePeriodo(item, 'abertas'))
+  const atrasadasSemMes = doObra.filter((item) => valePeriodo(item, 'atrasadas'))
+  const recebidasSemMes = doObra.filter((item) => valePeriodo(item, 'recebidas'))
+  const meses = [...new Set((aba === 'abertas' ? abertasSemMes : aba === 'atrasadas' ? atrasadasSemMes : recebidasSemMes).map((item) => dataDaConta(item).slice(0, 7)))].filter(Boolean).sort()
   const posicao = meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? meses[posicao - 1]! : posicao === -1 ? (meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < meses.length - 1 ? meses[posicao + 1]! : posicao === -1 ? (meses[0] ?? '') : mes)
   const rotuloDoMes = aba === 'recebidas' ? 'Recebimento' : 'Vencimento'
-  const todas = mes ? noPeriodo.filter((item) => dataDaConta(item).slice(0, 7) === mes) : noPeriodo
-  const semDataForaDoPeriodo = periodo.limitado ? doObra.filter((item) => item.situacao !== 'recebida' && !item.vencimento).length : 0
-  const soma = (situacoes: SituacaoDoRecebimento[]) => todas.filter((item) => situacoes.includes(item.situacao)).reduce((total, item) => total + item.valor, 0)
-  const abertas = todas.filter((item) => item.situacao !== 'recebida')
-  const atrasadas = todas.filter((item) => item.situacao === 'atrasada')
-  const recebidas = todas.filter((item) => item.situacao === 'recebida').sort((a, b) => (b.recebidoEm ?? '').localeCompare(a.recebidoEm ?? ''))
+  // Resumo: os totais de hoje não dependem do período; o por mês e o recebido seguem o período do resumo.
+  const doResumo = todasContas.filter((item) => !obraResumo || item.obraId === obraResumo)
+  const emAbertoResumo = doResumo.filter((item) => item.situacao !== 'recebida')
+  const atrasoResumo = doResumo.filter((item) => item.situacao === 'atrasada')
+  const recebidoNoPeriodo = doResumo.filter((item) => item.situacao === 'recebida' && periodoResumo.dentro(item.recebidoEm ?? '')).reduce((total, item) => total + item.valor, 0)
+  const porMes = new Map<string, number>()
+  for (const item of emAbertoResumo) if (item.vencimento && periodoResumo.dentro(item.vencimento)) porMes.set(item.vencimento.slice(0, 7), (porMes.get(item.vencimento.slice(0, 7)) ?? 0) + item.valor)
+  const mesesDoResumo = [...porMes.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const totalDoResumo = mesesDoResumo.reduce((total, [, valor]) => total + valor, 0)
+  const maiorMes = Math.max(0, ...mesesDoResumo.map(([, valor]) => valor))
+  const caixaSemData = emAbertoResumo.filter((item) => !item.vencimento).reduce((total, item) => total + item.valor, 0)
+  const somar = (itens: typeof doResumo) => itens.reduce((total, item) => total + item.valor, 0)
+  function abrirMes(mesEscolhido: string) {
+    const limites = limitesDoMes(mesEscolhido)
+    periodo.definir(limites.de, limites.ate)
+    setObraId(obraResumo)
+    setAba('abertas')
+    setMes('')
+    setVisao('contas')
+  }
+  const abertas = doMes(abertasSemMes)
+  const atrasadas = doMes(atrasadasSemMes)
+  const recebidas = doMes(recebidasSemMes).sort((a, b) => (b.recebidoEm ?? '').localeCompare(a.recebidoEm ?? ''))
   const daAba = aba === 'abertas' ? abertas : aba === 'atrasadas' ? atrasadas : recebidas
   const ordenadas = [...daAba].sort((a, b) => (a.vencimento ?? '9999').localeCompare(b.vencimento ?? '9999') || a.obra.localeCompare(b.obra))
   const alternar = (id: string) => setExpandidas((lista) => (lista.includes(id) ? lista.filter((chave) => chave !== id) : [...lista, id]))
@@ -53,25 +81,53 @@ export function ContasAReceberTela() {
   return (
     <Tela titulo="Contas a receber" subtitulo="O valor da Caixa e as parcelas do valor extra das vendas.">
       <View style={{ gap: 12 }}>
+        <Filtros valor={visao} onChange={(valor) => setVisao(valor as 'resumo' | 'contas')} opcoes={[{ valor: 'resumo', nome: 'Resumo' }, { valor: 'contas', nome: 'Contas' }]} />
+        {visao === 'resumo' ? (
+        <>
         <View style={estilos.resumo}>
-          <View style={estilos.item}><Text style={estilos.rotulo}>A receber</Text><Text style={estilos.valor}>{formatarMoeda(soma(['a_receber', 'atrasada']))}</Text></View>
-          <View style={estilos.item}><Text style={estilos.rotulo}>Em atraso</Text><Text style={[estilos.valor, atrasadas.length > 0 ? { color: tema.perigo } : null]}>{formatarMoeda(soma(['atrasada']))}</Text></View>
-          <View style={estilos.item}><Text style={estilos.rotulo}>Recebido</Text><Text style={estilos.valor}>{formatarMoeda(soma(['recebida']))}</Text></View>
+          <View style={estilos.item}><Text style={estilos.rotulo}>A receber</Text><Text style={estilos.valor}>{formatarMoeda(somar(emAbertoResumo))}</Text></View>
+          <View style={estilos.item}><Text style={estilos.rotulo}>Em atraso</Text><Text style={[estilos.valor, atrasoResumo.length > 0 ? { color: tema.perigo } : null]}>{formatarMoeda(somar(atrasoResumo))}</Text></View>
+          <View style={estilos.item}><Text style={estilos.rotulo}>Recebido no período</Text><Text style={estilos.valor}>{formatarMoeda(recebidoNoPeriodo)}</Text></View>
         </View>
+        {obrasComVenda.length > 1 ? (
+          <Seletor rotulo="Obra" valor={obraResumo || null} permitirVazio rotuloVazio="Todas as obras" opcoes={obrasComVenda.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraResumo(valor ?? '')} />
+        ) : null}
+        <FiltroDePeriodo periodo={periodoResumo} />
+        <Text style={estilos.secao}>A receber por mês de vencimento</Text>
+        {mesesDoResumo.length === 0 ? <Faixa texto="Nada a receber com vencimento neste período." /> : (
+          <View style={estilos.lista}>
+            {mesesDoResumo.map(([mesDaLinha, valor], indice) => (
+              <Pressable key={mesDaLinha} accessibilityRole="button" onPress={() => abrirMes(mesDaLinha)} style={[estilos.linha, estilos.linhaMes, indice > 0 && estilos.separador]}>
+                <Text style={estilos.mesNome}>{nomeDoMes(mesDaLinha)}</Text>
+                <View style={estilos.mesFaixa}><View style={[estilos.mesBarra, { width: `${maiorMes > 0 ? Math.max(4, (valor / maiorMes) * 100) : 0}%` }]} /></View>
+                <Text style={estilos.valorLinha}>{formatarMoeda(valor)}</Text>
+              </Pressable>
+            ))}
+            <View style={[estilos.linha, estilos.linhaMes, estilos.separador]}>
+              <Text style={[estilos.linhaTitulo, { flex: 1 }]}>Total do período</Text>
+              <Text style={estilos.valorLinha}>{formatarMoeda(totalDoResumo)}</Text>
+            </View>
+          </View>
+        )}
+        {caixaSemData > 0 ? <Text style={estilos.rotulo}>{`Valor da Caixa previsto, sem data combinada: ${formatarMoeda(caixaSemData)}.`}</Text> : null}
+        <Text style={estilos.rotulo}>Toque num mês para ver as contas dele na aba Contas.</Text>
+        </>
+        ) : null}
+        {visao === 'contas' ? (
+        <>
         {obrasComVenda.length > 1 ? (
           <Seletor rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas as obras" opcoes={obrasComVenda.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} />
         ) : null}
         <Filtros
           valor={aba}
-          onChange={(valor) => { setAba(valor as Aba); setMes(''); periodo.escolher(valor === 'recebidas' ? 'ano' : 'tudo') }}
+          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
           opcoes={[
             { valor: 'abertas', nome: 'A receber', quantidade: abertas.length },
             { valor: 'atrasadas', nome: 'Em atraso', quantidade: atrasadas.length },
             { valor: 'recebidas', nome: 'Recebidas', quantidade: recebidas.length },
           ]}
         />
-        <FiltroDePeriodo periodo={periodo} />
-        {semDataForaDoPeriodo > 0 ? <Text style={estilos.rotulo}>{`${semDataForaDoPeriodo} ${semDataForaDoPeriodo === 1 ? 'valor previsto da Caixa, sem data combinada, não aparece' : 'valores previstos da Caixa, sem data combinada, não aparecem'} num período com datas. Escolha "Tudo" para ver.`}</Text> : null}
+        {aba === 'atrasadas' ? <Text style={estilos.rotulo}>O que está em atraso aparece sempre, de qualquer data.</Text> : <FiltroDePeriodo periodo={periodo} />}
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={anterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]}><Text style={estilos.setaTexto}>‹</Text></Pressable>
@@ -115,6 +171,8 @@ export function ContasAReceberTela() {
             })}
           </View>
         )}
+        </>
+        ) : null}
         <Text style={estilos.rotulo}>Para registrar um recebimento, abra o apartamento: o valor da Caixa na etapa Dinheiro recebido, e as parcelas no cartão Valor extra do cliente.</Text>
       </View>
     </Tela>
@@ -140,5 +198,10 @@ const estilos = StyleSheet.create({
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
   nomeMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, textAlign: 'center' },
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  linhaMes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mesNome: { ...tipografia.texto, color: tema.tinta, fontSize: 13, width: 112 },
+  mesFaixa: { flex: 1, height: 10, borderRadius: 3, backgroundColor: tema.suave },
+  mesBarra: { height: 10, borderRadius: 3, backgroundColor: tema.info },
   valorLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
 })

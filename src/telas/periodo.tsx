@@ -4,7 +4,7 @@ import { formatarDataIso, interpretarData } from '@/domain/datas'
 import { CampoData } from '@/ui/componentes'
 import { Filtros } from '@/ui/lista'
 
-export type AtalhoDePeriodo = 'ano' | 'passado' | 'tudo' | 'outro'
+export type AtalhoDePeriodo = 'ano' | 'passado' | 'outro'
 
 function datasDoAtalho(atalho: AtalhoDePeriodo, hoje: string): { de: string; ate: string } {
   const ano = Number(hoje.slice(0, 4))
@@ -13,8 +13,14 @@ function datasDoAtalho(atalho: AtalhoDePeriodo, hoje: string): { de: string; ate
   return { de: '', ate: '' }
 }
 
+/** Primeiro e último dia de um mês (aaaa-mm). */
+export function limitesDoMes(mes: string): { de: string; ate: string } {
+  const ultimo = new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate()
+  return { de: `${mes}-01`, ate: `${mes}-${String(ultimo).padStart(2, '0')}` }
+}
+
 /** Período das telas de contas: um atalho (este ano, ano passado, tudo) ou duas datas escolhidas, para a lista não acumular com o tempo. */
-export function usePeriodo(hoje: string, inicial: AtalhoDePeriodo) {
+export function usePeriodo(hoje: string, inicial: 'ano' | 'passado' = 'ano') {
   const comeco = datasDoAtalho(inicial, hoje)
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>(inicial)
   const [de, setDe] = useState(comeco.de ? formatarDataIso(comeco.de) : '')
@@ -32,6 +38,8 @@ export function usePeriodo(hoje: string, inicial: AtalhoDePeriodo) {
   }
   return {
     atalho, de, ate, deIso, ateIso, escolher,
+    /** Põe um período de datas (aaaa-mm-dd), como o de um mês escolhido no resumo. */
+    definir: (inicio: string, fim: string) => { setAtalho('outro'); setDe(inicio ? formatarDataIso(inicio) : ''); setAte(fim ? formatarDataIso(fim) : '') },
     limitado: Boolean(deIso || ateIso),
     mudarDe: (valor: string) => { setDe(valor); setAtalho('outro') },
     mudarAte: (valor: string) => { setAte(valor); setAtalho('outro') },
@@ -49,7 +57,7 @@ export function FiltroDePeriodo({ periodo }: { periodo: Periodo }) {
         valor={periodo.atalho}
         onChange={(valor) => periodo.escolher(valor as AtalhoDePeriodo)}
         opcoes={[
-          { valor: 'ano', nome: 'Este ano' }, { valor: 'passado', nome: 'Ano passado' }, { valor: 'tudo', nome: 'Tudo' },
+          { valor: 'ano', nome: 'Este ano' }, { valor: 'passado', nome: 'Ano passado' },
           ...(periodo.atalho === 'outro' ? [{ valor: 'outro', nome: 'Período escolhido' }] : []),
         ]}
       />

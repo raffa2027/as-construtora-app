@@ -1,7 +1,7 @@
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'resumo-empresa' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'resumo-despesas' | 'equipe-tecnica'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -18,9 +18,8 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'contas-a-receber', titulo: 'Contas a receber', curto: 'A receber', grupo: 'Financeiro', rota: '/contas-a-receber', soAdministrador: true },
   { id: 'fluxo', titulo: 'A pagar e a receber', curto: 'Fluxo', grupo: 'Financeiro', rota: '/a-pagar-e-a-receber', soAdministrador: true },
   { id: 'resultado', titulo: 'Resultado das obras', curto: 'Resultado', grupo: 'Financeiro', rota: '/resultado-das-obras', soAdministrador: true },
-  { id: 'despesas-empresa', titulo: 'Despesas da empresa', curto: 'Desp. empresa', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
+  { id: 'despesas-empresa', titulo: 'Despesas administrativas', curto: 'Desp. adm.', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
   { id: 'contas-recorrentes', titulo: 'Contas recorrentes', curto: 'Recorrentes', grupo: 'Financeiro', rota: '/cadastros/contas-recorrentes', soAdministrador: true },
-  { id: 'resumo-empresa', titulo: 'Despesas administrativas', curto: 'Desp. adm.', grupo: 'Financeiro', rota: '/empresa/resumo', soAdministrador: true },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Financeiro', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Financeiro', rota: '/cadastros/condicoes-pagamento', soAdministrador: true },
   { id: 'empresas', titulo: 'Empresas e contas', curto: 'Empresas', grupo: 'Financeiro', rota: '/cadastros/empresas', soAdministrador: true },

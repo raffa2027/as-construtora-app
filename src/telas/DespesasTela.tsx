@@ -1,3 +1,4 @@
+import { AbasDespesasAdministrativas } from '@/telas/AbasDespesasAdministrativas'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -235,7 +236,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const [avisoDoQuadro, setAvisoDoQuadro] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
-  const titulo = obraId ? 'Despesas da obra' : 'Despesas da empresa'
+  const titulo = obraId ? 'Despesas da obra' : 'Despesas administrativas'
   const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
   if (obraId && !obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
@@ -269,6 +270,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
     >
       <RolarParaOTopoQuando quando={novo} />
       <View style={{ gap: 10 }}>
+        {!obraId && !novo ? <AbasDespesasAdministrativas ativa="lancamentos" /> : null}
         {!novo ? <Text style={estilos.detalhe}>{obraId ? 'Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.' : 'Contabilidade, taxas e documentos da empresa e outras despesas que não são de uma obra. Só o administrador vê e lança.'}</Text> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />

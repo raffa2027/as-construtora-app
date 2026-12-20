@@ -1,6 +1,6 @@
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { cidadeEData, valorPorExtenso } from '@/domain/contratoDivida'
-import { comarcaDaObra, configuracaoDeVendas } from '@/domain/empresas'
+import { comarcaDaObra, configuracaoDeVendas, credorPadraoDoExtra } from '@/domain/empresas'
 import { formatarCnpj, formatarCpf } from '@/domain/pessoa'
 import type { BaseDados } from '@/domain/tipos'
 import { compradoresDaVenda } from '@/domain/vendas'
@@ -49,7 +49,7 @@ export function montarPromissorias(base: BaseDados, vendaId: string, parcelaIds:
   compradores.forEach((c, i) => {
     if (!c.endereco?.trim()) faltas.push(`${compradores.length > 1 ? `${i + 1}º comprador (${c.nome})` : `Comprador ${c.nome}`}: falta o endereço onde mora.`)
   })
-  const empresa = base.empresas.find((item) => item.id === (extra.credorId ?? obra.empresaDeVendasId))
+  const empresa = base.empresas.find((item) => item.id === (extra.credorId ?? credorPadraoDoExtra(base, obra)))
   if (!empresa) faltas.push('Empresa que recebe (cartão Valor extra do cliente, ou empresa da obra).')
   const escolhidas = [...extra.parcelas].sort((a, b) => a.numero - b.numero).filter((p) => parcelaIds.includes(p.id))
   if (escolhidas.length === 0) faltas.push('Escolha ao menos uma parcela.')

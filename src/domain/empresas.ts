@@ -110,6 +110,19 @@ export const etapasAtivas = (base: Pick<BaseDados, 'configuracoesVendas'>): Chav
   return ETAPAS_DA_VENDA.filter((chave) => ETAPAS_OBRIGATORIAS.includes(chave) || !desligadas.includes(chave))
 }
 
+/**
+ * Quem aparece como credor do valor extra quando ninguém escolheu. Filial do RET vive sob o CNPJ da construtora e a conta é a mesma:
+ * o credor padrão é a construtora (se houver uma só). SPE e as demais: a própria empresa da obra; o administrador troca no cartão do valor extra.
+ */
+export function credorPadraoDoExtra(base: Pick<BaseDados, 'empresas'>, obra: { empresaDeVendasId?: string | null }): string | null {
+  const daObra = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
+  if (daObra?.tipo === 'FILIAL_RET') {
+    const construtoras = base.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa)
+    if (construtoras.length === 1) return construtoras[0]!.id
+  }
+  return obra.empresaDeVendasId ?? null
+}
+
 export const HONORARIOS_PADRAO = 20
 
 /** Honorários do contrato: o que as configurações dizem, ou 20%. */

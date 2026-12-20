@@ -1,5 +1,5 @@
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { enderecoDaEmpresa, comarcaDaObra, honorariosDoContrato, configuracaoDeVendas } from '@/domain/empresas'
+import { credorPadraoDoExtra, enderecoDaEmpresa, comarcaDaObra, honorariosDoContrato, configuracaoDeVendas } from '@/domain/empresas'
 import { formatarCnpj, formatarCpf } from '@/domain/pessoa'
 import type { BaseDados, ClienteDaVenda, Obra, VendaUnidade } from '@/domain/tipos'
 import { compradoresDaVenda, tituloDaUnidade } from '@/domain/vendas'
@@ -147,7 +147,7 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
     const vazios = campos.filter(([, valor]) => !valor?.trim()).map(([nome]) => nome)
     if (vazios.length > 0) faltas.push(`${quem}: falta ${vazios.join(', ')}.`)
   })
-  const empresa = base.empresas.find((item) => item.id === (extra?.credorId ?? obra.empresaDeVendasId))
+  const empresa = base.empresas.find((item) => item.id === (extra?.credorId ?? credorPadraoDoExtra(base, obra)))
   if (!empresa) faltas.push('Empresa que vende a obra (Dados da obra).')
   else if (!enderecoDaEmpresa(empresa)) faltas.push(`Endereço da sede de ${empresa.razaoSocial} (menu Financeiro > Empresas e contas).`)
   const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
   configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
-  comarcaDaObra, honorariosDoContrato,
+  comarcaDaObra, credorPadraoDoExtra, honorariosDoContrato,
 } from '@/domain/empresas'
 import { atualizarObra } from '@/domain/operacoes'
 import type { EntradaEmpresa } from '@/domain/empresas'
@@ -98,6 +98,17 @@ describe('configurações de vendas', () => {
     if (!so.ok) throw new Error(so.erro)
     expect(honorariosDoContrato(so.base)).toBe(15)
     expect(comarcaDaObra(so.base, { cidade: 'X' })).toBe('Aparecida de Goiânia')
+  })
+  it('o credor padrão do valor extra: filial do RET usa a construtora; SPE fica com ela mesma', () => {
+    const emp = (id: string, tipo: 'CONSTRUTORA' | 'SPE' | 'FILIAL_RET', inativa = false) => ({ id, tipo, razaoSocial: id, cnpj: '11222333000181', contas: [], inativa }) as never
+    const base = { empresas: [emp('c1', 'CONSTRUTORA'), emp('s1', 'SPE'), emp('f1', 'FILIAL_RET')] }
+    expect(credorPadraoDoExtra(base, { empresaDeVendasId: 'f1' })).toBe('c1')
+    expect(credorPadraoDoExtra(base, { empresaDeVendasId: 's1' })).toBe('s1')
+    expect(credorPadraoDoExtra(base, {})).toBeNull()
+    // duas construtoras ativas: não adivinha, fica com a filial
+    expect(credorPadraoDoExtra({ empresas: [...base.empresas, emp('c2', 'CONSTRUTORA')] }, { empresaDeVendasId: 'f1' })).toBe('f1')
+    // construtora inativa não conta
+    expect(credorPadraoDoExtra({ empresas: [emp('c1', 'CONSTRUTORA', true), emp('f1', 'FILIAL_RET')] }, { empresaDeVendasId: 'f1' })).toBe('f1')
   })
 })
 

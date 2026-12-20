@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { configuracaoDeVendas, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, credorPadraoDoExtra, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
@@ -708,7 +708,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         ) : null}
       </PainelRecolhivel>
 
-      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} empresaPadraoId={obra.empresaDeVendasId ?? null} />
+      <SecaoExtra base={base} venda={venda} podeLancar={podeLancar} admin={admin} preco={unidade.valorPedido} empresaPadraoId={credorPadraoDoExtra(base, obra)} />
 
 
       {podeLancar && aberta ? (

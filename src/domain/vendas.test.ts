@@ -4,6 +4,7 @@ import { alertasDoUsuario } from '@/domain/alertas'
 import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
+import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
@@ -647,6 +648,38 @@ describe('contrato de confissão de dívida', () => {
     if (!nota.ok) throw new Error(nota.faltas.join(' | '))
     expect(nota.notas[0]!.paragrafos.map((p) => p.replace(/\u00a0/g, ' '))).toEqual(['Pague R$ 7.200,00 em 05/07/2027'])
     expect(MODELO_PADRAO_DA_PROMISSORIA).toContain('{{VALOR}}')
+  })
+
+  it('carnê do cliente: parcelas, como pagar e o que acontece no atraso', () => {
+    const { base, admin, vendaId } = pronta(true)
+    const sem = montarCarne(base, vendaId)
+    if (!sem.ok) throw new Error(sem.faltas.join(' | '))
+    expect(sem.avisos).toHaveLength(0)
+    expect(sem.carne.pagamento).toContain('Favorecido: SPE Tabata Ltda')
+    expect(sem.carne.pagamento).not.toContain('PIX')
+    const comConta: BaseDados = { ...base, empresas: base.empresas.map((e) => ({ ...e, contas: e.contas.map((c) => ({ ...c, pix: 'financeiro@tabata.com.br', tipoConta: 'CORRENTE' as const })) })) }
+    const venda = comConta.vendasUnidade.find((v) => v.id === vendaId)!
+    const recebida = receberParcelaDoExtra(comConta, admin, vendaId, venda.extraDoCliente!.parcelas[0]!.id, '10/07/2027')
+    if (!recebida.ok) throw new Error(recebida.erro)
+    const r = montarCarne(recebida.base, vendaId)
+    if (!r.ok) throw new Error(r.faltas.join(' | '))
+    expect(r.avisos).toHaveLength(0)
+    const texto = JSON.stringify(r.carne).replace(/\u00a0/g, ' ')
+    expect(r.carne.pagamento).toContain('PIX (chave): financeiro@tabata.com.br')
+    expect(r.carne.pagamento).toContain('Favorecido: SPE Tabata Ltda')
+    expect(r.carne.atraso).toContain('multa de 10% e juros de 3% ao mês')
+    expect(r.carne.linhas.map((l) => l.situacao)).toEqual(['Paga em 10/07/2027', 'A pagar'])
+    expect(texto).toContain('R$ 7.200,00')
+    expect(r.carne.devedores).toHaveLength(2)
+    const html = carneEmHtml(r.carne)
+    expect(html).toContain('CRONOGRAMA DE PAGAMENTO')
+    expect(html).toContain('Falta pagar')
+    // marcador de pagamento no contrato só exige a conta se o modelo usar
+    const modelo = salvarConfiguracaoDeVendas(comConta, admin, { jurosMensalPercentual: 3, multaPercentual: 10, modeloDoContrato: 'Pague em: {{DADOS_PARA_PAGAMENTO}}' })
+    if (!modelo.ok) throw new Error(modelo.erro)
+    const contrato = montarContrato(modelo.base, vendaId, '2026-12-20')
+    expect(contrato.ok).toBe(false)
+    if (!contrato.ok) expect(contrato.faltas.some((f) => f.includes('Conta de recebimento'))).toBe(false)
   })
 
 })

@@ -2,7 +2,7 @@ import { MARCADORES_DA_PROMISSORIA, marcadoresDesconhecidos } from '@/domain/mar
 import type { Resultado } from '@/domain/operacoes'
 import { cnpjValido, formatarCep, formatarCnpj, soDigitos } from '@/domain/pessoa'
 import {
-  ETAPAS_DA_VENDA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
+  ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, TIPOS_DE_CONTA_DA_EMPRESA, TIPOS_DE_EMPRESA,
   UFS, type BaseDados, type ChaveEtapaVenda, type ConfiguracaoDeVendas, type ContaDaEmpresa, type Empresa, type Obra, type Relogio, type TipoDeContaDaEmpresa, type TipoDeEmpresa,
 } from '@/domain/tipos'
 
@@ -33,6 +33,14 @@ export type EntradaConta = { id?: string; apelido: string; banco: string; agenci
 export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
 
 /** Endereço da sede em uma linha, para o contrato. */
+/** Para o cliente pagar: titular, banco, agência, conta e PIX. Vazio se a conta não foi escolhida. */
+export function dadosParaPagamento(empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>, conta: Pick<ContaDaEmpresa, 'banco' | 'agencia' | 'conta' | 'tipoConta' | 'pix'> | undefined): string {
+  if (!conta) return ''
+  const banco = [conta.banco, conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `conta ${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean).join(', ')
+  const pix = conta.pix ? `PIX (chave): ${conta.pix}` : ''
+  return [`Favorecido: ${empresa.razaoSocial}, CNPJ ${formatarCnpj(empresa.cnpj)}`, banco, pix].filter(Boolean).join('. ')
+}
+
 export function enderecoDaEmpresa(empresa: Pick<Empresa, 'logradouro' | 'numero' | 'bairro' | 'cidade' | 'uf' | 'cep'>): string {
   const rua = [empresa.logradouro, empresa.numero].filter(Boolean).join(', ')
   const cidade = [empresa.cidade, empresa.uf].filter(Boolean).join('-')

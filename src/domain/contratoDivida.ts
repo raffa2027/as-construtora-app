@@ -1,5 +1,5 @@
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { credorPadraoDoExtra, enderecoDaEmpresa, comarcaDaObra, honorariosDoContrato, configuracaoDeVendas } from '@/domain/empresas'
+import { credorPadraoDoExtra, dadosParaPagamento, enderecoDaEmpresa, comarcaDaObra, honorariosDoContrato, configuracaoDeVendas } from '@/domain/empresas'
 import { formatarCnpj, formatarCpf } from '@/domain/pessoa'
 import type { BaseDados, ClienteDaVenda, Obra, VendaUnidade } from '@/domain/tipos'
 import { compradoresDaVenda, tituloDaUnidade } from '@/domain/vendas'
@@ -153,6 +153,8 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
   const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)
   if (!matricula) faltas.push('Matrícula do imóvel (aba Imóvel).')
   if (!(obra.endereco ?? '').trim()) faltas.push('Endereço da obra (Dados da obra).')
+  const pagamento = empresa ? dadosParaPagamento(empresa, empresa.contas.find((item) => item.id === extra?.contaId)) : ''
+  if (!pagamento && modeloDoContrato(base).includes('{{DADOS_PARA_PAGAMENTO}}')) faltas.push('Conta de recebimento do credor (cartão Valor extra do cliente).')
   if (extra && (extra.jurosMensalPercentual === null || extra.multaPercentual === null)) faltas.push('Juros e multa por atraso (cartão Valor extra do cliente).')
   if (faltas.length > 0 || !extra || !empresa || !matricula) return { ok: false, faltas }
 
@@ -174,6 +176,7 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
     JUROS: percentual(extra.jurosMensalPercentual!),
     HONORARIOS: percentual(honorariosDoContrato(base)),
     COMARCA: comarcaDaObra(base, obra),
+    DADOS_PARA_PAGAMENTO: pagamento,
     CIDADE_E_DATA: `${obra.cidade}${obra.uf ? `-${obra.uf}` : ''}, ${hojeData.getDate()} de ${MESES[hojeData.getMonth()]} de ${hojeData.getFullYear()}.`,
   }
   const blocos: TextoDoContrato['blocos'] = []

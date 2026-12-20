@@ -17,6 +17,7 @@ import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosT
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
 import { contratoEmHtml, montarContrato } from '@/domain/contratoDivida'
+import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { montarPromissorias, promissoriasEmHtml } from '@/domain/promissorias'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -141,6 +142,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
             {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
             {venda ? <SecaoPromissorias base={base} venda={venda} podeLancar={podeLancar} /> : null}
+            {venda ? <SecaoCarne base={base} venda={venda} podeLancar={podeLancar} /> : null}
             <SecaoTodosOsDocumentos base={base} unidade={unidade} obra={obra} />
           </>
         ) : null}
@@ -385,6 +387,35 @@ function SecaoPromissorias({ base, venda, podeLancar }: { base: BaseDados; venda
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar notas promissórias (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-promissorias" /> : null}
       <Text style={estilos.detalhe}>Depois de assinadas, guarde no cartão Incluir documento, no alto, com o tipo Promissórias (assinadas).</Text>
+    </PainelRecolhivel>
+  )
+}
+
+/** O cronograma de pagamento (carnê) que o cliente leva para saber o que paga e quando. */
+function SecaoCarne({ base, venda, podeLancar }: { base: BaseDados; venda: VendaUnidade; podeLancar: boolean }) {
+  const [erro, setErro] = useState('')
+  const [gerando, setGerando] = useState(false)
+  if (!venda.extraDoCliente || venda.extraDoCliente.parcelas.length === 0) return null
+  const preparado = montarCarne(base, venda.id)
+  async function gerar() {
+    if (!preparado.ok) return
+    setErro('')
+    setGerando(true)
+    try {
+      await entregarPdf(carneEmHtml(preparado.carne), 'Cronograma de pagamento')
+    } catch (falha) {
+      setErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível gerar o PDF.')
+    } finally {
+      setGerando(false)
+    }
+  }
+  return (
+    <PainelRecolhivel titulo="Carnê do cliente" resumo={preparado.ok ? 'Cronograma de pagamento' : `Faltam ${preparado.faltas.length} informações`}>
+      <Text style={estilos.detalhe}>Uma folha para o cliente levar: as parcelas com as datas e os valores, como pagar (conta e PIX) e o que acontece no atraso. As parcelas já recebidas aparecem como pagas.</Text>
+      {!preparado.ok ? <View style={{ gap: 4 }}>{preparado.faltas.map((falta) => <Text key={falta} style={estilos.detalhe}>{`• ${falta}`}</Text>)}</View> : null}
+      {preparado.ok ? preparado.avisos.map((aviso) => <Faixa key={aviso} tom="alerta" texto={aviso} />) : null}
+      {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      {podeLancar ? <Botao rotulo={gerando ? 'Gerando…' : 'Gerar carnê (PDF)'} desabilitado={!preparado.ok || gerando} onPress={() => void gerar()} testID="gerar-carne" /> : null}
     </PainelRecolhivel>
   )
 }

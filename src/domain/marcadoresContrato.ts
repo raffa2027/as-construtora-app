@@ -16,6 +16,7 @@ export const MARCADORES_DO_CONTRATO: { marcador: string; descricao: string }[] =
   { marcador: 'HONORARIOS', descricao: 'Percentual dos honorários de advogado (das configurações de vendas).' },
   { marcador: 'COMARCA', descricao: 'A comarca do foro (da obra, ou a padrão das configurações).' },
   { marcador: 'CIDADE_E_DATA', descricao: 'Cidade da obra e a data de hoje por extenso.' },
+  { marcador: 'DADOS_PARA_PAGAMENTO', descricao: 'Favorecido, banco, agência, conta e PIX da conta escolhida no valor extra. Não vem no modelo padrão.' },
   { marcador: 'ASSINATURAS', descricao: 'Os campos de assinatura do credor, dos devedores e das duas testemunhas.' },
 ]
 

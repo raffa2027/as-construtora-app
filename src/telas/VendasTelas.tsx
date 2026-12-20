@@ -864,11 +864,25 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
             {extra.parcelas.map((parcela, indice) => (
               <View key={parcela.id}>
               <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderTopWidth: indice === 0 ? 0 : 1, borderTopColor: tema.borda }}>
-                <Text style={estilos.subtitulo}>{`${parcela.numero}ª parcela · ${formatarMoeda(parcela.valor)}`}</Text>
+                {(() => {
+                  const situacao = parcela.recebidaEm ? { texto: 'Recebida', cor: tema.sucesso, fundo: tema.sucessoFundo }
+                    : parcela.baixa ? { texto: 'Baixada', cor: tema.apagado, fundo: tema.suave }
+                    : parcela.vencimento < hojeIso() ? { texto: 'Vencida', cor: tema.perigo, fundo: tema.perigoFundo }
+                    : { texto: 'A receber', cor: tema.info, fundo: tema.infoFundo }
+                  return (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={[estilos.subtitulo, { flex: 1 }]}>{`${parcela.numero}ª parcela · ${formatarMoeda(parcela.valor)}`}</Text>
+                      <View style={{ backgroundColor: situacao.fundo, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
+                        <Text style={{ color: situacao.cor, fontWeight: '700', fontSize: 12 }}>{situacao.texto}</Text>
+                      </View>
+                    </View>
+                  )
+                })()}
                 {[
                   `Vencimento: ${formatarDataIso(parcela.vencimento)}`,
-                  parcela.recebidaEm ? `Situação: recebida em ${formatarDataIso(parcela.recebidaEm)}` : parcela.baixa ? `Situação: baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)}\nMotivo: ${parcela.baixa.motivo}` : parcela.vencimento < hojeIso() ? 'Situação: em atraso' : 'Situação: a receber',
-                ].map((linha) => <Text key={linha} style={linha === 'Situação: em atraso' ? [estilos.detalhe, { color: tema.perigo, fontWeight: '700' }] : estilos.detalhe}>{linha}</Text>)}
+                  parcela.recebidaEm ? `Recebida em ${formatarDataIso(parcela.recebidaEm)}` : '',
+                  parcela.baixa ? `Baixada sem pagamento em ${formatarDataIso(parcela.baixa.em)}\nMotivo: ${parcela.baixa.motivo}` : '',
+                ].filter(Boolean).map((linha) => <Text key={linha} style={estilos.detalhe}>{linha}</Text>)}
                 {admin ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                     {parcela.baixa ? (

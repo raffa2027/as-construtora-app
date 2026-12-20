@@ -824,7 +824,8 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
         ) : (
           <>
             {contasDoCredor.length > 1 ? <Text style={estilos.detalhe}>{`Esta empresa tem ${contasDoCredor.length} contas. Escolha qual vai no carnê e no contrato.`}</Text> : null}
-            <Seletor rotulo="Conta para pagamento (vai no carnê e no contrato)" valor={contaId} permitirVazio rotuloVazio="Escolher a conta" opcoes={contasDoCredor.map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+            <Seletor rotulo="Escolher conta para recebimento" valor={contaId} permitirVazio rotuloVazio="Escolher a conta" opcoes={contasDoCredor.map((item) => ({ valor: item.id, rotulo: rotuloDaConta(item) }))} onChange={setContaId} erro={formulario.erros.contaId} />
+            <Text style={estilos.detalhe}>Observação: a conta escolhida aparece no carnê e no contrato.</Text>
             {contaEscolhida ? <Text style={estilos.detalhe}>{`${contaEscolhida.banco}, agência ${contaEscolhida.agencia}, conta ${contaEscolhida.conta}${contaEscolhida.pix ? ` · PIX: ${contaEscolhida.pix}` : ' · sem PIX cadastrado'}`}</Text> : null}
           </>
         )

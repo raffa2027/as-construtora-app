@@ -817,6 +817,12 @@ describe('contrato de confissão de dívida', () => {
     const htmlAt = resultadoEmHtml(comAtendimento, 'o1', true, '2027-01-10')
     expect(htmlAt).toContain('Atendimentos de pós-obra')
     expect(htmlAt).toContain('Refeito o reboco')
+    expect(htmlAt).not.toContain('Material de pós-obra')
+    const pedido = { id: 'p1', obraId: 'o1', numero: 1, revisao: 1, situacao: 'aprovado', criadoEm: '2027-01-02T10:00:00.000Z', atualizadoEm: '2027-01-02T10:00:00.000Z', decididoEm: '2027-01-03T10:00:00.000Z', fornecedorId: null, desconto: 0, observacao: '', atendimentoId: 'at1', itens: [{ id: 'i1', materialId: 'm', nome: 'Tinta', unidade: 'LT', quantidade: 2, precoUnitario: 150, destino: { tipo: 'pos_obra' } }] } as never
+    const htmlMat = resultadoEmHtml({ ...comAtendimento, pedidos: [...comAtendimento.pedidos, pedido] }, 'o1', true, '2027-01-10')
+    expect(htmlMat).toContain('Material de pós-obra')
+    expect(htmlMat).toContain('Pedido 1')
+    expect(htmlMat).toContain('Apto 101')
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
     expect(html).toContain('data:image/png;base64')

@@ -33,13 +33,22 @@ describe('regime e CNPJ da obra', () => {
     if (!r.ok) throw new Error(r.erro)
     expect(r.base.dadosFiscaisObra[0]!.cnpjDaObra).toMatchObject({ cnpj: '11.222.333/0001-81', situacao: 'ativo', abertoEm: '2026-03-01' })
   })
-  // Desligado até o módulo de vendas existir (o encerramento é depois da última venda). Religar junto com o módulo.
-  it.skip('avisa o administrador quando a obra termina com o CNPJ aberto, e para quando encerra', () => {
+  it('avisa o administrador só quando todas as vendas terminam com o CNPJ aberto, e para quando encerra', () => {
     const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())
     if (!r.ok) throw new Error(r.erro)
     const emExecucao = r.base
     expect(cnpjsParaEncerrar(emExecucao, admin.id)).toHaveLength(0)
-    const concluida: BaseDados = { ...emExecucao, obras: emExecucao.obras.map((item) => ({ ...item, status: 'OBRA CONCLUÍDA' as const })) }
+    const concluidaSemVendas: BaseDados = {
+      ...emExecucao,
+      obras: emExecucao.obras.map((item) => ({ ...item, status: 'OBRA CONCLUÍDA' as const })),
+      unidades: [{ id: 'u1', obraId: 'o1', numero: '101' } as never, { id: 'u2', obraId: 'o1', numero: '102' } as never],
+    }
+    // Obra concluída, mas as vendas não terminaram: ainda não avisa.
+    expect(cnpjsParaEncerrar(concluidaSemVendas, admin.id)).toHaveLength(0)
+    const venda = (unidadeId: string, concluida: boolean) => ({ id: `v-${unidadeId}`, obraId: 'o1', unidadeId, etapas: concluida ? [{ chave: 'recebido' }] : [] }) as never
+    const umaPendente: BaseDados = { ...concluidaSemVendas, vendasUnidade: [venda('u1', true), venda('u2', false)] }
+    expect(cnpjsParaEncerrar(umaPendente, admin.id)).toHaveLength(0)
+    const concluida: BaseDados = { ...concluidaSemVendas, vendasUnidade: [venda('u1', true), venda('u2', true)] }
     expect(cnpjsParaEncerrar(concluida, admin.id)).toHaveLength(1)
     expect(alertasDoUsuario(concluida, admin, inicial.perfis.find((item) => item.id === admin.perfilId)!, '2026-12-17').some((alerta) => alerta.id === 'cnpj-obra-o1')).toBe(true)
     const fechada = salvarRegimeDaObra(concluida, admin.id, 'o1', ret({ situacao: 'encerrado', encerradoEm: '30/11/2026' }))

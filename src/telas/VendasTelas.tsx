@@ -526,6 +526,9 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [dataEtapa, setDataEtapa] = useState(formatarDataIso(hojeIso()))
   const [notaEtapa, setNotaEtapa] = useState('')
   const [comObservacao, setComObservacao] = useState(false)
+  const [desfazendoRecebimento, setDesfazendoRecebimento] = useState(false)
+  const [motivoDesfazer, setMotivoDesfazer] = useState('')
+  const [opcaoComissao, setOpcaoComissao] = useState<'cancelar' | 'adiantamento' | null>(null)
   const [contaRecebida, setContaRecebida] = useState<string | null>(null)
   const [comprovanteRecebido, setComprovanteRecebido] = useState<ArquivoRevisao[]>([])
   const empresaDaObra = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
@@ -595,6 +598,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
     </View>
   )
   const calculo = comissaoDaVenda(venda)
+  const contaDaComissao = venda.comissaoDespesaId ? base.despesas.find((item) => item.id === venda.comissaoDespesaId) : undefined
   const aberta = situacao !== 'concluida'
 
   async function registrar(chave: Parameters<typeof registrarEtapa>[3]['chave']) {
@@ -677,12 +681,36 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             </View>
           </View>
         ))}
-        {admin && podeLancar && venda.etapas.length > 0 && !aberta ? (
-          <View style={{ gap: 6 }}>
-            <Text style={estilos.detalhe}>Venda concluída. Se o recebimento foi marcado por engano, desfaça a última etapa: a venda volta a ficar em andamento.</Text>
-            <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} testID="desfazer-etapa-concluida"
-              onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Desfaz o recebimento do dinheiro e a venda volta a ficar em andamento. Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} />
+        {(venda.etapasDesfeitas ?? []).map((item, indice) => (
+          <View key={`${item.em}-${indice}`} style={estilos.passo}>
+            <Text style={[estilos.passoMarca, { color: tema.apagado }]}>↶</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={estilos.valor}>{`${ROTULO_ETAPA[item.chave as keyof typeof ROTULO_ETAPA] ?? item.chave} desfeito`}</Text>
+              <Text style={estilos.detalhe}>{`${formatarDataIso(item.em)} · ${item.porNome} · ${item.motivo}${item.comissao === 'cancelada' ? ' · conta da comissão cancelada' : item.comissao === 'adiantamento' ? ' · comissão mantida como pagamento antes do depósito' : ''}`}</Text>
+            </View>
           </View>
+        ))}
+        {admin && podeLancar && venda.etapas.length > 0 && !aberta ? (
+          desfazendoRecebimento ? (
+            <View style={{ gap: 8 }}>
+              <Faixa tom="alerta" texto="Use só se o recebimento foi marcado por engano. A venda volta a ficar em andamento e o valor da Caixa volta a ser a receber." />
+              {contaDaComissao ? (
+                <>
+                  <Text style={estilos.detalhe}>{`A comissão já tem conta: ${formatarMoeda(contaDaComissao.valor)}, ${contaDaComissao.situacao === 'a_pagar' ? 'ainda a pagar' : `paga em ${formatarDataIso(contaDaComissao.data)}`}.`}</Text>
+                  <Seletor rotulo="O que fazer com a comissão" valor={opcaoComissao} opcoes={[
+                    { valor: 'cancelar', rotulo: 'Cancelar a conta da comissão' },
+                    { valor: 'adiantamento', rotulo: 'Manter, como pagamento antes do depósito da Caixa' },
+                  ]} onChange={(valor) => setOpcaoComissao(valor as 'cancelar' | 'adiantamento' | null)} permitirVazio rotuloVazio="Escolha" erro={formulario.erros.comissao} />
+                </>
+              ) : null}
+              <Campo rotulo="Motivo" valor={motivoDesfazer} onChange={setMotivoDesfazer} multilinha erro={formulario.erros.motivo} />
+              <Botao pequeno rotulo="Desfazer o recebimento" variante="perigo" desabilitado={formulario.salvando} testID="confirmar-desfazer-recebimento"
+                onPress={async () => { if (await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id, { motivo: motivoDesfazer, ...(opcaoComissao ? { comissao: opcaoComissao } : {}) }, relogio), 'ficar')) { setDesfazendoRecebimento(false); setMotivoDesfazer(''); setOpcaoComissao(null) } }} />
+              <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => setDesfazendoRecebimento(false)} />
+            </View>
+          ) : (
+            <Botao pequeno rotulo="Desfazer o recebimento" variante="fantasma" testID="desfazer-etapa-concluida" onPress={() => setDesfazendoRecebimento(true)} />
+          )
         ) : null}
       </PainelRecolhivel>
 

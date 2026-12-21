@@ -325,6 +325,39 @@ describe('custos da venda e conta da comissão', () => {
     expect(custosDaUnidade(conta.base, 'u1')[0]).toMatchObject({ valor: 3500, observacao: '' })
     expect(vendaAtiva(conta.base, 'u1')!.comissaoAdiantada).toBeUndefined()
   })
+
+  it('desfazer o recebimento pede o motivo e, com a comissão gerada, o que fazer com ela', () => {
+    const { base, admin, eng, vendaId } = comCategorias()
+    let atual = base
+    const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento', 'recebido'] as const
+    for (const chave of passos) {
+      const cliente = chave === 'minuta' ? { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' } : undefined
+      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente, valorCaixa: chave === 'minuta' ? 100000 : undefined }, relogio)
+      if (!r.ok) throw new Error(r.erro)
+      atual = r.base
+    }
+    const c = definirComissaoDaVenda(atual, admin, vendaId, { percentual: 3, extra: 500, motivoDoExtra: 'Bônus' })
+    if (!c.ok) throw new Error(c.erro)
+    const gerada = gerarContaDaComissao(c.base, admin, vendaId, { vencimento: '22/12/2026', adiantamento: false }, relogio)
+    if (!gerada.ok) throw new Error(gerada.erro)
+    // sem motivo e sem escolha: recusa
+    expect(desfazerUltimaEtapa(gerada.base, admin, vendaId, {}, relogio).ok).toBe(false)
+    expect(desfazerUltimaEtapa(gerada.base, admin, vendaId, { motivo: 'Marcado por engano' }, relogio).ok).toBe(false)
+    // manter a conta como adiantamento
+    const manter = desfazerUltimaEtapa(gerada.base, admin, vendaId, { motivo: 'Marcado por engano', comissao: 'adiantamento' }, relogio)
+    if (!manter.ok) throw new Error(manter.erro)
+    const vendaMantida = vendaAtiva(manter.base, 'u1')!
+    expect(situacaoDaVenda(vendaMantida)).toBe('em_andamento')
+    expect(vendaMantida.comissaoAdiantada).toBe(true)
+    expect(vendaMantida.etapasDesfeitas?.[0]).toMatchObject({ chave: 'recebido', motivo: 'Marcado por engano', comissao: 'adiantamento' })
+    expect(custosDaUnidade(manter.base, 'u1')[0]!.observacao).toContain('Pagamento antes do depósito da Caixa')
+    // cancelar a conta
+    const cancelar = desfazerUltimaEtapa(gerada.base, admin, vendaId, { motivo: 'Marcado por engano', comissao: 'cancelar' }, relogio)
+    if (!cancelar.ok) throw new Error(cancelar.erro)
+    expect(custosDaUnidade(cancelar.base, 'u1')).toHaveLength(0)
+    expect(vendaAtiva(cancelar.base, 'u1')!.comissaoDespesaId).toBeUndefined()
+    expect(vendaAtiva(cancelar.base, 'u1')!.etapasDesfeitas?.[0]!.comissao).toBe('cancelada')
+  })
 })
 
 describe('valor de venda da unidade', () => {
@@ -526,7 +559,7 @@ describe('valor extra do cliente', () => {
     expect(contasAReceber(completa.base, '2026-12-20')[0]!.conta).toContain('Conta SPE')
     expect(vendaAtiva(completa.base, 'u1')!.anexos[0]).toMatchObject({ tipoDoc: 'Comprovante de recebimento' })
     // desfazer o recebimento limpa a conta
-    const desfeita = desfazerUltimaEtapa(completa.base, admin, vendaId)
+    const desfeita = desfazerUltimaEtapa(completa.base, admin, vendaId, { motivo: 'Marcada por engano' }, relogio)
     if (!desfeita.ok) throw new Error(desfeita.erro)
     expect(contasAReceber(desfeita.base, '2026-12-20')[0]).toMatchObject({ situacao: 'a_receber', conta: '' })
   })

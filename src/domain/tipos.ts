@@ -326,6 +326,8 @@ export type VendaUnidade = {
   /** Alíquota do RET desta venda, 1% ou 4% conforme a renda do comprador. Sem valor, 1%. Só vale em obra RET. */
   aliquotaRet?: 1 | 4
   comissaoAdiantada?: boolean
+  /** Etapas que o administrador desfez (hoje, o recebimento marcado por engano), com o motivo e o que foi feito com a comissão. */
+  etapasDesfeitas?: { chave: string; em: string; porNome: string; motivo: string; comissao?: 'cancelada' | 'adiantamento' }[]
   desistiuEm?: string
   motivoDaDesistencia?: string
   criadoEm: string

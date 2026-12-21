@@ -445,16 +445,41 @@ export function contasAReceber(base: BaseDados, hoje: string): ContaAReceber[] {
   return lista
 }
 
+export type OpcoesDeDesfazer = {
+  /** Obrigatório ao desfazer o recebimento: por que foi desfeito. */
+  motivo?: string
+  /** Com a conta da comissão já gerada: cancelar a conta, ou mantê-la marcada como pagamento antes do depósito da Caixa. */
+  comissao?: 'cancelar' | 'adiantamento'
+}
+
 /** Só o administrador desfaz a última etapa, quando foi marcada por engano. */
-export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: string): Resultado {
+export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: string, opcoes: OpcoesDeDesfazer = {}, relogio?: Relogio): Resultado {
   const achada = vendaEditavel(base, autorId, vendaId)
   if (typeof achada === 'string') return { ok: false, erro: achada }
   if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador desfaz uma etapa já registrada.' }
-  const { venda } = achada
+  const { venda, autor } = achada
   if (venda.etapas.length === 0) return { ok: false, erro: 'Não há etapa para desfazer.' }
   const ultima = venda.etapas[venda.etapas.length - 1]!
-  const nova: VendaUnidade = { ...venda, etapas: venda.etapas.slice(0, -1), ...(ultima.chave === 'recebido' ? { recebidoEm: null, recebidoContaId: null, recebidoConta: '' } : {}) }
-  return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
+  if (ultima.chave !== 'recebido') {
+    return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, etapas: venda.etapas.slice(0, -1) }) }
+  }
+  const motivo = (opcoes.motivo ?? '').trim()
+  if (motivo.length < 3) return { ok: false, erro: 'Diga por que o recebimento está sendo desfeito.', erros: { motivo: 'Informe o motivo.' } }
+  const conta = venda.comissaoDespesaId ? base.despesas.find((item) => item.id === venda.comissaoDespesaId) : undefined
+  if (conta && !opcoes.comissao) return { ok: false, erro: 'A comissão já tem conta gerada. Escolha o que fazer com ela.', erros: { comissao: 'Escolha o que fazer com a comissão.' } }
+  const registro = { chave: 'recebido', em: (relogio?.agora() ?? new Date().toISOString()).slice(0, 10), porNome: autor.usuario.nome, motivo, ...(conta ? { comissao: opcoes.comissao === 'cancelar' ? ('cancelada' as const) : ('adiantamento' as const) } : {}) }
+  const { comissaoDespesaId: _conta, comissaoAdiantada: _adiantada, ...semComissao } = venda
+  const limpa: VendaUnidade = { ...venda, etapas: venda.etapas.slice(0, -1), recebidoEm: null, recebidoContaId: null, recebidoConta: '', etapasDesfeitas: [...(venda.etapasDesfeitas ?? []), registro] }
+  if (!conta) return { ok: true, id: venda.id, base: trocarVenda(base, limpa) }
+  if (opcoes.comissao === 'cancelar') {
+    const sem: VendaUnidade = { ...semComissao, etapas: limpa.etapas, recebidoEm: null, recebidoContaId: null, recebidoConta: '', etapasDesfeitas: limpa.etapasDesfeitas }
+    return { ok: true, id: venda.id, base: trocarVenda({ ...base, despesas: base.despesas.filter((item) => item.id !== conta.id) }, sem) }
+  }
+  // Mantém a conta, agora como pagamento antes do depósito da Caixa, que vai se repetir.
+  const marcada = conta.descricao.includes(AVISO_ADIANTAMENTO) ? conta.descricao : `${conta.descricao} · ${AVISO_ADIANTAMENTO}`
+  const observacao = conta.observacao.includes(AVISO_ADIANTAMENTO) ? conta.observacao : [conta.observacao, AVISO_ADIANTAMENTO].filter(Boolean).join(' · ')
+  const despesas = base.despesas.map((item) => (item.id === conta.id ? { ...item, descricao: marcada, observacao } : item))
+  return { ok: true, id: venda.id, base: trocarVenda({ ...base, despesas }, { ...limpa, comissaoAdiantada: true }) }
 }
 
 export type EntradaCliente = { nome: string; cpf: string; telefone: string; email: string; nacionalidade?: string; estadoCivil?: string; profissao?: string; identidade?: string; endereco?: string }

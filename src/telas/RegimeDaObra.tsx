@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
 import { formatarCnpj } from '@/domain/pessoa'
-import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, type EntradaRegime } from '@/domain/regimeObra'
+import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, unidadesSemVendaConcluida, type EntradaRegime } from '@/domain/regimeObra'
 import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
@@ -23,6 +23,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
   const dados = dadosFiscaisDaObra(base, obra.id)
   const atualizar = <K extends keyof EntradaRegime>(campo: K, valor: EntradaRegime[K]) => setEntrada((atual) => ({ ...atual, [campo]: valor }))
   const cnpj = dados?.cnpjDaObra
+  const faltam = unidadesSemVendaConcluida(base, obra.id)
   const linhas = [
     { titulo: 'Regime', valor: dados?.regime ? ROTULO_REGIME[dados?.regime] : '' },
     ...(dados?.regime && dados.regime !== 'ret' ? [{ titulo: 'Imposto sobre a Caixa', valor: `${String(dados.impostoPercentual ?? 6).replace('.', ',')}%${dados.impostoPercentual === undefined ? ' (padrão)' : ''}` }] : []),
@@ -49,10 +50,13 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
             ))}
           </Lista>
           {formulario.erro && !encerrando ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          {cnpj && temCnpjProprio(dados?.regime) && cnpj.situacao !== 'encerrado' && !encerrando ? (
+          {cnpj && temCnpjProprio(dados?.regime) && cnpj.situacao !== 'encerrado' && faltam.length > 0 ? (
+            <Faixa tom="alerta" texto={`Só dá para ${dados?.regime === 'spe' ? 'dar baixa na SPE' : 'encerrar a filial'} depois que todas as unidades tiverem a venda concluída. Faltam: ${faltam.join(', ')}.`} />
+          ) : null}
+          {cnpj && temCnpjProprio(dados?.regime) && cnpj.situacao !== 'encerrado' && !encerrando && faltam.length === 0 ? (
             <Botao rotulo={dados?.regime === 'spe' ? 'Dar baixa na SPE' : 'Encerrar a filial'} testID="encerrar-cnpj" onPress={() => { setDataEncerramento(''); setEncerrando(true) }} />
           ) : null}
-          {encerrando && cnpj && cnpj.situacao !== 'encerrado' ? (
+          {encerrando && cnpj && cnpj.situacao !== 'encerrado' && faltam.length === 0 ? (
             <View style={{ gap: 10 }}>
               <Faixa texto={`Registre só depois que o contador confirmar ${dados?.regime === 'spe' ? 'a baixa da SPE' : 'o encerramento da filial'}. Isto não encerra nada nos órgãos oficiais.`} />
               {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}

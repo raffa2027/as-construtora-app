@@ -117,6 +117,8 @@ export function encerrarCnpjDaObra(base: BaseDados, autorId: string, obraId: str
   if (typeof atual === 'string') return { ok: false, erro: atual }
   const { dados, cnpj } = atual
   if (cnpj.situacao === 'encerrado') return { ok: false, erro: 'Este CNPJ já está encerrado.' }
+  const faltam = unidadesSemVendaConcluida(base, obraId)
+  if (faltam.length) return { ok: false, erro: `Só dá para encerrar depois que todas as unidades tiverem a venda concluída. Faltam: ${faltam.join(', ')}.` }
   const dia = interpretarData(data)
   const rotulo = dados.regime === 'spe' ? 'da baixa' : 'do encerramento'
   if (!dia) return { ok: false, erro: `Informe a data ${rotulo}.`, erros: { encerradoEm: `Informe a data ${rotulo}.` } }
@@ -134,6 +136,14 @@ export function desfazerEncerramentoDoCnpj(base: BaseDados, autorId: string, obr
   if (cnpj.situacao !== 'encerrado') return { ok: false, erro: 'Este CNPJ não está encerrado.' }
   const novo: DadosFiscaisObra = { ...dados, cnpjDaObra: { ...cnpj, situacao: 'ativo', encerradoEm: null } }
   return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
+}
+
+/** Unidades da obra cuja venda ainda não chegou ao fim (dinheiro recebido), no formato "bloco · número". */
+export function unidadesSemVendaConcluida(base: Pick<BaseDados, 'unidades' | 'vendasUnidade'>, obraId: string): string[] {
+  return base.unidades
+    .filter((unidade) => unidade.obraId === obraId)
+    .filter((unidade) => !base.vendasUnidade.some((venda) => venda.unidadeId === unidade.id && !venda.desistiuEm && venda.etapas.some((etapa) => etapa.chave === 'recebido')))
+    .map((unidade) => [unidade.bloco, unidade.numero].filter(Boolean).join(' · '))
 }
 
 /** Todas as unidades da obra foram vendidas e a venda chegou ao fim (recebido). Obra sem unidade cadastrada não conta. */

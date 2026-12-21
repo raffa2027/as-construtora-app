@@ -56,6 +56,18 @@ describe('regime e CNPJ da obra', () => {
     expect(cnpjsParaEncerrar(fechada.base, admin.id)).toHaveLength(0)
   })
 
+  it('só encerra o CNPJ depois que todas as vendas estiverem concluídas', () => {
+    const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())
+    if (!r.ok) throw new Error(r.erro)
+    const unidades = [{ id: 'u1', obraId: 'o1', numero: '101' } as never, { id: 'u2', obraId: 'o1', numero: '102' } as never]
+    const venda = (unidadeId: string, concluida: boolean) => ({ id: `v-${unidadeId}`, obraId: 'o1', unidadeId, etapas: concluida ? [{ chave: 'recebido' }] : [] }) as never
+    const pendente = encerrarCnpjDaObra({ ...r.base, unidades, vendasUnidade: [venda('u1', true), venda('u2', false)] }, admin.id, 'o1', '10/12/2026')
+    expect(pendente.ok).toBe(false)
+    if (!pendente.ok) expect(pendente.erro).toContain('102')
+    expect(encerrarCnpjDaObra({ ...r.base, unidades, vendasUnidade: [venda('u1', true), venda('u2', true)] }, admin.id, 'o1', '10/12/2026').ok).toBe(true)
+    // Obra sem unidade cadastrada não tem venda para conferir.
+    expect(encerrarCnpjDaObra(r.base, admin.id, 'o1', '10/12/2026').ok).toBe(true)
+  })
   it('encerra só o CNPJ, sem mexer no regime, valida a data e permite desfazer', () => {
     const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())
     if (!r.ok) throw new Error(r.erro)

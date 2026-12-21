@@ -209,7 +209,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   )
 }
 
-export function DetalheObra({ obraId }: { obraId: string }) {
+export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: string; abrirEncerramentoDoCnpj?: boolean }) {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   const [busca, setBusca] = useState('')
@@ -249,7 +249,7 @@ export function DetalheObra({ obraId }: { obraId: string }) {
         ))}
       </Lista>
       {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
-      {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} /> : null}
+      {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
       {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
       {verUnidades ? (
         <>

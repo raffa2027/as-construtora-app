@@ -2,19 +2,22 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
 import { formatarCnpj } from '@/domain/pessoa'
-import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, type EntradaRegime } from '@/domain/regimeObra'
+import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeDaObra, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, type EntradaRegime } from '@/domain/regimeObra'
 import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
+import { confirmar } from '@/ui/confirmar'
 import { Botao, Campo, CampoData, Faixa, Seletor } from '@/ui/componentes'
 import { Lista } from '@/ui/lista'
 import { tema } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
 /** Regime e CNPJ da obra. Só o administrador chega aqui: são dados fiscais. */
-export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
+export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /** Vem do alerta: já abre a janela de encerramento. */ abrirEncerramento?: boolean }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const [editando, setEditando] = useState(false)
+  const [encerrando, setEncerrando] = useState(Boolean(abrirEncerramento))
+  const [dataEncerramento, setDataEncerramento] = useState('')
   const [entrada, setEntrada] = useState<EntradaRegime>(() => entradaDoRegime(base ? dadosFiscaisDaObra(base, obra.id) : undefined, formatarDataIso))
   if (!base || !usuario?.administradorGeral) return null
   const dados = dadosFiscaisDaObra(base, obra.id)
@@ -45,7 +48,25 @@ export function RegimeEcnpjDaObra({ obra }: { obra: Obra }) {
               </View>
             ))}
           </Lista>
-          <Botao rotulo={dados?.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(dados, formatarDataIso)); setEditando(true) }} testID="editar-regime" />
+          {formulario.erro && !encerrando ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+          {cnpj && temCnpjProprio(dados?.regime) && cnpj.situacao !== 'encerrado' && !encerrando ? (
+            <Botao rotulo={dados?.regime === 'spe' ? 'Dar baixa na SPE' : 'Encerrar a filial'} testID="encerrar-cnpj" onPress={() => { setDataEncerramento(''); setEncerrando(true) }} />
+          ) : null}
+          {encerrando && cnpj && cnpj.situacao !== 'encerrado' ? (
+            <View style={{ gap: 10 }}>
+              <Faixa texto={`Registre só depois que o contador confirmar ${dados?.regime === 'spe' ? 'a baixa da SPE' : 'o encerramento da filial'}. Isto não encerra nada nos órgãos oficiais.`} />
+              {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+              <CampoData rotulo={dados?.regime === 'spe' ? 'Data da baixa' : 'Data do encerramento'} valor={dataEncerramento} onChange={setDataEncerramento} erro={formulario.erros.encerradoEm} />
+              <Botao rotulo={formulario.salvando ? 'Salvando…' : dados?.regime === 'spe' ? 'Confirmar a baixa' : 'Confirmar o encerramento'} desabilitado={formulario.salvando} testID="confirmar-encerrar-cnpj"
+                onPress={async () => { if (await formulario.executar(encerrarCnpjDaObra(base, usuario.id, obra.id, dataEncerramento), 'ficar')) setEncerrando(false) }} />
+              <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEncerrando(false)} />
+            </View>
+          ) : null}
+          {cnpj?.situacao === 'encerrado' ? (
+            <Botao rotulo="Desfazer o encerramento" variante="fantasma" testID="desfazer-encerramento-cnpj"
+              onPress={async () => { if (await confirmar('Desfazer o encerramento?', 'O CNPJ volta a ficar ativo e o aviso de encerramento pode voltar a aparecer.', 'Desfazer', 'Voltar')) await formulario.executar(desfazerEncerramentoDoCnpj(base, usuario.id, obra.id), 'ficar') }} />
+          ) : null}
+          {!encerrando ? <Botao rotulo={dados?.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(dados, formatarDataIso)); setEditando(true) }} testID="editar-regime" /> : null}
         </>
       ) : (
         <View style={{ gap: 10 }}>

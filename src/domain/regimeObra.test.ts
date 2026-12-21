@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { cnpjsParaEncerrar, entradaDoRegime, salvarRegimeDaObra, type EntradaRegime } from '@/domain/regimeObra'
+import { cnpjsParaEncerrar, desfazerEncerramentoDoCnpj, encerrarCnpjDaObra, entradaDoRegime, salvarRegimeDaObra, type EntradaRegime } from '@/domain/regimeObra'
 import type { BaseDados } from '@/domain/tipos'
 
 const inicial = criarBaseInicial()
@@ -54,5 +54,24 @@ describe('regime e CNPJ da obra', () => {
     const fechada = salvarRegimeDaObra(concluida, admin.id, 'o1', ret({ situacao: 'encerrado', encerradoEm: '30/11/2026' }))
     if (!fechada.ok) throw new Error(fechada.erro)
     expect(cnpjsParaEncerrar(fechada.base, admin.id)).toHaveLength(0)
+  })
+
+  it('encerra só o CNPJ, sem mexer no regime, valida a data e permite desfazer', () => {
+    const r = salvarRegimeDaObra(base, admin.id, 'o1', ret())
+    if (!r.ok) throw new Error(r.erro)
+    expect(encerrarCnpjDaObra(r.base, admin.id, 'o1', '').ok).toBe(false)
+    expect(encerrarCnpjDaObra(r.base, admin.id, 'o1', '31/02/2026').ok).toBe(false)
+    expect(encerrarCnpjDaObra(r.base, admin.id, 'o1', '01/01/2026').ok).toBe(false)
+    expect(encerrarCnpjDaObra(r.base, 'ninguem', 'o1', '10/12/2026').ok).toBe(false)
+    const fechado = encerrarCnpjDaObra(r.base, admin.id, 'o1', '10/12/2026')
+    if (!fechado.ok) throw new Error(fechado.erro)
+    const dados = fechado.base.dadosFiscaisObra[0]!
+    expect(dados.regime).toBe('ret')
+    expect(dados.cnpjDaObra).toMatchObject({ situacao: 'encerrado', encerradoEm: '2026-12-10', cnpj: '11.222.333/0001-81', razaoSocial: 'Filial Teste' })
+    expect(encerrarCnpjDaObra(fechado.base, admin.id, 'o1', '11/12/2026').ok).toBe(false)
+    const reaberto = desfazerEncerramentoDoCnpj(fechado.base, admin.id, 'o1')
+    if (!reaberto.ok) throw new Error(reaberto.erro)
+    expect(reaberto.base.dadosFiscaisObra[0]!.cnpjDaObra).toMatchObject({ situacao: 'ativo', encerradoEm: null })
+    expect(desfazerEncerramentoDoCnpj(reaberto.base, admin.id, 'o1').ok).toBe(false)
   })
 })

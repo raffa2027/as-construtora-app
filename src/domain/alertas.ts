@@ -180,7 +180,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `cnpj-obra-${obra.id}`, rotulo: 'Encerrar', tom: 'lilas',
       titulo: dados.regime === 'spe' ? `Falta dar baixa na SPE: ${obra.nome}` : `Falta encerrar a filial do RET: ${obra.nome}`,
       detalhe: [dados.cnpjDaObra?.razaoSocial, dados.cnpjDaObra?.cnpj, `todas as unidades foram vendidas e o CNPJ da ${nomeDoCnpj(dados.regime)} segue ${dados.cnpjDaObra ? 'aberto' : 'sem informação'}`].filter(Boolean).join(' · '),
-      rota: `/obras/${obra.id}`,
+      rota: `/obras/${obra.id}?encerrar=cnpj`,
       grave: false,
     })
   }

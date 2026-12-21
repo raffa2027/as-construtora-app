@@ -104,6 +104,38 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
   return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...(base.dadosFiscaisObra ?? []).filter((item) => item.obraId !== obraId), novo] } }
 }
 
+function cnpjAberto(base: BaseDados, autorId: string, obraId: string): { dados: DadosFiscaisObra; cnpj: CnpjDaObra } | string {
+  if (!base.usuarios.find((item) => item.id === autorId)?.administradorGeral) return SO_ADMIN_REGIME
+  const dados = dadosFiscaisDaObra(base, obraId)
+  if (!dados || !temCnpjProprio(dados.regime) || !dados.cnpjDaObra) return 'Esta obra não tem CNPJ próprio cadastrado.'
+  return { dados, cnpj: dados.cnpjDaObra }
+}
+
+/** Só registra o encerramento da filial (RET) ou a baixa da SPE, sem mexer no regime, no CNPJ nem na razão social. `data` em dd/mm/aaaa. */
+export function encerrarCnpjDaObra(base: BaseDados, autorId: string, obraId: string, data: string): Resultado {
+  const atual = cnpjAberto(base, autorId, obraId)
+  if (typeof atual === 'string') return { ok: false, erro: atual }
+  const { dados, cnpj } = atual
+  if (cnpj.situacao === 'encerrado') return { ok: false, erro: 'Este CNPJ já está encerrado.' }
+  const dia = interpretarData(data)
+  const rotulo = dados.regime === 'spe' ? 'da baixa' : 'do encerramento'
+  if (!dia) return { ok: false, erro: `Informe a data ${rotulo}.`, erros: { encerradoEm: `Informe a data ${rotulo}.` } }
+  if (dia === 'invalida') return { ok: false, erro: 'Use dia/mês/ano.', erros: { encerradoEm: 'Use dia/mês/ano.' } }
+  if (cnpj.abertoEm && dia < cnpj.abertoEm) return { ok: false, erro: 'A data não pode ser anterior à abertura.', erros: { encerradoEm: 'A data não pode ser anterior à abertura.' } }
+  const novo: DadosFiscaisObra = { ...dados, cnpjDaObra: { ...cnpj, situacao: 'encerrado', encerradoEm: dia } }
+  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
+}
+
+/** Volta o CNPJ para ativo, para corrigir um encerramento registrado por engano. */
+export function desfazerEncerramentoDoCnpj(base: BaseDados, autorId: string, obraId: string): Resultado {
+  const atual = cnpjAberto(base, autorId, obraId)
+  if (typeof atual === 'string') return { ok: false, erro: atual }
+  const { dados, cnpj } = atual
+  if (cnpj.situacao !== 'encerrado') return { ok: false, erro: 'Este CNPJ não está encerrado.' }
+  const novo: DadosFiscaisObra = { ...dados, cnpjDaObra: { ...cnpj, situacao: 'ativo', encerradoEm: null } }
+  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
+}
+
 /** Todas as unidades da obra foram vendidas e a venda chegou ao fim (recebido). Obra sem unidade cadastrada não conta. */
 export function todasAsVendasConcluidas(base: Pick<BaseDados, 'unidades' | 'vendasUnidade'>, obraId: string): boolean {
   const unidades = base.unidades.filter((item) => item.obraId === obraId)

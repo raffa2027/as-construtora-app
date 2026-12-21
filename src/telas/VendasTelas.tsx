@@ -677,6 +677,13 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             </View>
           </View>
         ))}
+        {admin && podeLancar && venda.etapas.length > 0 && !aberta ? (
+          <View style={{ gap: 6 }}>
+            <Text style={estilos.detalhe}>Venda concluída. Se o recebimento foi marcado por engano, desfaça a última etapa: a venda volta a ficar em andamento.</Text>
+            <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} testID="desfazer-etapa-concluida"
+              onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Desfaz o recebimento do dinheiro e a venda volta a ficar em andamento. Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} />
+          </View>
+        ) : null}
       </PainelRecolhivel>
 
       <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>

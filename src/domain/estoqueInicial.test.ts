@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { criarBaseInicial } from '@/dados/seed'
+import { alertasDoUsuario } from '@/domain/alertas'
+import { estruturaVazia } from '@/domain/estrutura'
+import { estoqueDaObra } from '@/domain/estoque'
+import { aprovarEstoqueInicial, devolverEstoqueInicial, estoqueInicialParaAprovar, excluirEstoqueInicial, lancarEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
+import { salvarMaterial } from '@/domain/pedidos'
+import { resumoDeDespesas } from '@/domain/resumoDespesas'
+import type { BaseDados, Relogio } from '@/domain/tipos'
+
+let contador = 0
+const relogio: Relogio = { novoId: () => `id-${++contador}`, agora: () => '2026-12-10T12:00:00Z' }
+
+function cenario() {
+  const inicial = criarBaseInicial()
+  const obra = {
+    id: 'o1', nome: 'Obra Nova', endereco: '', cidade: '', uf: '', status: 'EM EXECUÇÃO' as const, inicio: null, previsaoTermino: null, dataRealTermino: null,
+    dataFinalizacaoEmpreendimento: null, dataInicioVendas: null, areaTotal: null, capitalInvestido: null, engenheiroId: null, observacoes: '',
+    dataPesosDefinidos: null, campos: [], estrutura: estruturaVazia(),
+  }
+  const modelo = inicial.usuarios.find((u) => u.administradorGeral)!
+  const perfil = inicial.perfis.find((x) => x.codigo === 'engenheiro')!
+  const eng = { ...modelo, id: 'eng', nome: 'Eng', administradorGeral: false, perfilId: perfil.id, obraIds: ['o1'] }
+  const base: BaseDados = { ...inicial, usuarios: [...inicial.usuarios, eng], obras: [obra] }
+  const m = salvarMaterial(base, modelo.id, { nome: 'Cimento', unidade: 'SC', codigoSinapi: '' }, relogio)
+  if (!m.ok) throw new Error(m.erro)
+  return { base: m.base, admin: modelo.id, eng: 'eng', material: m.id! }
+}
+
+describe('estoque inicial da obra nova', () => {
+  it('o engenheiro pede, nada muda no saldo, e o administrador aprova com o valor médio', () => {
+    const { base, admin, eng, material } = cenario()
+    const pedido = lancarEstoqueInicial(base, eng, 'o1', { materialId: material, quantidade: 30, valorUnitario: null, data: '2026-12-10', origem: 'sobra da obra X' }, relogio)
+    if (!pedido.ok) throw new Error(pedido.erro)
+    expect(estoqueDaObra(pedido.base, 'o1').saldos).toHaveLength(0)
+    expect(resumoDeDespesas(pedido.base, 'o1', '').pago).toBe(0)
+    expect(estoqueInicialParaAprovar(pedido.base, admin)).toHaveLength(1)
+    expect(estoqueInicialParaAprovar(pedido.base, eng)).toHaveLength(0)
+    expect(aprovarEstoqueInicial(pedido.base, eng, pedido.id!, 30, relogio).ok).toBe(false)
+    expect(aprovarEstoqueInicial(pedido.base, admin, pedido.id!, null, relogio).ok).toBe(false)
+    const aprovado = aprovarEstoqueInicial(pedido.base, admin, pedido.id!, 32, relogio)
+    if (!aprovado.ok) throw new Error(aprovado.erro)
+    expect(estoqueDaObra(aprovado.base, 'o1').saldos[0]).toMatchObject({ quantidade: 30, valor: 960, precoMedio: 32 })
+    expect(estoqueDaObra(aprovado.base, 'o1').movimentos[0]).toMatchObject({ tipo: 'entrada', origem: 'sobra da obra X' })
+    // já conta como custo de material da obra
+    expect(resumoDeDespesas(aprovado.base, 'o1', '').pago).toBe(960)
+  })
+
+  it('o administrador lança direto, mas precisa do valor (zero vale)', () => {
+    const { base, admin, material } = cenario()
+    expect(lancarEstoqueInicial(base, admin, 'o1', { materialId: material, quantidade: 10, valorUnitario: null, data: '2026-12-10', origem: '' }, relogio).ok).toBe(false)
+    const doacao = lancarEstoqueInicial(base, admin, 'o1', { materialId: material, quantidade: 10, valorUnitario: 0, data: '2026-12-10', origem: 'doação' }, relogio)
+    if (!doacao.ok) throw new Error(doacao.erro)
+    expect(estoqueDaObra(doacao.base, 'o1').saldos[0]!.quantidade).toBe(10)
+    expect(resumoDeDespesas(doacao.base, 'o1', '').pago).toBe(0)
+  })
+
+  it('devolve com motivo, valida quantidade e data, e só o engenheiro da obra pede', () => {
+    const { base, admin, eng, material } = cenario()
+    const pedido = lancarEstoqueInicial(base, eng, 'o1', { materialId: material, quantidade: 5, valorUnitario: 30, data: '2026-12-10', origem: '' }, relogio)
+    if (!pedido.ok) throw new Error(pedido.erro)
+    expect(devolverEstoqueInicial(pedido.base, admin, pedido.id!, '', relogio).ok).toBe(false)
+    const devolvido = devolverEstoqueInicial(pedido.base, admin, pedido.id!, 'Conferir a contagem', relogio)
+    if (!devolvido.ok) throw new Error(devolvido.erro)
+    expect(devolvido.base.entradasEstoque[0]).toMatchObject({ situacao: 'devolvida', motivo: 'Conferir a contagem' })
+    expect(aprovarEstoqueInicial(devolvido.base, admin, pedido.id!, 30, relogio).ok).toBe(false)
+    expect(lancarEstoqueInicial(base, eng, 'o1', { materialId: material, quantidade: 0, valorUnitario: 1, data: '2026-12-10', origem: '' }, relogio).ok).toBe(false)
+    expect(lancarEstoqueInicial(base, eng, 'o1', { materialId: material, quantidade: 1, valorUnitario: 1, data: '', origem: '' }, relogio).ok).toBe(false)
+    const fora = { ...base, usuarios: base.usuarios.map((u) => (u.id === 'eng' ? { ...u, obraIds: [] } : u)) }
+    expect(lancarEstoqueInicial(fora, eng, 'o1', { materialId: material, quantidade: 1, valorUnitario: 1, data: '2026-12-10', origem: '' }, relogio).ok).toBe(false)
+  })
+
+  it('gera alerta para o administrador e exclui só o que não foi usado', () => {
+    const { base, admin, eng, material } = cenario()
+    const pedido = lancarEstoqueInicial(base, eng, 'o1', { materialId: material, quantidade: 5, valorUnitario: 30, data: '2026-12-10', origem: '' }, relogio)
+    if (!pedido.ok) throw new Error(pedido.erro)
+    const usuario = pedido.base.usuarios.find((u) => u.id === admin)!
+    const perfil = pedido.base.perfis.find((p) => p.id === usuario.perfilId)!
+    expect(alertasDoUsuario(pedido.base, usuario, perfil, '2026-12-10').some((a) => a.id === `estoque-inicial-${pedido.id}`)).toBe(true)
+    const aprovado = aprovarEstoqueInicial(pedido.base, admin, pedido.id!, 30, relogio)
+    if (!aprovado.ok) throw new Error(aprovado.erro)
+    expect(excluirEstoqueInicial(aprovado.base, eng, pedido.id!).ok).toBe(false)
+    const excluido = excluirEstoqueInicial(aprovado.base, admin, pedido.id!)
+    expect(excluido.ok).toBe(true)
+    expect(ultimoPrecoDoMaterial(base, material)).toBeNull()
+  })
+})

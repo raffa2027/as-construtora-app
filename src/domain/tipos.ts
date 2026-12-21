@@ -1193,6 +1193,33 @@ export type SaidaEstoque = {
   criadoPorNome: string
 }
 
+export type SituacaoDaEntradaDeEstoque = 'pendente' | 'aprovada' | 'devolvida'
+
+/** Estoque inicial de uma obra nova (sobra de outra obra, doação): entra no saldo e já conta como custo de material da obra. */
+export type EntradaDeEstoque = {
+  id: string
+  obraId: string
+  materialId: string
+  nome: string
+  unidade: string
+  quantidade: number
+  /** Valor médio por unidade. Nulo enquanto o administrador não define ("valor a definir"). */
+  valorUnitario: number | null
+  /** aaaa-mm-dd */
+  data: string
+  /** Texto livre, só informativo: "sobra da obra X", "estoque inicial", "doação". */
+  origem: string
+  situacao: SituacaoDaEntradaDeEstoque
+  pedidoPorId: string
+  pedidoPorNome: string
+  criadoEm: string
+  decididoPorId?: string
+  decididoPorNome?: string
+  decididoEm?: string
+  /** Motivo, quando devolvida. */
+  motivo?: string
+}
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -1203,6 +1230,7 @@ export type BaseDados = {
   avancos: LancamentoAvanco[]
   diarios: DiarioDeObra[]
   atendimentosPosObra: AtendimentoPosObra[]
+  entradasEstoque: EntradaDeEstoque[]
   avisos: ConfiguracaoAvisos
   pessoas: Pessoa[]
   tiposDocumento: TipoDocumento[]

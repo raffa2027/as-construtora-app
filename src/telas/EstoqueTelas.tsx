@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatarDataIso, formatarNumero, interpretarData } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { aprovarEstoqueInicial, devolverEstoqueInicial, excluirEstoqueInicial, lancarEstoqueInicial, podePedirEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
 import { estoqueDaObra, excluirSaida, podeMovimentarEstoque, podeVerEstoque, registrarSaida } from '@/domain/estoque'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { podeAprovarPedido, tituloDoPedido } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoQuantidade, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
@@ -16,6 +17,12 @@ import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
+
+/** Texto do campo de valor para número; em branco é nulo ("valor a definir"). */
+function valorEmNumero(texto: string): number | null {
+  const lido = interpretarNumero(texto)
+  return typeof lido === 'number' ? lido : null
+}
 
 /** Estoque da obra: o saldo de cada material com preço médio, a saída para uma etapa e o histórico de entradas e saídas. */
 export function EstoqueDaObra({ obraId }: { obraId: string }) {
@@ -27,6 +34,14 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   const [quantidade, setQuantidade] = useState(0)
   const [data, setData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [observacao, setObservacao] = useState('')
+  const [incluindo, setIncluindo] = useState(false)
+  const [materialInicial, setMaterialInicial] = useState<string | null>(null)
+  const [quantidadeInicial, setQuantidadeInicial] = useState(0)
+  const [valorInicial, setValorInicial] = useState('')
+  const [dataInicial, setDataInicial] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
+  const [origemInicial, setOrigemInicial] = useState('')
+  const [valorDaAprovacao, setValorDaAprovacao] = useState<Record<string, string>>({})
+  const [motivoDevolucao, setMotivoDevolucao] = useState<Record<string, string>>({})
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Estoque da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
@@ -38,6 +53,31 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   const nomeDaEtapa = (id: string | undefined) => base.etapas.find((item) => item.id === id)?.nome ?? 'Etapa'
   const alvo = estoque.saldos.find((item) => item.materialId === saindo) ?? null
   const comSaldo = estoque.saldos.filter((item) => item.quantidade > 0)
+  const podePedir = podePedirEstoqueInicial(base, usuario.id, obraId)
+  const decide = podeAprovarPedido(base, usuario.id, obraId)
+  const materiais = base.materiais.filter((item) => !item.inativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const doInicial = base.entradasEstoque.filter((item) => item.obraId === obraId)
+  const pendentes = doInicial.filter((item) => item.situacao === 'pendente')
+  const devolvidas = doInicial.filter((item) => item.situacao === 'devolvida' && (item.pedidoPorId === usuario.id || decide))
+  const sugestao = materialInicial ? ultimoPrecoDoMaterial(base, materialInicial) : null
+
+  function escolherMaterialInicial(id: string | null) {
+    setMaterialInicial(id)
+    const preco = id ? ultimoPrecoDoMaterial(base!, id) : null
+    setValorInicial(preco ? mascararValor(String(Math.round(preco * 100))) : '')
+  }
+
+  async function incluirInicial() {
+    const iso = interpretarData(dataInicial)
+    const resultado = lancarEstoqueInicial(base!, usuario!.id, obraId, { materialId: materialInicial ?? '', quantidade: quantidadeInicial, valorUnitario: valorEmNumero(valorInicial), data: iso && iso !== 'invalida' ? iso : '', origem: origemInicial }, relogio)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) { setIncluindo(false); setMaterialInicial(null); setQuantidadeInicial(0); setValorInicial(''); setOrigemInicial('') }
+  }
+
+  async function excluirInicial(id: string) {
+    const sim = await confirmar('Excluir este estoque inicial?', 'O material sai do saldo e o valor deixa de contar como custo da obra.', 'Excluir', 'Cancelar')
+    if (sim) await formulario.executar(excluirEstoqueInicial(base!, usuario!.id, id), 'ficar')
+  }
 
   function abrir(materialId: string) {
     setSaindo(materialId)
@@ -70,7 +110,48 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
     >
       <View style={{ gap: 10 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido.</Text>
+        <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido, ou como estoque inicial da obra.</Text>
+        {podePedir && !incluindo ? <Botao rotulo="Incluir estoque inicial" variante="secundario" onPress={() => { formulario.setErro(null); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
+        {incluindo ? (
+          <View style={estilos.cartao}>
+            <Text style={estilos.nome}>Estoque inicial</Text>
+            <Text style={estilos.detalhe}>{decide ? 'Vale na hora e já entra como custo de material da obra.' : 'O administrador precisa aprovar. Depois de aprovado, entra no estoque e conta como custo de material da obra.'}</Text>
+            <Seletor rotulo="Material" valor={materialInicial} opcoes={materiais.map((item) => ({ valor: item.id, rotulo: `${item.nome} (${item.unidade.toLowerCase()})` }))} onChange={escolherMaterialInicial} erro={formulario.erros.materialId} />
+            <CampoQuantidade semRolar rotulo="Quantidade contada" valor={quantidadeInicial} onChange={setQuantidadeInicial} erro={formulario.erros.quantidade} />
+            <CampoValor rotulo="Valor médio por unidade (R$)" valor={valorInicial} onChange={setValorInicial} erro={formulario.erros.valorUnitario} />
+            <Text style={estilos.detalhe}>{sugestao ? `Último preço pago por este material: ${formatarMoeda(sugestao)}.` : 'Se não souber, deixe em branco: o administrador define na aprovação.'}</Text>
+            <CampoData rotulo="Data" valor={dataInicial} onChange={setDataInicial} erro={formulario.erros.data} />
+            <Campo rotulo="Origem (opcional)" valor={origemInicial} onChange={setOrigemInicial} dica="Ex.: sobra da obra Residencial X" />
+            <Botao rotulo={decide ? 'Incluir no estoque' : 'Enviar para aprovação'} onPress={() => void incluirInicial()} desabilitado={formulario.salvando} testID="enviar-estoque-inicial" />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setIncluindo(false)} />
+          </View>
+        ) : null}
+        {pendentes.map((item) => (
+          <View key={item.id} style={estilos.cartao}>
+            <View style={estilos.linha}>
+              <Text style={[estilos.nome, { flex: 1 }]}>{item.nome}</Text>
+              <Etiqueta texto="Aguardando aprovação" tom="atencao" />
+            </View>
+            <Text style={estilos.detalhe}>{[`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()}`, item.valorUnitario === null ? 'valor a definir' : `${formatarMoeda(item.valorUnitario)} cada`, item.origem, `pedido por ${item.pedidoPorNome}`].filter(Boolean).join(' · ')}</Text>
+            {decide ? (
+              <View style={{ gap: 8 }}>
+                <CampoValor rotulo="Valor médio por unidade (R$)" valor={valorDaAprovacao[item.id] ?? (item.valorUnitario ? mascararValor(String(Math.round(item.valorUnitario * 100))) : '')} onChange={(valor) => setValorDaAprovacao((atual) => ({ ...atual, [item.id]: valor }))} erro={formulario.erros.valorUnitario} />
+                <Botao pequeno rotulo="Aprovar" onPress={() => void formulario.executar(aprovarEstoqueInicial(base!, usuario!.id, item.id, valorDaAprovacao[item.id] === undefined ? item.valorUnitario : valorEmNumero(valorDaAprovacao[item.id]!), relogio), 'ficar')} desabilitado={formulario.salvando} testID={`aprovar-estoque-${item.id}`} />
+                <Campo rotulo="Motivo, para devolver" valor={motivoDevolucao[item.id] ?? ''} onChange={(texto) => setMotivoDevolucao((atual) => ({ ...atual, [item.id]: texto }))} erro={formulario.erros.motivo} />
+                <Botao pequeno rotulo="Devolver" variante="fantasma" onPress={() => void formulario.executar(devolverEstoqueInicial(base!, usuario!.id, item.id, motivoDevolucao[item.id] ?? '', relogio), 'ficar')} desabilitado={formulario.salvando} />
+              </View>
+            ) : null}
+          </View>
+        ))}
+        {devolvidas.map((item) => (
+          <View key={item.id} style={estilos.cartao}>
+            <View style={estilos.linha}>
+              <Text style={[estilos.nome, { flex: 1 }]}>{item.nome}</Text>
+              <Etiqueta texto="Devolvido" tom="ruim" />
+            </View>
+            <Text style={estilos.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} · ${item.motivo ?? ''}. Faça um novo pedido com a correção.`}</Text>
+          </View>
+        ))}
         {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra." /> : null}
         {comSaldo.map((saldo) => (
           <View key={saldo.materialId} style={estilos.cartao}>
@@ -102,10 +183,13 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
                   {[
                     formatarDataIso(movimento.data),
                     `${movimento.tipo === 'entrada' ? '+' : '−'}${formatarNumero(movimento.quantidade)} ${movimento.unidade.toLowerCase()}`,
-                    movimento.tipo === 'entrada' && movimento.numeroPedido ? tituloDoPedido(movimento.numeroPedido) : `para ${nomeDaEtapa(movimento.etapaId)}`,
+                    movimento.tipo === 'entrada' ? (movimento.origem ? `Estoque inicial · ${movimento.origem}` : movimento.numeroPedido ? tituloDoPedido(movimento.numeroPedido) : '') : `para ${nomeDaEtapa(movimento.etapaId)}`,
                   ].join(' · ')}
                 </Text>
                 {movimento.observacao ? <Text style={estilos.detalhe}>{movimento.observacao}</Text> : null}
+                {movimento.tipo === 'entrada' && movimento.origem !== undefined && podeExcluir ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Excluir estoque inicial" hitSlop={8} onPress={() => void excluirInicial(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
+                ) : null}
                 {movimento.tipo === 'saida' && podeExcluir ? (
                   <Pressable accessibilityRole="button" accessibilityLabel="Excluir saída" hitSlop={8} onPress={() => void excluir(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
                 ) : null}

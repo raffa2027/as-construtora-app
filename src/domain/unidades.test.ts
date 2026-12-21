@@ -41,6 +41,7 @@ function base(): BaseDados {
     avancos: [],
     diarios: [],
     atendimentosPosObra: [],
+    entradasEstoque: [],
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],

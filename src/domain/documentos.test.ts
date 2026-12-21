@@ -30,6 +30,7 @@ function dados(): BaseDados {
     avancos: [],
     diarios: [],
     atendimentosPosObra: [],
+    entradasEstoque: [],
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],

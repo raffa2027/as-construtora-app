@@ -60,6 +60,7 @@ export function criarBaseInicial(): BaseDados {
     avancos: [],
     diarios: [],
     atendimentosPosObra: [],
+    entradasEstoque: [],
     avisos: avisosPadrao(),
     pessoas: [],
     tiposDocumento: [],

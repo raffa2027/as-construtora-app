@@ -48,6 +48,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     etapas: (lido.etapas ?? []).map((etapa) => ({ ...etapa, bloco: etapa.bloco ?? '' })),
     avancos: lido.avancos ?? [],
     diarios: lido.diarios ?? [],
+    entradasEstoque: lido.entradasEstoque ?? [],
     atendimentosPosObra: (lido.atendimentosPosObra ?? []).map((item) => ({ ...item, fotos: item.fotos ?? [] })),
     avisos: {
       regras: { ...avisosPadrao().regras, ...lido.avisos?.regras },

@@ -1,7 +1,7 @@
 import type { Resultado } from '@/domain/operacoes'
 import { itensComDesconto, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import type { BaseDados, DestinoPedido, PedidoCompra, RecebimentoCompra, Relogio, SaidaEstoque } from '@/domain/tipos'
+import type { BaseDados, DestinoPedido, EntradaDeEstoque, PedidoCompra, RecebimentoCompra, Relogio, SaidaEstoque } from '@/domain/tipos'
 
 /**
  * Estoque por obra. O que entra é o que foi recebido com destino "Estoque da obra"; o que sai é o que o engenheiro usa numa etapa.
@@ -80,6 +80,8 @@ export type Movimento = {
   /** Valor da entrada, ou custo da saída pelo preço médio do momento. */
   valor: number
   numeroPedido?: number
+  /** Estoque inicial: de onde veio (texto livre). */
+  origem?: string
   etapaId?: string
   observacao?: string
 }
@@ -89,8 +91,15 @@ export type SaldoDeMaterial = { materialId: string; nome: string; unidade: strin
 export type Estoque = { saldos: SaldoDeMaterial[]; movimentos: Movimento[]; negativo: string | null }
 
 /** Calcula saldos e movimentos na ordem em que aconteceram. `negativo` traz o nome de um material que ficou com saldo menor que zero, se houver. */
-export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'>, obraId: string): Estoque {
+export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'> & { entradasEstoque?: EntradaDeEstoque[] }, obraId: string): Estoque {
   const eventos: (Movimento & { ordem: number })[] = []
+  for (const entrada of base.entradasEstoque ?? []) {
+    if (entrada.obraId !== obraId || entrada.situacao !== 'aprovada') continue
+    eventos.push({
+      tipo: 'entrada', id: entrada.id, data: entrada.data, criadoEm: entrada.criadoEm, materialId: entrada.materialId, nome: entrada.nome, unidade: entrada.unidade,
+      quantidade: entrada.quantidade, valor: arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0)), origem: entrada.origem || 'Estoque inicial', ordem: 0,
+    })
+  }
   for (const linha of linhasDeCompra(base, obraId)) {
     if (linha.destino?.tipo !== 'estoque') continue
     eventos.push({

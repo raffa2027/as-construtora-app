@@ -201,6 +201,7 @@ function baseComParceiro(): BaseDados {
     avancos: [],
     diarios: [],
     atendimentosPosObra: [],
+    entradasEstoque: [],
     funcoesEquipe: [],
     modeloEtapas: [],
     orcamentos: [],

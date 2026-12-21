@@ -10,6 +10,7 @@ import { parcelasDeCompraEmAtencao } from '@/domain/condicoesPagamento'
 import { contratosServicoSemAnexo, nomeDoContratadoServico, parcelasDeServicoEmAtencao, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import { contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
+import { estoqueInicialDevolvido, estoqueInicialParaAprovar } from '@/domain/estoqueInicial'
 import { cnpjsParaEncerrar, nomeDoCnpj } from '@/domain/regimeObra'
 import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
@@ -62,6 +63,22 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
         })
       }
     }
+  }
+
+  for (const entrada of estoqueInicialParaAprovar(base, usuario.id)) {
+    alertas.push({
+      id: `estoque-inicial-${entrada.id}`, rotulo: 'Aprovar', tom: 'lilas',
+      titulo: `Estoque inicial a aprovar: ${entrada.nome}`,
+      detalhe: [base.obras.find((obra) => obra.id === entrada.obraId)?.nome, `${entrada.quantidade} ${entrada.unidade.toLowerCase()}`, entrada.valorUnitario === null ? 'valor a definir' : '', `pedido por ${entrada.pedidoPorNome}`].filter(Boolean).join(' · '),
+      rota: `/andamento/${entrada.obraId}/estoque`, grave: false,
+    })
+  }
+  for (const entrada of estoqueInicialDevolvido(base, usuario.id)) {
+    alertas.push({
+      id: `estoque-inicial-devolvido-${entrada.id}`, titulo: `Estoque inicial devolvido: ${entrada.nome}`,
+      detalhe: [base.obras.find((obra) => obra.id === entrada.obraId)?.nome, entrada.motivo].filter(Boolean).join(' · '),
+      rota: `/andamento/${entrada.obraId}/estoque`, grave: false,
+    })
   }
 
   for (const pendencia of pendenciasDeVisita(base, usuario, perfil, hoje)) {

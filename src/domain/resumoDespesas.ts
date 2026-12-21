@@ -37,6 +37,11 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
     }
     for (const item of lancamentosDaEquipe(base, obraId)) lista.push({ ...item, aPagar: false })
     for (const item of lancamentosDeMaterial(base, obraId)) lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, ...item })
+    // Estoque inicial aprovado (sobra de outra obra, doação) já é custo de material da obra nova.
+    for (const entrada of base.entradasEstoque ?? []) {
+      if (entrada.obraId !== obraId || entrada.situacao !== 'aprovada') continue
+      lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, valor: arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0)), mes: entrada.data.slice(0, 7), aPagar: false })
+    }
   }
   return lista.filter((item) => item.valor > 0)
 }

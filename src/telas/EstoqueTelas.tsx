@@ -12,7 +12,7 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Etiqueta } from '@/ui/lista'
+import { Etiqueta, Filtros } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -45,6 +45,7 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   const [obraOrigem, setObraOrigem] = useState<string | null>(null)
   const [reenviando, setReenviando] = useState<string | null>(null)
   const [resposta, setResposta] = useState('')
+  const [aba, setAba] = useState<'saldo' | 'movimentos'>('saldo')
   const [valorDaAprovacao, setValorDaAprovacao] = useState<Record<string, string>>({})
   const [motivoDevolucao, setMotivoDevolucao] = useState<Record<string, string>>({})
   if (!base || !usuario || !perfil) return null
@@ -141,8 +142,9 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
     >
       <View style={{ gap: 10 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido, ou por transferência de outra obra.</Text>
-        {podePedir && !incluindo ? <Botao rotulo="Incluir transferência de estoque" variante="secundario" onPress={() => { formulario.setErro(null); limparFormulario(); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
+        <Filtros valor={aba} onChange={(valor) => setAba(valor as 'saldo' | 'movimentos')} opcoes={[{ valor: 'saldo', nome: 'Em estoque', quantidade: comSaldo.length }, { valor: 'movimentos', nome: 'Movimentações' }]} />
+        {aba === 'saldo' ? (<>
+        {podePedir && !incluindo ? <Botao rotulo="+ Transferência de estoque" variante="secundario" onPress={() => { formulario.setErro(null); limparFormulario(); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
         {incluindo ? (
           <View style={estilos.cartao}>
             <Text style={estilos.nome}>{reenviando ? 'Responder e reenviar' : 'Transferência de estoque'}</Text>
@@ -195,12 +197,14 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
             ) : null}
           </View>
         ))}
-        {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra." /> : null}
+        {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra. Ele entra por um pedido com destino &quot;Estoque da obra&quot; ou por transferência de outra obra." /> : null}
         {comSaldo.map((saldo) => (
           <View key={saldo.materialId} style={estilos.cartao}>
-            <Text style={estilos.nome}>{saldo.nome}</Text>
-            <Text style={estilos.detalhe}>{formatarNumero(saldo.quantidade)} {saldo.unidade.toLowerCase()}</Text>
-            {podeSair && saindo !== saldo.materialId ? <Botao pequeno rotulo="Usar em uma etapa" variante="secundario" onPress={() => abrir(saldo.materialId)} testID={`usar-${saldo.materialId}`} /> : null}
+            <View style={estilos.linhaDoSaldo}>
+              <Text style={[estilos.nome, { flex: 1 }]}>{saldo.nome}</Text>
+              <Text style={estilos.nome}>{formatarNumero(saldo.quantidade)} {saldo.unidade.toLowerCase()}</Text>
+            </View>
+            {podeSair && saindo !== saldo.materialId ? <View style={estilos.acaoDoSaldo}><Botao pequeno rotulo="Usar em uma etapa" variante="secundario" onPress={() => abrir(saldo.materialId)} testID={`usar-${saldo.materialId}`} /></View> : null}
             {saindo === saldo.materialId && alvo ? (
               <View style={{ gap: 10 }}>
                 <Seletor rotulo="Etapa que vai usar" valor={etapaId} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={setEtapaId} erro={formulario.erros.etapa} />
@@ -213,8 +217,9 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
             ) : null}
           </View>
         ))}
-        {estoque.movimentos.length > 0 ? <Text style={estilos.secao}>Movimentações</Text> : null}
-        {estoque.movimentos.length > 0 ? (
+        </>) : null}
+        {aba === 'movimentos' && estoque.movimentos.length === 0 ? <Faixa texto="Nenhuma entrada ou saída registrada nesta obra." /> : null}
+        {aba === 'movimentos' && estoque.movimentos.length > 0 ? (
           <View style={estilos.lista}>
             {estoque.movimentos.map((movimento, indice) => (
               <View key={movimento.id} style={[estilos.movimento, indice > 0 && estilos.separado]}>
@@ -251,7 +256,8 @@ const estilos = StyleSheet.create({
   movimento: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
   separado: { borderTopWidth: 1, borderTopColor: tema.borda },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
+  linhaDoSaldo: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  acaoDoSaldo: { alignSelf: 'flex-end' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   nomeMovimento: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },

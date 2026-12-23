@@ -78,9 +78,9 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
 
   for (const entrada of estoqueInicialParaAprovar(base, usuario.id)) {
     alertas.push({
-      id: `estoque-inicial-${entrada.id}`, quando: entrada.criadoEm, rotulo: 'Aprovar', tom: 'lilas',
+      id: `estoque-inicial-${entrada.id}`, quando: entrada.reenviadoEm ?? entrada.criadoEm, rotulo: 'Aprovar', tom: 'lilas',
       titulo: `Transferência de estoque a aprovar: ${entrada.nome}`,
-      detalhe: [base.obras.find((obra) => obra.id === entrada.obraId)?.nome, `${entrada.quantidade} ${entrada.unidade.toLowerCase()}`, entrada.valorUnitario === null ? 'valor a definir' : '', entrada.origem ? `de ${entrada.origem}` : '', `pedido por ${entrada.pedidoPorNome}`].filter(Boolean).join(' · '),
+      detalhe: [base.obras.find((obra) => obra.id === entrada.obraId)?.nome, `${entrada.quantidade} ${entrada.unidade.toLowerCase()}`, entrada.valorUnitario === null ? 'valor a definir' : '', entrada.origem ? `de ${entrada.origem}` : '', `pedido por ${entrada.pedidoPorNome}`, entrada.reenviadoEm ? `resposta: ${entrada.historico?.at(-1)?.texto ?? ''}` : ''].filter(Boolean).join(' · '),
       rota: `/andamento/${entrada.obraId}/estoque`, grave: false,
     })
   }

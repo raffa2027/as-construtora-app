@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { estruturaVazia } from '@/domain/estrutura'
 import { estoqueDaObra } from '@/domain/estoque'
-import { aprovarEstoqueInicial, devolverEstoqueInicial, estoqueInicialParaAprovar, excluirEstoqueInicial, lancarEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
+import { aprovarEstoqueInicial, cancelarTransferencia, reenviarTransferencia, devolverEstoqueInicial, estoqueInicialParaAprovar, excluirEstoqueInicial, lancarEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
 import { salvarMaterial } from '@/domain/pedidos'
 import { htmlDoResumo, resumoDeDespesas } from '@/domain/resumoDespesas'
 import type { BaseDados, Relogio } from '@/domain/tipos'
@@ -93,5 +93,28 @@ describe('transferência de estoque', () => {
     const excluido = excluirEstoqueInicial(aprovado.base, admin, pedido.id!)
     expect(excluido.ok).toBe(true)
     expect(ultimoPrecoDoMaterial(base, material)).toBeNull()
+  })
+
+  it('quem pediu responde e reenvia o devolvido, ou cancela; os outros não', () => {
+    const { base, admin, eng, material } = cenario()
+    const dados = { materialId: material, quantidade: 5, valorUnitario: 30, data: '2026-12-10', origem: 'Obra X' }
+    const pedido = lancarEstoqueInicial(base, eng, 'o1', dados, relogio)
+    if (!pedido.ok) throw new Error(pedido.erro)
+    expect(reenviarTransferencia(pedido.base, eng, pedido.id!, dados, 'resposta', relogio).ok).toBe(false)
+    const devolvido = devolverEstoqueInicial(pedido.base, admin, pedido.id!, 'São 5 mesmo?', relogio)
+    if (!devolvido.ok) throw new Error(devolvido.erro)
+    expect(reenviarTransferencia(devolvido.base, admin, pedido.id!, dados, 'resposta', relogio).ok).toBe(false)
+    expect(reenviarTransferencia(devolvido.base, eng, pedido.id!, dados, '', relogio).ok).toBe(false)
+    const reenviado = reenviarTransferencia(devolvido.base, eng, pedido.id!, { ...dados, quantidade: 8 }, 'São 8', relogio)
+    if (!reenviado.ok) throw new Error(reenviado.erro)
+    expect(reenviado.base.entradasEstoque).toHaveLength(1)
+    expect(reenviado.base.entradasEstoque[0]).toMatchObject({ situacao: 'pendente', quantidade: 8 })
+    expect(reenviado.base.entradasEstoque[0]!.motivo).toBeUndefined()
+    expect(reenviado.base.entradasEstoque[0]!.historico!.map((passo) => passo.texto)).toEqual(['São 5 mesmo?', 'São 8'])
+    expect(cancelarTransferencia(reenviado.base, admin, pedido.id!).ok).toBe(false)
+    const cancelado = cancelarTransferencia(reenviado.base, eng, pedido.id!)
+    if (!cancelado.ok) throw new Error(cancelado.erro)
+    expect(estoqueInicialParaAprovar(cancelado.base, admin)).toHaveLength(0)
+    expect(estoqueDaObra(cancelado.base, 'o1').saldos).toHaveLength(0)
   })
 })

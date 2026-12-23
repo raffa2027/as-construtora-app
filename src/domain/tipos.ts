@@ -1193,7 +1193,10 @@ export type SaidaEstoque = {
   criadoPorNome: string
 }
 
-export type SituacaoDaEntradaDeEstoque = 'pendente' | 'aprovada' | 'devolvida'
+export type SituacaoDaEntradaDeEstoque = 'pendente' | 'aprovada' | 'devolvida' | 'cancelada'
+
+/** A conversa entre quem decide e quem pediu: a devolução (pergunta) e a resposta no reenvio. */
+export type PassoDaTransferencia = { tipo: 'devolvida' | 'reenviada'; em: string; porNome: string; texto: string }
 
 /** Transferência de estoque: sobra de outra obra que entra no saldo desta e já conta como custo de material dela. A origem não recebe baixa. */
 export type EntradaDeEstoque = {
@@ -1220,6 +1223,8 @@ export type EntradaDeEstoque = {
   decididoEm?: string
   /** Motivo, quando devolvida. */
   motivo?: string
+  reenviadoEm?: string
+  historico?: PassoDaTransferencia[]
 }
 
 export type BaseDados = {

@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { aprovarEstoqueInicial, devolverEstoqueInicial, excluirEstoqueInicial, lancarEstoqueInicial, podePedirEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
+import { aprovarEstoqueInicial, cancelarTransferencia, reenviarTransferencia, devolverEstoqueInicial, excluirEstoqueInicial, lancarEstoqueInicial, podePedirEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
 import { estoqueDaObra, excluirSaida, podeMovimentarEstoque, podeVerEstoque, registrarSaida } from '@/domain/estoque'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { relogioReal } from '@/domain/operacoes'
 import { podeAprovarPedido, tituloDoPedido } from '@/domain/pedidos'
+import type { EntradaDeEstoque } from '@/domain/tipos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -42,6 +43,8 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   const [dataInicial, setDataInicial] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
   const [origemInicial, setOrigemInicial] = useState('')
   const [obraOrigem, setObraOrigem] = useState<string | null>(null)
+  const [reenviando, setReenviando] = useState<string | null>(null)
+  const [resposta, setResposta] = useState('')
   const [valorDaAprovacao, setValorDaAprovacao] = useState<Record<string, string>>({})
   const [motivoDevolucao, setMotivoDevolucao] = useState<Record<string, string>>({})
   if (!base || !usuario || !perfil) return null
@@ -69,11 +72,37 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
     setValorInicial(preco ? mascararValor(String(Math.round(preco * 100))) : '')
   }
 
+  function limparFormulario() {
+    setIncluindo(false); setReenviando(null); setResposta(''); setMaterialInicial(null); setQuantidadeInicial(0)
+    setValorInicial(''); setOrigemInicial(''); setObraOrigem(null); setDataInicial(formatarDataIso(relogio.agora().slice(0, 10)))
+  }
+
+  function abrirReenvio(item: EntradaDeEstoque) {
+    formulario.setErro(null)
+    setReenviando(item.id)
+    setIncluindo(true)
+    setResposta('')
+    setMaterialInicial(item.materialId)
+    setQuantidadeInicial(item.quantidade)
+    setValorInicial(item.valorUnitario ? mascararValor(String(Math.round(item.valorUnitario * 100))) : '')
+    setDataInicial(formatarDataIso(item.data))
+    setObraOrigem(item.obraOrigemId ?? OUTRA_OBRA)
+    setOrigemInicial(item.obraOrigemId ? '' : item.origem)
+  }
+
   async function incluirInicial() {
     const iso = interpretarData(dataInicial)
-    const resultado = lancarEstoqueInicial(base!, usuario!.id, obraId, { materialId: materialInicial ?? '', quantidade: quantidadeInicial, valorUnitario: valorEmNumero(valorInicial), data: iso && iso !== 'invalida' ? iso : '', origem: origemInicial, obraOrigemId: obraOrigem && obraOrigem !== OUTRA_OBRA ? obraOrigem : undefined }, relogio)
+    const dados = { materialId: materialInicial ?? '', quantidade: quantidadeInicial, valorUnitario: valorEmNumero(valorInicial), data: iso && iso !== 'invalida' ? iso : '', origem: origemInicial, obraOrigemId: obraOrigem && obraOrigem !== OUTRA_OBRA ? obraOrigem : undefined }
+    const resultado = reenviando
+      ? reenviarTransferencia(base!, usuario!.id, reenviando, dados, resposta, relogio)
+      : lancarEstoqueInicial(base!, usuario!.id, obraId, dados, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setIncluindo(false); setMaterialInicial(null); setQuantidadeInicial(0); setValorInicial(''); setOrigemInicial(''); setObraOrigem(null) }
+    if (salvou && resultado.ok) limparFormulario()
+  }
+
+  async function cancelarPedido(id: string) {
+    const sim = await confirmar('Cancelar este pedido?', 'A transferência deixa de aguardar aprovação.', 'Cancelar pedido', 'Voltar')
+    if (sim) await formulario.executar(cancelarTransferencia(base!, usuario!.id, id), 'ficar')
   }
 
   async function excluirInicial(id: string) {
@@ -113,10 +142,12 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
       <View style={{ gap: 10 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         <Text style={estilos.detalhe}>O material entra aqui quando um pedido com destino &quot;Estoque da obra&quot; é recebido, ou por transferência de outra obra.</Text>
-        {podePedir && !incluindo ? <Botao rotulo="Incluir transferência de estoque" variante="secundario" onPress={() => { formulario.setErro(null); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
+        {podePedir && !incluindo ? <Botao rotulo="Incluir transferência de estoque" variante="secundario" onPress={() => { formulario.setErro(null); limparFormulario(); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
         {incluindo ? (
           <View style={estilos.cartao}>
-            <Text style={estilos.nome}>Transferência de estoque</Text>
+            <Text style={estilos.nome}>{reenviando ? 'Responder e reenviar' : 'Transferência de estoque'}</Text>
+            {reenviando ? <Faixa texto={`Pergunta: ${doInicial.find((item) => item.id === reenviando)?.motivo ?? ''}`} /> : null}
+            {reenviando ? <Campo rotulo="Resposta" valor={resposta} onChange={setResposta} erro={formulario.erros.resposta} multilinha /> : null}
             <Text style={estilos.detalhe}>{decide ? 'Vale na hora e já entra como custo de material da obra.' : 'O administrador precisa aprovar. Depois de aprovado, entra no estoque e conta como custo de material da obra.'}</Text>
             <Seletor rotulo="De qual obra veio" valor={obraOrigem} opcoes={[...obrasVisiveis(base, usuario, perfil).filter((item) => item.id !== obraId).map((item) => ({ valor: item.id, rotulo: item.nome })), { valor: OUTRA_OBRA, rotulo: 'Outra obra (digitar)' }]} onChange={setObraOrigem} erro={obraOrigem === OUTRA_OBRA ? undefined : formulario.erros.origem} />
             {obraOrigem === OUTRA_OBRA ? <Campo rotulo="Nome da obra de origem" valor={origemInicial} onChange={setOrigemInicial} erro={formulario.erros.origem} /> : null}
@@ -125,8 +156,8 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
             <CampoValor rotulo="Valor médio por unidade (R$)" valor={valorInicial} onChange={setValorInicial} erro={formulario.erros.valorUnitario} />
             <Text style={estilos.detalhe}>{sugestao ? `Último preço pago por este material: ${formatarMoeda(sugestao)}.` : 'Se não souber, deixe em branco: o administrador define na aprovação.'}</Text>
             <CampoData rotulo="Data" valor={dataInicial} onChange={setDataInicial} erro={formulario.erros.data} />
-            <Botao rotulo={decide ? 'Incluir no estoque' : 'Enviar para aprovação'} onPress={() => void incluirInicial()} desabilitado={formulario.salvando} testID="enviar-estoque-inicial" />
-            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setIncluindo(false)} />
+            <Botao rotulo={reenviando ? 'Reenviar para aprovação' : decide ? 'Incluir no estoque' : 'Enviar para aprovação'} onPress={() => void incluirInicial()} desabilitado={formulario.salvando} testID="enviar-estoque-inicial" />
+            <Botao rotulo="Fechar" variante="fantasma" onPress={limparFormulario} />
           </View>
         ) : null}
         {pendentes.map((item) => (
@@ -136,6 +167,8 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
               <Etiqueta texto="Aguardando aprovação" tom="atencao" />
             </View>
             <Text style={estilos.detalhe}>{[`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()}`, item.valorUnitario === null ? 'valor a definir' : `${formatarMoeda(item.valorUnitario)} cada`, item.origem ? `de ${item.origem}` : '', `pedido por ${item.pedidoPorNome}`].filter(Boolean).join(' · ')}</Text>
+            {(item.historico ?? []).map((passo) => <Text key={passo.em + passo.tipo} style={estilos.detalhe}>{`${passo.tipo === 'devolvida' ? 'Pergunta' : 'Resposta'} de ${passo.porNome}: ${passo.texto}`}</Text>)}
+            {item.pedidoPorId === usuario.id ? <Botao pequeno rotulo="Cancelar pedido" variante="fantasma" onPress={() => void cancelarPedido(item.id)} desabilitado={formulario.salvando} /> : null}
             {decide ? (
               <View style={{ gap: 8 }}>
                 <CampoValor rotulo="Valor médio por unidade (R$)" valor={valorDaAprovacao[item.id] ?? (item.valorUnitario ? mascararValor(String(Math.round(item.valorUnitario * 100))) : '')} onChange={(valor) => setValorDaAprovacao((atual) => ({ ...atual, [item.id]: valor }))} erro={formulario.erros.valorUnitario} />
@@ -152,7 +185,14 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
               <Text style={[estilos.nome, { flex: 1 }]}>{item.nome}</Text>
               <Etiqueta texto="Devolvido" tom="ruim" />
             </View>
-            <Text style={estilos.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} · ${item.motivo ?? ''}. Faça um novo pedido com a correção.`}</Text>
+            <Text style={estilos.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} · de ${item.origem}`}</Text>
+            <Text style={estilos.detalhe}>{`Pergunta de ${item.decididoPorNome ?? 'quem aprova'}: ${item.motivo ?? ''}`}</Text>
+            {item.pedidoPorId === usuario.id ? (
+              <View style={{ gap: 8 }}>
+                {reenviando === item.id ? <Text style={estilos.detalhe}>Responda no formulário acima.</Text> : <Botao pequeno rotulo="Responder e reenviar" onPress={() => abrirReenvio(item)} testID={`reenviar-${item.id}`} />}
+                <Botao pequeno rotulo="Cancelar pedido" variante="fantasma" onPress={() => void cancelarPedido(item.id)} desabilitado={formulario.salvando} />
+              </View>
+            ) : null}
           </View>
         ))}
         {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra." /> : null}

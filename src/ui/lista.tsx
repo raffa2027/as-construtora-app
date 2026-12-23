@@ -118,10 +118,11 @@ export function CartaoObra({ nome, status, local, executado, rodape, avisos, onP
       onPress={onPress}
       style={({ pressed }) => [estilos.cartao, pressed && { opacity: 0.7 }]}
     >
-      <View style={estilos.cabeca}>
-        <Text style={estilos.nome} numberOfLines={2}>{nome}</Text>
+      {/* A etiqueta fica em linha própria para o nome usar a largura toda e aparecer inteiro. */}
+      <View style={estilos.avisos}>
         <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
       </View>
+      <Text style={estilos.nome}>{nome}</Text>
       {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
       {executado === null ? null : (
         <View style={estilos.cabeca}>
@@ -156,6 +157,6 @@ const estilos = StyleSheet.create({
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 8 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, flex: 1 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 })

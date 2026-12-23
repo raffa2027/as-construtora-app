@@ -10,15 +10,23 @@ import { podeAprovarPedido, tituloDoPedido } from '@/domain/pedidos'
 import type { EntradaDeEstoque } from '@/domain/tipos'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Etiqueta, Filtros } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
 const OUTRA_OBRA = 'outra'
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "23 de dezembro"; com o ano, quando não é o atual. */
+function diaPorExtenso(iso: string): string {
+  const [ano, mes, dia] = iso.split('-')
+  const texto = `${Number(dia)} de ${MESES[Number(mes) - 1]}`
+  return ano === relogio.agora().slice(0, 4) ? texto : `${texto} de ${ano}`
+}
 
 /** Texto do campo de valor para número; em branco é nulo ("valor a definir"). */
 function valorEmNumero(texto: string): number | null {
@@ -136,17 +144,30 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      titulo="Estoque da obra"
+      titulo="Estoque"
       subtitulo={obra.nome}
+      compacto={false}
+      filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+      rodape={aba === 'saldo' && podePedir && !incluindo ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="+ Transferência de estoque" testID="incluir-estoque-inicial" onPress={() => { formulario.setErro(null); limparFormulario(); setIncluindo(true) }} style={({ pressed }) => [estilos.botaoDoPe, pressed && { opacity: 0.8 }]}>
+          <Text style={estilos.botaoDoPeTexto}>+ Transferência de estoque</Text>
+        </Pressable>
+      ) : undefined}
     >
       <View style={{ gap: 10 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <Filtros valor={aba} onChange={(valor) => setAba(valor as 'saldo' | 'movimentos')} opcoes={[{ valor: 'saldo', nome: 'Em estoque', quantidade: comSaldo.length }, { valor: 'movimentos', nome: 'Movimentações' }]} />
+        <View style={estilos.abas}>
+          {([['saldo', `Em estoque (${comSaldo.length})`], ['movimentos', 'Movimentações']] as const).map(([valor, nome]) => (
+            <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: aba === valor }} onPress={() => setAba(valor)} style={[estilos.aba, aba === valor && estilos.abaMarcada]}>
+              <Text style={[estilos.abaTexto, aba === valor && estilos.abaTextoMarcado]}>{nome}</Text>
+            </Pressable>
+          ))}
+        </View>
         {aba === 'saldo' ? (<>
-        {podePedir && !incluindo ? <Botao rotulo="+ Transferência de estoque" variante="secundario" onPress={() => { formulario.setErro(null); limparFormulario(); setIncluindo(true) }} testID="incluir-estoque-inicial" /> : null}
         {incluindo ? (
           <View style={estilos.cartao}>
+            <RolarParaOTopoQuando quando={reenviando ?? 'novo'} />
             <Text style={estilos.nome}>{reenviando ? 'Responder e reenviar' : 'Transferência de estoque'}</Text>
             {reenviando ? <Faixa texto={`Pergunta: ${doInicial.find((item) => item.id === reenviando)?.motivo ?? ''}`} /> : null}
             {reenviando ? <Campo rotulo="Resposta" valor={resposta} onChange={setResposta} erro={formulario.erros.resposta} multilinha /> : null}
@@ -198,49 +219,63 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
           </View>
         ))}
         {comSaldo.length === 0 ? <Faixa texto="Não há material em estoque nesta obra. Ele entra por um pedido com destino &quot;Estoque da obra&quot; ou por transferência de outra obra." /> : null}
-        {comSaldo.map((saldo) => (
-          <View key={saldo.materialId} style={estilos.cartao}>
-            <View style={estilos.linhaDoSaldo}>
-              <Text style={[estilos.nome, { flex: 1 }]}>{saldo.nome}</Text>
-              <Text style={estilos.nome}>{formatarNumero(saldo.quantidade)} {saldo.unidade.toLowerCase()}</Text>
+        {comSaldo.length > 0 ? (
+          <View style={estilos.ficha}>
+            <View style={estilos.cabecalhoDaFicha}>
+              <Text style={[estilos.coluna, { flex: 1 }]}>Material</Text>
+              <Text style={[estilos.coluna, estilos.colunaSaldo]}>Saldo</Text>
+              <Text style={[estilos.coluna, estilos.colunaUnidade]}>Un.</Text>
             </View>
-            {podeSair && saindo !== saldo.materialId ? <View style={estilos.acaoDoSaldo}><Botao pequeno rotulo="Usar em uma etapa" variante="secundario" onPress={() => abrir(saldo.materialId)} testID={`usar-${saldo.materialId}`} /></View> : null}
-            {saindo === saldo.materialId && alvo ? (
-              <View style={{ gap: 10 }}>
+            {comSaldo.map((saldo) => (
+              <View key={saldo.materialId} style={[estilos.item, saindo === saldo.materialId && estilos.itemAberto]}>
+                <View style={estilos.linhaDoSaldo}>
+                  <Text style={[estilos.material, { flex: 1 }]}>{saldo.nome}</Text>
+                  <Text style={[estilos.quantidade, estilos.colunaSaldo]}>{formatarNumero(saldo.quantidade)}</Text>
+                  <Text style={[estilos.unidade, estilos.colunaUnidade]}>{saldo.unidade.toLowerCase()}</Text>
+                </View>
+                {podeSair && saindo !== saldo.materialId ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Aplicar ${saldo.nome} em uma etapa`} testID={`usar-${saldo.materialId}`} hitSlop={8} onPress={() => abrir(saldo.materialId)} style={estilos.acao}>
+                    <Text style={estilos.acaoTexto}>Aplicar em uma etapa ›</Text>
+                  </Pressable>
+                ) : null}
+                {saindo === saldo.materialId && alvo ? (
+                  <View style={{ gap: 10, paddingTop: 10 }}>
                 <Seletor rotulo="Etapa que vai usar" valor={etapaId} opcoes={etapas.map((etapa) => ({ valor: etapa.id, rotulo: etapa.nome }))} onChange={setEtapaId} erro={formulario.erros.etapa} />
                 <CampoQuantidade semRolar rotulo={`Quantidade (${alvo.unidade.toLowerCase()})`} valor={quantidade} onChange={setQuantidade} erro={formulario.erros.quantidade} dica={`Saldo: ${formatarNumero(alvo.quantidade)} ${alvo.unidade.toLowerCase()}`} />
                 <CampoData rotulo="Data da saída" valor={data} onChange={setData} erro={formulario.erros.data} />
                 <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
-                <Botao rotulo="Registrar saída" onPress={() => void registrar()} desabilitado={formulario.salvando} testID="registrar-saida" />
+                <Botao rotulo="Aplicar na etapa" onPress={() => void registrar()} desabilitado={formulario.salvando} testID="registrar-saida" />
                 <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setSaindo(null)} />
+                  </View>
+                ) : null}
               </View>
-            ) : null}
+            ))}
+            <Text style={estilos.total}>{comSaldo.length} {comSaldo.length === 1 ? 'material' : 'materiais'}</Text>
           </View>
-        ))}
+        ) : null}
         </>) : null}
         {aba === 'movimentos' && estoque.movimentos.length === 0 ? <Faixa texto="Nenhuma entrada ou saída registrada nesta obra." /> : null}
         {aba === 'movimentos' && estoque.movimentos.length > 0 ? (
-          <View style={estilos.lista}>
+          <View style={estilos.ficha}>
             {estoque.movimentos.map((movimento, indice) => (
-              <View key={movimento.id} style={[estilos.movimento, indice > 0 && estilos.separado]}>
-                <View style={estilos.linha}>
-                  <Text style={[estilos.nomeMovimento, { flex: 1 }]}>{movimento.nome}</Text>
-                  <Etiqueta texto={movimento.tipo === 'entrada' ? 'Entrada' : 'Saída'} tom={movimento.tipo === 'entrada' ? 'bom' : 'atencao'} />
+              <View key={movimento.id}>
+                {indice === 0 || estoque.movimentos[indice - 1]!.data !== movimento.data ? <Text style={estilos.dia}>{diaPorExtenso(movimento.data)}</Text> : null}
+                <View style={estilos.item}>
+                  <View style={estilos.linhaDoSaldo}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={estilos.material}>{movimento.nome}</Text>
+                      <Text style={estilos.detalhe}>{movimento.tipo === 'entrada' ? (movimento.origem ? `Transferência de ${movimento.origem}` : movimento.numeroPedido ? tituloDoPedido(movimento.numeroPedido) : '') : `para ${nomeDaEtapa(movimento.etapaId)}`}</Text>
+                      {movimento.observacao ? <Text style={estilos.detalhe}>{movimento.observacao}</Text> : null}
+                    </View>
+                    <Text style={[estilos.movimentado, { color: movimento.tipo === 'entrada' ? tema.sucesso : tema.perigo }]}>{`${movimento.tipo === 'entrada' ? '+' : '−'}${formatarNumero(movimento.quantidade)} ${movimento.unidade.toLowerCase()}`}</Text>
+                  </View>
+                  {movimento.tipo === 'entrada' && movimento.origem !== undefined && podeExcluir ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Excluir transferência" hitSlop={8} onPress={() => void excluirInicial(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
+                  ) : null}
+                  {movimento.tipo === 'saida' && podeExcluir ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Excluir saída" hitSlop={8} onPress={() => void excluir(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
+                  ) : null}
                 </View>
-                <Text style={estilos.detalhe}>
-                  {[
-                    formatarDataIso(movimento.data),
-                    `${movimento.tipo === 'entrada' ? '+' : '−'}${formatarNumero(movimento.quantidade)} ${movimento.unidade.toLowerCase()}`,
-                    movimento.tipo === 'entrada' ? (movimento.origem ? `Transferência de estoque · de ${movimento.origem}` : movimento.numeroPedido ? tituloDoPedido(movimento.numeroPedido) : '') : `para ${nomeDaEtapa(movimento.etapaId)}`,
-                  ].join(' · ')}
-                </Text>
-                {movimento.observacao ? <Text style={estilos.detalhe}>{movimento.observacao}</Text> : null}
-                {movimento.tipo === 'entrada' && movimento.origem !== undefined && podeExcluir ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Excluir transferência" hitSlop={8} onPress={() => void excluirInicial(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
-                ) : null}
-                {movimento.tipo === 'saida' && podeExcluir ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Excluir saída" hitSlop={8} onPress={() => void excluir(movimento.id)}><Text style={estilos.remover}>Excluir</Text></Pressable>
-                ) : null}
               </View>
             ))}
           </View>
@@ -251,15 +286,33 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
 }
 
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
-  movimento: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
-  separado: { borderTopWidth: 1, borderTopColor: tema.borda },
+  // As abas e a ficha vão de ponta a ponta, por cima da margem do conteúdo da tela.
+  abas: { flexDirection: 'row', gap: 22, marginHorizontal: -16, marginTop: -16, paddingHorizontal: 16, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { paddingTop: 13, paddingBottom: 9, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  ficha: { marginHorizontal: -16, backgroundColor: tema.papel },
+  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  coluna: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
+  colunaSaldo: { minWidth: 62, textAlign: 'right' },
+  colunaUnidade: { width: 30, textAlign: 'right' },
+  item: { paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  itemAberto: { backgroundColor: tema.douradoFundo, borderLeftWidth: 4, borderLeftColor: tema.dourado, paddingLeft: 10 },
+  linhaDoSaldo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  material: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 20 },
+  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 18, fontVariant: ['tabular-nums'] },
+  unidade: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  acao: { alignSelf: 'flex-end', paddingTop: 2 },
+  acaoTexto: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 14 },
+  total: { ...tipografia.texto, color: tema.apagado, fontSize: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  dia: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  movimentado: { ...tipografia.titulo, fontSize: 14, fontVariant: ['tabular-nums'] },
+  botaoDoPe: { minHeight: 50, borderRadius: 4, backgroundColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 12 },
+  botaoDoPeTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 15, textAlign: 'center' },
+  cartao: { backgroundColor: tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linhaDoSaldo: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  acaoDoSaldo: { alignSelf: 'flex-end' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  nomeMovimento: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
 })

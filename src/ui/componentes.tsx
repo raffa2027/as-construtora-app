@@ -53,12 +53,15 @@ export function Tela({
   rodape,
   lateral,
   compacto: compactoEscolhido,
+  filete,
   children,
 }: {
   titulo: string
   subtitulo?: string
   /** Cabeçalho baixo (padrão nas telas com Voltar): marca (leva ao início) e Voltar numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
   compacto?: boolean
+  /** Filete dourado sob o cabeçalho. */
+  filete?: boolean
   voltar?: boolean
   acao?: ReactNode
   /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
@@ -88,7 +91,7 @@ export function Tela({
   }, [])
   return (
     <KeyboardAvoidingView style={estilos.fundo}>
-      <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }]}>
+      <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }, filete && { borderBottomWidth: 4, borderBottomColor: tema.dourado }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>

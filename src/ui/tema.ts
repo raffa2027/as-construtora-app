@@ -49,6 +49,13 @@ export const tema = {
   /** Pedido de uma pessoa a outra (correção, conferência): etiqueta lilás, para não se confundir com atraso. */
   lilas: '#4B3B7A',
   lilasFundo: '#ECE6F7',
+  /** Dourado da marca: o filete do cabeçalho e o item aberto numa lista em forma de ficha. */
+  dourado: '#B9985A',
+  douradoTexto: '#7D622B',
+  douradoFundo: '#F3ECDC',
+  /** Fundo e fio das listas em forma de ficha (estoque). */
+  papel: '#FBFAF7',
+  fio: '#E3DED3',
   info: '#1E3A4C',
   infoFundo: '#E7EEF4',
 }

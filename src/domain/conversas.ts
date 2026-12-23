@@ -99,23 +99,24 @@ export function resumosDasConversas(base: BaseDados, usuarioId: string, obraId: 
 }
 
 /** Mensagens novas por obra, só nas conversas de que a pessoa participa. */
-export function naoLidasPorObra(base: BaseDados, usuarioId: string): { obraId: string; total: number; remetentes: string[] }[] {
+export function naoLidasPorObra(base: BaseDados, usuarioId: string): { obraId: string; total: number; remetentes: string[]; ultima: string }[] {
   const usuario = base.usuarios.find((item) => item.id === usuarioId)
   const perfil = usuario ? base.perfis.find((item) => item.id === usuario.perfilId) : undefined
   if (!usuario || !perfil) return []
   const obras = new Set(participantesDeObrasDoUsuario(base, usuario, perfil))
   const leituras = new Map(base.leiturasConversa.filter((item) => item.usuarioId === usuarioId).map((item) => [item.conversaId, item.ate]))
-  const porObra = new Map<string, { total: number; remetentes: Set<string> }>()
+  const porObra = new Map<string, { total: number; remetentes: Set<string>; ultima: string }>()
   for (const mensagem of base.mensagens) {
     if (!obras.has(mensagem.obraId)) continue
     if (mensagem.tipo === 'direta' && !mensagem.participantes.includes(usuarioId)) continue
     if (!contaComoNova(mensagem, usuarioId, leituras.get(mensagem.conversaId) ?? '')) continue
-    const atual = porObra.get(mensagem.obraId) ?? { total: 0, remetentes: new Set<string>() }
+    const atual = porObra.get(mensagem.obraId) ?? { total: 0, remetentes: new Set<string>(), ultima: '' }
     atual.total += 1
+    if (mensagem.criadaEm > atual.ultima) atual.ultima = mensagem.criadaEm
     atual.remetentes.add(mensagem.remetenteNome)
     porObra.set(mensagem.obraId, atual)
   }
-  return [...porObra.entries()].map(([obraId, { total, remetentes }]) => ({ obraId, total, remetentes: [...remetentes] }))
+  return [...porObra.entries()].map(([obraId, { total, remetentes, ultima }]) => ({ obraId, total, ultima, remetentes: [...remetentes] }))
 }
 
 function participantesDeObrasDoUsuario(base: BaseDados, usuario: Usuario, perfil: BaseDados['perfis'][number]): string[] {

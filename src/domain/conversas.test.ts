@@ -60,7 +60,7 @@ describe('conversas da obra', () => {
     const resumo = resumosDasConversas(b.base, 'yuri', 'o1')
     expect(resumo[0]).toMatchObject({ tipo: 'direta', chave: admin, naoLidas: 1 })
     expect(resumo.find((item) => item.tipo === 'grupo')).toMatchObject({ naoLidas: 1 })
-    expect(naoLidasPorObra(b.base, 'yuri')).toEqual([{ obraId: 'o1', total: 2, remetentes: [base.usuarios.find((u) => u.id === admin)!.nome] }])
+    expect(naoLidasPorObra(b.base, 'yuri')).toMatchObject([{ obraId: 'o1', total: 2, remetentes: [base.usuarios.find((u) => u.id === admin)!.nome] }])
   })
 
   it('apagar esconde o conteúdo de todos, menos do administrador, que mantém o original', () => {

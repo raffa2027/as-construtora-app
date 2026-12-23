@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { desligarLembrete, lembreteDisponivel, lembreteLigado, ligarLembrete } from '@/dados/lembrete'
-import { alertasDoUsuario } from '@/domain/alertas'
+import { alertasDoUsuario, diaDoAlerta } from '@/domain/alertas'
+import { formatarDataIso } from '@/domain/datas'
 import { NOMES_DIA } from '@/domain/avanco'
 import { avisosPadrao, planoDeAvisos, regrasDoUsuario, ROTULO_AVISO, salvarAvisos } from '@/domain/avisos'
 import { CHAVES_AVISO, type ChaveAviso, type RegraAviso } from '@/domain/tipos'
@@ -65,7 +66,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
                   primeira={indice === 0}
                   titulo={alerta.titulo}
                   fundo={alerta.destaque === 'vencida' ? tema.contaVencidaFundo : alerta.destaque === 'proxima' ? tema.contaProximaFundo : undefined}
-                  detalhe={alerta.detalhe}
+                  detalhe={[formatarDataIso(diaDoAlerta(alerta.quando)), alerta.detalhe].filter(Boolean).join(' · ')}
                   direita={<Etiqueta texto={alerta.rotulo ?? (alerta.grave ? 'Atrasado' : 'Atenção')} tom={alerta.tom ?? (alerta.grave ? 'ruim' : 'atencao')} />}
                   onPress={() => router.push(alerta.rota)}
                 />

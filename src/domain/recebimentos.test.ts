@@ -394,7 +394,8 @@ describe('recebimento de pedido aprovado', () => {
   it('o alerta de correção pedida aparece na lista de alertas do engenheiro, mesmo com a entrega registrada pelo administrador', () => {
     const { base, eng, admin } = pedidoAprovado()
     const r = receber(base, admin, { ...nota([{ itemId: 'a', quantidade: 10 }], 'NF-40'), valorDocumento: 400 })
-    const pedida = pedirCorrecaoDaEntrega(r, admin, r.recebimentos[0]!.id, 'CORRIGIR O VALOR', relogio)
+    const depois: Relogio = { novoId: relogio.novoId, agora: () => '2026-12-10T13:00:00.000Z' }
+    const pedida = pedirCorrecaoDaEntrega(r, admin, r.recebimentos[0]!.id, 'CORRIGIR O VALOR', depois)
     if (!pedida.ok) throw new Error(pedida.erro)
     const alertasDe = (b: BaseDados, id: string) => {
       const usuario = b.usuarios.find((u) => u.id === id)!

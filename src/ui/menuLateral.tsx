@@ -174,7 +174,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
               style={({ pressed }) => [estilos.item, recolhido && estilos.itemRecolhido, marcado && estilos.itemAtivo, pressed && estilos.apertado]}
             >
               <View>
-                <Icone nome={item.id} cor={cor} traco={inicio ? 2.5 : 1.8} />
+                <Icone nome={item.id} cor={cor} traco={inicio ? 2 : 1.8} />
                 {contagem ? (
                   <View style={estilos.contagem}>
                     <Text style={estilos.contagemTexto}>{contagem > 99 ? '99+' : contagem}</Text>

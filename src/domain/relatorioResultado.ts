@@ -6,7 +6,7 @@ import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
 import { resultadoDaObra } from '@/domain/resultado'
-import { resumoDeDespesas } from '@/domain/resumoDespesas'
+import { resumoDeDespesas, tabelaDeTransferencias } from '@/domain/resumoDespesas'
 import { situacaoDaVenda } from '@/domain/vendas'
 import type { BaseDados } from '@/domain/tipos'
 
@@ -189,6 +189,7 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
 <h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table>
 <h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
+${tabelaDeTransferencias(base, obraId, '')}
 <div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
 <h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="sub"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
 <div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>

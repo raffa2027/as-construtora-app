@@ -1195,7 +1195,7 @@ export type SaidaEstoque = {
 
 export type SituacaoDaEntradaDeEstoque = 'pendente' | 'aprovada' | 'devolvida'
 
-/** Estoque inicial de uma obra nova (sobra de outra obra, doação): entra no saldo e já conta como custo de material da obra. */
+/** Transferência de estoque: sobra de outra obra que entra no saldo desta e já conta como custo de material dela. A origem não recebe baixa. */
 export type EntradaDeEstoque = {
   id: string
   obraId: string
@@ -1207,8 +1207,10 @@ export type EntradaDeEstoque = {
   valorUnitario: number | null
   /** aaaa-mm-dd */
   data: string
-  /** Texto livre, só informativo: "sobra da obra X", "estoque inicial", "doação". */
+  /** Nome da obra de onde veio, só informativo. */
   origem: string
+  /** Ausente quando a obra de origem foi digitada (a pessoa não tem acesso a ela). */
+  obraOrigemId?: string
   situacao: SituacaoDaEntradaDeEstoque
   pedidoPorId: string
   pedidoPorNome: string

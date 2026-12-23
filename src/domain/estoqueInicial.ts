@@ -4,7 +4,7 @@ import { podeAprovarPedido, podeEditarPedido } from '@/domain/pedidos'
 import { dataValida } from '@/domain/recebimentos'
 import type { BaseDados, EntradaDeEstoque, Relogio } from '@/domain/tipos'
 
-export const SO_QUEM_APROVA_ESTOQUE = 'Só quem aprova pedidos da obra decide o estoque inicial.'
+export const SO_QUEM_APROVA_ESTOQUE = 'Só quem aprova pedidos da obra decide a transferência de estoque.'
 
 const arredondar = (valor: number, casas = 2) => Math.round((valor + Number.EPSILON) * 10 ** casas) / 10 ** casas
 
@@ -17,7 +17,7 @@ export function podePedirEstoqueInicial(base: BaseDados, usuarioId: string, obra
   return perfil.codigo === 'engenheiro' && podeEditarPedido(base, usuarioId, obraId) && podeVerEstoque(base, usuarioId, obraId)
 }
 
-export type EntradaEstoqueInicial = { materialId: string; quantidade: number; valorUnitario: number | null; data: string; origem: string }
+export type EntradaEstoqueInicial = { materialId: string; quantidade: number; valorUnitario: number | null; data: string; origem: string; obraOrigemId?: string }
 
 /** Último preço pago por um material em pedido aprovado de qualquer obra: serve de sugestão para o valor médio. */
 export function ultimoPrecoDoMaterial(base: Pick<BaseDados, 'pedidos'>, materialId: string): number | null {
@@ -30,22 +30,25 @@ export function ultimoPrecoDoMaterial(base: Pick<BaseDados, 'pedidos'>, material
 
 export function lancarEstoqueInicial(base: BaseDados, autorId: string, obraId: string, entrada: EntradaEstoqueInicial, relogio: Relogio): Resultado {
   const autor = base.usuarios.find((item) => item.id === autorId)
-  if (!autor || !podePedirEstoqueInicial(base, autorId, obraId)) return { ok: false, erro: 'Seu perfil não pode incluir estoque inicial nesta obra.' }
+  if (!autor || !podePedirEstoqueInicial(base, autorId, obraId)) return { ok: false, erro: 'Seu perfil não pode incluir transferência de estoque nesta obra.' }
   if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
   const material = base.materiais.find((item) => item.id === entrada.materialId)
   const direto = podeAprovarPedido(base, autorId, obraId)
   const erros: Record<string, string> = {}
+  const deOnde = entrada.obraOrigemId ? base.obras.find((item) => item.id === entrada.obraOrigemId && item.id !== obraId) : undefined
+  const origem = entrada.obraOrigemId ? (deOnde?.nome ?? '') : entrada.origem.trim()
+  if (!origem) erros.origem = 'Informe de qual obra veio.'
   if (!material) erros.materialId = 'Escolha o material.'
   if (!Number.isFinite(entrada.quantidade) || !(entrada.quantidade > 0)) erros.quantidade = 'Informe a quantidade.'
-  if (entrada.valorUnitario !== null && (!Number.isFinite(entrada.valorUnitario) || entrada.valorUnitario < 0)) erros.valorUnitario = 'O valor não pode ser negativo.'
-  if (direto && entrada.valorUnitario === null) erros.valorUnitario = 'Informe o valor médio (pode ser zero, se for doação).'
+  if (entrada.valorUnitario !== null && !(Number.isFinite(entrada.valorUnitario) && entrada.valorUnitario > 0)) erros.valorUnitario = 'O valor precisa ser maior que zero.'
+  if (direto && entrada.valorUnitario === null) erros.valorUnitario = 'Informe o valor médio.'
   if (!dataValida(entrada.data)) erros.data = 'Informe a data.'
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const agora = relogio.agora()
   const nova: EntradaDeEstoque = {
     id: relogio.novoId(), obraId, materialId: material!.id, nome: material!.nome, unidade: material!.unidade, quantidade: arredondar(entrada.quantidade, 4),
-    valorUnitario: entrada.valorUnitario === null ? null : arredondar(entrada.valorUnitario), data: entrada.data, origem: entrada.origem.trim(),
+    valorUnitario: entrada.valorUnitario === null ? null : arredondar(entrada.valorUnitario), data: entrada.data, origem, ...(deOnde ? { obraOrigemId: deOnde.id } : {}),
     situacao: direto ? 'aprovada' : 'pendente', pedidoPorId: autor.id, pedidoPorNome: autor.nome, criadoEm: agora,
     ...(direto ? { decididoPorId: autor.id, decididoPorNome: autor.nome, decididoEm: agora } : {}),
   }
@@ -62,12 +65,12 @@ function pendente(base: BaseDados, autorId: string, id: string): EntradaDeEstoqu
 
 const trocar = (base: BaseDados, nova: EntradaDeEstoque): BaseDados => ({ ...base, entradasEstoque: base.entradasEstoque.map((item) => (item.id === nova.id ? nova : item)) })
 
-/** Aprova. Se o pedido veio sem valor, o administrador informa aqui (zero vale, para doação). */
+/** Aprova. Se o pedido veio sem valor, o administrador informa aqui. */
 export function aprovarEstoqueInicial(base: BaseDados, autorId: string, id: string, valorUnitario: number | null, relogio: Relogio): Resultado {
   const entrada = pendente(base, autorId, id)
   if (typeof entrada === 'string') return { ok: false, erro: entrada }
   const valor = valorUnitario ?? entrada.valorUnitario
-  if (valor === null || !Number.isFinite(valor) || valor < 0) return { ok: false, erro: 'Informe o valor médio para aprovar (pode ser zero).', erros: { valorUnitario: 'Informe o valor médio.' } }
+  if (valor === null || !Number.isFinite(valor) || !(valor > 0)) return { ok: false, erro: 'Informe o valor médio para aprovar.', erros: { valorUnitario: 'Informe o valor médio.' } }
   const autor = base.usuarios.find((item) => item.id === autorId)!
   return { ok: true, id, base: trocar(base, { ...entrada, valorUnitario: arredondar(valor), situacao: 'aprovada', decididoPorId: autor.id, decididoPorNome: autor.nome, decididoEm: relogio.agora() }) }
 }

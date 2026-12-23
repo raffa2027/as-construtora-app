@@ -1,11 +1,11 @@
 import { gruposOrdenados } from '@/domain/categoriasDespesa'
-import { formatarMoeda } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { contaAPagar, mesDaDespesa, nomeDoMes } from '@/domain/despesas'
 import { lancamentosDaEquipe, SEPARADOR } from '@/domain/equipeTecnica'
 import { lancamentosDeMaterial } from '@/domain/pagamentosCompra'
 import { gruposDePedidos, itensComDesconto } from '@/domain/pedidos'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
-import type { BaseDados, RecebimentoCompra } from '@/domain/tipos'
+import type { BaseDados, RecebimentoCompra, EntradaDeEstoque } from '@/domain/tipos'
 
 /**
  * Resumo do que foi gasto por grupo e categoria, de uma obra ou da empresa. Soma três fontes:
@@ -27,6 +27,23 @@ export function valorDaEntrega(base: BaseDados, entrega: RecebimentoCompra): num
 
 export type Lancamento = { posObra?: boolean; categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
 
+const valorDaTransferencia = (entrada: EntradaDeEstoque) => arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0))
+
+/** Transferências aprovadas da obra, por data. `mes` em branco é o acumulado. */
+export function transferenciasDaObra(base: BaseDados, obraId: string, mes: string): EntradaDeEstoque[] {
+  return (base.entradasEstoque ?? [])
+    .filter((item) => item.obraId === obraId && item.situacao === 'aprovada' && (!mes || item.data.startsWith(mes)))
+    .sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/** A lista que explica a linha "Transferência de estoque" nos PDFs. Vazia quando não houve nenhuma. */
+export function tabelaDeTransferencias(base: BaseDados, obraId: string, mes: string): string {
+  const lista = transferenciasDaObra(base, obraId, mes)
+  if (lista.length === 0) return ''
+  const linhas = lista.map((item) => `<tr><td>${formatarDataIso(item.data)}</td><td>${escaparHtml(item.nome)}</td><td>${escaparHtml(item.origem)}</td><td class="n d">${formatarNumero(item.quantidade)} ${escaparHtml(item.unidade.toLowerCase())}</td><td class="n d">${formatarMoeda(valorDaTransferencia(item))}</td></tr>`).join('')
+  return `<h2>Transferência de estoque</h2><table><tr><th>Data</th><th>Material</th><th>Veio da obra</th><th class="n d">Quantidade</th><th class="n d">Valor</th></tr>${linhas}</table>`
+}
+
 export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lancamento[] {
   const lista: Lancamento[] = base.despesas
     .filter((item) => item.obraId === obraId)
@@ -37,10 +54,9 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
     }
     for (const item of lancamentosDaEquipe(base, obraId)) lista.push({ ...item, aPagar: false })
     for (const item of lancamentosDeMaterial(base, obraId)) lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, ...item })
-    // Estoque inicial aprovado (sobra de outra obra, doação) já é custo de material da obra nova.
-    for (const entrada of base.entradasEstoque ?? []) {
-      if (entrada.obraId !== obraId || entrada.situacao !== 'aprovada') continue
-      lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, valor: arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0)), mes: entrada.data.slice(0, 7), aPagar: false })
+    // Sobra vinda de outra obra já é custo de material desta, numa linha própria do mesmo grupo.
+    for (const entrada of transferenciasDaObra(base, obraId, '')) {
+      lista.push({ categoriaId: `${ID_CATEGORIA_MATERIAL}${SEPARADOR}transferencia`, nome: 'Transferência de estoque', valor: valorDaTransferencia(entrada), mes: entrada.data.slice(0, 7), aPagar: false })
     }
   }
   return lista.filter((item) => item.valor > 0)
@@ -114,6 +130,7 @@ export function htmlDoResumo(base: BaseDados, obraId: string | null, mes: string
     <div class="sub">${escaparHtml(periodo)} · emitido em ${hoje.split('-').reverse().join('/')}</div>
     <div class="aviso">Despesas lançadas pelo mês de referência. Mão de obra pelo mês do pagamento. Material pelo mês da entrega, no valor do pedido com o desconto. ${comAPagar ? 'Contas a pagar aparecem na coluna "A pagar" e não entram no total pago.' : ''}</div>
     ${resumo.grupos.length === 0 ? '<p>Nenhuma despesa neste período.</p>' : blocos}
+    ${obraId ? tabelaDeTransferencias(base, obraId, mes) : ''}
     <h2>Total geral</h2>
     <table><tr><th></th>${colunas}</tr><tr class="total"><td>Total</td>${celulas(resumo.pago, resumo.aPagar)}</tr>${resumo.posObra.pago + resumo.posObra.aPagar > 0 ? `<tr><td>Dos quais, gastos pós-obra (lançados depois da conclusão)</td>${celulas(resumo.posObra.pago, resumo.posObra.aPagar)}</tr>` : ''}</table>`
   return documento(titulo, corpo)

@@ -97,7 +97,7 @@ export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' |
     if (entrada.obraId !== obraId || entrada.situacao !== 'aprovada') continue
     eventos.push({
       tipo: 'entrada', id: entrada.id, data: entrada.data, criadoEm: entrada.criadoEm, materialId: entrada.materialId, nome: entrada.nome, unidade: entrada.unidade,
-      quantidade: entrada.quantidade, valor: arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0)), origem: entrada.origem || 'Estoque inicial', ordem: 0,
+      quantidade: entrada.quantidade, valor: arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0)), origem: entrada.origem, ordem: 0,
     })
   }
   for (const linha of linhasDeCompra(base, obraId)) {

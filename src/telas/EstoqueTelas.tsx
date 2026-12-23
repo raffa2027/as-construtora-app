@@ -5,6 +5,7 @@ import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interp
 import { aprovarEstoqueInicial, cancelarTransferencia, reenviarTransferencia, devolverEstoqueInicial, excluirEstoqueInicial, lancarEstoqueInicial, podePedirEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
 import { estoqueDaObra, excluirSaida, podeMovimentarEstoque, podeVerEstoque, registrarSaida } from '@/domain/estoque'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { podeAprovarPedido, tituloDoPedido } from '@/domain/pedidos'
 import type { EntradaDeEstoque } from '@/domain/tipos'
@@ -145,7 +146,8 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Estoque"
-      subtitulo={obra.nome}
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
       compacto={false}
       filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}

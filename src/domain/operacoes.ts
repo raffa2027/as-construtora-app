@@ -825,7 +825,7 @@ export type EntradaRevogacao = {
 export function criarRevogacao(base: BaseDados, autorId: string, entrada: EntradaRevogacao, relogio: Relogio): Resultado {
   if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
   if (entrada.podeVer && entrada.podeIncluir) {
-    return { ok: false, erro: 'Desmarque ver ou incluir. A revogação só restringe.' }
+    return { ok: false, erro: 'Desmarque ver ou incluir. A restrição só tira acesso.' }
   }
   if (entrada.alvoTipo === 'perfil' && !base.perfis.some((perfil) => perfil.id === entrada.alvoId && !perfil.acessoTotal)) {
     return { ok: false, erro: 'Escolha um perfil que não seja o administrador geral.' }
@@ -841,7 +841,7 @@ export function criarRevogacao(base: BaseDados, autorId: string, entrada: Entrad
   const duplicada = base.revogacoesDocumento.some((regra) =>
     regra.alvoTipo === entrada.alvoTipo && regra.alvoId === entrada.alvoId && regra.escopo === entrada.escopo && regra.obraId === obraId && regra.tipoDocumentoId === tipoDocumentoId,
   )
-  if (duplicada) return { ok: false, erro: 'Já existe revogação neste recorte. Exclua a anterior para substituir.' }
+  if (duplicada) return { ok: false, erro: 'Já existe restrição neste recorte. Exclua a anterior para substituir.' }
   const regra: RevogacaoDocumento = {
     id: relogio.novoId(),
     alvoTipo: entrada.alvoTipo,
@@ -857,7 +857,7 @@ export function criarRevogacao(base: BaseDados, autorId: string, entrada: Entrad
 
 export function excluirRevogacao(base: BaseDados, autorId: string, revogacaoId: string): Resultado {
   if (!autorizado(base, autorId, 'usuarios', 'lancar')) return { ok: false, erro: SEM_PERMISSAO }
-  if (!base.revogacoesDocumento.some((regra) => regra.id === revogacaoId)) return { ok: false, erro: 'Revogação não encontrada.' }
+  if (!base.revogacoesDocumento.some((regra) => regra.id === revogacaoId)) return { ok: false, erro: 'Restrição não encontrada.' }
   return { ok: true, base: { ...base, revogacoesDocumento: base.revogacoesDocumento.filter((regra) => regra.id !== revogacaoId) } }
 }
 

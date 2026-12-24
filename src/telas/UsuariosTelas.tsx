@@ -254,7 +254,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
           {podeGerir ? (
             <>
               <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Permissão extra ou restrição</Text>
-              <Faixa texto="Isto vale só para esta pessoa e fica acima do perfil. Não alcança o administrador geral. Revogação de documento, na tela de documentos, continua podendo tirar ver e incluir." />
+              <Faixa texto="Isto vale só para esta pessoa e fica acima do perfil. Não alcança o administrador geral. As restrições de documentos, na tela Perfis, continuam podendo tirar ver e incluir." />
               {extras.map((extra, indice) => (
                 <Cartao
                   key={`${extra.modulo}-${extra.acao}-${indice}`}
@@ -321,6 +321,7 @@ export function ListaPerfis() {
   return (
     <Tela titulo="Perfis" subtitulo="Dá para criar um perfil novo, por exemplo Vendas, sem alterar código.">
       {podeLancar ? <Botao rotulo="Novo perfil" onPress={() => router.push('/usuarios/perfis/novo')} testID="novo-perfil" /> : null}
+      {podeLancar ? <Botao rotulo="Restrições de documentos por obra ou tipo" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
       {base.perfis.map((item) => (
         <Cartao
           key={item.id}

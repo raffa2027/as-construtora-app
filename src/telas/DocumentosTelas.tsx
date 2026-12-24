@@ -190,7 +190,6 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   // O documento é de onde a pessoa veio: da empresa ou da obra aberta.
   const ambito: AmbitoDocumento = ambitoInicial === 'EMPRESA' ? 'EMPRESA' : 'OBRA'
   const [obraId, setObraId] = useState<string | null>(obraIdInicial || null)
-  const [unidadeId, setUnidadeId] = useState<string | null>(null)
   const [titulo, setTitulo] = useState('')
   const [validade, setValidade] = useState('')
   const [antecedencia, setAntecedencia] = useState(String(AVISO_PADRAO_DIAS))
@@ -198,7 +197,6 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'lancar')) return <SemPermissao />
   const obras = obrasVisiveis(base, usuario, perfil)
-  const unidadesDaObra = base.unidades.filter((item) => item.obraId === obraId).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
   return (
     <Tela
       titulo="Incluir documento"
@@ -219,7 +217,6 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
                 ambito,
                 obraId: ambito === 'OBRA' ? obraId : null,
                 tipoDocumentoId: '',
-                unidadeId: ambito === 'OBRA' ? unidadeId : null,
                 antecedencia,
                 titulo,
                 validade,
@@ -236,18 +233,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
         <View style={ficha.bloco}>
           <Campo rotulo="Nome do documento" valor={titulo} onChange={setTitulo} erro={formulario.erros.titulo} testID="documento-titulo" />
           {ambito === 'OBRA' && !obraIdInicial ? (
-            <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => { setObraId(valor); setUnidadeId(null) }} erro={formulario.erros.obraId} />
-          ) : null}
-          {ambito === 'OBRA' && unidadesDaObra.length > 0 ? (
-            <Seletor
-              rotulo="Apartamento (opcional)"
-              valor={unidadeId}
-              permitirVazio
-              opcoes={unidadesDaObra.map((item) => ({ valor: item.id, rotulo: rotuloUnidade(item) }))}
-              onChange={setUnidadeId}
-              erro={formulario.erros.unidadeId}
-              dica="Só para documento de um apartamento, como a matrícula."
-            />
+            <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} erro={formulario.erros.obraId} />
           ) : null}
           <CampoData rotulo="Validade (opcional)" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Preencha se o documento vence." />
           {validade ? <Campo rotulo="Avisar quantos dias antes" valor={antecedencia} onChange={(texto) => setAntecedencia(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.antecedencia} /> : null}

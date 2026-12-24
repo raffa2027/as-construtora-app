@@ -8,6 +8,7 @@ import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, removerUnidade, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { agruparUnidades, criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
+import { criarEtapasDoModelo, ETAPAS_MODELO } from '@/domain/etapas'
 import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { formatarCep, nomeExibicaoPessoa } from '@/domain/pessoa'
@@ -413,6 +414,9 @@ function SecaoUnidades({
   const [linhas, setLinhas] = useState<LinhaUnidade[]>(() => linhasDasUnidades(unidades.filter((item) => item.obraId === obraIdInicial)))
   const [aviso, setAviso] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<number | null>(null)
+  // Só na obra nova: já criar com as etapas do modelo.
+  const [incluirModelo, setIncluirModelo] = useState(true)
+  const etapasDoModelo = base.modeloEtapas.length || ETAPAS_MODELO.length
   const duplicadas = new Set(indicesDuplicados(linhas))
   const estruturaAtual = estruturaDaEntrada(entrada.estrutura)
   const blocosLista = opcoesDeBloco(estruturaAtual)
@@ -444,9 +448,12 @@ function SecaoUnidades({
       await onExecutar(criada)
       return null
     }
+    const comEtapas = incluirModelo ? criarEtapasDoModelo(criada.base, usuarioId, criada.id, relogioReal()) : null
+    const nova = comEtapas?.ok ? comEtapas.base : criada.base
     setIdObra(criada.id)
-    await onExecutar(criada, 'ficar')
-    return { id: criada.id, base: criada.base }
+    await onExecutar({ ...criada, base: nova }, 'ficar')
+    if (comEtapas && !comEtapas.ok) onErro(`A obra foi salva, mas sem as etapas: ${comEtapas.erro}`)
+    return { id: criada.id, base: nova }
   }
 
   async function salvarLinha(indice: number) {
@@ -511,6 +518,13 @@ function SecaoUnidades({
 
   return (
     <>
+      {obraIdInicial === null ? (
+        <>
+          <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Cronograma</Text>
+          <Interruptor rotulo="Incluir as etapas e sub-etapas do modelo" valor={incluirModelo} onChange={setIncluirModelo} desabilitado={idObra !== null} testID="incluir-etapas-do-modelo" />
+          <Text style={{ color: tema.apagado, fontSize: 13 }}>{incluirModelo ? `${etapasDoModelo} etapas do modelo serão criadas.` : 'Você pode incluir depois, no Cronograma.'}</Text>
+        </>
+      ) : null}
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
       <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
       {podeLancar ? (

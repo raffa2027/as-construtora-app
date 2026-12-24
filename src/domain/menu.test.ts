@@ -37,7 +37,7 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Início', 'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Orçamentos', 'Orçado × realizado', 'Vendas da obra', 'Documentos de vendas', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+      'Início', 'Alertas', 'Conversas da obra', 'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Orçado × realizado', 'Vendas da obra', 'Documentos de vendas', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
       'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Condições de pagamento',
     ])
   })
@@ -55,7 +55,7 @@ describe('menu lateral', () => {
     const encarregado = { ...admin, id: 'u-enc', perfilId: perfil('encarregado').id, administradorGeral: false, obraIds: ['obra-1'] }
     expect(itensDoMenu(base, encarregado, perfil('encarregado')).map((item) => item.titulo)).toEqual(['Início', 'Alertas', 'Conversas'])
     expect(itensDoMenuDaObra(base, encarregado, perfil('encarregado'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Início', 'Cronograma e etapas', 'Diário de obra', 'Conversas da obra', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
+      'Início', 'Alertas', 'Conversas da obra', 'Cronograma e etapas', 'Diário de obra', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
     ])
   })
 

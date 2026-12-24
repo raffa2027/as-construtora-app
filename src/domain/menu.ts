@@ -1,3 +1,6 @@
+import { alertasDoUsuario } from '@/domain/alertas'
+import { naoLidasDaObra } from '@/domain/conversas'
+import { hojeLocal } from '@/telas/hoje'
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
@@ -5,7 +8,7 @@ export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | '
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'equipe-tecnica' | 'pos-obra'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
-export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string; grupo?: string }
+export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string; grupo?: string; /** Número mostrado sobre o ícone. */ contagem?: number }
 
 /** Menu lateral da tela inicial, na ordem em que aparece. */
 const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boolean })[] = [
@@ -50,7 +53,6 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'documentos-obra', titulo: 'Documentos da obra', curto: 'Documentos', grupo: 'Obra', caminho: (id) => `/andamento/${id}/documentos`, modulos: ['documentos_obra'] },
   { id: 'cronograma', titulo: 'Cronograma e etapas', curto: 'Cronograma', grupo: 'Obra', caminho: (id) => `/andamento/${id}/cronograma`, modulos: ['etapas'] },
   { id: 'diario', titulo: 'Diário de obra', curto: 'Diário', grupo: 'Obra', caminho: (id) => `/andamento/${id}/diario`, modulos: ['diario'] },
-  { id: 'conversas', titulo: 'Conversas da obra', curto: 'Conversas', grupo: 'Obra', caminho: (id) => `/andamento/${id}/conversas`, modulos: [] },
   { id: 'pos-obra', titulo: 'Diário de pós-obra', curto: 'Pós-obra', grupo: 'Pós-obra', caminho: (id) => `/andamento/${id}/pos-obra`, modulos: ['diario'], soConcluida: true },
   { id: 'orcamento', titulo: 'Orçamentos', curto: 'Orçamentos', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/orcamento`, modulos: ['orcamento'] },
   { id: 'comparativo', titulo: 'Orçado × realizado', curto: 'Realizado', grupo: 'Orçamento', caminho: (id) => `/andamento/${id}/comparativo`, modulos: ['orcamento'] },
@@ -72,11 +74,17 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
 export function itensDoMenuDaObra(base: BaseDados, usuario: Usuario, perfil: Perfil, obraId: string): ItemMenu[] {
   const obra = base.obras.find((item) => item.id === obraId)
   const concluida = Boolean(obra && (obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'))
-  const itens = ITENS_DA_OBRA
+  const itens: ItemMenu[] = ITENS_DA_OBRA
     .filter((item) => !item.soConcluida || concluida)
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => item.modulos.length === 0 || item.modulos.some((modulo) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, item.acao ?? 'ver', { obraId })))
     .map(({ id, titulo, curto, caminho, grupo }) => ({ id, titulo, curto, rota: caminho(obraId), grupo }))
   // A casinha no topo leva à página inicial de qualquer tela da obra.
-  return [{ id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' }, ...itens]
+  // Alertas e conversas ficam soltos no alto, como na tela inicial, para o número estar sempre à vista.
+  return [
+    { id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' },
+    { id: 'alertas', titulo: 'Alertas', curto: 'Alertas', rota: '/alertas', contagem: alertasDoUsuario(base, usuario, perfil, hojeLocal()).length },
+    { id: 'conversas', titulo: 'Conversas da obra', curto: 'Conversas', rota: `/andamento/${obraId}/conversas`, contagem: naoLidasDaObra(base, usuario.id, obraId) },
+    ...itens,
+  ]
 }

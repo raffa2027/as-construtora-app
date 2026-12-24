@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { mensagemParaOLeitor, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { mensagemParaOLeitor, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
+import { semGritar } from '@/domain/nomes'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Avatar } from '@/ui/marca'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -20,33 +22,60 @@ function quando(iso: string): string {
   return `${data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora}`
 }
 
-function ListaDeConversas({ obraId }: { obraId: string }) {
+/** As conversas de uma obra, em linhas de ficha. Dentro da obra, o grupo vem separado das diretas; no menu principal, o bloco leva o nome da obra. */
+function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boolean }) {
   const { base, usuario } = useFormulario()
   const router = useRouter()
   if (!base || !usuario) return null
-  const obra = base.obras.find((item) => item.id === obraId)
+  const nomeDaObra = semGritar(base.obras.find((item) => item.id === obraId)?.nome ?? '')
   const resumos = resumosDasConversas(base, usuario.id, obraId)
-  if (resumos.length === 0) return <Faixa texto="Você não participa das conversas desta obra." />
+  const novas = resumos.reduce((soma, item) => soma + item.naoLidas, 0)
+
+  function linha(resumo: ResumoDaConversa) {
+    const ultima = resumo.ultima
+    const previa = ultima ? (ultima.apagada ? 'Mensagem apagada' : ultima.texto || (ultima.anexos.length ? 'Anexo' : '')) : 'Nenhuma mensagem ainda'
+    const quem = ultima && resumo.tipo === 'grupo' && ultima.remetenteId !== usuario!.id ? `${ultima.remetenteNome}: ` : ultima?.remetenteId === usuario!.id ? 'Você: ' : ''
+    const grupo = resumo.tipo === 'grupo'
+    const titulo = grupo ? (porObra ? 'Grupo da obra' : nomeDaObra) : resumo.titulo
+    const outro = grupo ? null : base!.usuarios.find((item) => item.id === resumo.outroId)
+    return (
+      <Pressable
+        key={resumo.id}
+        accessibilityRole="button"
+        accessibilityLabel={resumo.naoLidas > 0 ? `${titulo}, ${resumo.naoLidas} novas` : titulo}
+        onPress={() => router.push(`/andamento/${obraId}/conversas/${resumo.chave}`)}
+        style={({ pressed }) => [ficha.bloco, ficha.linha, { gap: 10 }, pressed && { opacity: 0.6 }]}
+      >
+        <Avatar nome={grupo ? nomeDaObra : resumo.titulo} foto={outro?.foto ?? null} tamanho={36} raio={4} escuro={grupo} />
+        <View style={{ flex: 1 }}>
+          <Text style={ficha.forte} numberOfLines={1}>{titulo}</Text>
+          <Text style={ficha.detalhe} numberOfLines={1}>{`${quem}${previa}`}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: 3 }}>
+          {ultima ? <Text style={ficha.detalhe}>{quando(ultima.criadaEm)}</Text> : null}
+          {resumo.naoLidas > 0 ? <Text style={estilos.novas}>{resumo.naoLidas}</Text> : null}
+        </View>
+      </Pressable>
+    )
+  }
+
+  const grupo = resumos.filter((item) => item.tipo === 'grupo')
+  const diretas = resumos.filter((item) => item.tipo !== 'grupo')
+  if (porObra) {
+    return (
+      <View>
+        <SecaoDaFicha titulo={nomeDaObra} direita={novas > 0 ? `${novas} ${novas === 1 ? 'nova' : 'novas'}` : undefined} />
+        {resumos.length ? resumos.map(linha) : <View style={ficha.bloco}><Text style={ficha.detalhe}>Você não participa das conversas desta obra.</Text></View>}
+      </View>
+    )
+  }
+  if (resumos.length === 0) return <View style={ficha.bloco}><Text style={ficha.detalhe}>Você não participa das conversas desta obra.</Text></View>
   return (
-    <View style={{ gap: 6 }}>
-      {obra ? <Text style={estilos.obra}>{obra.nome}</Text> : null}
-      <Lista>
-        {resumos.map((resumo, indice) => {
-          const ultima = resumo.ultima
-          const previa = ultima ? (ultima.apagada ? 'Mensagem apagada' : ultima.texto || (ultima.anexos.length ? 'Anexo' : '')) : 'Nenhuma mensagem ainda'
-          const quem = ultima && resumo.tipo === 'grupo' && ultima.remetenteId !== usuario.id ? `${ultima.remetenteNome}: ` : ultima?.remetenteId === usuario.id ? 'Você: ' : ''
-          return (
-            <Linha
-              key={resumo.id}
-              primeira={indice === 0}
-              titulo={resumo.titulo}
-              detalhe={ultima ? `${quem}${previa} · ${quando(ultima.criadaEm)}` : previa}
-              direita={resumo.naoLidas > 0 ? <Etiqueta texto={String(resumo.naoLidas)} tom="atencao" /> : undefined}
-              onPress={() => router.push(`/andamento/${obraId}/conversas/${resumo.chave}`)}
-            />
-          )
-        })}
-      </Lista>
+    <View>
+      {grupo.length ? <SecaoDaFicha titulo="Grupo da obra" /> : null}
+      {grupo.map(linha)}
+      {diretas.length ? <SecaoDaFicha titulo="Conversas diretas" direita={String(diretas.length)} /> : null}
+      {diretas.map(linha)}
     </View>
   )
 }
@@ -54,18 +83,16 @@ function ListaDeConversas({ obraId }: { obraId: string }) {
 /** Menu principal: as conversas de todas as obras da pessoa, cada obra separada, as com mensagem nova em cima. */
 export function ConversasDasObras() {
   const { base, usuario, perfil } = useFormulario()
-  const router = useRouter()
   if (!base || !usuario || !perfil) return null
   const obras = obrasVisiveis(base, usuario, perfil)
     .map((obra) => ({ obra, novas: naoLidasDaObra(base, usuario.id, obra.id) }))
     .sort((a, b) => b.novas - a.novas || a.obra.nome.localeCompare(b.obra.nome, 'pt-BR'))
   const total = totalDeNaoLidas(base, usuario.id)
   return (
-    <Tela titulo="Conversas" subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
-      <View style={{ gap: 16 }}>
+    <Tela titulo="Conversas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
+      <View style={ficha.folha}>
         {obras.length === 0 ? <Vazio titulo="Nenhuma obra" texto="As conversas ficam dentro de cada obra. Você ainda não está em nenhuma." /> : null}
-        {obras.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} />)}
-        {obras.length > 0 ? <Pressable accessibilityRole="button" onPress={() => router.push('/')}><Text style={estilos.link}>Voltar ao início</Text></Pressable> : null}
+        {obras.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra />)}
       </View>
     </Tela>
   )
@@ -81,10 +108,16 @@ export function ConversasDaObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Conversas"
-      subtitulo={obra.nome}
-      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} ativo="conversas" conversas={naoLidasDaObra(base, usuario.id, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+      subtitulo={semGritar(obra.nome)}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} ativo="conversas" onAbrir={(item) => router.push(item.rota)} />}
     >
-      <ListaDeConversas obraId={obraId} />
+      <View style={ficha.folha}>
+        <ListaDeConversas obraId={obraId} />
+      </View>
     </Tela>
   )
 }
@@ -99,18 +132,5 @@ export function VerAnexoDaConversa({ obraId, anexoId }: { obraId: string; anexoI
 }
 
 const estilos = StyleSheet.create({
-  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
-  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-  linhaDoBalao: { flexDirection: 'row' },
-  balao: { maxWidth: '85%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, gap: 4, borderWidth: 1 },
-  balaoMeu: { backgroundColor: tema.suave, borderColor: tema.borda },
-  balaoDeOutro: { backgroundColor: tema.branco, borderColor: tema.borda },
-  remetente: { ...tipografia.titulo, color: tema.apagado, fontSize: 12 },
-  texto: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 21 },
-  apagada: { ...tipografia.texto, color: tema.apagado, fontSize: 14, fontStyle: 'italic' },
-  selo: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
-  pe: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
-  hora: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
-  escrever: { marginTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 12 },
-  botoes: { flexDirection: 'row', gap: 8 },
+  novas: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.dourado, fontSize: 11, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
 })

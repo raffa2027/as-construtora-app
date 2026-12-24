@@ -162,7 +162,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           const inicio = item.id === 'inicio'
           const marcado = item.id === ativo && !inicio
           const cor = marcado ? tema.sobrePrimaria : '#3D3D3D'
-          const contagem = item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0
+          const contagem = item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
           return (
             <View key={item.id}>
             {cabecalho ? <TituloDoGrupo nome={cabecalho} aberto recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null}

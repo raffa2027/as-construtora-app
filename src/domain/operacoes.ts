@@ -1,4 +1,4 @@
-import { marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
+import { AVISO_PADRAO_DIAS, marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { formatarNumero, interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { mudancasDoParceiro, nomeExibicaoPessoa, soDigitos, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
@@ -704,6 +704,8 @@ export type EntradaDocumento = {
   validade: string
   arquivo: ArquivoRevisao
   unidadeId?: string | null
+  /** Dias de aviso, só para documento sem tipo. Vazio: vale o padrão. */
+  antecedencia?: string
 }
 
 export function criarDocumento(base: BaseDados, autorId: string, entrada: EntradaDocumento, relogio: Relogio): Resultado {
@@ -722,8 +724,10 @@ export function novaRevisao(base: BaseDados, autorId: string, documentoId: strin
 
 function prepararDocumento(base: BaseDados, autorId: string, documentoId: string | null, entrada: EntradaDocumento, relogio: Relogio): Sucesso & { id: string } | Falha {
   const tipo = base.tiposDocumento.find((item) => item.id === entrada.tipoDocumentoId)
-  if (!tipo || !tipo.ativo) return { ok: false, erro: 'Escolha um tipo de documento ativo.', erros: { tipoDocumentoId: 'Escolha um tipo de documento ativo.' } }
-  if (tipo.ambito !== entrada.ambito) return { ok: false, erro: 'O tipo não pertence a este âmbito.', erros: { tipoDocumentoId: 'O tipo não pertence a este âmbito.' } }
+  // Documento novo não tem tipo. Numa nova revisão o tipo antigo não impõe mais nada.
+  const revisando = documentoId !== null
+  if (entrada.tipoDocumentoId && !revisando && (!tipo || !tipo.ativo)) return { ok: false, erro: 'Escolha um tipo de documento ativo.', erros: { tipoDocumentoId: 'Escolha um tipo de documento ativo.' } }
+  if (tipo && !revisando && tipo.ambito !== entrada.ambito) return { ok: false, erro: 'O tipo não pertence a este âmbito.', erros: { tipoDocumentoId: 'O tipo não pertence a este âmbito.' } }
   const modulo: Modulo = entrada.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
   const atual = ator(base, autorId)
   if (!atual) return { ok: false, erro: SEM_PERMISSAO }
@@ -736,7 +740,9 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
     return { ok: false, erro: SEM_PERMISSAO }
   }
   let unidadeId: string | null = null
-  if (tipo.porUnidade) {
+  if (revisando) {
+    unidadeId = entrada.unidadeId ?? null
+  } else if (tipo?.porUnidade) {
     const unidade = base.unidades.find((item) => item.id === entrada.unidadeId && item.obraId === entrada.obraId)
     if (!unidade) return { ok: false, erro: 'Escolha a unidade da obra.', erros: { unidadeId: 'Escolha a unidade da obra.' } }
     const repetido = base.documentos.some((item) => item.id !== documentoId && item.tipoDocumentoId === tipo.id && item.obraId === entrada.obraId && item.unidadeId === unidade.id)
@@ -745,15 +751,27 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
       return { ok: false, erro, erros: { unidadeId: erro } }
     }
     unidadeId = unidade.id
+  } else if (!tipo && entrada.unidadeId) {
+    const unidade = base.unidades.find((item) => item.id === entrada.unidadeId && entrada.ambito === 'OBRA' && item.obraId === entrada.obraId)
+    if (!unidade) return { ok: false, erro: 'Escolha a unidade da obra.', erros: { unidadeId: 'Escolha a unidade da obra.' } }
+    unidadeId = unidade.id
   }
   if (!entrada.titulo.trim()) return { ok: false, erro: 'Informe o título.', erros: { titulo: 'Informe o título.' } }
   if (!entrada.arquivo.nomeArquivo.trim()) return { ok: false, erro: 'Anexe o arquivo da revisão.', erros: { arquivo: 'Anexe o arquivo da revisão.' } }
-  const validade = validarValidade(tipo, entrada.validade)
+  // Sem tipo (ou numa nova revisão), a validade é opcional.
+  const validade = validarValidade({ temValidade: tipo && !revisando ? tipo.temValidade : Boolean(entrada.validade.trim()) }, entrada.validade)
   if (!validade.ok) return { ok: false, erro: validade.erro, erros: { validade: validade.erro } }
+  const anterior = base.documentos.find((item) => item.id === documentoId)
+  let antecedenciaDias = anterior?.antecedenciaDias ?? null
+  if (!revisando && !tipo && validade.validade) {
+    const aviso = validarAntecedencia(true, entrada.antecedencia?.trim() || String(AVISO_PADRAO_DIAS))
+    if (!aviso.ok) return { ok: false, erro: aviso.erro, erros: { antecedencia: aviso.erro } }
+    antecedenciaDias = aviso.dias
+  }
   const id = documentoId ?? relogio.novoId()
   const documentos = documentoId
     ? base.documentos.map((item) => (item.id === id ? { ...item, titulo: entrada.titulo.trim(), validade: validade.validade } : item))
-    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade }]
+    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade, ...(antecedenciaDias !== null ? { antecedenciaDias } : {}) }]
   const doDocumento = base.revisoes.filter((revisao) => revisao.documentoId === id)
   const nova = {
     id: relogio.novoId(),

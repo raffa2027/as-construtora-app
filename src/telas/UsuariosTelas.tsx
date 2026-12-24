@@ -321,7 +321,7 @@ export function ListaPerfis() {
   return (
     <Tela titulo="Perfis" subtitulo="Dá para criar um perfil novo, por exemplo Vendas, sem alterar código.">
       {podeLancar ? <Botao rotulo="Novo perfil" onPress={() => router.push('/usuarios/perfis/novo')} testID="novo-perfil" /> : null}
-      {podeLancar ? <Botao rotulo="Restrições de documentos por obra ou tipo" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
+      {podeLancar ? <Botao rotulo="Restrições de documentos por obra" variante="secundario" onPress={() => router.push('/documentos/revogacoes')} testID="abrir-revogacoes" /> : null}
       {base.perfis.map((item) => (
         <Cartao
           key={item.id}

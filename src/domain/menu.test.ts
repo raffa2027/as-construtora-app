@@ -12,7 +12,7 @@ describe('menu lateral', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'A pagar e a receber', 'Resultado das obras', 'Despesas administrativas', 'Contas recorrentes', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
       'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
-      'Documentos da empresa', 'Documentos de obras', 'Usuários', 'Perfis', 'Configurações',
+      'Documentos da empresa', 'Usuários', 'Perfis', 'Configurações',
     ])
   })
 
@@ -28,7 +28,7 @@ describe('menu lateral', () => {
     const engenheiro = { ...admin, id: 'u-eng', perfilId: perfil('engenheiro').id, administradorGeral: false, obraIds: [] }
     const ids = itensDoMenu(base, engenheiro, perfil('engenheiro')).map((item) => item.id)
     expect(ids).toContain('obras')
-    // Documentos de obras é o cadastro de tipos; o engenheiro vê os documentos dentro de cada obra.
+    // Os documentos das obras são vistos dentro de cada obra, não no menu principal.
     expect(ids).not.toContain('documentos-obras')
     expect(ids).not.toContain('usuarios')
     expect(ids).not.toContain('perfis')

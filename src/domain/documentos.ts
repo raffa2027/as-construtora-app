@@ -1,4 +1,4 @@
-import type { RevisaoDocumento, TipoDocumento } from '@/domain/tipos'
+import type { Documento, RevisaoDocumento, TipoDocumento } from '@/domain/tipos'
 import { interpretarData } from '@/domain/datas'
 
 export function rotuloRevisao(numero: number): string {
@@ -34,6 +34,17 @@ export function validarAntecedencia(temValidade: boolean, texto: string): { ok: 
   const t = texto.trim()
   if (!/^\d+$/.test(t)) return { ok: false, erro: 'Informe a antecedência do aviso em dias.' }
   return { ok: true, dias: Number(t) }
+}
+
+/** Aviso usado quando o documento vence e ninguém informou o prazo. */
+export const AVISO_PADRAO_DIAS = 30
+
+/** Com quantos dias avisar: o do próprio documento; nos antigos, o do tipo. */
+export function antecedenciaDoDocumento(
+  documento: Pick<Documento, 'antecedenciaDias' | 'validade'>,
+  tipo: Pick<TipoDocumento, 'antecedenciaDias'> | undefined,
+): number | null {
+  return documento.antecedenciaDias ?? tipo?.antecedenciaDias ?? (documento.validade ? AVISO_PADRAO_DIAS : null)
 }
 
 export type SituacaoValidade =

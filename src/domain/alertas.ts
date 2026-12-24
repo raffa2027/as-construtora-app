@@ -2,7 +2,7 @@ import { ROTULO_SITUACAO_SEMANA, diaDoAvanco, inicioDaSemana, situacaoDaSemana, 
 import { naoLidasPorObra } from '@/domain/conversas'
 import { DIAS_AVISO_PRAZO, pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
+import { antecedenciaDoDocumento, situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { orcamentosDevolvidos, orcamentosParaAprovar, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import { alteracoesNaoVistas } from '@/domain/alteracoesParceiro'
@@ -102,10 +102,10 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     if (!daEmpresa && !obra) continue
     if (!permite(daEmpresa ? 'documentos_empresa' : 'documentos_obra', 'ver', { obraId: documento.obraId, tipoDocumentoId: documento.tipoDocumentoId })) continue
     const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
-    const situacao = situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje)
+    const situacao = situacaoValidade(documento.validade, antecedenciaDoDocumento(documento, tipo), hoje)
     if (situacao.situacao !== 'vencido' && situacao.situacao !== 'avisar') continue
     alertas.push({
-      id: `documento-${documento.id}`, quando: situacao.situacao === 'vencido' ? somarDias(documento.validade!, 1) : somarDias(documento.validade!, -(tipo?.antecedenciaDias ?? 0)),
+      id: `documento-${documento.id}`, quando: situacao.situacao === 'vencido' ? somarDias(documento.validade!, 1) : somarDias(documento.validade!, -(antecedenciaDoDocumento(documento, tipo) ?? 0)),
       titulo: documento.titulo,
       detalhe: [obra?.nome ?? 'Empresa', textoSituacaoValidade(situacao)].filter(Boolean).join(' · '),
       rota: `/documentos/${documento.id}`,

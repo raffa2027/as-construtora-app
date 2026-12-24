@@ -222,6 +222,30 @@ describe('documento por unidade', () => {
   })
 })
 
+describe('documento sem tipo', () => {
+  const entrada = { ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: '', titulo: 'Alvará de construção', arquivo }
+
+  it('salva sem validade', () => {
+    const criado = criarDocumento(dados(), 'u-eng', { ...entrada, validade: '' }, relogio)
+    expect(criado.ok && criado.base.documentos[0]!.validade).toBe(null)
+  })
+
+  it('avisa 30 dias antes quando não se informa o prazo, e guarda o prazo informado', () => {
+    const padrao = criarDocumento(dados(), 'u-eng', { ...entrada, validade: '31/12/2026' }, relogio)
+    expect(padrao.ok && padrao.base.documentos[0]!.antecedenciaDias).toBe(30)
+    const informado = criarDocumento(dados(), 'u-eng', { ...entrada, validade: '31/12/2026', antecedencia: '60' }, relogio)
+    expect(informado.ok && informado.base.documentos[0]!.antecedenciaDias).toBe(60)
+    if (informado.ok) expect(alertasDeDocumentos(informado.base, 'obra-1', '2026-11-15')).toEqual({ vencidos: 0, avisar: 1 })
+  })
+
+  it('mantém o prazo do aviso na nova revisão', () => {
+    const criado = criarDocumento(dados(), 'u-eng', { ...entrada, validade: '31/12/2026', antecedencia: '60' }, relogio)
+    if (!criado.ok || !criado.id) throw new Error('não criou')
+    const revisado = novaRevisao(criado.base, 'u-eng', criado.id, { validade: '31/12/2027', arquivo }, relogio)
+    expect(revisado.ok && revisado.base.documentos[0]).toMatchObject({ validade: '2027-12-31', antecedenciaDias: 60 })
+  })
+})
+
 describe('situação da validade', () => {
   it('classifica vencido, a avisar e em dia', () => {
     expect(situacaoValidade(null, 30, '2026-12-02').situacao).toBe('sem')

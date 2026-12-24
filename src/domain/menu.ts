@@ -32,7 +32,6 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', grupo: 'Cadastros', rota: '/cadastros/modelo-etapas', soAdministrador: true },
   { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', grupo: 'Cadastros', rota: '/cadastros/sinapi', soAdministrador: true },
   { id: 'documentos-empresa', titulo: 'Documentos da empresa', curto: 'Doc. empresa', grupo: 'Documentos', rota: '/documentos/empresa', modulo: 'documentos_empresa' },
-  { id: 'documentos-obras', titulo: 'Documentos de obras', curto: 'Doc. obras', grupo: 'Documentos', rota: '/documentos/obras', modulo: 'tipos_documento' },
   { id: 'usuarios', titulo: 'Usuários', curto: 'Usuários', grupo: 'Administração', rota: '/usuarios', modulo: 'usuarios' },
   { id: 'perfis', titulo: 'Perfis', curto: 'Perfis', grupo: 'Administração', rota: '/usuarios/perfis', modulo: 'usuarios' },
   { id: 'configuracoes', titulo: 'Configurações', curto: 'Ajustes', grupo: 'Administração', rota: '/configuracoes', modulo: 'configuracao_empresa' },

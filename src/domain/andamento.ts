@@ -1,4 +1,4 @@
-import { situacaoValidade } from '@/domain/documentos'
+import { antecedenciaDoDocumento, situacaoValidade } from '@/domain/documentos'
 import type { BaseDados, Obra, StatusEmpreendimento } from '@/domain/tipos'
 
 const ENCERRADAS: readonly StatusEmpreendimento[] = ['OBRA CONCLUÍDA', 'EMPREENDIMENTO FINALIZADO']
@@ -30,7 +30,7 @@ export function alertasDeDocumentos(base: BaseDados, obraId: string, hoje: strin
   for (const documento of base.documentos) {
     if (documento.ambito !== 'OBRA' || documento.obraId !== obraId) continue
     const tipo = base.tiposDocumento.find((item) => item.id === documento.tipoDocumentoId)
-    const situacao = situacaoValidade(documento.validade, tipo?.antecedenciaDias ?? null, hoje).situacao
+    const situacao = situacaoValidade(documento.validade, antecedenciaDoDocumento(documento, tipo), hoje).situacao
     if (situacao === 'vencido') vencidos += 1
     else if (situacao === 'avisar') avisar += 1
   }

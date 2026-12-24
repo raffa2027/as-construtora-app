@@ -450,9 +450,12 @@ export type Documento = {
   id: string
   ambito: AmbitoDocumento
   obraId: string | null
+  /** Vazio nos documentos sem tipo: o nome já diz o que é. Só os antigos têm tipo. */
   tipoDocumentoId: string
   titulo: string
   validade: string | null
+  /** Dias de aviso antes de vencer, informados no próprio documento. */
+  antecedenciaDias?: number | null
   /** Preenchido só nos documentos de tipos por unidade. */
   unidadeId: string | null
 }

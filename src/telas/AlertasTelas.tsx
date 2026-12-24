@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { desligarLembrete, lembreteDisponivel, lembreteLigado, ligarLembrete } from '@/dados/lembrete'
 import { alertasDoUsuario, diaDoAlerta } from '@/domain/alertas'
 import { formatarDataIso } from '@/domain/datas'
@@ -11,8 +11,9 @@ import { useSessao } from '@/estado/sessao'
 import { horaLocal, hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, CampoHora, Faixa, Interruptor, Seletor, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
-import { tema } from '@/ui/tema'
+import { ficha } from '@/ui/ficha'
+import { Etiqueta } from '@/ui/lista'
+import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
 type Aba = 'pendentes' | 'avisos'
@@ -46,32 +47,37 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
   return (
     <Tela
       titulo="Alertas"
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       subtitulo={aba === 'pendentes' ? 'O que pede atenção hoje.' : 'Quando o aplicativo avisa.'}
       fixo={(
-        <Filtros
-          valor={aba}
-          onChange={(valor) => setAba(valor as Aba)}
-          opcoes={[{ valor: 'pendentes', nome: 'Pendentes', quantidade: alertas.length }, { valor: 'avisos', nome: 'Ajustar avisos' }]}
-        />
+        <View style={estilos.abas}>
+          {([{ valor: 'pendentes', nome: `Pendentes (${alertas.length})` }, { valor: 'avisos', nome: 'Ajustar avisos' }] as const).map((item) => (
+            <Pressable key={item.valor} accessibilityRole="tab" accessibilityState={{ selected: aba === item.valor }} onPress={() => setAba(item.valor)} style={[estilos.aba, aba === item.valor && estilos.abaMarcada]} testID={`aba-${item.valor}`}>
+              <Text style={[estilos.abaTexto, aba === item.valor && estilos.abaTextoMarcado]}>{item.nome}</Text>
+            </Pressable>
+          ))}
+        </View>
       )}
       rodape={aba === 'avisos' ? <Botao rotulo={admin ? 'Salvar avisos' : 'Salvar horário'} testID="salvar-avisos" desabilitado={formulario.salvando} onPress={() => salvar(atuais)} /> : undefined}
     >
       {aba === 'pendentes' ? (
         <>
           {alertas.length === 0 ? <Vazio titulo="Nenhum alerta" texto="Visita pendente, avanço, etapa atrasada e documento vencendo aparecem aqui." /> : (
-            <Lista>
-              {alertas.map((alerta, indice) => (
-                <Linha
-                  key={alerta.id}
-                  primeira={indice === 0}
-                  titulo={alerta.titulo}
-                  fundo={alerta.destaque === 'vencida' ? tema.contaVencidaFundo : alerta.destaque === 'proxima' ? tema.contaProximaFundo : undefined}
-                  detalhe={[formatarDataIso(diaDoAlerta(alerta.quando)), alerta.detalhe].filter(Boolean).join(' · ')}
-                  direita={<Etiqueta texto={alerta.rotulo ?? (alerta.grave ? 'Atrasado' : 'Atenção')} tom={alerta.tom ?? (alerta.grave ? 'ruim' : 'atencao')} />}
-                  onPress={() => router.push(alerta.rota)}
-                />
+            <View style={{ gap: 6 }}>
+              {alertas.map((alerta) => (
+                <Pressable key={alerta.id} accessibilityRole="button" onPress={() => router.push(alerta.rota)} style={({ pressed }) => [estilos.alerta, pressed && { opacity: 0.6 }]}>
+                  <View style={estilos.alto}>
+                    <Text style={[ficha.detalhe, { flex: 1 }]}>{formatarDataIso(diaDoAlerta(alerta.quando))}</Text>
+                    <Etiqueta texto={alerta.rotulo ?? (alerta.grave ? 'Atrasado' : 'Atenção')} tom={alerta.tom ?? (alerta.grave ? 'ruim' : 'atencao')} />
+                  </View>
+                  <Text style={ficha.forte}>{alerta.titulo}</Text>
+                  {alerta.detalhe ? <Text style={ficha.detalhe}>{alerta.detalhe}</Text> : null}
+                </Pressable>
               ))}
-            </Lista>
+            </View>
           )}
         </>
       ) : (
@@ -81,30 +87,37 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
           <AvisosNesteAparelho />
           {admin ? null : <Faixa texto="Estes avisos são ligados pela empresa. Você ajusta só o horário, neste aparelho." />}
           {admin ? null : CHAVES_AVISO.filter((chave) => atuais[chave].ligado).map((chave) => (
-            <View key={chave} style={{ backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 }}>
-              <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>{ROTULO_AVISO[chave]}</Text>
+            <View key={chave} style={estilos.quadro}>
+              <Text style={ficha.forte}>{ROTULO_AVISO[chave]}</Text>
               <CampoHora compacto rotulo="Hora" valor={atuais[chave].hora} onChange={(hora) => mudar(chave, { hora })} erro={formulario.erros[chave]} />
             </View>
           ))}
           {admin ? CHAVES_AVISO.map((chave) => (
-            <View key={chave} style={{ backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 }}>
+            <View key={chave} style={estilos.quadro}>
               <Interruptor rotulo={ROTULO_AVISO[chave]} valor={atuais[chave].ligado} desabilitado={!admin} onChange={(ligado) => mudar(chave, { ligado })} />
               {atuais[chave].ligado ? (
                 <>
                   {chave === 'avanco' ? (
-                    <Text style={{ color: tema.apagado, fontSize: 13 }}>O dia é o definido em cada obra, na tela Avanço semanal.</Text>
+                    <Text style={ficha.detalhe}>O dia é o definido em cada obra, na tela Avanço semanal.</Text>
                   ) : chave === 'etapaPrazo' ? (
-                    <Text style={{ color: tema.apagado, fontSize: 13 }}>Avisa 3 dias antes da previsão de término de cada etapa que ainda não foi concluída.</Text>
-                  ) : (
-                    <Seletor
-                      rotulo={chave === 'etapaAtrasada' || chave === 'posObra' ? 'Repetir toda semana em' : 'Dia'}
-                      editavel={admin}
-                      valor={String(atuais[chave].dia)}
-                      opcoes={NOMES_DIA.map((nome, indice) => ({ valor: String(indice + 1), rotulo: nome }))}
-                      onChange={(valor) => mudar(chave, { dia: Number(valor) })}
-                    />
-                  )}
-                  <CampoHora compacto rotulo="Hora" valor={atuais[chave].hora} onChange={(hora) => mudar(chave, { hora })} erro={formulario.erros[chave]} />
+                    <Text style={ficha.detalhe}>Avisa 3 dias antes da previsão de término de cada etapa que ainda não foi concluída.</Text>
+                  ) : null}
+                  <View style={estilos.diaEHora}>
+                    {chave === 'avanco' || chave === 'etapaPrazo' ? null : (
+                      <View style={{ flex: 1 }}>
+                        <Seletor
+                          rotulo={chave === 'etapaAtrasada' || chave === 'posObra' ? 'Repetir toda semana em' : 'Dia'}
+                          editavel={admin}
+                          valor={String(atuais[chave].dia)}
+                          opcoes={NOMES_DIA.map((nome, indice) => ({ valor: String(indice + 1), rotulo: nome }))}
+                          onChange={(valor) => mudar(chave, { dia: Number(valor) })}
+                        />
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <CampoHora compacto rotulo="Hora" valor={atuais[chave].hora} onChange={(hora) => mudar(chave, { hora })} erro={formulario.erros[chave]} />
+                    </View>
+                  </View>
                 </>
               ) : null}
             </View>
@@ -148,3 +161,14 @@ function AvisosNesteAparelho() {
   )
 }
 
+const estilos = StyleSheet.create({
+  abas: { flexDirection: 'row', gap: 22, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  alerta: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
+  alto: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, padding: 12, gap: 8 },
+  diaEHora: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+})

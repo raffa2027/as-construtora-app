@@ -3,7 +3,7 @@ import { obraConcluida } from '@/domain/tipos'
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
+import { completarParcelas, digitadasDepoisDe, dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
@@ -178,6 +178,8 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const [salvo, setSalvo] = useState(JSON.stringify(inicial))
   // O desconto pode ser digitado em reais ou em percentual; o que vale e é guardado é sempre o valor em reais.
   const [emPercentual, setEmPercentual] = useState(false)
+  // Parcelas com valor digitado nesta edição, da mais antiga para a mais nova.
+  const [ordemDigitada, setOrdemDigitada] = useState<string[]>([])
   const [percentual, setPercentual] = useState(0)
   const subtotalBruto = totaisDoPedido({ itens: conteudo.itens, desconto: 0 }).subtotal
   const descontoEmReais = emPercentual ? Math.round(subtotalBruto * percentual) / 100 : conteudo.desconto
@@ -201,7 +203,13 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const totais = totaisDoPedido({ itens: conteudo.itens, desconto: descontoEmReais })
   const rateio = itensComDesconto({ itens: conteudo.itens, desconto: descontoEmReais })
-  const automaticos = dividirIgualmente(totais.total, conteudo.pagamento?.parcelas.length ?? 0)
+  // As parcelas sem valor digitado dividem o que falta para o total do pedido.
+  const parcelasDoForm = conteudo.pagamento?.parcelas ?? []
+  const automaticos = completarParcelas(
+    totais.total,
+    parcelasDoForm.map((parcela) => { if (parcela.valor === null) return null; const lido = interpretarNumero(parcela.valor); return typeof lido === 'number' ? lido : 0 }),
+    dividirIgualmente(totais.total, parcelasDoForm.length),
+  )
   const valorDaParcela = (parcela: ParcelaForm, indice: number) => parcela.valor ?? mascararValor(String(Math.round((automaticos[indice] ?? 0) * 100)))
   const pagamentoDoPedido: PagamentoPrevisto | null = conteudo.pagamento ? {
     condicaoNome: conteudo.pagamento.condicaoNome,
@@ -229,6 +237,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     const parcelas = esqueletoDaCondicao(condicao, hojeLocal(), () => relogio.novoId()).map((parcela): ParcelaForm => ({
       id: parcela.id, rotulo: parcela.rotulo, naEntrega: parcela.naEntrega, data: parcela.naEntrega ? '' : formatarDataIso(parcela.data), valor: null,
     }))
+    setOrdemDigitada([])
     mudar({ pagamento: { condicaoId: condicao.id, condicaoNome: condicao.nome, parcelas } })
   }
 
@@ -236,7 +245,15 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     setConteudo((atual) => (atual.pagamento ? { ...atual, pagamento: { ...atual.pagamento, parcelas: atual.pagamento.parcelas.map((parcela) => (parcela.id === id ? { ...parcela, ...parcial } : parcela)) } } : atual))
   }
 
+  /** A parcela digitada fica como está; as outras voltam a acompanhar o total. */
+  function mudarValorDaParcela(id: string, texto: string) {
+    const digitadas = digitadasDepoisDe(ordemDigitada, id, parcelasDoForm.map((parcela) => parcela.id))
+    setOrdemDigitada(digitadas)
+    setConteudo((atual) => (atual.pagamento ? { ...atual, pagamento: { ...atual.pagamento, parcelas: atual.pagamento.parcelas.map((parcela) => ({ ...parcela, valor: parcela.id === id ? texto : digitadas.includes(parcela.id) ? parcela.valor : null })) } } : atual))
+  }
+
   function dividirDeNovo() {
+    setOrdemDigitada([])
     setConteudo((atual) => (atual.pagamento ? { ...atual, pagamento: { ...atual.pagamento, parcelas: atual.pagamento.parcelas.map((parcela) => ({ ...parcela, valor: null })) } } : atual))
   }
 
@@ -487,7 +504,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
                 {conteudo.pagamento?.parcelas.map((parcela, indice) => (
                   <View key={parcela.id} style={estilos.parcelaDoPagamento}>
                     <Text style={estilos.nome}>{parcela.rotulo}</Text>
-                    <CampoValor rotulo="Valor da parcela (R$)" valor={valorDaParcela(parcela, indice)} onChange={(texto) => mudarParcela(parcela.id, { valor: texto })} />
+                    <CampoValor rotulo="Valor da parcela (R$)" valor={valorDaParcela(parcela, indice)} onChange={(texto) => mudarValorDaParcela(parcela.id, texto)} />
                     {parcela.naEntrega ? <Text style={estilos.detalhe}>Vence na entrega do material.</Text> : <CampoData rotulo="Vencimento" valor={parcela.data} onChange={(texto) => mudarParcela(parcela.id, { data: texto })} />}
                   </View>
                 ))}

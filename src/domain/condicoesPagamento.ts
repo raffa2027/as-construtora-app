@@ -84,6 +84,30 @@ export function dividirIgualmente(total: number, quantidade: number): number[] {
   return Array.from({ length: quantidade }, (_, i) => (i === quantidade - 1 ? arredondar(total - cada * (quantidade - 1)) : cada))
 }
 
+/**
+ * Valores das parcelas quando uma parte foi fixada (digitada ou paga) e o resto acompanha o total.
+ * `fixos`: o valor de cada parcela fixada, nulo nas livres. As livres dividem igualmente o que falta.
+ * Se o que foi fixado já alcança o total, as livres ficam com o valor de `reserva`, para não zerar nem ficar negativas.
+ */
+export function completarParcelas(total: number, fixos: (number | null)[], reserva: number[]): number[] {
+  const livres = fixos.filter((valor) => valor === null).length
+  const resto = arredondar(total - fixos.reduce<number>((soma, valor) => soma + (valor ?? 0), 0))
+  const partes = resto >= livres * 0.01 ? dividirIgualmente(resto, livres) : []
+  let proxima = 0
+  return fixos.map((valor, indice) => valor ?? partes[proxima++] ?? reserva[indice] ?? 0)
+}
+
+/**
+ * Parcelas que continuam com o valor digitado depois que `id` é digitado. Precisa sobrar ao menos outra parcela livre
+ * para acompanhar: se não sobrar, a digitada há mais tempo volta a ser automática. `travadas` (pagas) nunca são livres.
+ */
+export function digitadasDepoisDe(ordem: string[], id: string, ids: string[], travadas: string[] = []): string[] {
+  const nova = [...ordem.filter((item) => item !== id && ids.includes(item) && !travadas.includes(item)), id]
+  const temLivre = () => ids.some((item) => !nova.includes(item) && !travadas.includes(item))
+  while (nova.length > 1 && !temLivre()) nova.shift()
+  return nova
+}
+
 export function planoDoPedido(base: Pick<BaseDados, 'planosPagamentoCompra'>, obraId: string, numero: number): PlanoPagamentoCompra | undefined {
   return base.planosPagamentoCompra.find((item) => item.obraId === obraId && item.numeroPedido === numero)
 }

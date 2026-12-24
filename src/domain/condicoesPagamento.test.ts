@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import {
-  ajustarParcelasDoPedido, aplicarCondicaoAoPedido, dividirIgualmente, pagamentoDaCondicao, excluirCondicaoPagamento, parcelasDeCompraEmAtencao, parcelasDeCompraParaPagar, parcelasDoPlano,
+  ajustarParcelasDoPedido, aplicarCondicaoAoPedido, completarParcelas, digitadasDepoisDe, dividirIgualmente, pagamentoDaCondicao, excluirCondicaoPagamento, parcelasDeCompraEmAtencao, parcelasDeCompraParaPagar, parcelasDoPlano,
   planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao, salvarCondicaoPagamento,
 } from '@/domain/condicoesPagamento'
 import type { Resultado } from '@/domain/operacoes'
@@ -116,5 +116,23 @@ describe('condições de pagamento', () => {
     // A revisão parte do combinado vigente.
     const revisao = aceita(abrirRevisaoPedido(aprovado, admin.id, 'obra-1', 1, relogio))
     expect(revisao.base.pedidos.find((p) => p.id === revisao.id)!.pagamento?.parcelas).toHaveLength(2)
+  })
+})
+
+describe('parcelas que acompanham o total', () => {
+  it('a outra parcela absorve a diferença', () => {
+    expect(completarParcelas(3480, [1000, null], [1740, 1740])).toEqual([1000, 2480])
+    expect(completarParcelas(3480, [null, 3000], [1740, 1740])).toEqual([480, 3000])
+  })
+  it('divide o resto entre as livres e não zera quando o valor passa do total', () => {
+    expect(completarParcelas(100, [40, null, null], [])).toEqual([40, 30, 30])
+    expect(completarParcelas(3480, [4000, null], [1740, 1740])).toEqual([4000, 1740])
+  })
+  it('libera a digitada há mais tempo quando não sobra parcela livre', () => {
+    expect(digitadasDepoisDe([], 'a', ['a', 'b'])).toEqual(['a'])
+    expect(digitadasDepoisDe(['a'], 'b', ['a', 'b'])).toEqual(['b'])
+    expect(digitadasDepoisDe(['a'], 'b', ['a', 'b', 'c'])).toEqual(['a', 'b'])
+    expect(digitadasDepoisDe(['a', 'b'], 'c', ['a', 'b', 'c'])).toEqual(['b', 'c'])
+    expect(digitadasDepoisDe([], 'b', ['a', 'b'], ['a'])).toEqual(['b'])
   })
 })

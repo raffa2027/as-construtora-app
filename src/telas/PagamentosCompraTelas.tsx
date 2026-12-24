@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { ajustarParcelasDoPedido, aplicarCondicaoAoPedido, parcelasDoPlano, planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao } from '@/domain/condicoesPagamento'
+import { ajustarParcelasDoPedido, aplicarCondicaoAoPedido, completarParcelas, digitadasDepoisDe, parcelasDoPlano, planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
   anexarAoPagamentoCompra, excluirPagamentoCompra, OPCOES_TIPO_PAGAMENTO, pagamentosDoPedido, podePagarCompra, registrarPagamentoCompra, ROTULO_TIPO_PAGAMENTO, saldoDoPedido,
@@ -39,6 +39,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   const [condicaoId, setCondicaoId] = useState<string | null>(null)
   const [ajustes, setAjustes] = useState<Record<string, { valor?: string; data?: string }>>({})
   const [parcelaEscolhida, setParcelaEscolhida] = useState<string | null | undefined>(undefined)
+  const [ordemDigitada, setOrdemDigitada] = useState<string[]>([])
   if (!base || !usuario) return null
   const saldo = saldoDoPedido(base, pedido)
   const pagamentos = pagamentosDoPedido(base, pedido.obraId, pedido.numero)
@@ -59,11 +60,29 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   function mudarAjuste(id: string, campo: 'valor' | 'data', texto: string) {
     setAjustes((atual) => ({ ...atual, [id]: { ...atual[id], [campo]: texto } }))
   }
+  // A parcela digitada fica como está e as outras, ainda sem pagamento, dividem o que falta para o total.
+  function mudarValor(id: string, texto: string) {
+    const travadas = linhasDoPlano.filter((linha) => linha.pago > 0).map((linha) => linha.parcela.id)
+    const digitadas = digitadasDepoisDe(ordemDigitada, id, linhasDoPlano.map((linha) => linha.parcela.id), travadas)
+    const fixos = linhasDoPlano.map(({ parcela, pago }) => {
+      if (!digitadas.includes(parcela.id) && !(pago > 0)) return null
+      const escrito = parcela.id === id ? texto : ajustes[parcela.id]?.valor
+      const lido = escrito === undefined ? parcela.valor : interpretarNumero(escrito)
+      return typeof lido === 'number' ? lido : 0
+    })
+    const valores = completarParcelas(saldo.total, fixos, linhasDoPlano.map((linha) => linha.parcela.valor))
+    setOrdemDigitada(digitadas)
+    setAjustes((atual) => Object.fromEntries(linhasDoPlano.map(({ parcela, pago }, indice) => {
+      const fixa = digitadas.includes(parcela.id) || pago > 0
+      const valorNovo = parcela.id === id ? texto : fixa ? atual[parcela.id]?.valor : textoDoValor(valores[indice] ?? parcela.valor)
+      return [parcela.id, { ...atual[parcela.id], valor: valorNovo }]
+    })))
+  }
   async function aplicarCondicao() {
     if (plano && !(await confirmar('Refazer o combinado?', 'As parcelas e os ajustes que você fez serão refeitos pela condição escolhida.', 'Refazer', 'Cancelar'))) return
     const resultado = aplicarCondicaoAoPedido(base!, usuario!.id, pedido.obraId, pedido.numero, condicaoId ?? '', relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setCondicaoId(null); setAjustes({}); setParcelaEscolhida(undefined); setValor(null) }
+    if (salvou && resultado.ok) { setCondicaoId(null); setAjustes({}); setOrdemDigitada([]); setParcelaEscolhida(undefined); setValor(null) }
   }
   async function salvarAjustes() {
     const edicoes = plano!.parcelas.map((parcela) => {
@@ -74,13 +93,13 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
     })
     const resultado = ajustarParcelasDoPedido(base!, usuario!.id, pedido.obraId, pedido.numero, edicoes)
     const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setAjustes({}); setValor(null) }
+    if (salvou && resultado.ok) { setAjustes({}); setOrdemDigitada([]); setValor(null) }
   }
   async function removerCombinado() {
     const sim = await confirmar('Remover o combinado?', 'As parcelas deste pedido somem. Os pagamentos avulsos continuam.', 'Remover', 'Cancelar')
     if (!sim) return
     const salvou = await formulario.executar(removerCombinadoDoPedido(base!, usuario!.id, pedido.obraId, pedido.numero), 'ficar')
-    if (salvou) { setAjustes({}); setParcelaEscolhida(undefined); setValor(null) }
+    if (salvou) { setAjustes({}); setOrdemDigitada([]); setParcelaEscolhida(undefined); setValor(null) }
   }
   function escolherParcela(id: string | null) {
     setParcelaEscolhida(id)
@@ -128,7 +147,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
                 </View>
                 {editavel ? (
                   <>
-                    <CampoValor rotulo="Valor da parcela (R$)" valor={pendente?.valor ?? textoDoValor(linha.parcela.valor)} onChange={(texto) => mudarAjuste(linha.parcela.id, 'valor', texto)} erro={formulario.erros[linha.parcela.id]} />
+                    <CampoValor rotulo="Valor da parcela (R$)" valor={pendente?.valor ?? textoDoValor(linha.parcela.valor)} onChange={(texto) => mudarValor(linha.parcela.id, texto)} erro={formulario.erros[linha.parcela.id]} />
                     {linha.parcela.naEntrega ? <Text style={estilos.detalhe}>Vence na entrega do material.</Text> : <CampoData rotulo="Vencimento" valor={pendente?.data ?? formatarDataIso(linha.parcela.data)} onChange={(texto) => mudarAjuste(linha.parcela.id, 'data', texto)} />}
                   </>
                 ) : <Text style={estilos.detalhe}>{`${formatarMoeda(linha.parcela.valor)} · ${linha.parcela.naEntrega ? 'na entrega' : formatarDataIso(linha.parcela.data)}`}</Text>}

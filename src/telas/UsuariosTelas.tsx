@@ -347,7 +347,12 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
   if (perfilId && !existente) return <Tela titulo="Perfil"><Faixa tom="erro" texto="Perfil não encontrado." /></Tela>
   const bloqueado = Boolean(existente?.acessoTotal)
   function alternar(modulo: Modulo, acao: Acao) {
-    setPermissoes((atual) => ({ ...atual, [modulo]: { ...atual[modulo], [acao]: !atual[modulo][acao] } }))
+    const anterior = permissoes
+    const novas = { ...anterior, [modulo]: { ...anterior[modulo], [acao]: !anterior[modulo][acao] } }
+    setPermissoes(novas)
+    // Perfil novo só grava no botão, porque antes precisa de nome.
+    if (!base || !usuario || !existente) return
+    void formulario.executar(atualizarPerfil(base, usuario.id, existente.id, existente.nome, novas), 'ficar', '').then((ok) => { if (!ok) setPermissoes(anterior) })
   }
   function salvar() {
     if (!base || !usuario) return
@@ -386,7 +391,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
                     <Interruptor
                       rotulo={rotuloAcao(modulo, acao)}
                       valor={permissoes[modulo][acao]}
-                      desabilitado={bloqueado}
+                      desabilitado={bloqueado || formulario.salvando}
                       onChange={() => alternar(modulo, acao)}
                     />
                   </View>
@@ -397,7 +402,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
         </View>
       ))}
       <Botao rotulo={mostrarProximas ? 'Ocultar módulos das próximas etapas' : 'Mostrar módulos das próximas etapas'} variante="secundario" onPress={() => setMostrarProximas((atual) => !atual)} testID="modulos-futuros" />
-      {bloqueado ? null : <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar perfil'} desabilitado={formulario.salvando} testID="salvar-perfil" onPress={salvar} />}
+      {bloqueado || existente?.sistema ? null : <Botao rotulo={formulario.salvando ? 'Salvando…' : existente ? 'Salvar o nome' : 'Salvar perfil'} desabilitado={formulario.salvando} testID="salvar-perfil" onPress={salvar} />}
       {existente && !existente.sistema ? (
         <Botao rotulo="Excluir perfil" variante="perigo" onPress={() => void formulario.executar(excluirPerfil(base, usuario.id, existente.id), '/usuarios/perfis')} />
       ) : null}

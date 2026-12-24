@@ -14,6 +14,8 @@ function avisarOuvintes() {
 }
 
 export function confirmarGravacao(texto = 'Salvo com sucesso.') {
+  // Texto vazio: grava sem avisar (botões de liga e desliga, que se explicam sozinhos).
+  if (!texto) return
   contador += 1
   atual = { id: contador, texto }
   if (temporizador) clearTimeout(temporizador)

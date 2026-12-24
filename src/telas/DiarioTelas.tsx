@@ -498,6 +498,6 @@ const estilos = StyleSheet.create({
   miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
   passo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.suave },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 20, lineHeight: 22 },
-  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, width: 44, height: 36, textAlign: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 0 },
+  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, width: 44, height: 36, textAlign: 'center', borderRadius: 4, borderWidth: 1, borderColor: tema.borda, paddingVertical: 0 },
   removerLinha: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
 })

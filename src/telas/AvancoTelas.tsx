@@ -461,7 +461,7 @@ const estilos = StyleSheet.create({
   subetapa: { marginLeft: 12, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: tema.borda, paddingVertical: 4, gap: 2 },
   nomeSub: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flexShrink: 1 },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 24 },
-  entrada: { width: 54, height: 38, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
+  entrada: { width: 54, height: 38, borderRadius: 4, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 17, color: tema.tinta },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   marca: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: tema.perigo },

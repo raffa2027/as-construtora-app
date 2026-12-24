@@ -23,7 +23,7 @@ import { montarPromissorias, promissoriasEmHtml } from '@/domain/promissorias'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
-import { Etiqueta, Linha, Lista, type Tom } from '@/ui/lista'
+import { Etiqueta, Lista, type Tom } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -316,30 +316,36 @@ export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
   for (const doc of achados) agrupados.set(doc.unidade, [...(agrupados.get(doc.unidade) ?? []), doc])
   const porUnidade = [...agrupados.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }))
   return (
-    <Tela titulo="Documentos de vendas" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
-      <View style={{ gap: 10 }}>
-        <Campo rotulo="Buscar" valor={busca} onChange={setBusca} dica='Por exemplo: "ITBI 101", "comprovante" ou o nome do arquivo.' />
-        <Seletor rotulo="Tipo de documento" valor={grupo} permitirVazio rotuloVazio="Todos" opcoes={GRUPOS_DE_DOCUMENTO.map((item) => ({ valor: item, rotulo: item }))} onChange={setGrupo} />
-        <Text style={estilos.detalhe}>{`${achados.length} de ${todos.length} documentos`}</Text>
-        {achados.length === 0 ? <Faixa texto={todos.length === 0 ? 'Nenhum documento de venda guardado ainda.' : 'Nada encontrado com esta busca.'} /> : (
-          <View style={{ gap: 10 }}>
-            {porUnidade.map(([numero, docs]) => (
-              <PainelRecolhivel cartao key={`${numero}-${filtrando ? 'a' : 'f'}`} titulo={`Apto ${numero}`} aberto={filtrando} resumo={`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`}>
-                <Lista>
-                  {docs.map((doc, indice) => (
-                    <Linha
-                      key={doc.id}
-                      primeira={indice === 0}
-                      titulo={doc.tipo}
-                      detalhe={`${doc.nomeArquivo} · ${doc.grupo} · ${doc.origem}`}
-                      onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obraId}/despesas/anexo/${doc.id}` : `/andamento/${obraId}/vendas/anexo/${doc.id}`)}
-                    />
-                  ))}
-                </Lista>
-              </PainelRecolhivel>
-            ))}
-          </View>
-        )}
+    <Tela
+      titulo="Documentos de vendas"
+      tituloMenor
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
+      <View style={ficha.folha}>
+        <View style={estilos.filtros}>
+          <Campo rotulo="Buscar" valor={busca} onChange={setBusca} dica='Por exemplo: "ITBI 101", "comprovante" ou o nome do arquivo.' />
+          <Seletor rotulo="Tipo de documento" valor={grupo} permitirVazio rotuloVazio="Todos" opcoes={GRUPOS_DE_DOCUMENTO.map((item) => ({ valor: item, rotulo: item }))} onChange={setGrupo} />
+        </View>
+        <SecaoDaFicha titulo="Por apartamento" direita={filtrando ? `${achados.length} de ${todos.length}` : `${todos.length} ${todos.length === 1 ? 'documento' : 'documentos'}`} />
+        {achados.length === 0 ? <View style={ficha.bloco}><Faixa texto={todos.length === 0 ? 'Nenhum documento de venda guardado ainda.' : 'Nada encontrado com esta busca.'} /></View> : porUnidade.map(([numero, docs]) => (
+          <PainelRecolhivel key={`${numero}-${filtrando ? 'a' : 'f'}`} titulo={`Apto ${numero}`} aberto={filtrando} resumo={`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`}>
+            <View style={estilos.documentos}>
+              {docs.map((doc) => (
+                <Pressable key={doc.id} accessibilityRole="button" onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obraId}/despesas/anexo/${doc.id}` : `/andamento/${obraId}/vendas/anexo/${doc.id}`)} style={({ pressed }) => [estilos.dado, pressed && { opacity: 0.7 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={estilos.valor}>{doc.tipo}</Text>
+                    <Text style={ficha.detalhe}>{`${doc.nomeArquivo} · ${doc.grupo} · ${doc.origem}`}</Text>
+                  </View>
+                  <Text style={estilos.seta}>›</Text>
+                </Pressable>
+              ))}
+            </View>
+          </PainelRecolhivel>
+        ))}
       </View>
     </Tela>
   )
@@ -1232,6 +1238,8 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   dado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  filtros: { paddingHorizontal: 14, paddingTop: 12, gap: 10 },
+  documentos: { paddingLeft: 12 },
   numeroDaUnidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, fontVariant: ['tabular-nums'] },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },

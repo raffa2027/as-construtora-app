@@ -223,7 +223,6 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
   const soma = unidades.reduce((total, unidade) => total + (unidade.area ?? 0), 0)
   const engenheiro = base.pessoas.find((pessoa) => pessoa.id === obra.engenheiroId)
   const verUnidades = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'ver')
-  const lancarUnidade = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')
   const grupos = agruparUnidades(unidades, opcoesDeBloco(obra.estrutura), opcoesDeAndar(obra.estrutura), busca)
   const dados = [
     { titulo: 'Endereço', valor: [[obra.endereco, obra.numero].filter(Boolean).join(', '), obra.quadra ? `Quadra ${obra.quadra}` : '', obra.lote ? `Lote ${obra.lote}` : '', obra.bairro, obra.cidade, obra.uf, obra.cep ? `CEP ${formatarCep(obra.cep)}` : ''].filter(Boolean).join(' · ') },
@@ -255,7 +254,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
         {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
         {verUnidades ? (
           <>
-            <SecaoDaFicha titulo={`Unidades (${unidades.length})`} direita={lancarUnidade ? '+ Nova unidade' : undefined} aoTocar={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" />
+            <SecaoDaFicha titulo={`Unidades (${unidades.length})`} />
             {unidades.some((item) => item.area === null) ? <View style={ficha.bloco}><Faixa tom="alerta" texto={`${unidades.filter((item) => item.area === null).length} ${unidades.filter((item) => item.area === null).length === 1 ? 'unidade está' : 'unidades estão'} sem a área privativa. Preencha: ela é necessária para dividir o custo da obra entre os apartamentos.`} /></View> : null}
             {unidades.length > 8 ? <View style={ficha.bloco}><Campo rotulo="Buscar apartamento pelo número" valor={busca} onChange={setBusca} teclado="number-pad" /></View> : null}
             {unidades.length === 0 ? <View style={ficha.bloco}><Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /></View> : null}

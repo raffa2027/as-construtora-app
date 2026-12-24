@@ -1,17 +1,13 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 /** Título de uma parte da ficha, com o traço embaixo. `direita` nomeia a coluna dos valores. */
-export function SecaoDaFicha({ titulo, direita, aoTocar, testID }: { titulo: string; direita?: string; /** Faz da direita um botão. */ aoTocar?: () => void; testID?: string }) {
+export function SecaoDaFicha({ titulo, direita }: { titulo: string; direita?: string }) {
   return (
     <View style={ficha.secao}>
       <Text style={[ficha.coluna, { flex: 1 }]}>{titulo}</Text>
-      {direita && aoTocar ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={direita} hitSlop={12} onPress={aoTocar} testID={testID}>
-          <Text style={[ficha.coluna, { color: tema.douradoTexto }]}>{direita}</Text>
-        </Pressable>
-      ) : direita ? <Text style={ficha.coluna}>{direita}</Text> : null}
+      {direita ? <Text style={ficha.coluna}>{direita}</Text> : null}
     </View>
   )
 }

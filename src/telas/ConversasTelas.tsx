@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { mensagemParaOLeitor, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
+import { arquivarObraNasConversas, mensagemParaOLeitor, obraArquivada, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
 import { semGritar } from '@/domain/nomes'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -25,8 +25,9 @@ function quando(iso: string): string {
 }
 
 /** As conversas de uma obra, em linhas de ficha. Dentro da obra, o grupo vem separado das diretas; no menu principal, o bloco leva o nome da obra. */
-function ListaDeConversas({ obraId, porObra, concluida }: { obraId: string; porObra?: boolean; concluida?: boolean }) {
-  const { base, usuario } = useFormulario()
+function ListaDeConversas({ obraId, porObra, concluida, arquivada }: { obraId: string; porObra?: boolean; concluida?: boolean; arquivada?: boolean }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
   const router = useRouter()
   const [escolha, setEscolha] = useState<boolean | null>(null)
   if (!base || !usuario) return null
@@ -69,7 +70,7 @@ function ListaDeConversas({ obraId, porObra, concluida }: { obraId: string; porO
   const diretas = resumos.filter((item) => item.tipo !== 'grupo')
   if (porObra) {
     // Obra sem nenhuma conversa começa fechada, para a tela ficar curta. O toque no nome abre e fecha.
-    const aberto = escolha ?? (!concluida && resumos.some((item) => item.ultima))
+    const aberto = escolha ?? (Boolean(arquivada) || (!concluida && resumos.some((item) => item.ultima)))
     return (
       <View style={estilos.quadro}>
         <Pressable
@@ -84,6 +85,21 @@ function ListaDeConversas({ obraId, porObra, concluida }: { obraId: string; porO
           <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
         </Pressable>
         {aberto ? (resumos.length ? resumos.map(linha) : <View style={ficha.bloco}><Text style={ficha.detalhe}>Você não participa das conversas desta obra.</Text></View>) : null}
+        {/* Com mensagem nova não se arquiva: ela ficaria escondida. */}
+        {aberto && concluida && novas === 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            testID={arquivada ? `desarquivar-${obraId}` : `arquivar-${obraId}`}
+            onPress={() => void formulario.executar(
+              { ok: true, base: arquivarObraNasConversas(base, usuario.id, obraId, arquivada ? '' : new Date().toISOString()) },
+              'ficar',
+              arquivada ? 'Obra desarquivada.' : 'Obra arquivada.',
+            )}
+            style={({ pressed }) => [estilos.acao, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={estilos.textoDaAcao}>{arquivada ? 'Desarquivar' : 'Arquivar obra'}</Text>
+          </Pressable>
+        ) : null}
       </View>
     )
   }
@@ -98,9 +114,12 @@ function ListaDeConversas({ obraId, porObra, concluida }: { obraId: string; porO
   )
 }
 
+const ehConcluida = (status: string) => status === 'OBRA CONCLUÍDA' || status === 'EMPREENDIMENTO FINALIZADO'
+
 /** Menu principal: as conversas de todas as obras da pessoa, cada obra separada, as com mensagem nova em cima. */
 export function ConversasDasObras() {
   const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
   const [verConcluidas, setVerConcluidas] = useState(false)
   if (!base || !usuario || !perfil) return null
   const obras = obrasVisiveis(base, usuario, perfil)
@@ -108,9 +127,10 @@ export function ConversasDasObras() {
     .sort((a, b) => b.novas - a.novas || a.obra.nome.localeCompare(b.obra.nome, 'pt-BR'))
   const total = totalDeNaoLidas(base, usuario.id)
   // As concluídas ficam juntas no fim, fechadas, para não encher a tela com o tempo.
-  const ehConcluida = (status: string) => status === 'OBRA CONCLUÍDA' || status === 'EMPREENDIMENTO FINALIZADO'
   const emAndamento = obras.filter(({ obra }) => !ehConcluida(obra.status))
-  const concluidas = obras.filter(({ obra }) => ehConcluida(obra.status))
+  const todasConcluidas = obras.filter(({ obra }) => ehConcluida(obra.status))
+  const concluidas = todasConcluidas.filter(({ obra }) => !obraArquivada(base, usuario.id, obra.id))
+  const arquivadas = todasConcluidas.length - concluidas.length
   const novasNasConcluidas = concluidas.reduce((soma, item) => soma + item.novas, 0)
   return (
     <Tela titulo="Conversas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
@@ -131,6 +151,28 @@ export function ConversasDasObras() {
           </Pressable>
         ) : null}
         {verConcluidas ? concluidas.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra concluida />) : null}
+        {arquivadas > 0 ? (
+          <Pressable accessibilityRole="button" testID="obras-arquivadas" onPress={() => router.push('/conversas-arquivadas')} style={({ pressed }) => [estilos.botaoArquivadas, pressed && { opacity: 0.6 }]}>
+            <Text style={estilos.textoDoBotao}>{`Obras arquivadas (${arquivadas}) ›`}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </Tela>
+  )
+}
+
+/** As obras que a pessoa tirou da própria lista, para rever ou desarquivar. */
+export function ConversasArquivadas() {
+  const { base, usuario, perfil } = useFormulario()
+  if (!base || !usuario || !perfil) return null
+  const obras = obrasVisiveis(base, usuario, perfil)
+    .filter((obra) => ehConcluida(obra.status) && obraArquivada(base, usuario.id, obra.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <Tela titulo="Obras arquivadas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo="Saem só da sua lista de conversas.">
+      <View style={{ gap: 14 }}>
+        {obras.length === 0 ? <Vazio titulo="Nenhuma obra arquivada" texto="Obra concluída pode ser arquivada na tela de conversas." /> : null}
+        {obras.map((obra) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra concluida arquivada />)}
       </View>
     </Tela>
   )
@@ -174,6 +216,10 @@ const estilos = StyleSheet.create({
   nomeDoQuadro: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 13 },
   nomeDeConcluida: { backgroundColor: tema.papel, borderLeftColor: tema.fio },
   grupoDeConcluidas: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.tinta, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
+  acao: { alignItems: 'flex-end', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: tema.fio },
+  textoDaAcao: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
+  botaoArquivadas: { alignItems: 'center', backgroundColor: tema.papel, borderWidth: 1, borderColor: tema.fio, borderRadius: 4, paddingVertical: 12 },
+  textoDoBotao: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, flex: 1 },
   seta: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 14 },
   conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },

@@ -181,6 +181,27 @@ export function incluirMensagem(base: BaseDados, mensagem: MensagemConversa): Ba
   return comLeitura({ ...base, mensagens: [...base.mensagens, mensagem] }, mensagem.remetenteId, conversa, mensagem.criadaEm)
 }
 
+/** A marca de "arquivei esta obra" fica junto das leituras, que já são de cada pessoa. `ate` vazio: não está arquivada. */
+const marcaDeArquivo = (obraId: string) => `${obraId}:arquivada`
+
+/**
+ * Cada pessoa arquiva só na própria lista. Mensagem de outra pessoa depois do arquivamento traz a obra de volta.
+ */
+export function obraArquivada(base: BaseDados, usuarioId: string, obraId: string): boolean {
+  const desde = leituraDe(base, usuarioId, marcaDeArquivo(obraId))
+  if (!desde) return false
+  return !base.mensagens.some((item) => item.obraId === obraId && (item.tipo !== 'direta' || item.participantes.includes(usuarioId)) && contaComoNova(item, usuarioId, desde))
+}
+
+/** Arquiva (com o momento) ou desarquiva (`quando` vazio). Não apaga conversa nem mexe na obra. */
+export function arquivarObraNasConversas(base: BaseDados, usuarioId: string, obraId: string, quando: string): BaseDados {
+  const conversaId = marcaDeArquivo(obraId)
+  const id = `${usuarioId}:${conversaId}`
+  const nova = { id, conversaId, obraId, usuarioId, ate: quando }
+  const existe = base.leiturasConversa.some((item) => item.id === id)
+  return { ...base, leiturasConversa: existe ? base.leiturasConversa.map((item) => (item.id === id ? nova : item)) : [...base.leiturasConversa, nova] }
+}
+
 /** Quem escreveu, ou o administrador, apaga. O texto e os anexos somem para todos; o original fica guardado para o administrador. */
 export function apagarMensagem(base: BaseDados, autorId: string, mensagemId: string, relogio: Relogio): Resultado {
   const autor = base.usuarios.find((item) => item.id === autorId)

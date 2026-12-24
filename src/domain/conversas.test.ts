@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { apagarMensagem, avisosDeMensagens, incluirMensagem, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { apagarMensagem, arquivarObraNasConversas, avisosDeMensagens, obraArquivada, incluirMensagem, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
 import { estruturaVazia } from '@/domain/estrutura'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -37,6 +37,18 @@ describe('conversas da obra', () => {
     expect(juntas.mensagens.map((item) => item.texto)).toEqual(['primeira', 'segunda'])
     expect(incluirMensagem(juntas, b.base.mensagens.at(-1)!)).toBe(juntas)
     expect(totalDeNaoLidas(juntas, admin)).toBe(2)
+  })
+
+  it('arquiva a obra só para a pessoa, e mensagem nova de outra a traz de volta', () => {
+    const { base, admin } = cenario()
+    const arquivada = arquivarObraNasConversas(base, 'yuri', 'o1', '2026-12-10T12:00:00.000Z')
+    expect(obraArquivada(arquivada, 'yuri', 'o1')).toBe(true)
+    expect(obraArquivada(arquivada, admin, 'o1')).toBe(false)
+    const minha = enviarMensagem(arquivada, 'yuri', 'o1', 'grupo', { texto: 'eu' }, relogio)
+    expect(minha.ok && obraArquivada(minha.base, 'yuri', 'o1')).toBe(true)
+    const deOutro = enviarMensagem(arquivada, admin, 'o1', 'grupo', { texto: 'voltou' }, relogio)
+    expect(deOutro.ok && obraArquivada(deOutro.base, 'yuri', 'o1')).toBe(false)
+    expect(obraArquivada(arquivarObraNasConversas(arquivada, 'yuri', 'o1', ''), 'yuri', 'o1')).toBe(false)
   })
 
   it('monta uma notificação por mensagem não lida, só para quem recebe', () => {

@@ -16,8 +16,10 @@ import {
   somaDosPesos,
   sugerirPesos,
   type EntradaEtapa,
+  type SituacaoEtapa,
 } from '@/domain/etapas'
 import { opcoesComValorAtual, opcoesDeBloco, semAcento } from '@/domain/estrutura'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { adicionarSubetapa, adicionarSubetapasSugeridas, removerSubetapa, subetapasDaEtapa, SUBETAPAS_FUNDACAO } from '@/domain/subetapas'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -25,8 +27,12 @@ import type { Etapa, Modulo, Acao } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoDecimal, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Etiqueta, type Tom } from '@/ui/lista'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
+
+const TOM_DA_ETAPA: Record<SituacaoEtapa, Tom> = { concluida: 'bom', 'concluida-com-atraso': 'atencao', atrasada: 'ruim', 'em-andamento': 'atencao', 'a-iniciar': 'neutro', 'sem-datas': 'neutro' }
 
 function useObraDoCronograma(obraId: string) {
   const formulario = useFormulario()
@@ -117,69 +123,86 @@ export function Cronograma({ obraId }: { obraId: string }) {
 
   return (
     <Tela
-      compacto
       titulo="Cronograma e etapas"
-      subtitulo={obra.nome}
+      tituloMenor
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
       fixo={etapas.length ? <BarraDeTotal soma={total} situacao={pesos ? 'Editando' : dados.confirmado ? 'Pesos confirmados' : 'A confirmar'} /> : undefined}
+      rodape={etapas.length && pesos ? (
+        <Botao rotulo="Salvar pesos" onPress={() => void gravarPesos()} desabilitado={formulario.salvando} />
+      ) : etapas.length && dados.podeMudarLista ? (
+        <View style={estilos.botoes}>
+          <View style={{ flex: 1 }}><Botao rotulo="Ajustar pesos" onPress={abrirPesos} /></View>
+          <View style={{ flex: 1 }}><Botao rotulo="Criar etapa" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} /></View>
+        </View>
+      ) : undefined}
     >
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      {etapas.length === 0 ? (
-        <>
-          <Vazio titulo="Nenhuma etapa" texto="Comece pelo modelo padrão e ajuste, ou crie as etapas uma a uma." />
-          {dados.podeMudarLista ? (
-            <>
-              <Botao rotulo="Usar o modelo padrão" onPress={() => void formulario.executar(criarEtapasDoModelo(base, usuario.id, obraId, relogioReal()), 'ficar')} />
-              <Botao rotulo="Criar etapa" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} />
-            </>
-          ) : null}
-        </>
-      ) : (
-        <>
-          {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'}.`} /> : null}
-          {pesos ? (
-            <>
-              <View style={estilos.lista}>
+      <View style={ficha.folha}>
+        {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
+        {etapas.length === 0 ? (
+          <View style={ficha.bloco}>
+            <Vazio titulo="Nenhuma etapa" texto="Comece pelo modelo padrão e ajuste, ou crie as etapas uma a uma." />
+            {dados.podeMudarLista ? (
+              <>
+                <Botao rotulo="Usar o modelo padrão" onPress={() => void formulario.executar(criarEtapasDoModelo(base, usuario.id, obraId, relogioReal()), 'ficar')} />
+                <Botao rotulo="Criar etapa" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} />
+              </>
+            ) : null}
+          </View>
+        ) : (
+          <>
+            {atrasadas ? <View style={estilos.atraso}><Text style={ficha.texto}>{`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'}.`}</Text></View> : null}
+            {pesos ? (
+              <>
+                <SecaoDaFicha titulo="Pesos" direita="%" />
                 {etapas.map((etapa, indice) => (
-                  <View key={etapa.id} style={[estilos.linhaPeso, indice > 0 && estilos.separador]}>
-                    <CampoDecimal
-                      compacto
-                      rotulo={`${etapa.ordem}. ${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''} (%)`}
-                      valor={pesos[etapa.id] ?? ''}
-                      onChange={(valor) => setPesos((atual) => ({ ...atual, [etapa.id]: valor }))}
-                      erro={formulario.erros[etapa.id]}
-                    />
-                    <Text style={estilos.acumulado}>acumulado {formatarNumero(acumulados[indice]!)}%</Text>
+                  <View key={etapa.id} style={[ficha.bloco, ficha.linha]}>
+                    <Text style={[ficha.texto, { flex: 1 }]}>{`${etapa.ordem}. ${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''}`}</Text>
+                    <View style={estilos.campoDoPeso}>
+                      <CampoDecimal
+                        celula
+                        rotulo={`${etapa.ordem}. ${etapa.nome}${etapa.bloco ? ` · ${etapa.bloco}` : ''} (%)`}
+                        valor={pesos[etapa.id] ?? ''}
+                        onChange={(valor) => setPesos((atual) => ({ ...atual, [etapa.id]: valor }))}
+                        erro={formulario.erros[etapa.id]}
+                      />
+                      {formulario.erros[etapa.id] ? <Text style={[estilos.acumulado, { color: tema.perigo }]}>{formulario.erros[etapa.id]}</Text> : null}
+                      <Text style={estilos.acumulado}>acumulado {formatarNumero(acumulados[indice]!)}%</Text>
+                    </View>
                   </View>
                 ))}
-              </View>
-              <Botao rotulo="Salvar pesos" onPress={() => void gravarPesos()} desabilitado={formulario.salvando} />
-              {Object.keys(sugerirPesos(etapas)).length ? <Botao rotulo="Preencher pesos sugeridos (exemplo)" variante="secundario" onPress={sugerir} /> : null}
-              <Botao rotulo="Dividir igualmente" variante="secundario" onPress={dividir} />
-              <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPesos(null)} />
-            </>
-          ) : (
-            <>
-              {dados.podeMudarLista ? <Botao rotulo="Ajustar pesos" onPress={abrirPesos} /> : null}
-              <View style={estilos.lista}>
+                <View style={ficha.bloco}>
+                  {Object.keys(sugerirPesos(etapas)).length ? <Botao rotulo="Preencher pesos sugeridos (exemplo)" variante="secundario" onPress={sugerir} /> : null}
+                  <Botao rotulo="Dividir igualmente" variante="secundario" onPress={dividir} />
+                  <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPesos(null)} />
+                </View>
+              </>
+            ) : (
+              <>
+                <SecaoDaFicha titulo="Etapas" direita="Peso" />
                 {etapas.map((etapa, indice) => {
                   const responsavel = base.usuarios.find((item) => item.id === etapa.responsavelId)?.nome
-                  const detalhe = [ROTULO_SITUACAO_ETAPA[situacaoEtapa(etapa, hoje)], detalheDaEtapa(etapa, responsavel)].filter(Boolean).join(' · ')
+                  const situacao = situacaoEtapa(etapa, hoje)
+                  const detalhe = detalheDaEtapa(etapa, responsavel)
                   return (
-                    <View key={etapa.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
+                    <View key={etapa.id} style={[ficha.bloco, ficha.linha]}>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Alterar ${etapa.nome}`}
                         disabled={!dados.podeLancar}
                         onPress={() => router.push(`/andamento/${obraId}/etapas/${etapa.id}`)}
-                        style={estilos.corpo}
+                        style={({ pressed }) => [estilos.corpo, pressed && { opacity: 0.7 }]}
                       >
                         <View style={estilos.textos}>
-                          <Text style={estilos.nome}>{etapa.ordem}. {etapa.nome}</Text>
-                          <Text style={estilos.detalhe}>{detalhe}</Text>
+                          <Text style={ficha.forte}>{etapa.ordem}. {etapa.nome}</Text>
+                          <View style={estilos.etiqueta}><Etiqueta texto={ROTULO_SITUACAO_ETAPA[situacao]} tom={TOM_DA_ETAPA[situacao]} /></View>
+                          {detalhe ? <Text style={ficha.detalhe}>{detalhe}</Text> : null}
                         </View>
                         <View style={estilos.numeros}>
                           <Text style={estilos.peso}>{etapa.peso === null ? '—' : `${formatarNumero(etapa.peso)}%`}</Text>
-                          <Text style={estilos.detalhe}>acum. {formatarNumero(acumulados[indice]!)}%</Text>
+                          <Text style={ficha.detalhe}>acum. {formatarNumero(acumulados[indice]!)}%</Text>
                         </View>
                       </Pressable>
                       {dados.podeLancar ? (
@@ -191,16 +214,17 @@ export function Cronograma({ obraId }: { obraId: string }) {
                     </View>
                   )
                 })}
-              </View>
-              {dados.podeMudarLista ? <Botao rotulo="Criar etapa" variante="secundario" onPress={() => router.push(`/andamento/${obraId}/etapas/nova`)} /> : null}
-              {dados.podeConfirmar && !dados.confirmado ? (
-                <Botao rotulo="Confirmar pesos" variante="secundario" desabilitado={somaGravada !== 100} onPress={() => void formulario.executar(confirmarPesos(base, usuario.id, obraId, relogioReal()), 'ficar')} />
-              ) : null}
-            </>
-          )}
-        </>
-      )}
-      {!dados.podeLancar ? <Text style={{ color: tema.apagado, fontSize: 13 }}>Seu perfil consulta o cronograma, sem alterar.</Text> : null}
+                {dados.podeConfirmar && !dados.confirmado ? (
+                  <View style={ficha.bloco}>
+                    <Botao rotulo="Confirmar pesos" variante="secundario" desabilitado={somaGravada !== 100} onPress={() => void formulario.executar(confirmarPesos(base, usuario.id, obraId, relogioReal()), 'ficar')} />
+                  </View>
+                ) : null}
+              </>
+            )}
+          </>
+        )}
+        {!dados.podeLancar ? <View style={ficha.bloco}><Text style={ficha.detalhe}>Seu perfil consulta o cronograma, sem alterar.</Text></View> : null}
+      </View>
     </Tela>
   )
 }
@@ -217,7 +241,7 @@ function BarraDeTotal({ soma, situacao }: { soma: number; situacao: string }) {
         <Text style={[estilos.detalhe, { color: cor }]}>{falta} · {situacao}</Text>
       </View>
       <View style={estilos.trilho}>
-        <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, soma))}%`, backgroundColor: diferenca < 0 ? tema.perigo : tema.primaria }]} />
+        <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, soma))}%`, backgroundColor: diferenca < 0 ? tema.perigo : tema.tinta }]} />
       </View>
     </View>
   )
@@ -257,116 +281,135 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
   const blocos = opcoesDeBloco(obra.estrutura)
 
   return (
-    <Tela titulo={etapa ? 'Alterar etapa' : 'Nova etapa'} subtitulo={obra.nome}>
-      <Campo rotulo="Nome da etapa" valor={entrada.nome} onChange={(nome) => mudar({ nome })} erro={formulario.erros.nome} />
-      {blocos.length > 1 || entrada.bloco ? (
-        <Seletor
-          rotulo="Bloco"
-          valor={entrada.bloco || null}
-          opcoes={opcoesComValorAtual(blocos, entrada.bloco).map((bloco) => ({ valor: bloco, rotulo: bloco }))}
-          onChange={(bloco) => mudar({ bloco: bloco ?? '' })}
-          erro={formulario.erros.bloco}
-          dica="Deixe sem bloco quando a etapa vale para a obra inteira."
-          permitirVazio
-        />
-      ) : null}
-      <CampoDecimal rotulo="Peso na obra (%)" valor={entrada.peso} onChange={(peso) => mudar({ peso })} erro={formulario.erros.peso} editavel={!pesoTravado} dica={pesoTravado ? 'Pesos confirmados: só o administrador altera.' : 'Pode ficar em branco e ser ajustado depois.'} />
-      <CampoData rotulo="Início" valor={entrada.inicio} onChange={(inicio) => mudar({ inicio })} erro={formulario.erros.inicio} />
-      <CampoData rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(previsaoTermino) => mudar({ previsaoTermino })} erro={formulario.erros.previsaoTermino} />
-      <CampoData rotulo="Concluída em" valor={entrada.dataConclusao} onChange={(dataConclusao) => mudar({ dataConclusao })} erro={formulario.erros.dataConclusao} dica="Deixe em branco enquanto a etapa não terminar." />
-      <Seletor
-        rotulo="Responsável"
-        valor={entrada.responsavelId}
-        opcoes={base.usuarios.filter((item) => item.ativo || item.id === entrada.responsavelId).map((item) => ({ valor: item.id, rotulo: item.nome }))}
-        onChange={(responsavelId) => mudar({ responsavelId })}
-        erro={formulario.erros.responsavelId}
-        permitirVazio
-      />
-      {etapa ? (
-        <View style={{ gap: 6 }}>
-          <Text style={estilos.nome}>Sub-etapas</Text>
-          <Text style={estilos.detalhe}>
-            {subetapasDaEtapa(etapa).length
-              ? 'O percentual da etapa é a média das sub-etapas, todas com o mesmo peso. Você lança cada uma no avanço semanal.'
-              : 'Sem sub-etapas, o percentual da etapa é lançado direto. Divida a etapa em partes para acompanhar cada uma.'}
-          </Text>
-          {subetapasDaEtapa(etapa).map((item, indice) => (
-            <View key={item.id} style={estilos.linhaSub}>
-              <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
-              {removendoSub === item.id ? (
-                <>
-                  <Pressable accessibilityRole="button" onPress={() => { setRemovendoSub(null); void formulario.executar(removerSubetapa(base, usuario.id, etapa.id, item.id), 'ficar') }} style={estilos.subAcao}>
-                    <Text style={[estilos.nome, { color: tema.perigo }]}>Excluir</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => setRemovendoSub(null)} style={estilos.subAcao}>
-                    <Text style={estilos.detalhe}>Cancelar</Text>
-                  </Pressable>
-                </>
-              ) : dados.podeExcluir ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a sub-etapa ${item.nome}`} onPress={() => setRemovendoSub(item.id)} style={estilos.subAcao}>
-                  <Text style={[estilos.nome, { color: tema.apagado }]}>✕</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
-          <Campo rotulo="Nova sub-etapa" valor={novaSub} onChange={setNovaSub} erro={formulario.erros.subetapa} />
+    <Tela
+      titulo={etapa ? 'Alterar etapa' : 'Nova etapa'}
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      rodape={(
+        <>
+          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           <Botao
-            rotulo="Adicionar sub-etapa"
-            variante="secundario"
-            desabilitado={formulario.salvando || !novaSub.trim()}
+            rotulo="Salvar etapa"
+            desabilitado={formulario.salvando}
             onPress={() => {
-              const resultado = adicionarSubetapa(base, usuario.id, etapa.id, novaSub, relogioReal())
-              if (resultado.ok) setNovaSub('')
-              void formulario.executar(resultado, 'ficar')
+              const relogio = relogioReal()
+              let resultado = salvarEtapa(base, usuario.id, obraId, etapaId, entrada, relogio)
+              // A sub-etapa digitada e ainda não adicionada também é gravada.
+              if (resultado.ok && etapa && novaSub.trim()) {
+                const comSub = adicionarSubetapa(resultado.base, usuario.id, etapa.id, novaSub, relogio)
+                resultado = comSub.ok ? { ...comSub, id: resultado.id } : comSub
+              }
+              void formulario.executar(resultado)
             }}
           />
-          {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          {!subetapasDaEtapa(etapa).length && semAcento(etapa.nome) === 'fundacao' ? (
-            <Botao rotulo="Usar as sub-etapas sugeridas da fundação" variante="fantasma" onPress={() => void formulario.executar(adicionarSubetapasSugeridas(base, usuario.id, etapa.id, SUBETAPAS_FUNDACAO, relogioReal()), 'ficar')} />
-          ) : null}
-        </View>
-      ) : (
-        <Text style={estilos.detalhe}>Salve a etapa para cadastrar as sub-etapas dela.</Text>
+        </>
       )}
-      {formulario.erro && !etapa ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Botao
-        rotulo="Salvar etapa"
-        desabilitado={formulario.salvando}
-        onPress={() => {
-          const relogio = relogioReal()
-          let resultado = salvarEtapa(base, usuario.id, obraId, etapaId, entrada, relogio)
-          // A sub-etapa digitada e ainda não adicionada também é gravada.
-          if (resultado.ok && etapa && novaSub.trim()) {
-            const comSub = adicionarSubetapa(resultado.base, usuario.id, etapa.id, novaSub, relogio)
-            resultado = comSub.ok ? { ...comSub, id: resultado.id } : comSub
-          }
-          void formulario.executar(resultado)
-        }}
-      />
-      {etapa && dados.podeExcluir ? (
-        confirmando ? (
+    >
+      <View style={ficha.folha}>
+        <SecaoDaFicha titulo="Dados da etapa" />
+        <View style={ficha.bloco}>
+          <Campo rotulo="Nome da etapa" valor={entrada.nome} onChange={(nome) => mudar({ nome })} erro={formulario.erros.nome} />
+          {blocos.length > 1 || entrada.bloco ? (
+            <Seletor
+              rotulo="Bloco"
+              valor={entrada.bloco || null}
+              opcoes={opcoesComValorAtual(blocos, entrada.bloco).map((bloco) => ({ valor: bloco, rotulo: bloco }))}
+              onChange={(bloco) => mudar({ bloco: bloco ?? '' })}
+              erro={formulario.erros.bloco}
+              dica="Deixe sem bloco quando a etapa vale para a obra inteira."
+              permitirVazio
+            />
+          ) : null}
+          <CampoDecimal rotulo="Peso na obra (%)" valor={entrada.peso} onChange={(peso) => mudar({ peso })} erro={formulario.erros.peso} editavel={!pesoTravado} dica={pesoTravado ? 'Pesos confirmados: só o administrador altera.' : 'Pode ficar em branco e ser ajustado depois.'} />
+          <CampoData rotulo="Início" valor={entrada.inicio} onChange={(inicio) => mudar({ inicio })} erro={formulario.erros.inicio} />
+          <CampoData rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(previsaoTermino) => mudar({ previsaoTermino })} erro={formulario.erros.previsaoTermino} />
+          <CampoData rotulo="Concluída em" valor={entrada.dataConclusao} onChange={(dataConclusao) => mudar({ dataConclusao })} erro={formulario.erros.dataConclusao} dica="Deixe em branco enquanto a etapa não terminar." />
+          <Seletor
+            rotulo="Responsável"
+            valor={entrada.responsavelId}
+            opcoes={base.usuarios.filter((item) => item.ativo || item.id === entrada.responsavelId).map((item) => ({ valor: item.id, rotulo: item.nome }))}
+            onChange={(responsavelId) => mudar({ responsavelId })}
+            erro={formulario.erros.responsavelId}
+            permitirVazio
+          />
+        </View>
+        {etapa ? (
           <>
-            <Faixa tom="alerta" texto={`Excluir a etapa "${etapa.nome}"?`} />
-            <Botao rotulo="Sim, excluir" variante="perigo" onPress={() => void formulario.executar(removerEtapa(base, usuario.id, etapa.id))} />
-            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setConfirmando(false)} />
+            <SecaoDaFicha titulo="Sub-etapas" direita={String(subetapasDaEtapa(etapa).length)} />
+            <View style={ficha.bloco}>
+              <Text style={ficha.detalhe}>
+                {subetapasDaEtapa(etapa).length
+                  ? 'O percentual da etapa é a média das sub-etapas, todas com o mesmo peso. Você lança cada uma no avanço semanal.'
+                  : 'Sem sub-etapas, o percentual da etapa é lançado direto. Divida a etapa em partes para acompanhar cada uma.'}
+              </Text>
+            </View>
+            {subetapasDaEtapa(etapa).map((item, indice) => (
+              <View key={item.id} style={[ficha.bloco, ficha.linha]}>
+                <Text style={[ficha.texto, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+                {removendoSub === item.id ? (
+                  <>
+                    <Pressable accessibilityRole="button" onPress={() => { setRemovendoSub(null); void formulario.executar(removerSubetapa(base, usuario.id, etapa.id, item.id), 'ficar') }} style={estilos.subAcao}>
+                      <Text style={[estilos.nome, { color: tema.perigo }]}>Excluir</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setRemovendoSub(null)} style={estilos.subAcao}>
+                      <Text style={estilos.detalhe}>Cancelar</Text>
+                    </Pressable>
+                  </>
+                ) : dados.podeExcluir ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a sub-etapa ${item.nome}`} onPress={() => setRemovendoSub(item.id)} style={estilos.subAcao}>
+                    <Text style={[estilos.nome, { color: tema.apagado }]}>✕</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+            <View style={ficha.bloco}>
+              <Campo rotulo="Nova sub-etapa" valor={novaSub} onChange={setNovaSub} erro={formulario.erros.subetapa} />
+              <Botao
+                rotulo="Adicionar sub-etapa"
+                variante="secundario"
+                desabilitado={formulario.salvando || !novaSub.trim()}
+                onPress={() => {
+                  const resultado = adicionarSubetapa(base, usuario.id, etapa.id, novaSub, relogioReal())
+                  if (resultado.ok) setNovaSub('')
+                  void formulario.executar(resultado, 'ficar')
+                }}
+              />
+              {!subetapasDaEtapa(etapa).length && semAcento(etapa.nome) === 'fundacao' ? (
+                <Botao rotulo="Usar as sub-etapas sugeridas da fundação" variante="fantasma" onPress={() => void formulario.executar(adicionarSubetapasSugeridas(base, usuario.id, etapa.id, SUBETAPAS_FUNDACAO, relogioReal()), 'ficar')} />
+              ) : null}
+            </View>
           </>
         ) : (
-          <Botao rotulo="Excluir etapa" variante="perigo" onPress={() => setConfirmando(true)} />
-        )
-      ) : null}
-      <Botao rotulo="Voltar ao cronograma" variante="fantasma" onPress={voltar} />
+          <View style={ficha.bloco}><Text style={ficha.detalhe}>Salve a etapa para cadastrar as sub-etapas dela.</Text></View>
+        )}
+        <View style={ficha.bloco}>
+          {etapa && dados.podeExcluir ? (
+            confirmando ? (
+              <>
+                <Faixa tom="alerta" texto={`Excluir a etapa "${etapa.nome}"?`} />
+                <Botao rotulo="Sim, excluir" variante="perigo" onPress={() => void formulario.executar(removerEtapa(base, usuario.id, etapa.id))} />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setConfirmando(false)} />
+              </>
+            ) : (
+              <Botao rotulo="Excluir etapa" variante="perigo" onPress={() => setConfirmando(true)} />
+            )
+          ) : null}
+          <Botao rotulo="Voltar ao cronograma" variante="fantasma" onPress={voltar} />
+        </View>
+      </View>
     </Tela>
   )
 }
 
 const estilos = StyleSheet.create({
-  lista: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda },
-  separador: { borderTopWidth: 1, borderTopColor: tema.borda },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 6, paddingVertical: 4 },
-  linhaPeso: { paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
+  botoes: { flexDirection: 'row', gap: 8 },
+  atraso: { paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#F8EFD9', borderBottomWidth: 1, borderBottomColor: tema.fio },
+  etiqueta: { flexDirection: 'row', marginVertical: 4 },
+  campoDoPeso: { width: 108 },
   corpo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   textos: { flex: 1 },
-  linhaSub: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, paddingLeft: 12, paddingVertical: 4 },
   subAcao: { paddingHorizontal: 12, paddingVertical: 10 },
   numeros: { alignItems: 'flex-end' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
@@ -375,7 +418,7 @@ const estilos = StyleSheet.create({
   acumulado: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'right' },
   seta: { paddingHorizontal: 10, paddingVertical: 4 },
   setaDesligada: { opacity: 0.25 },
-  setaTexto: { color: tema.primaria, fontSize: 12 },
+  setaTexto: { color: tema.douradoTexto, fontSize: 12 },
   totalLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   total: { ...tipografia.titulo, fontSize: 20 },
   trilho: { height: 6, borderRadius: 3, backgroundColor: tema.suave, overflow: 'hidden' },

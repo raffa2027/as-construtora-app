@@ -11,6 +11,7 @@ import { formatarDataIso } from '@/domain/datas'
 import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, metaDeVisitas, ROTULO_CLIMA, salvarDiario, semanasDoDiario } from '@/domain/diario'
 import { funcoesAtivas } from '@/domain/equipes'
 import { etapasDaObra } from '@/domain/etapas'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { diarioEmHtml } from '@/domain/relatorioDiario'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -20,7 +21,8 @@ import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
 import { Botao, Campo, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Etiqueta } from '@/ui/lista'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -73,8 +75,11 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Diário de obra"
-      subtitulo={obra.nome}
-      rodape={lancar ? (
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      rodape={lancar && (!deHoje || diarioEditavel(deHoje, hoje) || !deOntem) ? (
         <>
           {!deHoje ? <Botao rotulo="+ Diário de hoje" testID="diario-hoje" onPress={() => abrirLancamento(hoje)} />
             : diarioEditavel(deHoje, hoje) ? <Botao rotulo="Corrigir o diário de hoje" testID="diario-hoje" onPress={() => abrirLancamento(hoje)} /> : null}
@@ -82,78 +87,78 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
         </>
       ) : undefined}
     >
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <View style={estilos.bloco}>
-        <View style={estilos.entre}>
-          <Text style={estilos.titulo}>Visitas na semana</Text>
+      <View style={ficha.folha}>
+        {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
+        <View style={ficha.secao}>
+          <Text style={[ficha.coluna, { flex: 1 }]}>Visitas na semana</Text>
+          {usuario.administradorGeral ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Alterar meta" hitSlop={12} onPress={() => setAlterandoMeta((atual) => !atual)}>
+              <Text style={[ficha.coluna, estilos.meta]}>Meta {meta}</Text>
+            </Pressable>
+          ) : <Text style={ficha.coluna}>Meta {meta}</Text>}
+        </View>
+        <View style={ficha.bloco}>
           <View style={estilos.entre}>
-            {usuario.administradorGeral ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Alterar meta" hitSlop={10} onPress={() => setAlterandoMeta((atual) => !atual)}>
-                <Text style={estilos.link}>Meta {meta}</Text>
-              </Pressable>
-            ) : <Text style={estilos.detalhe}>Meta {meta}</Text>}
-            <Etiqueta texto={`${visitas.length} de ${meta}`} tom={visitas.length >= meta ? 'bom' : 'info'} />
+            <Text style={estilos.contagem}>{`${visitas.length} de ${meta}`}</Text>
+            <Etiqueta texto={visitas.length >= meta ? 'Cumprida' : `${meta - visitas.length === 1 ? 'Falta' : 'Faltam'} ${meta - visitas.length}`} tom={visitas.length >= meta ? 'bom' : 'info'} />
           </View>
+          <View style={estilos.entre}>
+            {SIGLAS.map((sigla, indice) => {
+              const feita = visitas.includes(somarDias(semana, indice))
+              return (
+                <View key={sigla} style={{ alignItems: 'center', gap: 4 }} accessibilityLabel={`${sigla}: ${feita ? 'com visita' : 'sem visita'}`}>
+                  <Text style={ficha.detalhe}>{sigla}</Text>
+                  <View style={[estilos.ponto, feita && estilos.pontoCheio]} />
+                </View>
+              )
+            })}
+          </View>
+          {alterandoMeta ? (
+            <Seletor
+              rotulo="Visitas por semana nesta obra"
+              valor={String(meta)}
+              opcoes={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ valor: String(n), rotulo: String(n) }))}
+              onChange={(valor) => {
+                setAlterandoMeta(false)
+                void formulario.executar(definirMetaDeVisitas(base, usuario.id, obraId, Number(valor)), 'ficar')
+              }}
+            />
+          ) : null}
         </View>
-        <View style={estilos.entre}>
-          {SIGLAS.map((sigla, indice) => {
-            const feita = visitas.includes(somarDias(semana, indice))
-            return (
-              <View key={sigla} style={{ alignItems: 'center', gap: 2 }} accessibilityLabel={`${sigla}: ${feita ? 'com visita' : 'sem visita'}`}>
-                <Text style={estilos.detalhe}>{sigla}</Text>
-                <View style={[estilos.ponto, feita && estilos.pontoCheio]} />
-              </View>
-            )
-          })}
-        </View>
-        {alterandoMeta ? (
-          <Seletor
-            rotulo="Visitas por semana nesta obra"
-            valor={String(meta)}
-            opcoes={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ valor: String(n), rotulo: String(n) }))}
-            onChange={(valor) => {
-              setAlterandoMeta(false)
-              void formulario.executar(definirMetaDeVisitas(base, usuario.id, obraId, Number(valor)), 'ficar')
-            }}
-          />
-        ) : null}
-      </View>
 
-      {diarios.length === 0 ? <Vazio titulo="Nenhum diário ainda" texto="Cada diário preenchido pelo engenheiro, com foto, conta como uma visita." /> : null}
-      {diarios.length ? semanasDoDiario(base, obraId, hoje).map((item) => {
-        const daSemana = diarios.filter((diario) => inicioDaSemana(diario.data) === item)
-        const feitas = diasComVisita(base, obraId, item).length
-        return (
-          <View key={item} style={{ gap: 6 }}>
-            <View style={estilos.entre}>
-              <Text style={estilos.semana}>{item === semana ? 'Esta semana' : textoSemana(item)} · {feitas} de {meta}</Text>
-              {item === semana ? null : <Etiqueta texto={feitas >= meta ? 'Cumprida' : 'Abaixo da meta'} tom={feitas >= meta ? 'bom' : 'ruim'} />}
+        {diarios.length === 0 ? <View style={ficha.bloco}><Vazio titulo="Nenhum diário ainda" texto="Cada diário preenchido pelo engenheiro, com foto, conta como uma visita." /></View> : null}
+        {diarios.length ? semanasDoDiario(base, obraId, hoje).map((item) => {
+          const daSemana = diarios.filter((diario) => inicioDaSemana(diario.data) === item)
+          const feitas = diasComVisita(base, obraId, item).length
+          return (
+            <View key={item}>
+              <View style={[ficha.secao, { alignItems: 'center' }]}>
+                <Text style={[ficha.coluna, { flex: 1 }]}>{item === semana ? 'Esta semana' : textoSemana(item)}</Text>
+                <Text style={ficha.coluna}>{`${feitas} de ${meta}`}</Text>
+                {item === semana ? null : <Etiqueta texto={feitas >= meta ? 'Cumprida' : 'Abaixo da meta'} tom={feitas >= meta ? 'bom' : 'ruim'} />}
+              </View>
+              {daSemana.map((diario) => (
+                <Pressable key={diario.id} accessibilityRole="button" accessibilityLabel={textoDia(diario.data)} onPress={() => router.push(`/andamento/${obraId}/diario/${diario.id}`)} style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.7 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={ficha.forte}>{textoDia(diario.data)}</Text>
+                    <Text style={ficha.detalhe}>{[diario.autorNome, `${diario.fotos.length} ${diario.fotos.length === 1 ? 'foto' : 'fotos'}`, diario.visita ? '' : 'não conta como visita'].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  {diario.comAtraso ? <Etiqueta texto="Atrasado" tom="atencao" /> : null}
+                  <Text style={estilos.abrir}>›</Text>
+                </Pressable>
+              ))}
             </View>
-            {daSemana.length ? (
-              <Lista>
-                {daSemana.map((diario, indice) => (
-                  <Linha
-                    key={diario.id}
-                    primeira={indice === 0}
-                    titulo={textoDia(diario.data)}
-                    detalhe={[diario.autorNome, `${diario.fotos.length} ${diario.fotos.length === 1 ? 'foto' : 'fotos'}`, diario.visita ? '' : 'não conta como visita'].filter(Boolean).join(' · ')}
-                    direita={diario.comAtraso ? <Etiqueta texto="Atrasado" tom="atencao" /> : undefined}
-                    onPress={() => router.push(`/andamento/${obraId}/diario/${diario.id}`)}
-                  />
-                ))}
-              </Lista>
-            ) : null}
-          </View>
-        )
-      }) : null}
+          )
+        }) : null}
+      </View>
     </Tela>
   )
 }
 
-function EscolhaDeClima({ rotulo, valor, onChange, erro }: { rotulo: string; valor: Clima | null; onChange: (clima: Clima) => void; erro?: string }) {
+function EscolhaDeClima({ rotulo, curto, valor, onChange, erro }: { rotulo: string; curto: string; valor: Clima | null; onChange: (clima: Clima) => void; erro?: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <Text style={ficha.detalhe}>{curto}</Text>
       <View style={estilos.chips}>
         {CLIMAS.map((clima) => <Chip key={clima} texto={ROTULO_CLIMA[clima]} rotulo={`${rotulo}: ${ROTULO_CLIMA[clima]}`} marcado={valor === clima} onPress={() => onChange(clima)} />)}
       </View>
@@ -218,7 +223,10 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
   return (
     <Tela
       titulo={existente ? 'Corrigir diário' : 'Novo diário'}
-      subtitulo={`${obra.nome} · ${textoDia(data)}`}
+      subtitulo={`${semGritar(obra.nome)} · ${textoDia(data)}`}
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={(
         <>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
@@ -231,87 +239,102 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
         </>
       )}
     >
-      {data < hoje && !existente ? <Faixa tom="alerta" texto="Este diário será marcado como lançado com atraso." /> : null}
-      {usuario.administradorGeral ? <Faixa texto="Lançamento do administrador fica registrado, mas não conta como visita do engenheiro." /> : null}
-      <EscolhaDeClima rotulo="Clima pela manhã" valor={climaManha} onChange={setClimaManha} erro={formulario.erros.climaManha} />
-      <EscolhaDeClima rotulo="Clima à tarde" valor={climaTarde} onChange={setClimaTarde} erro={formulario.erros.climaTarde} />
+      <View style={ficha.folha}>
+        {data < hoje && !existente ? <View style={ficha.bloco}><Faixa tom="alerta" texto="Este diário será marcado como lançado com atraso." /></View> : null}
+        {usuario.administradorGeral ? <View style={ficha.bloco}><Faixa texto="Lançamento do administrador fica registrado, mas não conta como visita do engenheiro." /></View> : null}
 
-      <Text style={estilos.titulo}>Fotos</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Botao rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} />
-        <Botao rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} />
-      </View>
-      {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={estilos.detalhe}>Pelo menos uma foto.</Text>}
-      {fotos.map((foto, indice) => (
-        <View key={foto.id} style={[estilos.bloco, { flexDirection: 'row', gap: 10, alignItems: 'flex-start' }]}>
-          <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Campo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remover foto ${indice + 1}`} onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))}>
-              <Text style={[estilos.link, { color: tema.perigo }]}>Remover foto</Text>
-            </Pressable>
-          </View>
+        <SecaoDaFicha titulo="Clima" />
+        <View style={ficha.bloco}>
+          <EscolhaDeClima rotulo="Clima pela manhã" curto="Manhã" valor={climaManha} onChange={setClimaManha} erro={formulario.erros.climaManha} />
+          <EscolhaDeClima rotulo="Clima à tarde" curto="Tarde" valor={climaTarde} onChange={setClimaTarde} erro={formulario.erros.climaTarde} />
         </View>
-      ))}
 
-      <Text style={estilos.titulo}>Atividades</Text>
-      {etapas.length ? (
-        <View style={estilos.chips}>
-          {etapas.map((etapa) => (
-            <Chip
-              key={etapa.id}
-              texto={[etapa.nome, etapa.bloco].filter(Boolean).join(' · ')}
-              marcado={etapaIds.includes(etapa.id)}
-              onPress={() => setEtapaIds((atual) => (atual.includes(etapa.id) ? atual.filter((id) => id !== etapa.id) : [...atual, etapa.id]))}
-            />
+        <SecaoDaFicha titulo="Fotos" direita={String(fotos.length)} />
+        <View style={ficha.bloco}>
+          <View style={estilos.botoes}>
+            <View style={{ flex: 1 }}><Botao rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} /></View>
+            <View style={{ flex: 1 }}><Botao rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} /></View>
+          </View>
+          {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={ficha.detalhe}>Pelo menos uma foto.</Text>}
+          {fotos.map((foto, indice) => (
+            <View key={foto.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Campo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remover foto ${indice + 1}`} onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))}>
+                  <Text style={[estilos.link, { color: tema.perigo }]}>Remover foto</Text>
+                </Pressable>
+              </View>
+            </View>
           ))}
         </View>
-      ) : null}
-      <Campo rotulo="O que foi feito no dia" valor={atividades} onChange={setAtividades} multilinha erro={formulario.erros.atividades} testID="diario-atividades" />
 
-      <Text style={estilos.titulo}>Equipe presente</Text>
-      {equipe.map((item, indice) => {
-        const quantidade = Number(item.quantidade) || 0
-        return (
-          <View key={`${item.funcao}-${indice}`} style={estilos.linhaEquipe}>
-            <Text style={[estilos.texto, { flex: 1 }]} numberOfLines={1}>{item.funcao}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Diminuir ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.max(1, quantidade - 1)) })}>
-              <Text style={estilos.passoTexto}>−</Text>
-            </Pressable>
-            <TextInput
-              accessibilityLabel={`Quantidade de ${item.funcao}`}
-              value={item.quantidade}
-              onChangeText={(texto) => mudarEquipe(indice, { quantidade: texto.replace(/\D/g, '').slice(0, 3) })}
-              keyboardType="number-pad"
-              selectTextOnFocus
-              style={estilos.quantidade}
+        <SecaoDaFicha titulo="Atividades" />
+        <View style={ficha.bloco}>
+          {etapas.length ? (
+            <View style={estilos.chips}>
+              {etapas.map((etapa) => (
+                <Chip
+                  key={etapa.id}
+                  texto={[etapa.nome, etapa.bloco].filter(Boolean).join(' · ')}
+                  marcado={etapaIds.includes(etapa.id)}
+                  onPress={() => setEtapaIds((atual) => (atual.includes(etapa.id) ? atual.filter((id) => id !== etapa.id) : [...atual, etapa.id]))}
+                />
+              ))}
+            </View>
+          ) : null}
+          <Campo rotulo="O que foi feito no dia" valor={atividades} onChange={setAtividades} multilinha erro={formulario.erros.atividades} testID="diario-atividades" />
+        </View>
+
+        <SecaoDaFicha titulo="Equipe presente" direita={equipe.length ? String(equipe.reduce((soma, item) => soma + (Number(item.quantidade) || 0), 0)) : undefined} />
+        {equipe.map((item, indice) => {
+          const quantidade = Number(item.quantidade) || 0
+          return (
+            <View key={`${item.funcao}-${indice}`} style={[ficha.bloco, ficha.linha]}>
+              <Text style={[estilos.texto, { flex: 1 }]} numberOfLines={1}>{item.funcao}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Diminuir ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.max(1, quantidade - 1)) })}>
+                <Text style={estilos.passoTexto}>−</Text>
+              </Pressable>
+              <TextInput
+                accessibilityLabel={`Quantidade de ${item.funcao}`}
+                value={item.quantidade}
+                onChangeText={(texto) => mudarEquipe(indice, { quantidade: texto.replace(/\D/g, '').slice(0, 3) })}
+                keyboardType="number-pad"
+                selectTextOnFocus
+                style={estilos.quantidade}
+              />
+              <Pressable accessibilityRole="button" accessibilityLabel={`Aumentar ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.min(999, quantidade + 1)) })}>
+                <Text style={estilos.passoTexto}>+</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.funcao}`} hitSlop={8} style={estilos.removerLinha} onPress={() => setEquipe((atual) => atual.filter((_, i) => i !== indice))}>
+                <Text style={estilos.erro}>✕</Text>
+              </Pressable>
+            </View>
+          )
+        })}
+        <View style={ficha.bloco}>
+          {formulario.erros.equipe ? <Text style={estilos.erro}>{formulario.erros.equipe}</Text> : null}
+          {opcoesDeFuncao.length ? (
+            <Seletor
+              rotulo="Adicionar profissional"
+              valor={null}
+              opcoes={opcoesDeFuncao}
+              onChange={(nomeEscolhido) => { if (nomeEscolhido) setEquipe((atual) => [...atual, { funcao: nomeEscolhido, quantidade: '1' }]) }}
+              testID="diario-adicionar-funcao"
             />
-            <Pressable accessibilityRole="button" accessibilityLabel={`Aumentar ${item.funcao}`} hitSlop={6} style={estilos.passo} onPress={() => mudarEquipe(indice, { quantidade: String(Math.min(999, quantidade + 1)) })}>
-              <Text style={estilos.passoTexto}>+</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${item.funcao}`} hitSlop={8} style={estilos.removerLinha} onPress={() => setEquipe((atual) => atual.filter((_, i) => i !== indice))}>
-              <Text style={estilos.erro}>✕</Text>
-            </Pressable>
-          </View>
-        )
-      })}
-      {formulario.erros.equipe ? <Text style={estilos.erro}>{formulario.erros.equipe}</Text> : null}
-      {opcoesDeFuncao.length ? (
-        <Seletor
-          rotulo="Adicionar profissional"
-          valor={null}
-          opcoes={opcoesDeFuncao}
-          onChange={(nomeEscolhido) => { if (nomeEscolhido) setEquipe((atual) => [...atual, { funcao: nomeEscolhido, quantidade: '1' }]) }}
-          testID="diario-adicionar-funcao"
-        />
-      ) : (
-        <Text style={estilos.detalhe}>{base.funcoesEquipe.length ? 'Todas as funções cadastradas já estão na equipe.' : 'Nenhuma função cadastrada. Peça ao administrador em Equipes e profissionais.'}</Text>
-      )}
-      {!equipe.length && ultimaEquipe ? (
-        <Botao rotulo="Repetir a equipe do último diário" variante="fantasma" onPress={() => setEquipe(ultimaEquipe.map((item) => ({ funcao: item.funcao, quantidade: String(item.quantidade) })))} />
-      ) : null}
+          ) : (
+            <Text style={ficha.detalhe}>{base.funcoesEquipe.length ? 'Todas as funções cadastradas já estão na equipe.' : 'Nenhuma função cadastrada. Peça ao administrador em Equipes e profissionais.'}</Text>
+          )}
+          {!equipe.length && ultimaEquipe ? (
+            <Botao rotulo="Repetir a equipe do último diário" variante="fantasma" onPress={() => setEquipe(ultimaEquipe.map((item) => ({ funcao: item.funcao, quantidade: String(item.quantidade) })))} />
+          ) : null}
+        </View>
 
-      <Campo rotulo="Ocorrências (opcional)" valor={ocorrencias} onChange={setOcorrencias} multilinha dica="Falta de material, atraso, acidente." />
+        <SecaoDaFicha titulo="Ocorrências" />
+        <View style={ficha.bloco}>
+          <Campo rotulo="Ocorrências (opcional)" valor={ocorrencias} onChange={setOcorrencias} multilinha dica="Falta de material, atraso, acidente." />
+        </View>
+      </View>
     </Tela>
   )
 }
@@ -348,34 +371,41 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
   return (
     <Tela
       titulo={textoDia(diario.data)}
-      subtitulo={`${obra.nome} · por ${diario.autorNome}`}
+      subtitulo={`${semGritar(obra.nome)} · por ${diario.autorNome}`}
+      subtituloDiscreto
+      compacto={false}
+      filete
       acao={podeCorrigir ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Corrigir" testID="corrigir-diario" hitSlop={8} onPress={() => router.push(`/andamento/${obraId}/diario/lancar?data=${diario.data}`)}>
           <Text style={[estilos.link, { color: tema.sobrePrimaria }]}>Corrigir</Text>
         </Pressable>
       ) : undefined}
+      rodape={(
+        <>
+          {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
+          <Botao rotulo="Gerar PDF do dia" variante="secundario" testID="gerar-pdf-diario" onPress={() => void gerarPdf()} />
+        </>
+      )}
     >
-      <View style={estilos.cartao}>
-        <View style={estilos.chips}>
+      <View style={ficha.folha}>
+        <View style={[ficha.bloco, estilos.chips]}>
           <Etiqueta texto={diario.visita ? 'Conta como visita' : 'Não conta como visita'} tom={diario.visita ? 'bom' : 'neutro'} />
           {diario.comAtraso ? <Etiqueta texto="Lançado com atraso" tom="atencao" /> : null}
         </View>
         {linhas.map((linha) => (
-          <View key={linha.rotulo} style={estilos.linhaDado}>
+          <View key={linha.rotulo} style={[ficha.bloco, estilos.linhaDado]}>
             <Text style={estilos.rotuloDado}>{linha.rotulo}</Text>
             <Text style={estilos.valorDado}>{linha.valor}</Text>
           </View>
         ))}
         {textos.map((item) => (
-          <View key={item.titulo} style={estilos.paragrafo}>
-            <Text style={estilos.tituloParagrafo}>{item.titulo}</Text>
-            <Text style={estilos.texto}>{item.texto}</Text>
+          <View key={item.titulo}>
+            <SecaoDaFicha titulo={item.titulo} />
+            <View style={ficha.bloco}><Text style={estilos.texto}>{item.texto}</Text></View>
           </View>
         ))}
+        {diario.fotos.length ? <GradeDeFotos fotos={diario.fotos} /> : null}
       </View>
-      {diario.fotos.length ? <GradeDeFotos fotos={diario.fotos} /> : null}
-      {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
-      <Botao rotulo="Gerar PDF do dia" variante="secundario" testID="gerar-pdf-diario" onPress={() => void gerarPdf()} />
     </Tela>
   )
 }
@@ -384,11 +414,11 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
 function GradeDeFotos({ fotos }: { fotos: FotoDiario[] }) {
   const { width } = useWindowDimensions()
   const [aberta, setAberta] = useState<number | null>(null)
-  const lado = (Math.min(width, 880) - 32 - 16) / 3
+  const lado = Math.floor((Math.min(width, 880) - 28 - 16) / 3)
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={estilos.titulo}>Fotos ({fotos.length})</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View>
+      <SecaoDaFicha titulo="Fotos" direita={String(fotos.length)} />
+      <View style={[ficha.bloco, { flexDirection: 'row', flexWrap: 'wrap' }]}>
         {fotos.map((foto, indice) => (
           <Pressable key={foto.id} accessibilityRole="imagebutton" accessibilityLabel={foto.legenda || `Foto ${indice + 1}`} onPress={() => setAberta(indice)}>
             <View style={{ width: lado, height: lado }}>
@@ -431,37 +461,32 @@ export function VisualizadorDeFotos({ fotos, indice, onMudar }: { fotos: FotoDia
 }
 
 const estilos = StyleSheet.create({
-  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 8, paddingHorizontal: 12, gap: 4 },
+  contagem: { ...tipografia.titulo, color: tema.tinta, fontSize: 24 },
+  meta: { color: tema.douradoTexto, textDecorationLine: 'underline' },
+  abrir: { color: tema.douradoTexto, fontSize: 20 },
+  botoes: { flexDirection: 'row', gap: 8 },
   entre: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
-  semana: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, flexShrink: 1 },
-  rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   texto: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 21 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
   ponto: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: tema.borda },
-  pontoCheio: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  pontoCheio: { backgroundColor: tema.tinta, borderColor: tema.tinta },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
   chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   chipTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   foto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: tema.suave },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linhaDado: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   rotuloDado: { ...tipografia.titulo, color: tema.apagado, fontSize: 13, width: 64 },
   valorDado: { ...tipografia.texto, color: tema.tinta, fontSize: 15, lineHeight: 20, flex: 1 },
-  tituloParagrafo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
-  paragrafo: { gap: 4, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 10 },
   fundoFoto: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
   fotoGrande: { width: '100%', height: '68%' },
   seta: { color: '#FFFFFF', fontSize: 44, lineHeight: 48 },
   legendaFoto: { ...tipografia.texto, color: '#FFFFFF', fontSize: 14, textAlign: 'center' },
   miniatura: { width: 96, height: 96, borderRadius: 10, backgroundColor: tema.suave },
-  linhaEquipe: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingLeft: 12, paddingRight: 6 },
   passo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.suave },
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 20, lineHeight: 22 },
   quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, width: 44, height: 36, textAlign: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 0 },
   removerLinha: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
-  remover: { height: 44, width: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 })

@@ -13,7 +13,7 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 Todo campo de formulário destes tipos deve ter máscara, sem exceção:
 
-- **Data:** use `CampoData` (`src/ui/componentes.tsx`). Formato dd/mm/aaaa, avisa data impossível e segura o foco até corrigir.
+- **Data:** use `CampoData` (`src/ui/componentes.tsx`). Formato dd/mm/aaaa, com calendário no ícone do campo; avisa data impossível e segura o foco até corrigir.
 - **Valor em reais:** use `CampoValor`. Só números, os dois últimos viram centavos.
   - Exceção: no orçamento, onde o engenheiro digita muitos valores e quantidades, use `CampoReaisLivre`: digita do jeito natural (25 fica 25; 25,5 fica 25,50) e, ao sair, completa para 0,00.
 - **Hora:** use `CampoHora`. Formato 00:00.

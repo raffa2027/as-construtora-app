@@ -2,6 +2,7 @@ import { usePathname, useRouter } from 'expo-router'
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
+import { Calendario, IconeCalendario } from '@/ui/calendario'
 import { Avatar, Marca } from '@/ui/marca'
 import {
   Keyboard,
@@ -229,6 +230,7 @@ export function Campo({
   aoSair,
   sufixo,
   selecionarAoFocar,
+  acessorio,
 }: {
   rotulo: string
   valor: string
@@ -257,6 +259,8 @@ export function Campo({
   sufixo?: string
   /** Ao tocar no campo, seleciona o conteúdo, para o que for digitado substituir. */
   selecionarAoFocar?: boolean
+  /** Botão dentro do campo, à direita, como o do calendário. */
+  acessorio?: ReactNode
 }) {
   const entrada = useRef<InstanciaCampo>(null)
   const caixa = useRef<ComponentRef<typeof View>>(null)
@@ -295,15 +299,21 @@ export function Campo({
       autoCorrect={!senha && !semMaiusculas}
       placeholderTextColor={tema.apagado}
       selectTextOnFocus={selecionarAoFocar}
-      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, sufixo !== undefined && compacto && { textAlign: 'left' }]}
+      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}
     />
   )
-  if (celula) return <View ref={caixa}>{campoDeTexto}</View>
+  const comAcessorio = acessorio ? (
+    <View>
+      {campoDeTexto}
+      <View style={celula ? estilos.acessorioNaCelula : estilos.acessorio}>{acessorio}</View>
+    </View>
+  ) : campoDeTexto
+  if (celula) return <View ref={caixa}>{comAcessorio}</View>
   return (
     <View ref={caixa} style={compacto ? estilos.campoCompacto : estilos.campo}>
       <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
       {sufixo === undefined ? (
-        campoDeTexto
+        comAcessorio
       ) : (
         <View>
           {campoDeTexto}
@@ -326,19 +336,29 @@ export function Campo({
 type PropsCampo = ComponentProps<typeof Campo>
 
 /** Campo de data dd/mm/aaaa. Toda data do app usa este campo. */
-export function CampoData({ valor, onChange, erro, dica, ...resto }: Omit<PropsCampo, 'teclado' | 'travarFoco' | 'erroAoSair' | 'multilinha' | 'senha'>) {
+export function CampoData({ valor, onChange, erro, dica, ...resto }: Omit<PropsCampo, 'teclado' | 'travarFoco' | 'erroAoSair' | 'multilinha' | 'senha' | 'acessorio'>) {
   const problema = erroAoSairDaData(valor)
+  const [escolhendo, setEscolhendo] = useState(false)
   return (
-    <Campo
-      {...resto}
-      valor={valor}
-      onChange={(texto) => onChange(mascararData(texto))}
-      erro={erro ?? erroDaDataDigitada(valor)}
-      travarFoco={Boolean(problema)}
-      erroAoSair={problema}
-      dica={dica ?? 'dia/mês/ano, por exemplo 25/12/2026'}
-      teclado="number-pad"
-    />
+    <>
+      <Campo
+        {...resto}
+        valor={valor}
+        onChange={(texto) => onChange(mascararData(texto))}
+        erro={erro ?? erroDaDataDigitada(valor)}
+        // Com o calendário aberto o campo não puxa o foco de volta, senão o teclado sobe por cima.
+        travarFoco={Boolean(problema) && !escolhendo}
+        erroAoSair={problema}
+        dica={dica ?? 'dia/mês/ano, por exemplo 25/12/2026'}
+        teclado="number-pad"
+        acessorio={resto.editavel === false ? undefined : (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir o calendário: ${resto.rotulo}`} hitSlop={6} onPress={() => setEscolhendo(true)} style={estilos.botaoDoAcessorio}>
+            <IconeCalendario />
+          </Pressable>
+        )}
+      />
+      {escolhendo ? <Calendario titulo={resto.rotulo} valor={valor} aoEscolher={onChange} aoFechar={() => setEscolhendo(false)} /> : null}
+    </>
   )
 }
 
@@ -668,6 +688,12 @@ const estilos = StyleSheet.create({
     color: tema.tinta,
   },
   multilinha: { minHeight: 96, textAlignVertical: 'top' },
+  inputComIcone: { paddingRight: 40 },
+  inputComIconeNaCelula: { paddingRight: 30 },
+  inputCompactoComIcone: { width: 136 },
+  acessorio: { position: 'absolute', right: 2, top: 0, bottom: 0, justifyContent: 'center' },
+  acessorioNaCelula: { position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' },
+  botaoDoAcessorio: { padding: 6 },
   somenteLeitura: { backgroundColor: tema.suave },
   seletor: { justifyContent: 'center' },
   seletorLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },

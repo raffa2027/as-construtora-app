@@ -11,10 +11,11 @@ import { useUriDaFoto } from '@/dados/usarFoto'
 import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, participantesDaObra, type MensagemNaTela } from '@/domain/conversas'
 import { relogioReal } from '@/domain/operacoes'
 import { semGritar } from '@/domain/nomes'
-import type { AnexoRecebimento, ArquivoRevisao, BaseDados, MensagemConversa } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ImagemGuardada, MensagemConversa } from '@/domain/tipos'
 import { EscolherAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Faixa, SemPermissao } from '@/ui/componentes'
+import { AvatarDoGrupo } from '@/ui/avatarDoGrupo'
 import { confirmar } from '@/ui/confirmar'
 import { Avatar } from '@/ui/marca'
 import { tema, tipografia } from '@/ui/tema'
@@ -35,7 +36,7 @@ const OPCOES_DE_VOZ = {
   web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
 }
 
-/** A cor marca o nome e o filete do balão. */
+/** A cor marca o nome de quem escreveu. */
 type Cor = { nome: string }
 const MINHA_COR: Cor = { nome: '#2E6B1F' }
 const CORES: Cor[] = ['#157A73', '#8A6D0B', '#1D5FA8', '#B45A0B', '#6A3FB5', '#B0285A', '#4A5568', '#7A4B28'].map((nome) => ({ nome }))
@@ -161,11 +162,13 @@ function BalaoDeAudio({ anexo }: { anexo: AnexoRecebimento }) {
   )
 }
 
-function Balao({ vista, minha, cor, mostrarNome, obraId, podeApagar, aoApagar }: {
+function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoApagar }: {
   vista: MensagemNaTela
   minha: boolean
   cor: Cor
   mostrarNome: boolean
+  /** A foto pequena ao lado do balão, no grupo. */
+  autor: { nome: string; foto: ImagemGuardada | null } | null
   obraId: string
   podeApagar: boolean
   aoApagar: () => void
@@ -175,7 +178,8 @@ function Balao({ vista, minha, cor, mostrarNome, obraId, podeApagar, aoApagar }:
   const escondida = Boolean(mensagem.apagada) && !vista.conteudoMantido
   return (
     <View style={[estilos.linhaDoBalao, minha ? { justifyContent: 'flex-end' } : null]}>
-      <View style={[estilos.balao, minha ? [estilos.meu, { borderRightColor: cor.nome }] : [estilos.deOutro, { borderLeftColor: cor.nome }]]}>
+      {autor ? <Avatar nome={autor.nome} foto={autor.foto} tamanho={28} /> : null}
+      <View style={[estilos.balao, minha ? estilos.meu : estilos.deOutro]}>
         {mostrarNome ? <Text style={[estilos.remetente, { color: cor.nome }]}>{mensagem.remetenteNome}</Text> : null}
         {escondida ? <Text style={estilos.apagada}>Mensagem apagada</Text> : (
           <>
@@ -288,7 +292,7 @@ function Escrever({ aoEnviar, desabilitado }: { aoEnviar: (texto: string, anexos
         </View>
       ) : (
         <View style={estilos.escrever}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Anexar" hitSlop={8} onPress={() => setAnexando((atual) => !atual)} style={[estilos.botaoRedondo, estilos.botaoMais]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Anexar" hitSlop={8} onPress={() => setAnexando((atual) => !atual)} style={estilos.botaoRedondo}>
             <Icone tracos={ICONES.mais} />
           </Pressable>
           <View style={estilos.campo}>
@@ -384,7 +388,7 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
         <Pressable accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace(`/andamento/${obraId}/conversas`))}>
           <Icone tracos={ICONES.voltar} cor={tema.tinta} tamanho={26} />
         </Pressable>
-        <Avatar nome={outro ? outro.nome : semGritar(obra?.nome ?? 'Obra')} foto={outro?.foto ?? null} tamanho={38} raio={4} escuro={!outro} />
+        {outro ? <Avatar nome={outro.nome} foto={outro.foto} tamanho={38} /> : <AvatarDoGrupo tamanho={38} />}
         <View style={{ flex: 1 }}>
           <Text style={estilos.nomeDaConversa} numberOfLines={1}>{conversa.tipo === 'grupo' ? (obra ? semGritar(obra.nome) : 'Grupo da obra') : conversa.titulo}</Text>
           <Text style={estilos.subtitulo} numberOfLines={1}>
@@ -413,6 +417,7 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
               minha={minha}
               cor={corDaPessoa(base, obraId, mensagem.remetenteId, usuario.id)}
               mostrarNome={!minha && conversa.tipo === 'grupo'}
+              autor={!minha && conversa.tipo === 'grupo' ? { nome: mensagem.remetenteNome, foto: base.usuarios.find((item) => item.id === mensagem.remetenteId)?.foto ?? null } : null}
               obraId={obraId}
               podeApagar={!mensagem.apagada && (minha || usuario.administradorGeral)}
               aoApagar={() => void apagar(mensagem.id)}
@@ -432,32 +437,31 @@ const estilos = StyleSheet.create({
   subtitulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   conteudo: { paddingHorizontal: 10, paddingVertical: 10, gap: 4 },
   dia: { alignItems: 'center', marginVertical: 8 },
-  diaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
-  linhaDoBalao: { flexDirection: 'row', marginVertical: 1 },
-  balao: { maxWidth: '82%', minWidth: 72, borderRadius: 4, borderWidth: 1, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 4, gap: 4 },
-  meu: { backgroundColor: '#E6F0DC', borderColor: '#C9D9B8', borderRightWidth: 3 },
-  deOutro: { backgroundColor: tema.branco, borderColor: tema.fio, borderLeftWidth: 3 },
+  diaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 12, backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
+  linhaDoBalao: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginVertical: 1 },
+  balao: { maxWidth: '82%', minWidth: 72, borderRadius: 14, borderWidth: 1, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 4, gap: 4 },
+  meu: { backgroundColor: '#F1E6C9', borderColor: '#E0D0A6', borderTopRightRadius: 3 },
+  deOutro: { backgroundColor: tema.branco, borderColor: tema.fio, borderTopLeftRadius: 3 },
   remetente: { ...tipografia.titulo, fontSize: 13 },
   texto: { ...tipografia.texto, color: tema.tinta, fontSize: 16, lineHeight: 22 },
   apagada: { ...tipografia.texto, color: tema.apagado, fontSize: 14, fontStyle: 'italic' },
   selo: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
   pe: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
   hora: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
-  miniatura: { width: 220, height: 220, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' },
+  miniatura: { width: 220, height: 220, borderRadius: 9, overflow: 'hidden', backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' },
   miniaturaImagem: { width: 220, height: 220 },
   audio: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190, paddingVertical: 2 },
-  botaoAudio: { width: 36, height: 36, borderRadius: 4, backgroundColor: tema.apagado, alignItems: 'center', justifyContent: 'center' },
+  botaoAudio: { width: 36, height: 36, borderRadius: 18, backgroundColor: tema.tinta, alignItems: 'center', justifyContent: 'center' },
   trilha: { height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.15)', overflow: 'hidden' },
   trilhaCheia: { height: 4, backgroundColor: tema.apagado },
   tempoAudio: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   barraDeBaixo: { backgroundColor: tema.branco, borderTopWidth: 1, borderTopColor: tema.fio, paddingHorizontal: 8, paddingTop: 8, gap: 6 },
   escrever: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  botaoRedondo: { width: 42, height: 42, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  botaoMais: { borderWidth: 1, borderColor: tema.fio },
-  botaoEnviar: { backgroundColor: '#2E6B1F' },
-  campo: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, paddingVertical: 8, minHeight: 42 },
+  botaoRedondo: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  botaoEnviar: { backgroundColor: tema.tinta },
+  campo: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: tema.branco, borderRadius: 21, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, paddingVertical: 8, minHeight: 42 },
   entrada: { flex: 1, ...tipografia.texto, color: tema.tinta, fontSize: 16, maxHeight: 120, padding: 0 },
-  gravando: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, minHeight: 42 },
+  gravando: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.branco, borderRadius: 21, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, minHeight: 42 },
   ponto: { width: 10, height: 10, borderRadius: 5, backgroundColor: tema.perigo },
   tempoGravando: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   dicaGravando: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },

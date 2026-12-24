@@ -8,6 +8,7 @@ import { VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { AvatarDoGrupo } from '@/ui/avatarDoGrupo'
 import { Avatar } from '@/ui/marca'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
@@ -44,16 +45,19 @@ function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boole
         accessibilityRole="button"
         accessibilityLabel={resumo.naoLidas > 0 ? `${titulo}, ${resumo.naoLidas} novas` : titulo}
         onPress={() => router.push(`/andamento/${obraId}/conversas/${resumo.chave}`)}
-        style={({ pressed }) => [ficha.bloco, ficha.linha, { gap: 10 }, pressed && { opacity: 0.6 }]}
+        style={({ pressed }) => [estilos.conversa, pressed && { opacity: 0.6 }]}
       >
-        <Avatar nome={grupo ? nomeDaObra : resumo.titulo} foto={outro?.foto ?? null} tamanho={36} raio={4} escuro={grupo} />
-        <View style={{ flex: 1 }}>
-          <Text style={ficha.forte} numberOfLines={1}>{titulo}</Text>
-          <Text style={ficha.detalhe} numberOfLines={1}>{`${quem}${previa}`}</Text>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 3 }}>
-          {ultima ? <Text style={ficha.detalhe}>{quando(ultima.criadaEm)}</Text> : null}
-          {resumo.naoLidas > 0 ? <Text style={estilos.novas}>{resumo.naoLidas}</Text> : null}
+        {grupo ? <AvatarDoGrupo tamanho={46} /> : <Avatar nome={resumo.titulo} foto={outro?.foto ?? null} tamanho={46} />}
+        {/* O fio começa depois da foto. */}
+        <View style={estilos.texto}>
+          <View style={{ flex: 1 }}>
+            <Text style={[ficha.forte, { fontSize: 16 }]} numberOfLines={1}>{titulo}</Text>
+            <Text style={[ficha.detalhe, { fontSize: 13 }]} numberOfLines={1}>{`${quem}${previa}`}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 3 }}>
+            {ultima ? <Text style={[ficha.detalhe, resumo.naoLidas > 0 && estilos.horaNova]}>{quando(ultima.criadaEm)}</Text> : null}
+            {resumo.naoLidas > 0 ? <Text style={estilos.novas}>{resumo.naoLidas}</Text> : null}
+          </View>
         </View>
       </Pressable>
     )
@@ -132,5 +136,8 @@ export function VerAnexoDaConversa({ obraId, anexoId }: { obraId: string; anexoI
 }
 
 const estilos = StyleSheet.create({
-  novas: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.dourado, fontSize: 11, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
+  conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
+  texto: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingRight: 14, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  horaNova: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 12 },
+  novas: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.dourado, fontSize: 11, minWidth: 20, textAlign: 'center', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
 })

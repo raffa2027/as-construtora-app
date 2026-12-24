@@ -80,20 +80,20 @@ export function Marca({
   return <QuadroLogo imagem={imagem} largura={largura} altura={altura} clara={variante === 'escura'} padrao={imagem ? null : lugar} variante={variante} />
 }
 
-export function Avatar({ nome, foto, tamanho = 36, raio = tamanho / 2, escuro }: { nome: string; foto: ImagemGuardada | null; tamanho?: number; raio?: number; /** Fundo preto, para o grupo. */ escuro?: boolean }) {
+export function Avatar({ nome, foto, tamanho = 36 }: { nome: string; foto: ImagemGuardada | null; tamanho?: number }) {
   if (foto && foto.mime !== 'image/svg+xml') {
     return (
       <Image
         accessibilityLabel={`Foto de ${nome}`}
         source={{ uri: `data:${foto.mime};base64,${foto.base64}` }}
         resizeMode="cover"
-        style={{ width: tamanho, height: tamanho, borderRadius: raio, backgroundColor: tema.suave }}
+        style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.suave }}
       />
     )
   }
   return (
-    <View style={{ width: tamanho, height: tamanho, borderRadius: raio, backgroundColor: escuro ? tema.tinta : tema.suave, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: escuro ? tema.branco : tema.primaria, fontWeight: '800', fontSize: Math.max(11, tamanho * 0.34) }}>{iniciais(nome)}</Text>
+    <View style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: tema.primaria, fontWeight: '800', fontSize: Math.max(11, tamanho * 0.34) }}>{iniciais(nome)}</Text>
     </View>
   )
 }

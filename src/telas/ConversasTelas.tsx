@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router'
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { mensagemParaOLeitor, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
 import { semGritar } from '@/domain/nomes'
@@ -27,6 +28,7 @@ function quando(iso: string): string {
 function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boolean }) {
   const { base, usuario } = useFormulario()
   const router = useRouter()
+  const [escolha, setEscolha] = useState<boolean | null>(null)
   if (!base || !usuario) return null
   const nomeDaObra = semGritar(base.obras.find((item) => item.id === obraId)?.nome ?? '')
   const resumos = resumosDasConversas(base, usuario.id, obraId)
@@ -66,10 +68,22 @@ function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boole
   const grupo = resumos.filter((item) => item.tipo === 'grupo')
   const diretas = resumos.filter((item) => item.tipo !== 'grupo')
   if (porObra) {
+    // Obra sem nenhuma conversa começa fechada, para a tela ficar curta. O toque no nome abre e fecha.
+    const aberto = escolha ?? resumos.some((item) => item.ultima)
     return (
-      <View>
-        <SecaoDaFicha titulo={nomeDaObra} direita={novas > 0 ? `${novas} ${novas === 1 ? 'nova' : 'novas'}` : undefined} />
-        {resumos.length ? resumos.map(linha) : <View style={ficha.bloco}><Text style={ficha.detalhe}>Você não participa das conversas desta obra.</Text></View>}
+      <View style={estilos.quadro}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={novas > 0 ? `${nomeDaObra}, ${novas} novas` : nomeDaObra}
+          accessibilityState={{ expanded: aberto }}
+          onPress={() => setEscolha(!aberto)}
+          style={({ pressed }) => [estilos.nomeDoQuadro, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={estilos.obra}>{nomeDaObra}</Text>
+          {novas > 0 ? <Text style={estilos.novas}>{novas}</Text> : null}
+          <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
+        </Pressable>
+        {aberto ? (resumos.length ? resumos.map(linha) : <View style={ficha.bloco}><Text style={ficha.detalhe}>Você não participa das conversas desta obra.</Text></View>) : null}
       </View>
     )
   }
@@ -94,7 +108,7 @@ export function ConversasDasObras() {
   const total = totalDeNaoLidas(base, usuario.id)
   return (
     <Tela titulo="Conversas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
-      <View style={ficha.folha}>
+      <View style={{ gap: 14 }}>
         {obras.length === 0 ? <Vazio titulo="Nenhuma obra" texto="As conversas ficam dentro de cada obra. Você ainda não está em nenhuma." /> : null}
         {obras.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra />)}
       </View>
@@ -136,6 +150,10 @@ export function VerAnexoDaConversa({ obraId, anexoId }: { obraId: string; anexoI
 }
 
 const estilos = StyleSheet.create({
+  quadro: { backgroundColor: tema.papel, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
+  nomeDoQuadro: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 13 },
+  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, flex: 1 },
+  seta: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 14 },
   conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
   texto: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingRight: 14, borderBottomWidth: 1, borderBottomColor: tema.fio },
   horaNova: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 12 },

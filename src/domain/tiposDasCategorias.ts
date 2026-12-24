@@ -1,28 +1,44 @@
 import { semAcento } from '@/domain/estrutura'
 import type { AmbitoDocumento, BaseDados } from '@/domain/tipos'
 
-/** Categoria de despesa oferecida como tipo de documento. `nome` é o nome que o tipo vai ter; `rotulo` é o da lista. */
-export type TipoSugerido = { categoriaId: string; nome: string; rotulo: string }
+/** Uma subcategoria de despesa oferecida como tipo de documento. */
+export type SubcategoriaComoTipo = {
+  categoriaId: string
+  rotulo: string
+  /** Nome que o tipo tem, ou vai ter quando for criado. */
+  nome: string
+  /** Tipo já cadastrado com esse nome; null quando ainda vai ser criado. */
+  tipoId: string | null
+}
+
+export type CategoriaComoTipo = { id: string; nome: string; subcategorias: SubcategoriaComoTipo[] }
 
 /**
- * Categorias de despesa que ainda não viraram tipo de documento neste âmbito.
- * Ficam de fora as desativadas, as automáticas (vêm de outros módulos) e as que já têm tipo com o mesmo nome.
+ * As categorias de despesa do âmbito, com as subcategorias, para escolher o tipo do documento.
+ * Ficam de fora as desativadas, as automáticas (vêm de outros módulos) e as que têm um tipo desativado.
  */
-export function tiposDasCategorias(base: Pick<BaseDados, 'gruposDespesa' | 'categoriasDespesa' | 'tiposDocumento'>, ambito: AmbitoDocumento): TipoSugerido[] {
+export function categoriasComoTipos(base: Pick<BaseDados, 'gruposDespesa' | 'categoriasDespesa' | 'tiposDocumento'>, ambito: AmbitoDocumento): CategoriaComoTipo[] {
   const uso = ambito === 'OBRA' ? 'obra' : 'empresa'
   const grupos = base.gruposDespesa.filter((grupo) => !grupo.inativo && (grupo.uso === uso || grupo.uso === 'ambos'))
-  const categorias = base.categoriasDespesa.filter((item) => !item.inativo && !item.automatica && grupos.some((grupo) => grupo.id === item.grupoId))
+  const validas = base.categoriasDespesa.filter((item) => !item.inativo && !item.automatica && grupos.some((grupo) => grupo.id === item.grupoId))
   const vezes = new Map<string, number>()
-  for (const item of categorias) vezes.set(semAcento(item.nome), (vezes.get(semAcento(item.nome)) ?? 0) + 1)
-  const existentes = new Set(base.tiposDocumento.filter((tipo) => tipo.ambito === ambito).map((tipo) => semAcento(tipo.nome)))
-  return categorias
-    .map((item) => {
-      const grupo = grupos.find((g) => g.id === item.grupoId)!.nome
-      const rotulo = `${grupo} · ${item.nome}`
-      // Nome repetido em mais de um grupo, como "Outros", leva o grupo junto para não confundir.
-      const nome = vezes.get(semAcento(item.nome))! > 1 || semAcento(item.nome) === 'outros' ? rotulo : item.nome
-      return { categoriaId: item.id, nome, rotulo }
-    })
-    .filter((item) => !existentes.has(semAcento(item.nome)))
-    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'))
+  for (const item of validas) vezes.set(semAcento(item.nome), (vezes.get(semAcento(item.nome)) ?? 0) + 1)
+  const tipos = new Map(base.tiposDocumento.filter((tipo) => tipo.ambito === ambito).map((tipo) => [semAcento(tipo.nome), tipo]))
+  const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, 'pt-BR')
+
+  return [...grupos].sort(porNome).map((grupo) => ({
+    id: grupo.id,
+    nome: grupo.nome,
+    subcategorias: validas
+      .filter((item) => item.grupoId === grupo.id)
+      .sort(porNome)
+      .flatMap((item) => {
+        // Nome repetido em mais de uma categoria, como "Outros", leva a categoria junto para não confundir.
+        const repetido = vezes.get(semAcento(item.nome))! > 1 || semAcento(item.nome) === 'outros'
+        const nome = repetido ? `${grupo.nome} · ${item.nome}` : item.nome
+        const tipo = tipos.get(semAcento(nome))
+        if (tipo && !tipo.ativo) return []
+        return [{ categoriaId: item.id, rotulo: item.nome, nome, tipoId: tipo?.id ?? null }]
+      }),
+  })).filter((grupo) => grupo.subcategorias.length > 0)
 }

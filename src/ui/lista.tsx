@@ -1,3 +1,4 @@
+import { semGritar } from '@/domain/nomes'
 import { ritmoDaObra, type RitmoDaObra } from '@/domain/andamento'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
@@ -127,23 +128,23 @@ export function CartaoObra({ nome, status, local, executado, previsto = null, ro
     >
       {/* O nome tem a faixa só para ele: aparece inteiro e separa uma obra da outra. */}
       <View style={[estilos.faixaDoNome, concluida && estilos.faixaDeConcluida]}>
-        <Text style={estilos.nome}>{nome}</Text>
+        <Text style={estilos.nome}>{semGritar(nome)}</Text>
       </View>
       <View style={estilos.corpo}>
-        <View style={estilos.avisos}>
+        <View style={estilos.linhaDoCartao}>
           <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
+          {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
         </View>
-        {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
         {executado === null ? null : (
           <View style={estilos.cabeca}>
             <View style={{ flex: 1 }}><Barra valor={executado} ritmo={ritmoDaObra(executado, previsto)} /></View>
             <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
           </View>
         )}
-        {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
-        {avisos?.length ? (
-          <View style={estilos.avisos}>
-            {avisos.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
+        {rodape || avisos?.length ? (
+          <View style={estilos.linhaDoCartao}>
+            {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
+            {avisos?.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
           </View>
         ) : null}
       </View>
@@ -167,10 +168,11 @@ const estilos = StyleSheet.create({
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   cartao: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
-  faixaDoNome: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 11 },
+  faixaDoNome: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 6 },
   faixaDeConcluida: { backgroundColor: tema.papel, borderLeftColor: tema.fio },
-  corpo: { paddingHorizontal: 17, paddingVertical: 12, gap: 8 },
+  corpo: { paddingHorizontal: 15, paddingVertical: 7, gap: 6 },
+  linhaDoCartao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 })

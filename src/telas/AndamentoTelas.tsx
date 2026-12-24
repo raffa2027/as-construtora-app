@@ -27,7 +27,7 @@ export function ObrasEmAndamento() {
   const obras = ordenarEmAndamento(obrasVisiveis(base, usuario, perfil))
   const hoje = hojeLocal()
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 8 }}>
       <View style={estilos.titulo}>
         <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>Obras em andamento</Text>
         {obras.length ? <Text style={ficha.coluna}>{obras.length}</Text> : null}
@@ -62,10 +62,10 @@ export function ObrasEmAndamento() {
             key={obra.id}
             nome={obra.nome}
             status={obra.status}
-            local={[obra.cidade, obra.uf].filter(Boolean).join(' · ')}
+            local={[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · ')}
             executado={ultimo ? avancoTotal(etapas, ultimo.percentuais) : null}
             previsto={avancoPrevisto(etapas, hoje)}
-            rodape={obra.previsaoTermino ? `Previsão de término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
+            rodape={obra.previsaoTermino ? `Término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
             avisos={avisos}
             onPress={() => router.push(`/andamento/${obra.id}`)}
             testID={`obra-andamento-${obra.id}`}
@@ -85,7 +85,7 @@ export function ObrasConcluidas() {
   const obras = obrasConcluidas(obrasVisiveis(base, usuario, perfil))
   if (obras.length === 0) return null
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 8 }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => setAberta((valor) => !valor)} style={estilos.grupo} testID="obras-concluidas">
         <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>{`Obras concluídas (${obras.length})`}</Text>
         <Text style={{ color: tema.douradoTexto, fontSize: 14 }}>{aberta ? '▾' : '▸'}</Text>
@@ -95,7 +95,7 @@ export function ObrasConcluidas() {
           key={obra.id}
           nome={obra.nome}
           status={obra.status}
-          local={[obra.cidade, obra.uf].filter(Boolean).join(' · ')}
+          local={[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · ')}
           executado={null}
           rodape={obra.dataRealTermino ? `Concluída em ${formatarDataIso(obra.dataRealTermino)}` : undefined}
           avisos={[]}

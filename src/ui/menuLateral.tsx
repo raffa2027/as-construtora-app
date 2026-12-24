@@ -160,7 +160,8 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           }
           // O Início é sempre o mesmo: casinha e letra pretas, um pouco mais fortes, sem o fundo preto de item marcado.
           const inicio = item.id === 'inicio'
-          const marcado = item.id === ativo && !inicio
+          // Conversas, solto no alto, também não ganha o fundo preto.
+          const marcado = item.id === ativo && !inicio && item.id !== 'conversas'
           const cor = marcado ? tema.sobrePrimaria : '#3D3D3D'
           const contagem = item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
           return (

@@ -2,6 +2,7 @@ import { chaveDaAtividade } from '@/domain/atividades'
 import { configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
 import { salvarDespesa } from '@/domain/despesas'
+import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
 import type { Resultado } from '@/domain/operacoes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { cpfValido, emailValido, formatarCpf, formatarTelefone, soDigitos, telefoneValido } from '@/domain/pessoa'
@@ -636,10 +637,13 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
     if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador lança um custo já pago. Lance como conta a pagar.' }
     const pagoEm = interpretarData(entrada.dataPagamento ?? '')
     if (pagoEm === 'invalida' || pagoEm === null) return { ok: false, erro: 'Informe a data do pagamento (dia/mês/ano).', erros: { dataPagamento: 'Informe a data do pagamento.' } }
-    return salvarDespesa(base, autorId, unidade.obraId, null, {
+    const lancado = salvarDespesa(base, autorId, unidade.obraId, null, {
       categoriaId: entrada.categoriaId, unidadeId, descricao, aPagar: false, valor: entrada.valor, data: pagoEm, recebedor: '', etapaId: null, observacao: '',
       anexos: [...guia, ...entrada.comprovante.map((arquivo) => ({ ...arquivo, tipoDoc: 'comprovante' }))],
     }, relogio)
+    if (!lancado.ok) return lancado
+    const autorNome = base.usuarios.find((item) => item.id === autorId)?.nome ?? ''
+    return { ...lancado, base: anotarGuiaDaVistoria(lancado.base, { unidadeId, categoriaId: entrada.categoriaId }, pagoEm, autorNome, relogio) }
   }
   const vencimento = interpretarData(entrada.vencimento)
   if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }

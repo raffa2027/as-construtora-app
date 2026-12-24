@@ -4,6 +4,7 @@ import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { diasParaOPrazo } from '@/domain/empreitadas'
+import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
 
 /**
@@ -224,7 +225,8 @@ export function darBaixa(base: BaseDados, autorId: string, despesaId: string, en
     ...resto, situacao: 'paga', data: entrada.data, valor, ...(valor !== despesa.valor ? { valorOriginal: despesa.valor } : {}),
     anexos: [...despesa.anexos, ...(entrada.anexos ?? []).map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: arquivo.tipoDoc ?? 'comprovante' }, autor, relogio))], baixaEm: relogio.agora(), baixaPorNome: autor.nome,
   }
-  return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? paga : item)) } }
+  const comBaixa = { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? paga : item)) }
+  return { ok: true, id: despesa.id, base: anotarGuiaDaVistoria(comBaixa, paga, entrada.data, autor.nome, relogio) }
 }
 
 /** O administrador devolveu ao engenheiro o que ele pagou do bolso. A despesa continua registrada como paga. */

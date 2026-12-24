@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
-import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
+import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, ritmoDaObra, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
@@ -64,6 +64,7 @@ export function ObrasEmAndamento() {
             status={obra.status}
             local={[obra.cidade, obra.uf].filter(Boolean).join(' · ')}
             executado={ultimo ? avancoTotal(etapas, ultimo.percentuais) : null}
+            previsto={avancoPrevisto(etapas, hoje)}
             rodape={obra.previsaoTermino ? `Previsão de término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
             avisos={avisos}
             onPress={() => router.push(`/andamento/${obra.id}`)}
@@ -147,7 +148,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
                 <Text style={estilos.percentual}>{`${formatarNumero(executado)}%`}</Text>
                 <Text style={[ficha.detalhe, { flex: 1 }]}>{previsto === null ? 'executado' : `executado · previsto ${formatarNumero(previsto)}%`}</Text>
               </View>
-              <Barra valor={executado} />
+              <Barra valor={executado} ritmo={ritmoDaObra(executado, previsto)} />
             </View>
             <LinhaDaObra titulo="Avanço semanal" detalhe={semana ? ROTULO_SITUACAO_SEMANA[semana] : 'Lançar e ver o que já foi lançado'} onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
           </>

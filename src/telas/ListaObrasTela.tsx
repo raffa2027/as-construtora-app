@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { avancoTotal, lancamentosDaObra } from '@/domain/avanco'
+import { avancoPrevisto, avancoTotal, lancamentosDaObra } from '@/domain/avanco'
 import { formatarDataIso } from '@/domain/datas'
 import { etapasDaObra } from '@/domain/etapas'
+import { hojeLocal } from '@/telas/hoje'
 import { obrasVisiveis, pode, podeCriarObra } from '@/domain/permissoes'
 import { STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
@@ -44,6 +45,7 @@ export function ListaObras() {
             status={obra.status}
             local={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Endereço ainda não informado'}
             executado={ultimo ? avancoTotal(etapasDaObra(base, obra.id), ultimo.percentuais) : null}
+            previsto={avancoPrevisto(etapasDaObra(base, obra.id), hojeLocal())}
             rodape={obra.previsaoTermino ? `Previsão de término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
             onPress={() => router.push(`/obras/${obra.id}`)}
           />

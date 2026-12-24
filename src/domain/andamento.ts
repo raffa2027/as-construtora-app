@@ -49,3 +49,16 @@ export const SECOES_EM_BREVE: { id: string; titulo: string; descricao: string; e
   { id: 'empreitadas', titulo: 'Empreitadas e contratos', descricao: 'Contratos com empreiteiros e prestadores.', etapa: 4 },
   { id: 'valores', titulo: 'Valores e pagamentos', descricao: 'Pagamentos, despesas e o que já foi desembolsado.', etapa: 4 },
 ]
+
+export const PONTOS_DE_TOLERANCIA = 5
+export type RitmoDaObra = 'concluida' | 'em_dia' | 'atencao' | 'atrasada'
+
+/** Compara o executado com o previsto pelo cronograma. Sem previsto (etapas sem datas), vale como em dia. */
+export function ritmoDaObra(executado: number, previsto: number | null): RitmoDaObra {
+  if (executado >= 100) return 'concluida'
+  if (previsto === null) return 'em_dia'
+  // Arredonda para duas casas, como o que aparece na tela.
+  const atraso = Math.round((previsto - executado) * 100) / 100
+  if (atraso <= 0) return 'em_dia'
+  return atraso <= PONTOS_DE_TOLERANCIA ? 'atencao' : 'atrasada'
+}

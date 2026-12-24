@@ -1,3 +1,4 @@
+import { ritmoDaObra, type RitmoDaObra } from '@/domain/andamento'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import type { StatusEmpreendimento } from '@/domain/tipos'
@@ -91,20 +92,24 @@ export function Linha({ titulo, detalhe, direita, primeira, onPress, fundo }: {
   )
 }
 
-export function Barra({ valor }: { valor: number }) {
+const COR_DO_RITMO: Record<RitmoDaObra, string> = { concluida: tema.sucesso, em_dia: tema.primaria, atencao: tema.dourado, atrasada: tema.perigo }
+
+export function Barra({ valor, ritmo = 'em_dia' }: { valor: number; ritmo?: RitmoDaObra }) {
   return (
     <View style={estilos.trilho}>
-      <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, valor))}%` }]} />
+      <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, valor))}%`, backgroundColor: COR_DO_RITMO[ritmo] }]} />
     </View>
   )
 }
 
-export function CartaoObra({ nome, status, local, executado, rodape, avisos, concluida, onPress, testID }: {
+export function CartaoObra({ nome, status, local, executado, previsto = null, rodape, avisos, concluida, onPress, testID }: {
   nome: string
   status: StatusEmpreendimento
   local: string
   /** Percentual executado. Nulo quando não há lançamento. */
   executado: number | null
+  /** O que o cronograma previa até hoje; decide a cor da barra. */
+  previsto?: number | null
   rodape?: string
   avisos?: { texto: string; tom: Tom }[]
   /** Filete cinza, para diferenciar das obras em andamento. */
@@ -131,7 +136,7 @@ export function CartaoObra({ nome, status, local, executado, rodape, avisos, con
         {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
         {executado === null ? null : (
           <View style={estilos.cabeca}>
-            <View style={{ flex: 1 }}><Barra valor={executado} /></View>
+            <View style={{ flex: 1 }}><Barra valor={executado} ritmo={ritmoDaObra(executado, previsto)} /></View>
             <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
           </View>
         )}

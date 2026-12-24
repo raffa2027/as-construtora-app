@@ -32,6 +32,10 @@ type Sessao = {
   persistir: (base: BaseDados) => Promise<void>
   /** Puxa da nuvem as mudanças feitas por outras pessoas. Sem nuvem, não faz nada. */
   atualizar: () => Promise<string | null>
+  /** A base mais nova, para quem grava em fila. */
+  lerBase: () => BaseDados | null
+  /** Se a linha foi gravada só neste aparelho e ainda espera a internet. */
+  naFila: (tabela: string, id: string) => boolean
 }
 
 const Contexto = createContext<Sessao | null>(null)
@@ -211,6 +215,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [puxar])
 
+  const lerBase = useCallback(() => baseRef.current, [])
+  const naFila = useCallback((tabela: string, id: string) => {
+    const pendencia = pendRef.current[tabela]
+    return Boolean(pendencia && (pendencia.novas.includes(id) || pendencia.alteradas.includes(id)))
+  }, [])
+
   const usuario = base?.usuarios.find((item) => item.id === usuarioId) ?? null
   const perfil = base?.perfis.find((item) => item.id === usuario?.perfilId) ?? null
 
@@ -344,7 +354,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     descartarPendencias,
     persistir,
     atualizar,
-  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar])
+    lerBase,
+    naFila,
+  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar, lerBase, naFila])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

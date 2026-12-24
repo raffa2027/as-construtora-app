@@ -92,6 +92,7 @@ async function slot(
   caminho: string,
   nome: string,
   agora: string,
+  buscar: boolean,
 ): Promise<{ imagem: ImagemGuardada | null; apagar: boolean }> {
   if (imagem && !imagem.sincronizadaEm) {
     const ok = await enviar(cfg, caminho, imagem)
@@ -102,6 +103,7 @@ async function slot(
     return { imagem: null, apagar: !ok }
   }
   if (!imagem && !apagarSlot) {
+    if (!buscar) return { imagem: null, apagar: false }
     const remota = await baixar(cfg, caminho, nome)
     if (!remota) return { imagem: null, apagar: false }
     return { imagem: { ...remota, atualizadaEm: agora, sincronizadaEm: agora }, apagar: false }
@@ -109,20 +111,25 @@ async function slot(
   return { imagem, apagar: apagarSlot }
 }
 
-/** A tela lê o cache local. Esta função replica logo e fotos no Storage quando o Supabase está configurado. */
-export async function sincronizarImagens(base: BaseDados): Promise<BaseDados> {
+/**
+ * A tela lê o cache local. Esta função replica logo e fotos no Storage quando o Supabase está configurado.
+ * Com `buscar` falso (ao salvar), só envia e apaga o que mudou aqui: procurar o que falta, a cada gravação, atrasava tudo.
+ */
+export async function sincronizarImagens(base: BaseDados, { buscar = true }: { buscar?: boolean } = {}): Promise<BaseDados> {
   const cfg = configuracao()
   if (!cfg || !token) return base
   const agora = new Date().toISOString()
-  const horizontal = await slot(cfg, base.logo.horizontal, base.logo.apagarHorizontal, 'empresa/logo-horizontal', 'logo-horizontal', agora)
-  const quadrada = await slot(cfg, base.logo.quadrada, base.logo.apagarQuadrada, 'empresa/logo-quadrada', 'logo-quadrada', agora)
-  const horizontalEscura = await slot(cfg, base.logo.horizontalEscura, base.logo.apagarHorizontalEscura, 'empresa/logo-horizontal-escura', 'logo-horizontal-escura', agora)
-  const quadradaEscura = await slot(cfg, base.logo.quadradaEscura, base.logo.apagarQuadradaEscura, 'empresa/logo-quadrada-escura', 'logo-quadrada-escura', agora)
-  const usuarios = []
-  for (const usuario of base.usuarios) {
-    const foto = await slot(cfg, usuario.foto, usuario.apagarFoto, `usuarios/${usuario.id}/foto`, 'foto', agora)
-    usuarios.push({ ...usuario, foto: foto.imagem, apagarFoto: foto.apagar })
-  }
+  const logo = (imagem: ImagemGuardada | null, apagarLogo: boolean, nome: string) => slot(cfg, imagem, apagarLogo, `empresa/${nome}`, nome, agora, buscar)
+  const [horizontal, quadrada, horizontalEscura, quadradaEscura, usuarios] = await Promise.all([
+    logo(base.logo.horizontal, base.logo.apagarHorizontal, 'logo-horizontal'),
+    logo(base.logo.quadrada, base.logo.apagarQuadrada, 'logo-quadrada'),
+    logo(base.logo.horizontalEscura, base.logo.apagarHorizontalEscura, 'logo-horizontal-escura'),
+    logo(base.logo.quadradaEscura, base.logo.apagarQuadradaEscura, 'logo-quadrada-escura'),
+    Promise.all(base.usuarios.map(async (usuario) => {
+      const foto = await slot(cfg, usuario.foto, usuario.apagarFoto, `usuarios/${usuario.id}/foto`, 'foto', agora, buscar)
+      return { ...usuario, foto: foto.imagem, apagarFoto: foto.apagar }
+    })),
+  ])
   return {
     ...base,
     logo: {

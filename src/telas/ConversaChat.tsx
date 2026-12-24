@@ -13,6 +13,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { semGritar } from '@/domain/nomes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ImagemGuardada, MensagemConversa } from '@/domain/tipos'
 import { EscolherAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
+import { descartarDaFila, enviarPelaFila, useFilaDeMensagens } from '@/telas/filaDeMensagens'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Faixa, SemPermissao } from '@/ui/componentes'
 import { AvatarDoGrupo } from '@/ui/avatarDoGrupo'
@@ -77,6 +78,7 @@ function Icone({ tracos, cor = tema.tinta, tamanho = 22, cheio }: { tracos: stri
 }
 
 const ICONES = {
+  relogio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',
   mais: 'M12 5v14M5 12h14',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   microfone: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
@@ -162,7 +164,7 @@ function BalaoDeAudio({ anexo }: { anexo: AnexoRecebimento }) {
   )
 }
 
-function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoApagar }: {
+function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoApagar, envio, falha, aoRepetir, aoDescartar }: {
   vista: MensagemNaTela
   minha: boolean
   cor: Cor
@@ -172,6 +174,11 @@ function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoAp
   obraId: string
   podeApagar: boolean
   aoApagar: () => void
+  /** Relógio enquanto vai, ✓ quando chegou ao servidor. */
+  envio: 'enviando' | 'enviada' | 'falhou'
+  falha: string | null
+  aoRepetir: () => void
+  aoDescartar: () => void
 }) {
   const router = useRouter()
   const { mensagem } = vista
@@ -194,10 +201,20 @@ function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoAp
           </>
         )}
         {vista.apagadaPor ? <Text style={estilos.selo}>{`Apagada por ${vista.apagadaPor}${vista.conteudoMantido ? ' (você vê o original)' : ''}`}</Text> : null}
+        {envio === 'falhou' ? (
+          <View style={{ gap: 4 }}>
+            <Text style={[estilos.selo, { color: tema.perigo }]}>{`Não enviada. ${falha ?? ''}`}</Text>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={aoRepetir}><Text style={estilos.repetir}>Tentar de novo</Text></Pressable>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={aoDescartar}><Text style={estilos.repetir}>Descartar</Text></Pressable>
+            </View>
+          </View>
+        ) : null}
         <View style={estilos.pe}>
           {podeApagar ? <Pressable accessibilityRole="button" accessibilityLabel="Apagar mensagem" hitSlop={8} onPress={aoApagar}><Text style={[estilos.hora, { textDecorationLine: 'underline' }]}>Apagar</Text></Pressable> : null}
           <Text style={estilos.hora}>{hora(mensagem.criadaEm)}</Text>
-          {minha && !mensagem.apagada ? <Text style={[estilos.hora, { color: cor.nome }]}>✓</Text> : null}
+          {minha && !mensagem.apagada && envio === 'enviada' ? <Text accessibilityLabel="Enviada" style={[estilos.hora, { color: cor.nome }]}>✓</Text> : null}
+          {minha && envio === 'enviando' ? <View accessibilityLabel="Enviando"><Icone tracos={ICONES.relogio} cor={tema.apagado} tamanho={12} /></View> : null}
         </View>
       </View>
     </View>
@@ -329,7 +346,8 @@ type Item = { tipo: 'dia'; id: string; rotulo: string } | { tipo: 'mensagem'; id
 /** Uma conversa no estilo do WhatsApp: balões coloridos por pessoa, fotos em miniatura, áudios, e a barra de escrever no rodapé. */
 export function ConversaTela({ obraId, chave }: { obraId: string; chave: string }) {
   const formulario = useFormulario()
-  const { base, usuario, atualizar, persistir } = formulario
+  const { base, usuario, atualizar, persistir, lerBase, naFila } = formulario
+  const naFilaDeEnvio = useFilaDeMensagens()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const focada = useIsFocused()
@@ -355,7 +373,10 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
     if (!base || !conversa) return []
     const resultado: Item[] = []
     let ultimoDia = ''
-    for (const mensagem of mensagensDaConversa(base, conversa.id)) {
+    const gravadas = mensagensDaConversa(base, conversa.id)
+    const ids = new Set(gravadas.map((item) => item.id))
+    const indo = naFilaDeEnvio.map((item) => item.mensagem).filter((item) => item.conversaId === conversa.id && item.remetenteId === usuario?.id && !ids.has(item.id))
+    for (const mensagem of [...gravadas, ...indo]) {
       const dia = new Date(mensagem.criadaEm).toDateString()
       if (dia !== ultimoDia) {
         resultado.push({ tipo: 'dia', id: `dia-${mensagem.id}`, rotulo: rotuloDoDia(mensagem.criadaEm) })
@@ -364,13 +385,18 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
       resultado.push({ tipo: 'mensagem', id: mensagem.id, mensagem })
     }
     return resultado
-  }, [base, conversa])
+  }, [base, conversa, naFilaDeEnvio, usuario?.id])
 
   if (!base || !usuario) return null
   if (!conversa) return <SemPermissao />
 
   async function enviar(texto: string, anexos: ArquivoRevisao[]): Promise<boolean> {
-    return formulario.executar(enviarMensagem(base!, usuario!.id, obraId, chave, { texto, anexos }, relogio), 'ficar')
+    const resultado = enviarMensagem(base!, usuario!.id, obraId, chave, { texto, anexos }, relogio)
+    if (!resultado.ok) return formulario.executar(resultado, 'ficar')
+    formulario.setErro(null)
+    // Aparece na hora; a gravação segue por trás.
+    enviarPelaFila(resultado.base.mensagens.find((item) => item.id === resultado.id)!, { lerBase, persistir })
+    return true
   }
 
   async function apagar(id: string) {
@@ -411,21 +437,28 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
           if (item.tipo === 'dia') return <View style={estilos.dia}><Text style={estilos.diaTexto}>{item.rotulo}</Text></View>
           const mensagem = item.mensagem
           const minha = mensagem.remetenteId === usuario.id
+          const pendente = naFilaDeEnvio.find((outra) => outra.mensagem.id === mensagem.id)
+          const gravada = base.mensagens.some((outra) => outra.id === mensagem.id)
+          const envio = !gravada && pendente?.falha ? 'falhou' : !gravada || naFila('mensagens_conversa', mensagem.id) ? 'enviando' : 'enviada'
           return (
             <Balao
+              envio={envio}
+              falha={pendente?.falha ?? null}
+              aoRepetir={() => enviarPelaFila(mensagem, { lerBase, persistir })}
+              aoDescartar={() => descartarDaFila(mensagem.id)}
               vista={mensagemParaOLeitor(base, usuario.id, mensagem)}
               minha={minha}
               cor={corDaPessoa(base, obraId, mensagem.remetenteId, usuario.id)}
               mostrarNome={!minha && conversa.tipo === 'grupo'}
               autor={!minha && conversa.tipo === 'grupo' ? { nome: mensagem.remetenteNome, foto: base.usuarios.find((item) => item.id === mensagem.remetenteId)?.foto ?? null } : null}
               obraId={obraId}
-              podeApagar={!mensagem.apagada && (minha || usuario.administradorGeral)}
+              podeApagar={gravada && !mensagem.apagada && (minha || usuario.administradorGeral)}
               aoApagar={() => void apagar(mensagem.id)}
             />
           )
         }}
       />
-      <Escrever aoEnviar={enviar} desabilitado={formulario.salvando} />
+      <Escrever aoEnviar={enviar} desabilitado={false} />
     </KeyboardAvoidingView>
   )
 }
@@ -445,6 +478,7 @@ const estilos = StyleSheet.create({
   remetente: { ...tipografia.titulo, fontSize: 13 },
   texto: { ...tipografia.texto, color: tema.tinta, fontSize: 16, lineHeight: 22 },
   apagada: { ...tipografia.texto, color: tema.apagado, fontSize: 14, fontStyle: 'italic' },
+  repetir: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   selo: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
   pe: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },
   hora: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },

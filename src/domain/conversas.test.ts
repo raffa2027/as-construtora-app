@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { apagarMensagem, avisosDeMensagens, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { apagarMensagem, avisosDeMensagens, incluirMensagem, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
 import { estruturaVazia } from '@/domain/estrutura'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -28,6 +28,17 @@ function cenario() {
 }
 
 describe('conversas da obra', () => {
+  it('junta a mensagem já montada sobre uma base mais nova, sem duplicar nem perder a outra', () => {
+    const { base, admin } = cenario()
+    const a = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'primeira' }, relogio)
+    const b = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'segunda' }, relogio)
+    if (!a.ok || !b.ok) throw new Error('falhou')
+    const juntas = incluirMensagem(a.base, b.base.mensagens.at(-1)!)
+    expect(juntas.mensagens.map((item) => item.texto)).toEqual(['primeira', 'segunda'])
+    expect(incluirMensagem(juntas, b.base.mensagens.at(-1)!)).toBe(juntas)
+    expect(totalDeNaoLidas(juntas, admin)).toBe(2)
+  })
+
   it('monta uma notificação por mensagem não lida, só para quem recebe', () => {
     const { base, admin } = cenario()
     const a = enviarMensagem(base, admin, 'o1', 'grupo', { texto: 'Bom dia' }, relogio)

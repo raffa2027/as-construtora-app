@@ -26,7 +26,7 @@ export function useFormulario() {
     setSalvando(true)
     setErro(null)
     try {
-      const sincronizada = await sincronizarImagens(resultado.base)
+      const sincronizada = await sincronizarImagens(resultado.base, { buscar: false })
       await sessao.persistir(sincronizada)
       confirmarGravacao(mensagem)
       if (destino === 'ficar') return true

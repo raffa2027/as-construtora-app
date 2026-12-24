@@ -174,6 +174,13 @@ export function enviarMensagem(base: BaseDados, autorId: string, obraId: string,
   return { ok: true, id: mensagem.id, base: comLeitura(comMensagem, autorId, conversa, agora) }
 }
 
+/** Junta à base uma mensagem já montada (a que apareceu na tela antes de ser gravada). Repetir não duplica. */
+export function incluirMensagem(base: BaseDados, mensagem: MensagemConversa): BaseDados {
+  if (base.mensagens.some((item) => item.id === mensagem.id)) return base
+  const conversa = { id: mensagem.conversaId, obraId: mensagem.obraId }
+  return comLeitura({ ...base, mensagens: [...base.mensagens, mensagem] }, mensagem.remetenteId, conversa, mensagem.criadaEm)
+}
+
 /** Quem escreveu, ou o administrador, apaga. O texto e os anexos somem para todos; o original fica guardado para o administrador. */
 export function apagarMensagem(base: BaseDados, autorId: string, mensagemId: string, relogio: Relogio): Resultado {
   const autor = base.usuarios.find((item) => item.id === autorId)

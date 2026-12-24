@@ -25,7 +25,7 @@ function quando(iso: string): string {
 }
 
 /** As conversas de uma obra, em linhas de ficha. Dentro da obra, o grupo vem separado das diretas; no menu principal, o bloco leva o nome da obra. */
-function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boolean }) {
+function ListaDeConversas({ obraId, porObra, concluida }: { obraId: string; porObra?: boolean; concluida?: boolean }) {
   const { base, usuario } = useFormulario()
   const router = useRouter()
   const [escolha, setEscolha] = useState<boolean | null>(null)
@@ -69,7 +69,7 @@ function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boole
   const diretas = resumos.filter((item) => item.tipo !== 'grupo')
   if (porObra) {
     // Obra sem nenhuma conversa começa fechada, para a tela ficar curta. O toque no nome abre e fecha.
-    const aberto = escolha ?? resumos.some((item) => item.ultima)
+    const aberto = escolha ?? (!concluida && resumos.some((item) => item.ultima))
     return (
       <View style={estilos.quadro}>
         <Pressable
@@ -77,9 +77,9 @@ function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boole
           accessibilityLabel={novas > 0 ? `${nomeDaObra}, ${novas} novas` : nomeDaObra}
           accessibilityState={{ expanded: aberto }}
           onPress={() => setEscolha(!aberto)}
-          style={({ pressed }) => [estilos.nomeDoQuadro, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => [estilos.nomeDoQuadro, concluida && estilos.nomeDeConcluida, pressed && { opacity: 0.7 }]}
         >
-          <Text style={estilos.obra}>{nomeDaObra}</Text>
+          <Text style={[estilos.obra, concluida && { fontSize: 15.5 }]}>{nomeDaObra}</Text>
           {novas > 0 ? <Text style={estilos.novas}>{novas}</Text> : null}
           <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
         </Pressable>
@@ -101,16 +101,36 @@ function ListaDeConversas({ obraId, porObra }: { obraId: string; porObra?: boole
 /** Menu principal: as conversas de todas as obras da pessoa, cada obra separada, as com mensagem nova em cima. */
 export function ConversasDasObras() {
   const { base, usuario, perfil } = useFormulario()
+  const [verConcluidas, setVerConcluidas] = useState(false)
   if (!base || !usuario || !perfil) return null
   const obras = obrasVisiveis(base, usuario, perfil)
     .map((obra) => ({ obra, novas: naoLidasDaObra(base, usuario.id, obra.id) }))
     .sort((a, b) => b.novas - a.novas || a.obra.nome.localeCompare(b.obra.nome, 'pt-BR'))
   const total = totalDeNaoLidas(base, usuario.id)
+  // As concluídas ficam juntas no fim, fechadas, para não encher a tela com o tempo.
+  const ehConcluida = (status: string) => status === 'OBRA CONCLUÍDA' || status === 'EMPREENDIMENTO FINALIZADO'
+  const emAndamento = obras.filter(({ obra }) => !ehConcluida(obra.status))
+  const concluidas = obras.filter(({ obra }) => ehConcluida(obra.status))
+  const novasNasConcluidas = concluidas.reduce((soma, item) => soma + item.novas, 0)
   return (
     <Tela titulo="Conversas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
       <View style={{ gap: 14 }}>
         {obras.length === 0 ? <Vazio titulo="Nenhuma obra" texto="As conversas ficam dentro de cada obra. Você ainda não está em nenhuma." /> : null}
-        {obras.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra />)}
+        {emAndamento.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra />)}
+        {concluidas.length ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: verConcluidas }}
+            testID="obras-concluidas"
+            onPress={() => setVerConcluidas((atual) => !atual)}
+            style={({ pressed }) => [estilos.grupoDeConcluidas, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>{`Obras concluídas (${concluidas.length})`}</Text>
+            {novasNasConcluidas > 0 ? <Text style={estilos.novas}>{novasNasConcluidas}</Text> : null}
+            <Text style={estilos.seta}>{verConcluidas ? '▾' : '▸'}</Text>
+          </Pressable>
+        ) : null}
+        {verConcluidas ? concluidas.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra concluida />) : null}
       </View>
     </Tela>
   )
@@ -152,6 +172,8 @@ export function VerAnexoDaConversa({ obraId, anexoId }: { obraId: string; anexoI
 const estilos = StyleSheet.create({
   quadro: { backgroundColor: tema.papel, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
   nomeDoQuadro: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 13 },
+  nomeDeConcluida: { backgroundColor: tema.papel, borderLeftColor: tema.fio },
+  grupoDeConcluidas: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.tinta, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
   obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, flex: 1 },
   seta: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 14 },
   conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { apagarMensagem, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
+import { apagarMensagem, avisosDeMensagens, conversaDaChave, conversaIdDireta, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, naoLidasPorObra, participantesDaObra, resumosDasConversas, totalDeNaoLidas } from '@/domain/conversas'
 import { estruturaVazia } from '@/domain/estrutura'
 import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 
@@ -28,6 +28,17 @@ function cenario() {
 }
 
 describe('conversas da obra', () => {
+  it('monta uma notificação por mensagem não lida, só para quem recebe', () => {
+    const { base, admin } = cenario()
+    const a = enviarMensagem(base, admin, 'o1', 'grupo', { texto: 'Bom dia' }, relogio)
+    const b = enviarMensagem(a.ok ? a.base : base, admin, 'o1', 'yuri', { texto: '', anexos: [foto] }, relogio)
+    if (!b.ok) throw new Error('falhou')
+    const avisos = avisosDeMensagens(b.base, 'yuri')
+    expect(avisos.map((item) => [item.corpo, item.rota])).toEqual([['Bom dia', '/andamento/o1/conversas/grupo'], ['Mandou uma foto', `/andamento/o1/conversas/${admin}`]])
+    expect(avisosDeMensagens(b.base, admin)).toEqual([])
+    expect(avisosDeMensagens(marcarComoLida(b.base, 'yuri', 'o1', 'grupo'), 'yuri')).toHaveLength(1)
+  })
+
   it('participam o administrador e quem atua na obra, não quem é de outra', () => {
     const { base } = cenario()
     expect(participantesDaObra(base, 'o1').map((u) => u.id).sort()).toEqual([base.usuarios.find((u) => u.administradorGeral)!.id, 'enc', 'yuri'].sort())

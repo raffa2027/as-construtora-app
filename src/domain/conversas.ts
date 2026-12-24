@@ -119,6 +119,26 @@ export function naoLidasPorObra(base: BaseDados, usuarioId: string): { obraId: s
   return [...porObra.entries()].map(([obraId, { total, remetentes, ultima }]) => ({ obraId, total, ultima, remetentes: [...remetentes] }))
 }
 
+/** Uma notificação por mensagem não lida: quem escreveu, em que obra, e o começo do texto. `rota` é a conversa dela. */
+export function avisosDeMensagens(base: BaseDados, usuarioId: string): { chave: string; titulo: string; corpo: string; rota: string }[] {
+  const obraIds = new Set(naoLidasPorObra(base, usuarioId).map((item) => item.obraId))
+  const leituras = new Map(base.leiturasConversa.filter((item) => item.usuarioId === usuarioId).map((item) => [item.conversaId, item.ate]))
+  return base.mensagens
+    .filter((item) => obraIds.has(item.obraId) && (item.tipo !== 'direta' || item.participantes.includes(usuarioId)) && contaComoNova(item, usuarioId, leituras.get(item.conversaId) ?? ''))
+    .sort((a, b) => a.criadaEm.localeCompare(b.criadaEm))
+    .map((item) => {
+      const obra = base.obras.find((o) => o.id === item.obraId)?.nome ?? 'Obra'
+      const anexo = item.anexos[0]
+      const corpo = item.texto || (anexo?.mime.startsWith('image/') ? 'Mandou uma foto' : anexo?.mime.startsWith('audio/') ? 'Mandou um áudio' : 'Mandou um arquivo')
+      return {
+        chave: item.id,
+        titulo: item.tipo === 'grupo' ? `${item.remetenteNome} · ${obra}` : item.remetenteNome,
+        corpo: corpo.length > 120 ? `${corpo.slice(0, 119)}…` : corpo,
+        rota: `/andamento/${item.obraId}/conversas/${item.tipo === 'grupo' ? 'grupo' : item.remetenteId}`,
+      }
+    })
+}
+
 function participantesDeObrasDoUsuario(base: BaseDados, usuario: Usuario, perfil: BaseDados['perfis'][number]): string[] {
   return obrasVisiveis(base, usuario, perfil).map((obra) => obra.id)
 }

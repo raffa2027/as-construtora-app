@@ -8,6 +8,7 @@ import type { OrigemDaFoto } from '@/dados/fotosComum'
 import { obraEmAndamento } from '@/domain/andamento'
 import { inicioDaSemana, somarDias } from '@/domain/avanco'
 import { formatarDataIso } from '@/domain/datas'
+import { nomeDoMes } from '@/domain/despesas'
 import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, metaDeVisitas, ROTULO_CLIMA, salvarDiario, semanasDoDiario } from '@/domain/diario'
 import { funcoesAtivas } from '@/domain/equipes'
 import { etapasDaObra } from '@/domain/etapas'
@@ -58,6 +59,7 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
   const formulario = useFormulario()
   const contexto = useDiario(obraId)
   const [alterandoMeta, setAlterandoMeta] = useState(false)
+  const [mes, setMes] = useState<string | null>(null)
   if (!contexto) return null
   const { base, usuario, obra, ver, lancar } = contexto
   if (!ver) return <SemPermissao />
@@ -70,6 +72,10 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
   const diarios = diariosDaObra(base, obraId)
   const deHoje = diarios.find((item) => item.data === hoje)
   const deOntem = diarios.find((item) => item.data === ontem)
+  // Filtro por mês: só os meses que têm diário. A semana que atravessa dois meses mostra os dias do mês escolhido.
+  const meses = [...new Set(diarios.map((item) => item.data.slice(0, 7)))].sort().reverse()
+  const doMes = mes ? diarios.filter((item) => item.data.startsWith(mes)) : diarios
+  const semanas = semanasDoDiario(base, obraId, hoje).filter((item) => !mes || doMes.some((diario) => inicioDaSemana(diario.data) === item))
   const abrirLancamento = (data: string) => router.push(`/andamento/${obraId}/diario/lancar?data=${data}`)
 
   return (
@@ -127,8 +133,13 @@ export function DiarioDaObra({ obraId }: { obraId: string }) {
         </View>
 
         {diarios.length === 0 ? <View style={ficha.bloco}><Vazio titulo="Nenhum diário ainda" texto="Cada diário preenchido pelo engenheiro, com foto, conta como uma visita." /></View> : null}
-        {diarios.length ? semanasDoDiario(base, obraId, hoje).map((item) => {
-          const daSemana = diarios.filter((diario) => inicioDaSemana(diario.data) === item)
+        {meses.length > 1 ? (
+          <View style={ficha.bloco}>
+            <Seletor rotulo="Mês" valor={mes} permitirVazio rotuloVazio="Todos" opcoes={meses.map((item) => ({ valor: item, rotulo: nomeDoMes(item) }))} onChange={setMes} />
+          </View>
+        ) : null}
+        {diarios.length ? semanas.map((item) => {
+          const daSemana = doMes.filter((diario) => inicioDaSemana(diario.data) === item)
           const feitas = diasComVisita(base, obraId, item).length
           return (
             <View key={item}>

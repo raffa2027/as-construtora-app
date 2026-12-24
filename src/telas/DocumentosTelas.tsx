@@ -5,7 +5,6 @@ import { Platform, Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataHora, formatarDataIso } from '@/domain/datas'
 import { semGritar } from '@/domain/nomes'
-import { categoriasComoTipos } from '@/domain/tiposDasCategorias'
 import { rotuloUnidade } from '@/domain/unidades'
 import { revisaoVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import {
@@ -29,7 +28,6 @@ import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
 import { hojeLocal } from '@/telas/hoje'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
-import { SeletorEmNiveis } from '@/ui/seletorEmNiveis'
 import { confirmar } from '@/ui/confirmar'
 import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 
@@ -267,19 +265,6 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   const obras = obrasVisiveis(base, usuario, perfil)
   const tipos = base.tiposDocumento.filter((tipo) => tipo.ativo && tipo.ambito === ambito)
   const tipo = tipos.find((item) => item.id === tipoId)
-  // As categorias de despesa também valem como tipo. O que ainda não existe é criado ao salvar, por quem pode cadastrar tipos.
-  const criaTipo = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar')
-  const categorias = categoriasComoTipos(base, ambito)
-  const grupos = categorias
-    .map((grupo) => ({
-      id: grupo.id,
-      nome: grupo.nome,
-      opcoes: grupo.subcategorias.flatMap((item) => (item.tipoId || criaTipo ? [{ valor: item.tipoId ?? item.categoriaId, rotulo: item.rotulo }] : [])),
-    }))
-    .filter((grupo) => grupo.opcoes.length > 0)
-  const nasCategorias = new Set(grupos.flatMap((grupo) => grupo.opcoes.map((opcao) => opcao.valor)))
-  const tiposSoltos = tipos.filter((item) => !nasCategorias.has(item.id))
-  const sugerido = categorias.flatMap((grupo) => grupo.subcategorias).find((item) => !item.tipoId && item.categoriaId === tipoId)
   const unidadesDaObra = base.unidades.filter((item) => item.obraId === obraId).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
   return (
     <Tela
@@ -301,21 +286,10 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
                 formulario.setErro('Anexe o arquivo da revisão.')
                 return
               }
-              let comTipo = base
-              let tipoDoDocumento = tipoId
-              if (sugerido) {
-                const novo = salvarTipoDocumento(base, usuario.id, null, { nome: sugerido.nome, ambito, temValidade: false, antecedencia: '', ativo: true, porUnidade: false }, relogioReal())
-                if (!novo.ok || !novo.id) {
-                  void formulario.executar(novo)
-                  return
-                }
-                comTipo = novo.base
-                tipoDoDocumento = novo.id
-              }
-              const resultado = criarDocumento(comTipo, usuario.id, {
+              const resultado = criarDocumento(base, usuario.id, {
                 ambito,
                 obraId: ambito === 'OBRA' ? obraId : null,
-                tipoDocumentoId: tipoDoDocumento,
+                tipoDocumentoId: tipoId,
                 unidadeId: tipo?.porUnidade ? unidadeId : null,
                 titulo,
                 validade,
@@ -338,15 +312,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
           {ambito === 'OBRA' ? (
             <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => { setObraId(valor); setUnidadeId(null) }} erro={formulario.erros.obraId} />
           ) : null}
-          <SeletorEmNiveis
-            rotulo="Tipo"
-            valor={tipoId}
-            soltas={tiposSoltos.map((item) => ({ valor: item.id, rotulo: item.nome }))}
-            grupos={grupos}
-            onChange={(valor) => { setTipoId(valor); setUnidadeId(null) }}
-            erro={formulario.erros.tipoDocumentoId}
-            dica={tiposSoltos.length === 0 && grupos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined}
-          />
+          <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => { setTipoId(valor); setUnidadeId(null) }} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
           <NovoTipo key={ambito} ambito={ambito} formulario={formulario} aoCriar={(id) => { setTipoId(id); setUnidadeId(null) }} />
           {tipo?.porUnidade ? (
             <Seletor

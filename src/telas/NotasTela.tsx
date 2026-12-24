@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type FiltroDeDocumentoDeCompra } from '@/domain/documentosCompra'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { podeConsultarCompras } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
-import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
-import { Etiqueta, Filtros } from '@/ui/lista'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -32,66 +33,85 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   const nomeDoDestino = destino === 'estoque' ? 'Estoque da obra' : destino === 'pos_obra' ? 'Pós-obra' : etapas.find((item) => `etapa:${item.id}` === destino)?.nome ?? ''
   const irParaPedido = (pedidoId: string | null) => router.push(pedidoId ? `/andamento/${obraId}/compras/${pedidoId}` : `/andamento/${obraId}/compras`)
 
+  const abas: { valor: FiltroDeDocumentoDeCompra; nome: string }[] = [
+    { valor: 'todos', nome: 'Todos' },
+    { valor: 'nota_fiscal', nome: 'Notas fiscais' },
+    { valor: 'pedido_venda', nome: 'Pedidos de venda' },
+  ]
+
   return (
     <Tela
       titulo="Notas e pedidos recebidos"
-      subtitulo={obra.nome}
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>Só consulta, do que já chegou na obra. Toque num documento para abrir o pedido; os anexos podem ser abertos e enviados daqui.</Text>
-        <Filtros
-          valor={filtro}
-          onChange={(valor) => setFiltro(valor as FiltroDeDocumentoDeCompra)}
-          opcoes={[
-            { valor: 'todos', nome: 'Todos', quantidade: contar('todos') },
-            { valor: 'nota_fiscal', nome: 'Notas fiscais', quantidade: contar('nota_fiscal') },
-            { valor: 'pedido_venda', nome: 'Pedidos de venda', quantidade: contar('pedido_venda') },
-          ]}
-        />
-        <Seletor
-          rotulo="Etapa"
-          valor={destino || null}
-          opcoes={[{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: etapa.nome }))]}
-          onChange={(valor) => setDestino(valor ?? '')}
-          permitirVazio
-          rotuloVazio="Todas as etapas"
-          dica={destino ? `Mostra o que vai para ${nomeDoDestino}. O valor de cada documento é só a parte dela.` : undefined}
-        />
-        {todos.length > 5 ? <Campo rotulo="Buscar por número ou fornecedor" valor={busca} onChange={setBusca} /> : null}
-        {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não recebeu notas fiscais nem pedidos de venda.' : 'Nada encontrado com esse filtro.'} /> : (
-          <View style={estilos.lista}>
-            {lista.map((item, indice) => (
-              <View key={`${item.tipo}-${item.id}`} style={[estilos.documento, indice > 0 && estilos.separado]}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.titulo}`} onPress={() => irParaPedido(item.pedidoId)} style={{ gap: 3 }}>
-                  <Text style={estilos.nome}>{item.titulo}{item.fornecedor ? ` · ${item.fornecedor}` : ''}</Text>
-                  <Text style={estilos.detalhe}>
+      <View style={ficha.folha}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.barraDeAbas} contentContainerStyle={estilos.abas}>
+          {abas.map((aba) => (
+            <Pressable key={aba.valor} accessibilityRole="button" accessibilityState={{ selected: filtro === aba.valor }} accessibilityLabel={`${aba.nome}, ${contar(aba.valor)}`} onPress={() => setFiltro(aba.valor)} style={[estilos.aba, filtro === aba.valor && estilos.abaMarcada]}>
+              <Text style={[estilos.abaTexto, filtro === aba.valor && estilos.abaTextoMarcado]}>{`${aba.nome} (${contar(aba.valor)})`}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <View style={ficha.bloco}>
+          <Seletor
+            rotulo="Etapa"
+            valor={destino || null}
+            opcoes={[{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((etapa) => ({ valor: `etapa:${etapa.id}`, rotulo: etapa.nome }))]}
+            onChange={(valor) => setDestino(valor ?? '')}
+            permitirVazio
+            rotuloVazio="Todas as etapas"
+            dica={destino ? `Mostra o que vai para ${nomeDoDestino}. O valor de cada documento é só a parte dela.` : undefined}
+          />
+          {todos.length > 5 ? <Campo rotulo="Buscar por número ou fornecedor" valor={busca} onChange={setBusca} /> : null}
+        </View>
+        {lista.length === 0 ? <Text style={estilos.nota}>{todos.length === 0 ? 'Esta obra ainda não recebeu notas fiscais nem pedidos de venda.' : 'Nada encontrado com esse filtro.'}</Text> : (
+          <>
+            <SecaoDaFicha titulo="Documento" direita="Valor" />
+            {lista.map((item) => (
+              <View key={`${item.tipo}-${item.id}`} style={ficha.bloco}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.titulo}`} onPress={() => irParaPedido(item.pedidoId)} style={({ pressed }) => [{ gap: 2 }, pressed && { opacity: 0.7 }]}>
+                  <View style={ficha.linha}>
+                    <Text style={[ficha.forte, { flex: 1 }]}>{item.titulo}</Text>
+                    <Text style={ficha.valor}>{formatarMoeda(item.valor)}</Text>
+                  </View>
+                  {item.fornecedor ? <Text style={ficha.texto}>{item.fornecedor}</Text> : null}
+                  <Text style={ficha.detalhe}>
                     {[item.tipo === 'pedido_compra' ? ROTULO_TIPO.pedido_compra : '', formatarDataIso(item.data), item.tipo === 'pedido_compra' ? '' : `Pedido ${item.numeroPedido}`].filter(Boolean).join(' · ')}
                   </Text>
-                  <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
-                    <Text style={estilos.valor}>{formatarMoeda(item.valor)}</Text>
-                    {item.semAnexo ? <Etiqueta texto="Sem anexo" tom="ruim" /> : null}
-                    {item.diferenca ? <Etiqueta texto={item.diferencaConferida ? 'Diferença conferida' : `Nota ${item.diferenca > 0 ? '+' : '−'}${formatarMoeda(Math.abs(item.diferenca))}`} tom={item.diferencaConferida ? 'neutro' : 'atencao'} /> : null}
-                  </View>
+                  {item.semAnexo || item.diferenca ? (
+                    <View style={[ficha.linha, { marginTop: 4 }]}>
+                      {item.semAnexo ? <Etiqueta texto="Sem anexo" tom="ruim" /> : null}
+                      {item.diferenca ? <Etiqueta texto={item.diferencaConferida ? 'Diferença conferida' : `Nota ${item.diferenca > 0 ? '+' : '−'}${formatarMoeda(Math.abs(item.diferenca))}`} tom={item.diferencaConferida ? 'neutro' : 'atencao'} /> : null}
+                    </View>
+                  ) : null}
                 </Pressable>
                 {item.anexos.map((anexo) => (
-                  <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/compras/anexo/${anexo.id}`)} />
+                  <Pressable key={anexo.id} accessibilityRole="button" accessibilityLabel={`Abrir ou enviar ${anexo.nomeArquivo}`} hitSlop={6} onPress={() => router.push(`/andamento/${obraId}/compras/anexo/${anexo.id}`)} style={estilos.anexo}>
+                    <Text style={estilos.anexoTexto} numberOfLines={1}>{`${anexo.nomeArquivo} ›`}</Text>
+                  </Pressable>
                 ))}
               </View>
             ))}
-          </View>
+          </>
         )}
+        <Text style={estilos.nota}>Só consulta, do que já chegou. Toque num documento para abrir o pedido.</Text>
       </View>
     </Tela>
   )
 }
 
 const estilos = StyleSheet.create({
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
-  documento: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
-  separado: { borderTopWidth: 1, borderTopColor: tema.borda },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
-  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  barraDeAbas: { flexGrow: 0, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  abas: { gap: 16, paddingHorizontal: 14 },
+  aba: { paddingTop: 13, paddingBottom: 9, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  anexo: { alignSelf: 'flex-end', maxWidth: '100%' },
+  anexoTexto: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 13 },
+  nota: { ...tipografia.texto, color: tema.apagado, fontSize: 12, lineHeight: 17, paddingHorizontal: 14, paddingVertical: 10 },
 })

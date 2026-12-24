@@ -129,6 +129,7 @@ export function Tela({
       </View>
       <View style={estilos.corpo}>
         {lateral}
+        {lateral && filete ? <View style={estilos.faixaDoMenu} /> : null}
         <View style={estilos.conteudo}>
           {pendentes > 0 ? (
             <View style={[estilos.fixo, { gap: 6 }]}>
@@ -625,6 +626,8 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },
   corpo: { flex: 1, flexDirection: 'row' },
+  // Nas telas em ficha, o menu lateral fica um pouco afastado do conteúdo.
+  faixaDoMenu: { width: 10, backgroundColor: '#EEEBE4', borderRightWidth: 1, borderRightColor: tema.fio },
   conteudo: { flex: 1 },
   fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
   rodape: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, gap: 8, borderTopWidth: 1, borderTopColor: tema.borda },

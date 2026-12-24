@@ -15,10 +15,14 @@ import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosT
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, Seletor } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Etiqueta } from '@/ui/lista'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
+
+const TOM_DA_PARCELA = { paga: 'bom', parcial: 'info', atrasada: 'ruim', a_pagar: 'atencao' } as const
 
 /** Pagamentos do pedido ao fornecedor. Quem vê o pedido consulta; só o administrador registra, anexa e exclui. */
 export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
@@ -100,23 +104,28 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   }
 
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Pagamento ao fornecedor</Text>
-      <Text style={estilos.detalhe}>
-        {`${tituloDoPedido(pedido.numero)}: total ${formatarMoeda(saldo.total)} · pago ${formatarMoeda(saldo.pago)} · falta pagar ${formatarMoeda(saldo.aPagar)}`}
-      </Text>
-      {saldo.aPagarNaEntrega > 0.004 ? <Text style={estilos.detalhe}>{`Já recebido e não pago: ${formatarMoeda(saldo.aPagarNaEntrega)}.`}</Text> : null}
+    <View>
+      <SecaoDaFicha titulo="Pagamento ao fornecedor" />
+      <View style={[ficha.bloco, { gap: 2 }]}>
+        <Text style={estilos.detalhe}>
+          {`${tituloDoPedido(pedido.numero)}: total ${formatarMoeda(saldo.total)} · pago ${formatarMoeda(saldo.pago)} · falta pagar ${formatarMoeda(saldo.aPagar)}`}
+        </Text>
+        {saldo.aPagarNaEntrega > 0.004 ? <Text style={estilos.detalhe}>{`Já recebido e não pago: ${formatarMoeda(saldo.aPagarNaEntrega)}.`}</Text> : null}
+      </View>
       {plano || paga ? (
-        <View style={estilos.item}>
-          <Text style={estilos.nome}>{plano ? `Combinado: ${plano.condicaoNome}` : 'Combinado de pagamento'}</Text>
-          {!plano ? <Text style={estilos.detalhe}>{paga ? 'Escolha a condição negociada com o fornecedor. O total é dividido em parcelas e você ajusta as datas e os valores.' : 'Ainda não há combinado de pagamento.'}</Text> : null}
-          {plano && Math.abs(somaDoPlano - saldo.total) > 0.004 ? <Faixa tom="alerta" texto={`As parcelas somam ${formatarMoeda(somaDoPlano)} e o pedido ${formatarMoeda(saldo.total)}. ${paga ? 'Ajuste os valores ou refaça pela condição.' : ''}`} /> : null}
+        <View>
+          <SecaoDaFicha titulo={plano ? `Combinado: ${plano.condicaoNome}` : 'Combinado de pagamento'} />
+          {!plano ? <View style={ficha.bloco}><Text style={estilos.detalhe}>{paga ? 'Escolha a condição negociada com o fornecedor. O total é dividido em parcelas e você ajusta as datas e os valores.' : 'Ainda não há combinado de pagamento.'}</Text></View> : null}
+          {plano && Math.abs(somaDoPlano - saldo.total) > 0.004 ? <View style={ficha.bloco}><Faixa tom="alerta" texto={`As parcelas somam ${formatarMoeda(somaDoPlano)} e o pedido ${formatarMoeda(saldo.total)}. ${paga ? 'Ajuste os valores ou refaça pela condição.' : ''}`} /></View> : null}
           {linhasDoPlano.map((linha) => {
             const editavel = paga
             const pendente = ajustes[linha.parcela.id]
             return (
-              <View key={linha.parcela.id} style={estilos.parcela}>
-                <Text style={estilos.nome}>{`${linha.parcela.rotulo} · ${ROTULO_SITUACAO_PARCELA[linha.situacao]}`}</Text>
+              <View key={linha.parcela.id} style={ficha.bloco}>
+                <View style={ficha.linha}>
+                  <Text style={[ficha.forte, { flex: 1 }]}>{linha.parcela.rotulo}</Text>
+                  <Etiqueta texto={ROTULO_SITUACAO_PARCELA[linha.situacao]} tom={TOM_DA_PARCELA[linha.situacao]} />
+                </View>
                 {editavel ? (
                   <>
                     <CampoValor rotulo="Valor da parcela (R$)" valor={pendente?.valor ?? textoDoValor(linha.parcela.valor)} onChange={(texto) => mudarAjuste(linha.parcela.id, 'valor', texto)} erro={formulario.erros[linha.parcela.id]} />
@@ -127,8 +136,9 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
               </View>
             )
           })}
-          {plano && paga && ajustesPendentes ? <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar parcelas'} onPress={salvarAjustes} desabilitado={formulario.salvando} testID="salvar-parcelas-compra" /> : null}
           {paga ? (
+          <View style={ficha.bloco}>
+          {plano && ajustesPendentes ? <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar parcelas'} onPress={salvarAjustes} desabilitado={formulario.salvando} testID="salvar-parcelas-compra" /> : null}
             <>
               <Seletor
                 rotulo={plano ? 'Refazer pela condição' : 'Condição de pagamento'} valor={condicaoId} onChange={setCondicaoId} permitirVazio rotuloVazio="Escolha a condição"
@@ -137,13 +147,20 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
               {condicaoId ? <Botao pequeno rotulo={plano ? 'Refazer as parcelas' : 'Aplicar condição'} variante="secundario" onPress={aplicarCondicao} desabilitado={formulario.salvando} testID="aplicar-condicao" /> : null}
               {plano ? <Pressable accessibilityRole="button" onPress={removerCombinado}><Text style={estilos.remover}>Remover o combinado</Text></Pressable> : null}
             </>
+          </View>
           ) : null}
         </View>
       ) : null}
-      {pagamentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text> : null}
+      {pagamentos.length > 0 ? <SecaoDaFicha titulo="Pagamentos feitos" /> : <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text></View>}
       {pagamentos.map((item) => (
-        <View key={item.id} style={estilos.item}>
-          <Text style={estilos.nome}>{`${formatarMoeda(item.valor)} · ${formatarDataIso(item.data)} · ${plano?.parcelas.find((parcela) => parcela.id === item.parcelaId)?.rotulo ?? ROTULO_TIPO_PAGAMENTO[item.tipo]}`}</Text>
+        <View key={item.id} style={ficha.bloco}>
+          <View style={ficha.linha}>
+            <View style={{ flex: 1 }}>
+              <Text style={ficha.texto}>{plano?.parcelas.find((parcela) => parcela.id === item.parcelaId)?.rotulo ?? ROTULO_TIPO_PAGAMENTO[item.tipo]}</Text>
+              <Text style={ficha.detalhe}>{formatarDataIso(item.data)}</Text>
+            </View>
+            <Text style={ficha.valor}>{formatarMoeda(item.valor)}</Text>
+          </View>
           {item.observacao ? <Text style={estilos.detalhe}>{item.observacao}</Text> : null}
           {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
           {paga ? <EscolherAnexo aoEscolher={(arquivos) => formulario.executar(anexarAoPagamentoCompra(base, usuario.id, item.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} /> : null}
@@ -151,8 +168,9 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
         </View>
       ))}
       {paga && saldo.aPagar > 0.004 ? (
-        <View style={estilos.item}>
-          <Text style={estilos.nome}>Registrar pagamento</Text>
+        <View>
+          <SecaoDaFicha titulo="Registrar pagamento" />
+          <View style={ficha.bloco}>
           {plano ? (
             <Seletor
               rotulo="Parcela" valor={parcelaAtual} onChange={escolherParcela} permitirVazio rotuloVazio="Pagamento avulso (sem parcela)" erro={formulario.erros.parcela}
@@ -167,6 +185,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Registrar pagamento'} onPress={registrar} desabilitado={formulario.salvando} />
+          </View>
         </View>
       ) : null}
     </View>
@@ -187,11 +206,6 @@ export function VerComprovanteDeCompra({ obraId, anexoId }: { obraId: string; an
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  item: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
-  parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
 })

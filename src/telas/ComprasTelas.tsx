@@ -12,7 +12,7 @@ import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
   abrirRevisaoPedido, aprovarPedidos, descartarPedido, devolverPedido, enviarPedido, fornecedoresDeMaterial, gruposDePedidos, itensComDesconto, itensComMaterialInativo, materiaisOrdenados,
   nomeDaPessoa, pedidoJaRecebeu, pedidoMostrado, pedidosParaAprovar, podeAprovarPedido, podeConsultarCompras, podeEditarPedido, podeVerPedido, problemasParaEnviarPedido, retirarEnvioPedido,
-  resumoDosDestinos, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
+  resumoDosDestinos, rotuloDoDestino, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -24,6 +24,7 @@ import { QuadroDeRecebimento, TOM_DO_ESTADO } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, CampoReaisLivre, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
@@ -309,7 +310,10 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
   return (
     <Tela
       titulo={pedido ? tituloDoPedido(pedido.numero) : 'Novo pedido de compra'}
-      subtitulo={base.obras.find((item) => item.id === obraId)?.nome}
+      subtitulo={semGritar(base.obras.find((item) => item.id === obraId)?.nome ?? '')}
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={editavel ? (
         <View style={estilos.linha}>
           <View style={{ flex: 1 }}><Botao rotulo={sujo ? 'Salvar' : 'Salvo'} variante="secundario" onPress={() => void salvar()} desabilitado={formulario.salvando || !sujo} testID="salvar-pedido" /></View>
@@ -317,34 +321,56 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         </View>
       ) : undefined}
     >
-      <View style={{ gap: 12 }}>
-        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <View style={ficha.folha}>
+        {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
         {pedido ? (
-          <View style={estilos.linha}>
+          <View style={[ficha.bloco, ficha.linha]}>
             <Etiqueta texto={ROTULO_SITUACAO[situacao]} tom={TOM_DA_SITUACAO[situacao]} />
             {pedido.revisao > 1 ? <Etiqueta texto={`Revisão ${pedido.revisao}`} tom="neutro" /> : null}
           </View>
         ) : null}
-        {situacao === 'devolvido' && pedido?.motivoDevolucao ? <Faixa tom="alerta" texto={`Devolvido por ${pedido.decididoPorNome ?? 'quem aprova'}: ${pedido.motivoDevolucao}`} /> : null}
-        {situacao === 'aguardando' ? <Faixa tom="info" texto={`Aguardando aprovação${pedido?.enviadoPorNome ? `, enviado por ${pedido.enviadoPorNome}` : ''}${pedido?.enviadoEm ? ` em ${formatarDataIso(pedido.enviadoEm.slice(0, 10))}` : ''}.`} /> : null}
-        {situacao === 'aprovado' ? <Faixa texto={pedido && pedidoJaRecebeu(base, obraId, pedido.numero) ? 'Pedido aprovado. Como já recebeu material, não pode mais ser revisado: se faltar algo, encerre o pedido e faça outro.' : 'Pedido aprovado. Para mudar algo, abra uma revisão.'} /> : null}
-        {problemas.length > 0 && situacao === 'devolvido' ? <Faixa tom="alerta" texto={problemas.join(' ')} /> : null}
+        {situacao === 'devolvido' && pedido?.motivoDevolucao ? <View style={ficha.bloco}><Faixa tom="alerta" texto={`Devolvido por ${pedido.decididoPorNome ?? 'quem aprova'}: ${pedido.motivoDevolucao}`} /></View> : null}
+        {situacao === 'aguardando' ? <View style={ficha.aviso}><Text style={ficha.texto}>{`Aguardando aprovação${pedido?.enviadoPorNome ? `, enviado por ${pedido.enviadoPorNome}` : ''}${pedido?.enviadoEm ? ` em ${formatarDataIso(pedido.enviadoEm.slice(0, 10))}` : ''}.`}</Text></View> : null}
+        {situacao === 'aprovado' ? <View style={ficha.aviso}><Text style={ficha.texto}>{pedido && pedidoJaRecebeu(base, obraId, pedido.numero) ? 'Pedido aprovado. Como já recebeu material, não pode mais ser revisado: se faltar algo, encerre o pedido e faça outro.' : 'Pedido aprovado. Para mudar algo, abra uma revisão.'}</Text></View> : null}
+        {problemas.length > 0 && situacao === 'devolvido' ? <View style={ficha.bloco}><Faixa tom="alerta" texto={problemas.join(' ')} /></View> : null}
 
-        <Seletor
-          rotulo="Fornecedor"
-          valor={conteudo.fornecedorId}
-          opcoes={fornecedoresDeMaterial(base).map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))}
-          onChange={(valor) => mudar({ fornecedorId: valor })}
-          editavel={editavel}
-          dica={fornecedoresDeMaterial(base).length === 0 ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
-        />
-        <Text style={estilos.secao}>Itens</Text>
-        {conteudo.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text> : (
-          <View style={estilos.tabela}>
+        {editavel ? (
+          <View style={ficha.bloco}>
+            <Seletor
+              rotulo="Fornecedor"
+              valor={conteudo.fornecedorId}
+              opcoes={fornecedoresDeMaterial(base).map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))}
+              onChange={(valor) => mudar({ fornecedorId: valor })}
+              editavel={editavel}
+              dica={fornecedoresDeMaterial(base).length === 0 ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
+            />
+          </View>
+        ) : (
+          <View style={[ficha.bloco, { gap: 2 }]}>
+            <Text style={ficha.detalhe}>Fornecedor</Text>
+            <Text style={ficha.forte}>{nomeDoFornecedor(base, conteudo.fornecedorId)}</Text>
+          </View>
+        )}
+        <SecaoDaFicha titulo="Itens" direita="Total" />
+        {conteudo.itens.length === 0 ? <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text></View> : (
+          <View>
             {conteudo.itens.map((item, indice) => {
               const linha = rateio[indice]
+              const comDesconto = linha && linha.desconto > 0 ? `Com o desconto: ${formatarNumero(linha.liquido)} (${formatarNumero(linha.precoLiquido)} por ${item.unidade.toLowerCase()})` : ''
+              if (!editavel) {
+                return (
+                  <View key={item.id} style={[ficha.bloco, { gap: 2 }]}>
+                    <View style={ficha.linha}>
+                      <Text style={[ficha.texto, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+                      <Text style={ficha.valor}>{formatarNumero(subtotalDoItem(item))}</Text>
+                    </View>
+                    <Text style={ficha.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} × ${formatarNumero(item.precoUnitario)} · ${rotuloDoDestino(base, item.destino)}${itensComMaterialInativo(base, [item]).length ? ' · material inativo' : ''}`}</Text>
+                    {comDesconto ? <Text style={ficha.detalhe}>{comDesconto}</Text> : null}
+                  </View>
+                )
+              }
               return (
-                <View key={item.id} style={estilos.itemDaTabela}>
+                <View key={item.id} style={ficha.bloco}>
                   <View style={estilos.linha}>
                     <Text style={[estilos.nomeItem, { flex: 1 }]}>{indice + 1}. {item.nome} <Text style={estilos.detalhe}>({item.unidade.toLowerCase()})</Text>{itensComMaterialInativo(base, [item]).length ? <Text style={estilos.detalhe}> · material inativo, tire o item</Text> : null}</Text>
                     {editavel ? (
@@ -375,14 +401,15 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
                     onChange={(valor) => mudarItem(item.id, { destino: destinoDaChave(valor ?? '') })}
                     editavel={editavel}
                   />
-                  {linha && linha.desconto > 0 ? <Text style={estilos.detalhe}>Com o desconto: {formatarNumero(linha.liquido)} ({formatarNumero(linha.precoLiquido)} por {item.unidade.toLowerCase()})</Text> : null}
+                  {comDesconto ? <Text style={estilos.detalhe}>{comDesconto}</Text> : null}
                 </View>
               )
             })}
           </View>
         )}
         {editavel ? (
-          materiais.length === 0 ? (
+          <View style={ficha.bloco}>
+          {materiais.length === 0 ? (
             <>
               <Faixa texto="A lista de materiais está vazia. Cadastre o primeiro material para montar o pedido." />
               <Botao rotulo="Cadastrar material" variante="secundario" onPress={() => router.push('/cadastros/materiais')} />
@@ -392,9 +419,14 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
               <Seletor rotulo="Adicionar material" valor={null} opcoes={materiais.map((material) => ({ valor: material.id, rotulo: `${material.nome} (${material.unidade.toLowerCase()})` }))} onChange={adicionarMaterial} testID="adicionar-material" />
               <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/materiais')}><Text style={estilos.link}>O material não está na lista? Cadastre aqui.</Text></Pressable>
             </>
-          )
+          )}
+          </View>
         ) : null}
 
+        {editavel ? (
+        <>
+        <SecaoDaFicha titulo="Desconto e observação" />
+        <View style={ficha.bloco}>
         <View style={estilos.modoDesconto}>
           <Text style={estilos.nome}>Desconto no total</Text>
           {(['reais', 'percentual'] as const).map((modo) => {
@@ -425,17 +457,26 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
         )}
         {posObra && atendimentos.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={conteudo.atendimentoId} opcoes={atendimentos.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={(valor) => mudar({ atendimentoId: valor })} permitirVazio rotuloVazio="Nenhum" editavel={editavel} /> : null}
         <Campo rotulo="Observação" valor={conteudo.observacao} onChange={(texto) => mudar({ observacao: texto })} multilinha editavel={editavel} />
+        </View>
+        </>
+        ) : conteudo.observacao || (posObra && conteudo.atendimentoId) ? (
+          <View style={[ficha.bloco, { gap: 2 }]}>
+            {posObra && conteudo.atendimentoId ? <Text style={ficha.detalhe}>{`Atendimento de pós-obra: ${atendimentos.filter((item) => item.id === conteudo.atendimentoId).map((item) => `${item.local} · ${formatarDataIso(item.data)}`).join('')}`}</Text> : null}
+            {conteudo.observacao ? <Text style={ficha.detalhe}>{`Observação: ${conteudo.observacao}`}</Text> : null}
+          </View>
+        ) : null}
 
-        <View style={estilos.cartao}>
+        <View style={[ficha.bloco, { gap: 4 }]}>
           <LinhaDeTotal rotulo="Valor dos itens" valor={totais.subtotal} />
           <LinhaDeTotal rotulo="Desconto" valor={-totais.desconto} />
-          <View style={estilos.separador} />
+          <View style={estilos.tracoDoTotal} />
           <LinhaDeTotal rotulo="Total do pedido" valor={totais.total} forte />
         </View>
 
         {editavel || (pedido?.pagamento && situacao !== 'aprovado') ? (
-          <View style={estilos.cartao}>
-            <Text style={estilos.nome}>Pagamento ao fornecedor</Text>
+          <>
+          <SecaoDaFicha titulo="Pagamento ao fornecedor" />
+          <View style={ficha.bloco}>
             {editavel ? (
               <>
                 <Seletor
@@ -466,12 +507,14 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
               </>
             )}
           </View>
+          </>
         ) : null}
 
-        {situacao === 'aguardando' && podeEditar && pedido?.enviadoPorId === usuario.id ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
+        {situacao === 'aguardando' && podeEditar && pedido?.enviadoPorId === usuario.id ? <View style={ficha.bloco}><Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /></View> : null}
         {situacao === 'aguardando' && podeAprovar ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.nome}>Sua decisão</Text>
+          <>
+          <SecaoDaFicha titulo="Sua decisão" />
+          <View style={ficha.bloco}>
             <Botao rotulo="Aprovar este pedido" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este-pedido" />
             <Botao rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} variante="secundario" onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
             {devolvendo ? (
@@ -481,11 +524,12 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
               </>
             ) : null}
           </View>
+          </>
         ) : null}
         {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
         {grupo?.vigente ? <QuadroDePagamentoCompra pedido={grupo.vigente} /> : null}
-        {situacao === 'aprovado' && podeEditar && !grupo?.aberto && !pedidoJaRecebeu(base, obraId, pedido!.numero) ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
-        {editavel && pedido ? <Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
+        {situacao === 'aprovado' && podeEditar && !grupo?.aberto && !pedidoJaRecebeu(base, obraId, pedido!.numero) ? <View style={ficha.bloco}><Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /></View> : null}
+        {editavel && pedido ? <View style={ficha.bloco}><Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /></View> : null}
       </View>
     </Tela>
   )
@@ -502,7 +546,6 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 
 const estilos = StyleSheet.create({
   parcelaDoPagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   // A lista de pedidos vai de ponta a ponta, por cima da margem do conteúdo da tela.
   ficha: { marginHorizontal: -16, marginTop: -16, backgroundColor: tema.papel },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: tema.douradoFundo, borderBottomWidth: 1, borderBottomColor: tema.fio },
@@ -515,8 +558,6 @@ const estilos = StyleSheet.create({
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 12, paddingHorizontal: 14, paddingVertical: 10 },
   botaoDoPe: { minHeight: 50, borderRadius: 4, backgroundColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 12 },
   botaoDoPeTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 15, textAlign: 'center' },
-  tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
-  linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
   modoDesconto: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modo: { minWidth: 44, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: tema.branco },
   modoAtivo: { backgroundColor: tema.tinta, borderColor: tema.tinta },
@@ -524,16 +565,13 @@ const estilos = StyleSheet.create({
   modoTextoAtivo: { color: tema.branco },
   celulaComNome: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
   nomeDaCelula: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
-  itemDaTabela: { paddingHorizontal: 8, paddingVertical: 6, gap: 4, borderTopWidth: 1, borderTopColor: tema.borda },
   totalDoItem: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-  separador: { borderTopWidth: 1, borderTopColor: tema.borda, marginVertical: 2 },
+  tracoDoTotal: { borderTopWidth: 1.5, borderTopColor: tema.tinta, marginVertical: 4 },
 })

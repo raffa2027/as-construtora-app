@@ -20,6 +20,7 @@ import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermiss
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
 import { Visualizador } from '@/ui/visualizador'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -150,53 +151,61 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
   }
 
   return (
-    <View style={estilos.painel}>
-      <View style={estilos.linha}>
-        <Text style={[estilos.titulo, { flex: 1 }]}>Recebimento</Text>
+    <View>
+      <SecaoDaFicha titulo="Recebimento" direita="Chegou" />
+      <View style={[ficha.bloco, ficha.linha]}>
         <Etiqueta texto={rotuloDoRecebimento(situacao)} tom={TOM_DO_ESTADO[situacao.estado]} />
       </View>
       {situacao.itens.map((linha) => (
-        <View key={linha.item.id} style={estilos.linhaItem}>
-          <Text style={[estilos.nomeItem, { flex: 1 }]}>{linha.item.nome}</Text>
-          <Text style={[estilos.quantidade, linha.pendente === 0 && { color: tema.sucesso }]}>
+        <View key={linha.item.id} style={[ficha.bloco, ficha.linha]}>
+          <Text style={[ficha.texto, { flex: 1 }]}>{linha.item.nome}</Text>
+          <Text style={[ficha.valor, linha.pendente === 0 && { color: tema.sucesso }]}>
             {formatarNumero(linha.recebido)} de {formatarNumero(linha.pedido)} {unidade(linha.item.unidade)}
           </Text>
         </View>
       ))}
-      <Text style={estilos.detalhe}>Recebido até agora: {formatarMoeda(situacao.valorRecebido)}</Text>
-      {situacao.encerramento ? (
-        <View style={estilos.linha}>
-          <Text style={[estilos.detalhe, { flex: 1 }]}>Encerrado por {situacao.encerramento.criadoPorNome} em {formatarDataIso(situacao.encerramento.data)}.</Text>
-          {podeDesfazer ? <Botao pequeno rotulo="Desfazer o encerramento" variante="secundario" onPress={() => void excluir(situacao.encerramento!.id, true)} desabilitado={formulario.salvando} /> : null}
-        </View>
-      ) : null}
-      {podeLancar && aguardando ? (
-        <>
-          <Botao rotulo="Registrar recebimento" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}`)} testID="registrar-recebimento" />
-          <Botao rotulo="Encerrar pedido com o que chegou" variante="secundario" onPress={() => void encerrar()} desabilitado={formulario.salvando} />
-        </>
-      ) : null}
-      {entregas.length > 0 ? <Text style={estilos.secao}>Entregas registradas</Text> : null}
+      <View style={ficha.bloco}>
+        <Text style={estilos.detalhe}>Recebido até agora: {formatarMoeda(situacao.valorRecebido)}</Text>
+        {situacao.encerramento ? (
+          <View style={estilos.linha}>
+            <Text style={[estilos.detalhe, { flex: 1 }]}>Encerrado por {situacao.encerramento.criadoPorNome} em {formatarDataIso(situacao.encerramento.data)}.</Text>
+            {podeDesfazer ? <Botao pequeno rotulo="Desfazer o encerramento" variante="secundario" onPress={() => void excluir(situacao.encerramento!.id, true)} desabilitado={formulario.salvando} /> : null}
+          </View>
+        ) : null}
+        {podeLancar && aguardando ? (
+          <>
+            <Botao rotulo="Registrar recebimento" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}`)} testID="registrar-recebimento" />
+            <Botao rotulo="Encerrar pedido com o que chegou" variante="secundario" onPress={() => void encerrar()} desabilitado={formulario.salvando} />
+          </>
+        ) : null}
+      </View>
+      {entregas.length > 0 ? <SecaoDaFicha titulo="Entregas registradas" /> : null}
       {entregas.map((entrega) => (
         <View key={entrega.id} style={estilos.entrega}>
-          <View style={estilos.linha}>
-            <Text style={[estilos.nomeItem, { flex: 1, fontWeight: '700' }]}>
+          <View style={ficha.bloco}>
+            <Text style={ficha.forte}>
               {entrega.documento ? ROTULO_DOCUMENTO[entrega.documento] : 'Documento'} {entrega.numeroDocumento}
             </Text>
+            <Text style={ficha.detalhe}>{formatarDataIso(entrega.data)} · registrado por {entrega.criadoPorNome}{entrega.corrigidoPorNome ? ` · corrigido por ${entrega.corrigidoPorNome}` : ''}</Text>
+            {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) || podeDesfazer ? (
+              <View style={estilos.linha}>
+                {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) ? (
+                  <View style={{ flex: 1 }}><Botao pequeno rotulo="Corrigir entrega" variante="secundario" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}?recebimentoId=${entrega.id}`)} testID="corrigir-recebimento" /></View>
+                ) : null}
+                {podeDesfazer ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Excluir entrega" variante="perigo" onPress={() => void excluir(entrega.id, false)} desabilitado={formulario.salvando} testID="excluir-recebimento" /></View> : null}
+              </View>
+            ) : null}
           </View>
-          <Text style={estilos.detalhe}>{formatarDataIso(entrega.data)} · registrado por {entrega.criadoPorNome}{entrega.corrigidoPorNome ? ` · corrigido por ${entrega.corrigidoPorNome}` : ''}</Text>
-          {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) || podeDesfazer ? (
-            <View style={estilos.linha}>
-              {podeCorrigirRecebimento(base, usuario.id, entrega, relogio.agora()) ? (
-                <View style={{ flex: 1 }}><Botao pequeno rotulo="Corrigir entrega" variante="secundario" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/receber/${pedido.id}?recebimentoId=${entrega.id}`)} testID="corrigir-recebimento" /></View>
-              ) : null}
-              {podeDesfazer ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Excluir entrega" variante="perigo" onPress={() => void excluir(entrega.id, false)} desabilitado={formulario.salvando} testID="excluir-recebimento" /></View> : null}
-            </View>
-          ) : null}
           {entrega.itens.map((linha) => {
             const item = pedido.itens.find((outro) => outro.id === linha.itemId)
-            return <Text key={linha.itemId} style={estilos.nomeItem}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''} · {item?.nome ?? 'Item'}</Text>
+            return (
+              <View key={linha.itemId} style={[ficha.bloco, ficha.linha]}>
+                <Text style={[ficha.texto, { flex: 1 }]}>{item?.nome ?? 'Item'}</Text>
+                <Text style={ficha.valor}>{formatarNumero(linha.quantidade)} {item ? unidade(item.unidade) : ''}</Text>
+              </View>
+            )
           })}
+          <View style={ficha.bloco}>
           {entrega.valorDocumento ? (
             <View style={{ gap: 8 }}>
               {diferencaDaNota(entrega) === 0 ? <Text style={estilos.detalhe}>{`Valor da nota: ${formatarMoeda(entrega.valorDocumento)} · confere com o pedido`}</Text> : (
@@ -259,6 +268,7 @@ export function QuadroDeRecebimento({ pedido }: { pedido: PedidoCompra }) {
             />
           ))}
           {podeLancar ? <EscolherAnexo aoEscolher={(arquivos) => void anexar(entrega.id, arquivos)} desabilitado={formulario.salvando} /> : null}
+          </View>
         </View>
       ))}
     </View>
@@ -436,13 +446,10 @@ export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; ane
 const estilos = StyleSheet.create({
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linhaItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   nomeItem: { ...tipografia.texto, color: tema.tinta, fontSize: 14, lineHeight: 18 },
-  quantidade: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 13 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  entrega: { borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8, gap: 2 },
+  entrega: { borderBottomWidth: 3, borderBottomColor: tema.fio },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
   rotuloAnexo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },

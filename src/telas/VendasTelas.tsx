@@ -125,16 +125,37 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
   const totalCustos = totalDeCustosDaUnidade(base, unidadeId)
   const quantidadeDeDocumentos = documentosDeVendas(base, obraId, unidadeId).length
   return (
-    <Tela titulo={tituloDaUnidade(unidade)} subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+    <Tela
+      titulo={tituloDaUnidade(unidade)}
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
       <RolarParaOTopoQuando quando={venda?.id ?? 'livre'} />
-      <View style={{ gap: 14 }}>
-        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <View style={estilos.linha}>
-          <Etiqueta texto={ROTULO_SITUACAO_VENDA[situacao]} tom={TOM_VENDA[situacao]} />
-          <Etiqueta texto={ROTULO_SITUACAO_LAUDO[situacaoLaudo]} tom={TOM_LAUDO[situacaoLaudo]} />
+      <View style={ficha.folha}>
+        {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
+        <View style={ficha.bloco}>
+          <View style={estilos.linha}>
+            <Etiqueta texto={ROTULO_SITUACAO_VENDA[situacao]} tom={TOM_VENDA[situacao]} />
+            <Etiqueta texto={ROTULO_SITUACAO_LAUDO[situacaoLaudo]} tom={TOM_LAUDO[situacaoLaudo]} />
+          </View>
+          <Text style={ficha.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
         </View>
-        <Text style={estilos.detalhe}>{[unidade.andar, unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : 'sem área privativa', unidade.caracteristicas].filter(Boolean).join(' · ')}</Text>
-        <Text style={estilos.detalhe}>{[unidade.valorPedido ? `Valor ${formatarMoeda(unidade.valorPedido)}` : 'Sem valor definido', venda?.valorCaixa ? `Caixa ${formatarMoeda(venda.valorCaixa)}` : '', `Custos ${formatarMoeda(totalCustos)}`, `${quantidadeDeDocumentos} ${quantidadeDeDocumentos === 1 ? 'documento' : 'documentos'}`].filter(Boolean).join(' · ')}</Text>
+        <View style={estilos.totais}>
+          {[
+            { rotulo: 'Valor', numero: unidade.valorPedido ? semCifrao(unidade.valorPedido) : '—' },
+            { rotulo: 'Caixa', numero: venda?.valorCaixa ? semCifrao(venda.valorCaixa) : '—' },
+            { rotulo: 'Custos', numero: semCifrao(totalCustos) },
+            { rotulo: 'Docs.', numero: String(quantidadeDeDocumentos) },
+          ].map((item, indice) => (
+            <View key={item.rotulo} style={[estilos.total, indice > 0 && estilos.totalSeparado]}>
+              <Text style={estilos.numeroDaUnidade} numberOfLines={1} adjustsFontSizeToFit>{item.numero}</Text>
+              <Text style={estilos.rotuloResumo}>{item.rotulo}</Text>
+            </View>
+          ))}
+        </View>
         <View style={estilos.abas}>
           {ABAS_DA_UNIDADE.map((item) => (
             <Pressable key={item.chave} accessibilityRole="tab" accessibilityState={{ selected: aba === item.chave }} onPress={() => { ultimaAba = item.chave; setAba(item.chave) }} style={[estilos.aba, aba === item.chave && estilos.abaAtiva]} testID={`aba-${item.chave}`}>
@@ -147,6 +168,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
         {aba === 'documentos' ? (
           <>
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
+            {venda ? <SecaoDaFicha titulo="Gerar documentos" /> : null}
             {venda ? <SecaoContrato base={base} venda={venda} podeLancar={podeLancar} /> : null}
             {venda ? <SecaoPromissorias base={base} venda={venda} podeLancar={podeLancar} /> : null}
             {venda ? <SecaoCarne base={base} venda={venda} podeLancar={podeLancar} /> : null}
@@ -166,6 +188,28 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
   )
 }
 
+const semCifrao = (valor: number) => formatarMoeda(valor).replace(/^R\$\s*/, '')
+
+/** Uma parte da ficha: o título com o traço e o conteúdo embaixo. */
+function ParteDaFicha({ titulo, direita, children }: { titulo: string; direita?: string; children: ReactNode }) {
+  return (
+    <>
+      <SecaoDaFicha titulo={titulo} direita={direita} />
+      <View style={ficha.bloco}>{children}</View>
+    </>
+  )
+}
+
+/** Uma informação por linha: o nome à esquerda, o valor à direita. */
+function Informacao({ nome, valor, falta }: { nome: string; valor: string; falta?: boolean }) {
+  return (
+    <View style={estilos.dado}>
+      <Text style={estilos.detalhe}>{nome}</Text>
+      <Text style={[estilos.valor, { flex: 1, textAlign: 'right' }, falta && { color: tema.apagado }]}>{valor}</Text>
+    </View>
+  )
+}
+
 /** O valor de venda do apartamento: existe antes de qualquer reserva. */
 function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unidade }) {
   const formulario = useFormulario()
@@ -175,8 +219,7 @@ function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unid
   const concluida = situacaoDaVenda(vendaAtiva(base, unidade.id)) === 'concluida'
   const edita = !concluida && definirValorDaUnidade(base, usuario.id, unidade.id, unidade.valorPedido ?? 1).ok
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Valor de venda do apartamento</Text>
+    <ParteDaFicha titulo="Valor de venda do apartamento">
       <Text style={estilos.detalhe}>{unidade.valorPedido ? `Valor definido: ${formatarMoeda(unidade.valorPedido)}.` : 'Ainda sem valor definido.'} Vale com ou sem reserva e já vem como valor da Caixa quando a venda começa.</Text>
       {edita ? (
         <View style={{ gap: 8 }}>
@@ -184,7 +227,7 @@ function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unid
           <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-unidade" onPress={() => { const n = interpretarNumero(valor); void formulario.executar(definirValorDaUnidade(base, usuario.id, unidade.id, typeof n === 'number' ? n : null), 'ficar') }} />
         </View>
       ) : null}
-    </View>
+    </ParteDaFicha>
   )
 }
 
@@ -205,21 +248,15 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
     { titulo: 'Laudo vale até', valor: laudo?.validadeAte },
   ]
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Vistoria e laudo da Caixa</Text>
+    <ParteDaFicha titulo="Vistoria e laudo da Caixa">
       {situacaoLaudo === 'vencido' ? <Faixa tom="erro" texto="O laudo venceu. Peça uma nova vistoria antes de seguir com a venda." /> : null}
       {situacaoLaudo === 'vencendo' ? <Faixa tom="alerta" texto={`O laudo vence em ${formatarDataIso(laudo?.validadeAte)}.`} /> : null}
       {!editando ? (
         <>
-          <Lista>
-            {linhas.map((item, indice) => (
-              <View key={item.titulo} style={[estilos.dado, indice ? { borderTopWidth: 1, borderTopColor: tema.borda } : null]}>
-                <Text style={estilos.detalhe}>{item.titulo}</Text>
-                <Text style={[estilos.valor, !item.valor ? { color: tema.apagado } : null]}>{item.valor ? formatarDataIso(item.valor) : 'Não informado'}</Text>
-              </View>
-            ))}
-            {laudo?.acompanhouNome ? <View style={[estilos.dado, { borderTopWidth: 1, borderTopColor: tema.borda }]}><Text style={estilos.detalhe}>Acompanhou</Text><Text style={estilos.valor}>{laudo.acompanhouNome}</Text></View> : null}
-          </Lista>
+          <View>
+            {linhas.map((item) => <Informacao key={item.titulo} nome={item.titulo} valor={item.valor ? formatarDataIso(item.valor) : 'Não informado'} falta={!item.valor} />)}
+            {laudo?.acompanhouNome ? <Informacao nome="Acompanhou" valor={laudo.acompanhouNome} /> : null}
+          </View>
           {laudo?.observacao ? <Text style={estilos.detalhe}>{laudo.observacao}</Text> : null}
           {(laudo?.anexos ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
           {podeLancar ? <Botao pequeno rotulo={laudo ? 'Atualizar vistoria e laudo' : 'Registrar vistoria e laudo'} variante="secundario" onPress={() => { setEntrada(entradaDoLaudo(laudo)); setEditando(true) }} testID="editar-laudo" /> : null}
@@ -239,15 +276,15 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       )}
-    </View>
+    </ParteDaFicha>
   )
 }
 
 /** Cartão que se recolhe: fechado mostra só o título e um resumo; ao tocar, abre. */
-function PainelRecolhivel({ titulo, resumo, aberto: abertoInicial = false, children }: { titulo: string; resumo?: string; aberto?: boolean; children: ReactNode }) {
+function PainelRecolhivel({ titulo, resumo, aberto: abertoInicial = false, cartao = false, children }: { titulo: string; resumo?: string; aberto?: boolean; cartao?: boolean; children: ReactNode }) {
   const [aberto, setAberto] = useState(abertoInicial)
   return (
-    <View style={estilos.painel}>
+    <View style={cartao ? estilos.painel : ficha.bloco}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} accessibilityLabel={titulo} onPress={() => setAberto((v) => !v)} hitSlop={6} style={estilos.cabecalhoRecolhivel}>
         <View style={{ flex: 1 }}>
           <Text style={estilos.titulo}>{titulo}</Text>
@@ -287,7 +324,7 @@ export function DocumentosDeVendasDaObra({ obraId }: { obraId: string }) {
         {achados.length === 0 ? <Faixa texto={todos.length === 0 ? 'Nenhum documento de venda guardado ainda.' : 'Nada encontrado com esta busca.'} /> : (
           <View style={{ gap: 10 }}>
             {porUnidade.map(([numero, docs]) => (
-              <PainelRecolhivel key={`${numero}-${filtrando ? 'a' : 'f'}`} titulo={`Apto ${numero}`} aberto={filtrando} resumo={`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`}>
+              <PainelRecolhivel cartao key={`${numero}-${filtrando ? 'a' : 'f'}`} titulo={`Apto ${numero}`} aberto={filtrando} resumo={`${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}`}>
                 <Lista>
                   {docs.map((doc, indice) => (
                     <Linha
@@ -434,21 +471,22 @@ function SecaoTodosOsDocumentos({ base, unidade, obra }: { base: BaseDados; unid
   const router = useRouter()
   const documentos = documentosDeVendas(base, obra.id, unidade.id)
   return (
-    <PainelRecolhivel titulo="Todos os documentos desta venda" aberto resumo={documentos.length === 0 ? 'Nenhum documento ainda' : `${documentos.length} ${documentos.length === 1 ? 'documento' : 'documentos'}`}>
-      {documentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum documento ainda.</Text> : (
-        <Lista>
-          {documentos.map((doc, indice) => (
-            <Linha
-              key={doc.id}
-              primeira={indice === 0}
-              titulo={`${doc.tipo} · ${doc.nomeArquivo}`}
-              detalhe={`${doc.grupo} · ${doc.origem} · ${formatarDataIso(doc.criadoEm.slice(0, 10))}`}
-              onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obra.id}/despesas/anexo/${doc.id}` : `/andamento/${obra.id}/vendas/anexo/${doc.id}`)}
-            />
+    <>
+      <SecaoDaFicha titulo="Todos os documentos desta venda" direita={String(documentos.length)} />
+      {documentos.length === 0 ? <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum documento ainda.</Text></View> : (
+        <View>
+          {documentos.map((doc) => (
+            <Pressable key={doc.id} accessibilityRole="button" onPress={() => router.push(doc.alvo === 'despesa' ? `/andamento/${obra.id}/despesas/anexo/${doc.id}` : `/andamento/${obra.id}/vendas/anexo/${doc.id}`)} style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.7 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={ficha.forte}>{`${doc.tipo} · ${doc.nomeArquivo}`}</Text>
+                <Text style={ficha.detalhe}>{`${doc.grupo} · ${doc.origem} · ${formatarDataIso(doc.criadoEm.slice(0, 10))}`}</Text>
+              </View>
+              <Text style={estilos.seta}>›</Text>
+            </Pressable>
           ))}
-        </Lista>
+        </View>
       )}
-    </PainelRecolhivel>
+    </>
   )
 }
 
@@ -465,14 +503,13 @@ function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Uni
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Matrícula do imóvel</Text>
+    <ParteDaFicha titulo="Matrícula do imóvel">
       {!editando ? (
         <>
-          <Lista>
-            <View style={estilos.dado}><Text style={estilos.detalhe}>Matrícula nº</Text><Text style={[estilos.valor, !matricula ? { color: tema.apagado } : null]}>{matricula?.numero || 'Não informada'}</Text></View>
-            <View style={[estilos.dado, { borderTopWidth: 1, borderTopColor: tema.borda }]}><Text style={estilos.detalhe}>Cartório</Text><Text style={[estilos.valor, { flex: 1, textAlign: 'right' }, !matricula ? { color: tema.apagado } : null]}>{matricula?.cartorio || 'Não informado'}</Text></View>
-          </Lista>
+          <View>
+            <Informacao nome="Matrícula nº" valor={matricula?.numero || 'Não informada'} falta={!matricula} />
+            <Informacao nome="Cartório" valor={matricula?.cartorio || 'Não informado'} falta={!matricula} />
+          </View>
           {(matricula?.anexos.slice(-1) ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
           {admin ? <Botao pequeno rotulo={matricula ? 'Atualizar matrícula' : 'Registrar matrícula'} variante="secundario" onPress={() => { setNumero(matricula?.numero ?? ''); setCartorio(matricula?.cartorio ?? ''); setNovos([]); setEditando(true) }} testID="editar-matricula" /> : <Text style={estilos.detalhe}>Só o administrador registra a matrícula.</Text>}
         </>
@@ -488,7 +525,7 @@ function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Uni
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEditando(false); formulario.setErro(null) }} />
         </View>
       )}
-    </View>
+    </ParteDaFicha>
   )
 }
 
@@ -550,10 +587,9 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
 
   if (!venda) {
-    if (parte === 'documentos') return <Text style={estilos.detalhe}>Os documentos da venda ficam disponíveis depois que a venda for iniciada. A matrícula e o laudo estão na aba Imóvel.</Text>
+    if (parte === 'documentos') return <View style={ficha.bloco}><Text style={estilos.detalhe}>Os documentos da venda ficam disponíveis depois que a venda for iniciada. A matrícula e o laudo estão na aba Imóvel.</Text></View>
     return (
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Venda do apartamento</Text>
+      <ParteDaFicha titulo="Venda do apartamento">
         <Text style={estilos.detalhe}>A reserva é só uma informação e é opcional. Dá para registrar uma pré-reserva ou começar a venda direto, quando ela acontecer.</Text>
         {!podeLancar ? <Faixa texto="Seu perfil só consulta as vendas." /> : (
           <View style={{ gap: 10 }}>
@@ -566,15 +602,14 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <Botao variante="secundario" rotulo="Registrar só a pré-reserva" desabilitado={formulario.salvando} testID="reservar-unidade" onPress={() => void formulario.executar(reservarUnidade(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
           </View>
         )}
-      </View>
+      </ParteDaFicha>
     )
   }
 
   const situacao = situacaoDaVenda(venda)
   if (situacao === 'reservada') {
     return (
-      <View style={estilos.painel}>
-        <Text style={estilos.titulo}>Pré-reserva</Text>
+      <ParteDaFicha titulo="Pré-reserva">
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'} · reservado em ${formatarDataIso(venda.reservadaEm)}${venda.interessado ? ` para ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
         {podeLancar ? (
@@ -585,7 +620,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             }} />
           </View>
         ) : null}
-      </View>
+      </ParteDaFicha>
     )
   }
   const ativas = etapasAtivas(base)
@@ -614,8 +649,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   }
 
   const painelDeDocumentos = (
-      <PainelRecolhivel titulo="Incluir documento" aberto resumo={`${venda.anexos.length} ${venda.anexos.length === 1 ? 'arquivo' : 'arquivos'}`}>
-        
+      <ParteDaFicha titulo="Incluir documento" direita={String(venda.anexos.length)}>
         <Text style={estilos.detalhe}>Escolha o tipo e anexe. Tudo o que for guardado aparece em Todos os documentos desta venda.</Text>
         {podeLancar ? (
           <View style={{ gap: 8 }}>
@@ -623,15 +657,14 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <EscolherAnexo aoEscolher={(arquivos: ArquivoRevisao[]) => void formulario.executar(anexarNaVenda(base, usuario.id, venda.id, arquivos, relogio, tipoDoc), 'ficar')} desabilitado={formulario.salvando} />
           </View>
         ) : null}
-      </PainelRecolhivel>
+      </ParteDaFicha>
   )
   if (parte === 'documentos') return painelDeDocumentos
 
   return (
-    <View style={{ gap: 14 }}>
+    <View>
       {aberta && podeLancar ? (
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Registrar etapa:</Text>
+        <ParteDaFicha titulo="Registrar etapa">
           <View style={{ gap: 8 }}>
             <Text style={estilos.destaque}>{proxima ? ROTULO_ETAPA[proxima] : 'Todas as etapas foram registradas.'}</Text>
             {proxima === 'recebido' ? (
@@ -661,9 +694,10 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
             <Botao pequeno rotulo="A Caixa devolveu com pendência" variante="secundario" desabilitado={formulario.salvando} onPress={() => { setComObservacao(true); void registrar('pendencia') }} testID="registrar-pendencia" />
             {admin && venda.etapas.length > 0 ? <Botao pequeno rotulo="Desfazer a última etapa" variante="fantasma" desabilitado={formulario.salvando} onPress={async () => { if (await confirmar('Desfazer a última etapa?', 'Use só se foi marcada por engano.', 'Desfazer', 'Cancelar')) await formulario.executar(desfazerUltimaEtapa(base, usuario.id, venda.id), 'ficar') }} /> : null}
           </View>
-        </View>
+        </ParteDaFicha>
       ) : null}
 
+      <SecaoDaFicha titulo="Detalhes da venda" />
       <PainelRecolhivel titulo="Andamento" resumo={textoDaEtapaAtual(venda, ativas) || 'Processo ainda não começou'}>
         
         {ETAPAS_DA_VENDA.filter((chave) => ativas.includes(chave) || venda.etapas.some((item) => item.chave === chave)).map((chave) => {
@@ -915,7 +949,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
               <Botao pequeno rotulo="Salvar credor e conta" variante="secundario" desabilitado={formulario.salvando || (credorId === (extra.credorId ?? null) && contaId === (extra.contaId ?? null))} onPress={() => void formulario.executar(definirCredorDoExtra(base, usuario!.id, venda.id, { credorId, contaId }, relogio), 'ficar')} testID="salvar-credor-extra" />
             </View>
           ) : null}
-          <PainelRecolhivel titulo="Parcelas" resumo={`${extra.parcelas.filter((item) => item.recebidaEm).length} recebidas · ${extra.parcelas.filter((item) => item.baixa).length} baixadas · ${extra.parcelas.filter((item) => !item.recebidaEm && !item.baixa).length} a receber`} aberto>
+          <PainelRecolhivel cartao titulo="Parcelas" resumo={`${extra.parcelas.filter((item) => item.recebidaEm).length} recebidas · ${extra.parcelas.filter((item) => item.baixa).length} baixadas · ${extra.parcelas.filter((item) => !item.recebidaEm && !item.baixa).length} a receber`} aberto>
           <Lista>
             {extra.parcelas.map((parcela, indice) => (
               <View key={parcela.id}>
@@ -1077,18 +1111,15 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   const pagos = custos.filter((conta) => conta.situacao !== 'a_pagar')
   const listaDeCustos = (contas: typeof custos) => (
     <View style={{ gap: 6 }}>
-      <Lista>
-        {contas.map((conta, indice) => (
-          <Linha
-            key={conta.id}
-            primeira={indice === 0}
-            titulo={conta.descricao}
-            detalhe={`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}
-            direita={<Text style={estilos.valor}>{formatarMoeda(conta.valor)}</Text>}
-            onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)}
-          />
-        ))}
-      </Lista>
+      {contas.map((conta) => (
+        <Pressable key={conta.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)} style={({ pressed }) => [estilos.dado, pressed && { opacity: 0.7 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={ficha.texto}>{conta.descricao}</Text>
+            <Text style={ficha.detalhe}>{`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}</Text>
+          </View>
+          <Text style={ficha.valor}>{formatarMoeda(conta.valor)}</Text>
+        </Pressable>
+      ))}
       {contas.flatMap((conta) => conta.anexos.map((anexo) => (
         <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas/anexo/${anexo.id}`)}>
           <Text style={estilos.detalhe} numberOfLines={1}>{`${anexo.tipoDoc === 'guia' ? 'Guia' : anexo.tipoDoc === 'comprovante' ? 'Comprovante' : 'Anexo'} · ${conta.descricao} · ${anexo.nomeArquivo}`}</Text>
@@ -1107,13 +1138,11 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
       setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]); setJaPago(null) }
   }
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Custos da venda</Text>
+    <ParteDaFicha titulo="Custos da venda" direita={custos.length > 0 ? formatarMoeda(totalDeCustosDaUnidade(base, unidade.id)) : undefined}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: ajuda }} onPress={() => setAjuda((v) => !v)} hitSlop={8} testID="ajuda-custos">
         <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : 'O que são os custos da venda? ▾'}</Text>
       </Pressable>
       {ajuda ? <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
-      {custos.length > 0 ? <Text style={estilos.subtitulo}>{`Total dos custos: ${formatarMoeda(totalDeCustosDaUnidade(base, unidade.id))}`}</Text> : null}
       {podeLancar ? (
         categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
           <View style={{ gap: 8 }}>
@@ -1166,7 +1195,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
           {verPagos ? listaDeCustos(pagos) : null}
         </View>
       ) : null}
-    </View>
+    </ParteDaFicha>
   )
 }
 
@@ -1174,12 +1203,11 @@ function Historico({ base, unidadeId }: { base: BaseDados; unidadeId: string }) 
   const lista = desistenciasDaUnidade(base, unidadeId)
   if (lista.length === 0) return null
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>Tentativas anteriores</Text>
+    <ParteDaFicha titulo="Tentativas anteriores">
       {lista.map((item) => (
         <Text key={item.id} style={estilos.detalhe}>{`${item.interessado} · corretor ${nomeDoCorretor(base, item.corretorId) || '—'} · desistiu em ${formatarDataIso(item.desistiuEm)}${item.motivoDaDesistencia ? `: ${item.motivoDaDesistencia}` : ''}`}</Text>
       ))}
-    </View>
+    </ParteDaFicha>
   )
 }
 
@@ -1203,20 +1231,21 @@ const estilos = StyleSheet.create({
   painel: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   subtitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  dado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  numeroDaUnidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, fontVariant: ['tabular-nums'] },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   passo: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   passoMarca: { ...tipografia.titulo, color: tema.apagado, fontSize: 15, width: 16, textAlign: 'center' },
   cabecalhoRecolhivel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
-  seta: { color: tema.apagado, fontSize: 22 },
+  seta: { color: tema.douradoTexto, fontSize: 20 },
   linkAjuda: { ...tipografia.texto, color: tema.apagado, fontSize: 13, textDecorationLine: 'underline' },
-  abas: { flexDirection: 'row', gap: 6 },
-  aba: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 4 },
-  abaAtiva: { backgroundColor: tema.tinta, borderColor: tema.tinta },
-  abaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  abaTextoAtivo: { color: tema.branco },
+  abas: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaAtiva: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  abaTextoAtivo: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   parcelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etapa: { gap: 2, borderLeftWidth: 3, borderLeftColor: tema.primaria, paddingLeft: 10 },
 })

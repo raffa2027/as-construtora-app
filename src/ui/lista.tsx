@@ -99,7 +99,7 @@ export function Barra({ valor }: { valor: number }) {
   )
 }
 
-export function CartaoObra({ nome, status, local, executado, rodape, avisos, onPress, testID }: {
+export function CartaoObra({ nome, status, local, executado, rodape, avisos, concluida, onPress, testID }: {
   nome: string
   status: StatusEmpreendimento
   local: string
@@ -107,6 +107,8 @@ export function CartaoObra({ nome, status, local, executado, rodape, avisos, onP
   executado: number | null
   rodape?: string
   avisos?: { texto: string; tom: Tom }[]
+  /** Filete cinza, para diferenciar das obras em andamento. */
+  concluida?: boolean
   onPress: () => void
   testID?: string
 }) {
@@ -118,24 +120,28 @@ export function CartaoObra({ nome, status, local, executado, rodape, avisos, onP
       onPress={onPress}
       style={({ pressed }) => [estilos.cartao, pressed && { opacity: 0.7 }]}
     >
-      {/* A etiqueta fica em linha própria para o nome usar a largura toda e aparecer inteiro. */}
-      <View style={estilos.avisos}>
-        <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
+      {/* O nome tem a faixa só para ele: aparece inteiro e separa uma obra da outra. */}
+      <View style={[estilos.faixaDoNome, concluida && estilos.faixaDeConcluida]}>
+        <Text style={estilos.nome}>{nome}</Text>
       </View>
-      <Text style={estilos.nome}>{nome}</Text>
-      {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
-      {executado === null ? null : (
-        <View style={estilos.cabeca}>
-          <View style={{ flex: 1 }}><Barra valor={executado} /></View>
-          <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
-        </View>
-      )}
-      {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
-      {avisos?.length ? (
+      <View style={estilos.corpo}>
         <View style={estilos.avisos}>
-          {avisos.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
+          <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
         </View>
-      ) : null}
+        {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
+        {executado === null ? null : (
+          <View style={estilos.cabeca}>
+            <View style={{ flex: 1 }}><Barra valor={executado} /></View>
+            <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
+          </View>
+        )}
+        {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
+        {avisos?.length ? (
+          <View style={estilos.avisos}>
+            {avisos.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   )
 }
@@ -155,7 +161,10 @@ const estilos = StyleSheet.create({
   seta: { color: tema.apagado, fontSize: 20 },
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 8 },
+  cartao: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
+  faixaDoNome: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 11 },
+  faixaDeConcluida: { backgroundColor: tema.papel, borderLeftColor: tema.fio },
+  corpo: { paddingHorizontal: 17, paddingVertical: 12, gap: 8 },
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

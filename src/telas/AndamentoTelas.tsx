@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
@@ -8,14 +8,16 @@ import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
-import { Cartao, Faixa, Selo, Tela } from '@/ui/componentes'
-import { CartaoObra, type Tom } from '@/ui/lista'
+import { Faixa, Tela } from '@/ui/componentes'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Barra, CartaoObra, Etiqueta, STATUS_DA_OBRA, type Tom } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
-import { tema } from '@/ui/tema'
+import { tema, tipografia } from '@/ui/tema'
 
 /** Lista das obras em andamento. Usada na tela inicial. */
 export function ObrasEmAndamento() {
@@ -25,8 +27,11 @@ export function ObrasEmAndamento() {
   const obras = ordenarEmAndamento(obrasVisiveis(base, usuario, perfil))
   const hoje = hojeLocal()
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Obras em andamento</Text>
+    <View style={{ gap: 14 }}>
+      <View style={estilos.titulo}>
+        <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>Obras em andamento</Text>
+        {obras.length ? <Text style={ficha.coluna}>{obras.length}</Text> : null}
+      </View>
       {obras.length === 0 ? (
         <Text style={{ color: tema.apagado }}>
           {usuario.administradorGeral
@@ -79,10 +84,10 @@ export function ObrasConcluidas() {
   const obras = obrasConcluidas(obrasVisiveis(base, usuario, perfil))
   if (obras.length === 0) return null
   return (
-    <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => setAberta((valor) => !valor)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} testID="obras-concluidas">
-        <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700', flex: 1 }}>{`Obras concluídas (${obras.length})`}</Text>
-        <Text style={{ color: tema.tinta, fontSize: 14 }}>{aberta ? '▴' : '▾'}</Text>
+    <View style={{ gap: 14 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => setAberta((valor) => !valor)} style={estilos.grupo} testID="obras-concluidas">
+        <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>{`Obras concluídas (${obras.length})`}</Text>
+        <Text style={{ color: tema.douradoTexto, fontSize: 14 }}>{aberta ? '▾' : '▸'}</Text>
       </Pressable>
       {aberta ? obras.map((obra) => (
         <CartaoObra
@@ -93,6 +98,7 @@ export function ObrasConcluidas() {
           executado={null}
           rodape={obra.dataRealTermino ? `Concluída em ${formatarDataIso(obra.dataRealTermino)}` : undefined}
           avisos={[]}
+          concluida
           onPress={() => router.push(`/andamento/${obra.id}`)}
           testID={`obra-concluida-${obra.id}`}
         />
@@ -117,35 +123,52 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
   const executado = ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0
   const previsto = avancoPrevisto(etapas, hoje)
   const semana = situacaoDaSemana(base, obra, hoje)
-  const resumoAvanco = [
-    `${formatarNumero(executado)}% executado`,
-    previsto === null ? '' : `previsto ${formatarNumero(previsto)}%`,
-    semana ? ROTULO_SITUACAO_SEMANA[semana] : '',
-  ].filter(Boolean).join(' · ')
   const verDiario = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')
   const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas nesta semana`
   return (
     <Tela
-      compacto
-      titulo={obra.nome}
+      titulo={semGritar(obra.nome)}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <Selo texto={obra.status} />
-      {alertas ? <Faixa tom="alerta" texto={alertas} /> : null}
-      {atrasadas ? <Faixa tom="alerta" texto={`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`} /> : null}
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Andamento da obra</Text>
-      {verAvanco ? (
-        <>
-          <Cartao titulo="Avanço semanal" detalhe={resumoAvanco} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: tema.suave }}>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: executado >= 100 ? tema.sucesso : tema.primaria, width: `${Math.min(100, executado)}%` }} />
-          </View>
-        </>
-      ) : null}
-      {verDiario ? <Cartao titulo="Diário de obra" detalhe={visitas} extra="Abrir" onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
+      <View style={ficha.folha}>
+        <View style={ficha.bloco}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
+        {alertas ? <View style={ficha.aviso}><Text style={ficha.texto}>{alertas}</Text></View> : null}
+        {atrasadas ? <View style={ficha.aviso}><Text style={ficha.texto}>{`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`}</Text></View> : null}
+        {verAvanco ? (
+          <>
+            <SecaoDaFicha titulo="Avanço" />
+            <View style={ficha.bloco}>
+              <View style={estilos.numeros}>
+                <Text style={estilos.percentual}>{`${formatarNumero(executado)}%`}</Text>
+                <Text style={[ficha.detalhe, { flex: 1 }]}>{previsto === null ? 'executado' : `executado · previsto ${formatarNumero(previsto)}%`}</Text>
+              </View>
+              <Barra valor={executado} />
+            </View>
+            <LinhaDaObra titulo="Avanço semanal" detalhe={semana ? ROTULO_SITUACAO_SEMANA[semana] : 'Lançar e ver o que já foi lançado'} onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
+          </>
+        ) : null}
+        {verDiario ? <LinhaDaObra titulo="Diário de obra" detalhe={visitas} onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
+      </View>
+      {/* Fica no conteúdo, e não no rodapé: a reabertura pede um motivo, e o rodapé some com o teclado aberto. */}
       <EncerramentoDaObra obraId={obra.id} />
     </Tela>
+  )
+}
+
+function LinhaDaObra({ titulo, detalhe, onPress, testID }: { titulo: string; detalhe: string; onPress: () => void; testID: string }) {
+  return (
+    <Pressable accessibilityRole="button" testID={testID} onPress={onPress} style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.6 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={ficha.forte}>{titulo}</Text>
+        <Text style={ficha.detalhe}>{detalhe}</Text>
+      </View>
+      <Text style={{ color: tema.douradoTexto, fontSize: 20 }}>›</Text>
+    </Pressable>
   )
 }
 
@@ -159,3 +182,10 @@ export function SecaoEmBreve({ obraId, secao }: { obraId: string; secao: string 
     </Tela>
   )
 }
+
+const estilos = StyleSheet.create({
+  titulo: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  grupo: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.tinta, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
+  numeros: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  percentual: { ...tipografia.titulo, color: tema.tinta, fontSize: 30, fontVariant: ['tabular-nums'] },
+})

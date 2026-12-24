@@ -24,6 +24,10 @@ export function InicioTela() {
     <Tela
       titulo={`Olá, ${usuario.nome.split(' ')[0]}`}
       subtitulo={perfil.nome}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       voltar={false}
       acao={
         <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={() => void sair().then(setAvisoSaida)}>

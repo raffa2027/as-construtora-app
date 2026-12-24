@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -21,6 +22,7 @@ import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { montarPromissorias, promissoriasEmHtml } from '@/domain/promissorias'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta, Linha, Lista, type Tom } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
@@ -50,43 +52,48 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
   const linhas = linhasDeVendas(base, obraId, hojeIso())
   const resumo = resumoDeVendas(linhas)
   return (
-    <Tela titulo="Vendas da obra" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
-      <View style={{ gap: 10 }}>
-        <View style={estilos.resumo}>
-          {(['livre', 'reservada', 'em_andamento', 'concluida'] as SituacaoDaVenda[]).map((chave) => (
-            <View key={chave} style={estilos.caixa}>
+    <Tela
+      titulo="Vendas da obra"
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+    >
+      <View style={ficha.folha}>
+        <View style={estilos.totais}>
+          {(['livre', 'reservada', 'em_andamento', 'concluida'] as SituacaoDaVenda[]).map((chave, indice) => (
+            <View key={chave} style={[estilos.total, indice > 0 && estilos.totalSeparado]}>
               <Text style={estilos.numero}>{resumo[chave]}</Text>
               <Text style={estilos.rotuloResumo} numberOfLines={1} adjustsFontSizeToFit>{ROTULO_CURTO_DA_SITUACAO[chave]}</Text>
             </View>
           ))}
         </View>
         {ehAdministrador(base, usuario.id) ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/vendas')} hitSlop={8} testID="abrir-config-vendas">
-            <Text style={estilos.linkAjuda}>Configurações de vendas (etapas, juros e multa) ›</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/vendas')} hitSlop={8} testID="abrir-config-vendas" style={ficha.bloco}>
+            <Text style={estilos.configuracoes}>Configurações de vendas (etapas, juros e multa) ›</Text>
           </Pressable>
         ) : null}
-        {linhas.length === 0 ? <Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /> : null}
-        <Lista>
-          {linhas.map((linha, indice) => (
-            <Pressable
-              key={linha.unidade.id}
-              accessibilityRole="button"
-              accessibilityLabel={tituloDaUnidade(linha.unidade)}
-              onPress={() => router.push(`/andamento/${obraId}/vendas/${linha.unidade.id}`)}
-              style={({ pressed }) => [estilos.unidade, indice > 0 && { borderTopWidth: 1, borderTopColor: tema.borda }, pressed && { opacity: 0.7 }]}
-            >
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={estilos.titulo}>{tituloDaUnidade(linha.unidade)}</Text>
-                <View style={estilos.linha}>
-                  <Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} />
-                  <Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} />
-                </View>
-                {textoDaEtapaAtual(linha.venda, etapasAtivas(base)) ? <Text style={estilos.detalhe}>{textoDaEtapaAtual(linha.venda, etapasAtivas(base))}</Text> : null}
+        {linhas.length === 0 ? <View style={ficha.bloco}><Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /></View> : <SecaoDaFicha titulo="Unidades" direita={String(linhas.length)} />}
+        {linhas.map((linha) => (
+          <Pressable
+            key={linha.unidade.id}
+            accessibilityRole="button"
+            accessibilityLabel={tituloDaUnidade(linha.unidade)}
+            onPress={() => router.push(`/andamento/${obraId}/vendas/${linha.unidade.id}`)}
+            style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.7 }]}
+          >
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={estilos.titulo}>{tituloDaUnidade(linha.unidade)}</Text>
+              <View style={estilos.linha}>
+                <Etiqueta texto={ROTULO_SITUACAO_VENDA[linha.situacaoVenda]} tom={TOM_VENDA[linha.situacaoVenda]} />
+                <Etiqueta texto={ROTULO_SITUACAO_LAUDO[linha.situacaoLaudo]} tom={TOM_LAUDO[linha.situacaoLaudo]} />
               </View>
-              <Text style={estilos.seta}>›</Text>
-            </Pressable>
-          ))}
-        </Lista>
+              {textoDaEtapaAtual(linha.venda, etapasAtivas(base)) ? <Text style={ficha.detalhe}>{textoDaEtapaAtual(linha.venda, etapasAtivas(base))}</Text> : null}
+            </View>
+            <Text style={estilos.abrirUnidade}>›</Text>
+          </Pressable>
+        ))}
       </View>
     </Tela>
   )
@@ -1185,8 +1192,11 @@ export function VerAnexoDeVenda({ obraId, anexoId }: { obraId: string; anexoId: 
 }
 
 const estilos = StyleSheet.create({
-  resumo: { flexDirection: 'row', gap: 8 },
-  caixa: { flex: 1, minWidth: 0, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', gap: 2 },
+  totais: { flexDirection: 'row', backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  total: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 2, alignItems: 'center', gap: 2 },
+  totalSeparado: { borderLeftWidth: 1, borderLeftColor: tema.fio },
+  configuracoes: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 12 },
+  abrirUnidade: { color: tema.douradoTexto, fontSize: 22 },
   numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   linha: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
@@ -1200,7 +1210,6 @@ const estilos = StyleSheet.create({
   passoMarca: { ...tipografia.titulo, color: tema.apagado, fontSize: 15, width: 16, textAlign: 'center' },
   cabecalhoRecolhivel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rotuloResumo: { ...tipografia.texto, color: tema.apagado, fontSize: 12, textAlign: 'center' },
-  unidade: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   seta: { color: tema.apagado, fontSize: 22 },
   linkAjuda: { ...tipografia.texto, color: tema.apagado, fontSize: 13, textDecorationLine: 'underline' },
   abas: { flexDirection: 'row', gap: 6 },

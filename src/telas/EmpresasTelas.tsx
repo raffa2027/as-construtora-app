@@ -11,6 +11,7 @@ import { ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoDecimal, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -215,17 +216,19 @@ export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
   const empresas = empresasAtivas(base)
   const atual = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Empresa que vende a obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas no menu Financeiro &gt; Empresas e contas.</Text>
-      {empresas.length === 0 && !atual ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : (
-        <Seletor
-          rotulo="Empresa" valor={obra.empresaDeVendasId ?? null} permitirVazio rotuloVazio="Nenhuma"
-          opcoes={[...empresas, ...(atual && atual.inativa ? [atual] : [])].map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))}
-          onChange={(valor) => void formulario.executar(definirEmpresaDaObra(base, usuario.id, obra.id, valor), 'ficar')}
-        />
-      )}
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+    <View>
+      <SecaoDaFicha titulo="Empresa que vende a obra" />
+      <View style={ficha.bloco}>
+        {empresas.length === 0 && !atual ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : (
+          <Seletor
+            rotulo="Empresa" valor={obra.empresaDeVendasId ?? null} permitirVazio rotuloVazio="Nenhuma"
+            opcoes={[...empresas, ...(atual && atual.inativa ? [atual] : [])].map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))}
+            onChange={(valor) => void formulario.executar(definirEmpresaDaObra(base, usuario.id, obra.id, valor), 'ficar')}
+          />
+        )}
+        <Text style={ficha.detalhe}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas no menu Financeiro &gt; Empresas e contas.</Text>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      </View>
     </View>
   )
 }

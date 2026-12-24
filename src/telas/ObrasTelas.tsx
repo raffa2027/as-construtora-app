@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
+import { semGritar } from '@/domain/nomes'
 import { criarObra, atualizarObra, atualizarUnidade, criarUnidade, relogioReal, removerUnidade, type EntradaObra, type EntradaUnidade } from '@/domain/operacoes'
 import { agruparUnidades, criarLinhasEmBranco, indicesDuplicados, type LinhaUnidade } from '@/domain/unidades'
 import { criarEtapasDoModelo, ETAPAS_MODELO } from '@/domain/etapas'
@@ -16,7 +17,8 @@ import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipo
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Linha, Lista, STATUS_DA_OBRA } from '@/ui/lista'
+import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
+import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
@@ -236,51 +238,49 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
   return (
     <Tela
       titulo="Dados da obra"
-      subtitulo={obra.nome}
+      tituloMenor
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : undefined}
     >
-      <Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} />
-      {obra.status === 'OBRA CONCLUÍDA' ? <EncerramentoDaObra obraId={obra.id} /> : null}
-      <Lista>
-        {dados.map((item, indice) => (
-          <View key={item.titulo} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderTopColor: tema.borda }}>
-            <Text style={{ color: tema.apagado, fontSize: 13 }}>{item.titulo}</Text>
-            <Text style={{ color: item.valor ? tema.tinta : tema.apagado, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{item.valor || 'Não informado'}</Text>
-          </View>
-        ))}
-      </Lista>
-      {obra.observacoes ? <Text style={{ color: tema.tinta, lineHeight: 20 }}>{obra.observacoes}</Text> : null}
-      {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
-      {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
-      {verUnidades ? (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-            <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Unidades ({unidades.length})</Text>
-            {lancarUnidade ? <Botao rotulo="+ Nova unidade" variante="secundario" onPress={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" /> : null}
-          </View>
-          {unidades.some((item) => item.area === null) ? <Faixa tom="alerta" texto={`${unidades.filter((item) => item.area === null).length} ${unidades.filter((item) => item.area === null).length === 1 ? 'unidade está' : 'unidades estão'} sem a área privativa. Preencha: ela é necessária para dividir o custo da obra entre os apartamentos.`} /> : null}
-          {unidades.length > 8 ? <Campo rotulo="Buscar apartamento pelo número" valor={busca} onChange={setBusca} teclado="number-pad" /> : null}
-          {unidades.length === 0 ? <Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /> : null}
-          {unidades.length > 0 && grupos.length === 0 ? <Vazio titulo="Nenhum apartamento com este número" texto="Apague a busca para ver todos." /> : null}
-          {grupos.map((grupo) => (
-            <View key={grupo.titulo} style={{ gap: 6 }}>
-              <Text style={{ color: tema.apagado, fontSize: 13, fontWeight: '700' }}>{grupo.titulo}</Text>
-              <Lista>
-                {grupo.unidades.map((unidade, indice) => (
-                  <Linha
-                    key={unidade.id}
-                    primeira={indice === 0}
-                    titulo={`Apto ${unidade.numero || 'sem número'}`}
-                    detalhe={[unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : '', unidade.caracteristicas ?? ''].filter(Boolean).join(' · ') || undefined}
-                    direita={unidade.area === null ? <Etiqueta texto="Falta a área" tom="ruim" /> : <Etiqueta texto="Disponível" tom="bom" />}
-                    onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)}
-                  />
-                ))}
-              </Lista>
-            </View>
-          ))}
-        </>
-      ) : null}
+      <View style={ficha.folha}>
+        <View style={[ficha.bloco, ficha.linha]}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
+        {obra.status === 'OBRA CONCLUÍDA' ? <View style={{ paddingHorizontal: 14, paddingTop: 10 }}><EncerramentoDaObra obraId={obra.id} /></View> : null}
+        <SecaoDaFicha titulo="Identificação" />
+        {dados.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
+        {obra.observacoes ? <View style={ficha.bloco}><Text style={ficha.texto}>{obra.observacoes}</Text></View> : null}
+        {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
+        {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
+        {verUnidades ? (
+          <>
+            <SecaoDaFicha titulo={`Unidades (${unidades.length})`} direita={lancarUnidade ? '+ Nova unidade' : undefined} aoTocar={() => router.push(`/obras/${obra.id}/unidades/nova`)} testID="nova-unidade" />
+            {unidades.some((item) => item.area === null) ? <View style={ficha.bloco}><Faixa tom="alerta" texto={`${unidades.filter((item) => item.area === null).length} ${unidades.filter((item) => item.area === null).length === 1 ? 'unidade está' : 'unidades estão'} sem a área privativa. Preencha: ela é necessária para dividir o custo da obra entre os apartamentos.`} /></View> : null}
+            {unidades.length > 8 ? <View style={ficha.bloco}><Campo rotulo="Buscar apartamento pelo número" valor={busca} onChange={setBusca} teclado="number-pad" /></View> : null}
+            {unidades.length === 0 ? <View style={ficha.bloco}><Vazio titulo="Nenhuma unidade" texto="Cadastre o apartamento com número, andar ou bloco, tipologia e área." /></View> : null}
+            {unidades.length > 0 && grupos.length === 0 ? <View style={ficha.bloco}><Vazio titulo="Nenhum apartamento com este número" texto="Apague a busca para ver todos." /></View> : null}
+            {grupos.map((grupo) => (
+              <View key={grupo.titulo}>
+                <Text style={[ficha.detalhe, { fontWeight: '700', paddingHorizontal: 14, paddingTop: 10 }]}>{grupo.titulo}</Text>
+                {grupo.unidades.map((unidade) => {
+                  const detalhe = [unidade.area !== null ? `${formatarNumero(unidade.area)} m²` : '', unidade.caracteristicas ?? ''].filter(Boolean).join(' · ')
+                  return (
+                    <Pressable key={unidade.id} accessibilityRole="button" onPress={() => router.push(`/obras/${obra.id}/unidades/${unidade.id}`)} style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.7 }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={ficha.forte}>{`Apto ${unidade.numero || 'sem número'}`}</Text>
+                        {detalhe ? <Text style={ficha.detalhe}>{detalhe}</Text> : null}
+                      </View>
+                      {unidade.area === null ? <Etiqueta texto="Falta a área" tom="ruim" /> : <Etiqueta texto="Disponível" tom="bom" />}
+                      <Text style={{ color: tema.douradoTexto, fontSize: 18 }}>›</Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+            ))}
+          </>
+        ) : null}
+      </View>
     </Tela>
   )
 }

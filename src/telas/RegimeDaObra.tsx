@@ -7,9 +7,7 @@ import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
 import { Botao, Campo, CampoData, Faixa, Seletor } from '@/ui/componentes'
-import { Lista } from '@/ui/lista'
-import { tema } from '@/ui/tema'
-import { Text } from '@/ui/texto'
+import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 
 /** Regime e CNPJ da obra. Só o administrador chega aqui: são dados fiscais. */
 export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /** Vem do alerta: já abre a janela de encerramento. */ abrirEncerramento?: boolean }) {
@@ -36,19 +34,12 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
     ] : []),
   ]
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>Regime e CNPJ da obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>Dado fiscal: só o administrador vê esta parte.</Text>
+    <View>
+      <SecaoDaFicha titulo="Regime e CNPJ" direita="Só administrador" />
       {!editando ? (
         <>
-          <Lista>
-            {linhas.map((item, indice) => (
-              <View key={item.titulo} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderTopColor: tema.borda }}>
-                <Text style={{ color: tema.apagado, fontSize: 13 }}>{item.titulo}</Text>
-                <Text style={{ color: item.valor ? tema.tinta : tema.apagado, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{item.valor || 'Não informado'}</Text>
-              </View>
-            ))}
-          </Lista>
+          {linhas.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
+          <View style={ficha.bloco}>
           {formulario.erro && !encerrando ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           {cnpj && temCnpjProprio(dados?.regime) && cnpj.situacao !== 'encerrado' && faltam.length > 0 ? (
             <Faixa tom="alerta" texto={`Só dá para ${dados?.regime === 'spe' ? 'dar baixa na SPE' : 'encerrar a filial'} depois que todas as unidades tiverem a venda concluída. Faltam: ${faltam.join(', ')}.`} />
@@ -71,9 +62,10 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
               onPress={async () => { if (await confirmar('Desfazer o encerramento?', 'O CNPJ volta a ficar ativo e o aviso de encerramento pode voltar a aparecer.', 'Desfazer', 'Voltar')) await formulario.executar(desfazerEncerramentoDoCnpj(base, usuario.id, obra.id), 'ficar') }} />
           ) : null}
           {!encerrando ? <Botao rotulo={dados?.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(dados, formatarDataIso)); setEditando(true) }} testID="editar-regime" /> : null}
+          </View>
         </>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={ficha.bloco}>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
           <Seletor rotulo="Como a obra será vendida" valor={entrada.regime} permitirVazio rotuloVazio="Escolha o regime" opcoes={OPCOES_REGIME} onChange={(valor) => atualizar('regime', (valor as RegimeDaObra | null) ?? null)} erro={formulario.erros.regime} dica={entrada.regime === 'ret' ? 'A alíquota do RET (1% ou 4%, conforme a renda do comprador) é escolhida em cada venda.' : undefined} />
           {temCnpjProprio(entrada.regime) ? (

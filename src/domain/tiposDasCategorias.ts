@@ -19,7 +19,8 @@ export type CategoriaComoTipo = { id: string; nome: string; subcategorias: Subca
  */
 export function categoriasComoTipos(base: Pick<BaseDados, 'gruposDespesa' | 'categoriasDespesa' | 'tiposDocumento'>, ambito: AmbitoDocumento): CategoriaComoTipo[] {
   const uso = ambito === 'OBRA' ? 'obra' : 'empresa'
-  const grupos = base.gruposDespesa.filter((grupo) => !grupo.inativo && (grupo.uso === uso || grupo.uso === 'ambos'))
+  // A nota de compra de material se anexa no recebimento do pedido, não nos documentos.
+  const grupos = base.gruposDespesa.filter((grupo) => !grupo.inativo && grupo.id !== 'gd-materiais' && (grupo.uso === uso || grupo.uso === 'ambos'))
   const validas = base.categoriasDespesa.filter((item) => !item.inativo && !item.automatica && grupos.some((grupo) => grupo.id === item.grupoId))
   const vezes = new Map<string, number>()
   for (const item of validas) vezes.set(semAcento(item.nome), (vezes.get(semAcento(item.nome)) ?? 0) + 1)

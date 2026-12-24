@@ -7,11 +7,13 @@ const tipo = (nome: string, ambito: 'OBRA' | 'EMPRESA', ativo = true): TipoDocum
 const base = {
   gruposDespesa: [
     { id: 'tax', nome: 'Taxas', uso: 'ambos' as const },
+    { id: 'gd-materiais', nome: 'Compra de materiais', uso: 'obra' as const },
     { id: 'arq', nome: 'Arquitetura e engenharia', uso: 'obra' as const },
     { id: 'esc', nome: 'Escritório', uso: 'empresa' as const },
   ],
   categoriasDespesa: [
     { id: '1', grupoId: 'arq', nome: 'ART' },
+    { id: '8', grupoId: 'gd-materiais', nome: 'Material avulso' },
     { id: '2', grupoId: 'arq', nome: 'Projeto estrutural' },
     { id: '3', grupoId: 'arq', nome: 'Outros' },
     { id: '4', grupoId: 'esc', nome: 'Aluguel' },

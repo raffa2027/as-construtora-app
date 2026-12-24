@@ -597,112 +597,112 @@ function SecaoUnidades({
       )}
     >
       <View style={ficha.folha}>
-      {children}
-      {obraIdInicial === null ? (
-        <>
-          <SecaoDaFicha titulo="Cronograma" />
-          <View style={ficha.bloco}>
-            <Interruptor rotulo="Incluir as etapas e sub-etapas do modelo" valor={incluirModelo} onChange={setIncluirModelo} desabilitado={idObra !== null} testID="incluir-etapas-do-modelo" />
-            <Text style={ficha.detalhe}>{incluirModelo ? `${etapasDoModelo} etapas do modelo serão criadas.` : 'Você pode incluir depois, no Cronograma.'}</Text>
-          </View>
-        </>
-      ) : null}
-      <SecaoDaFicha titulo="Unidades" direita={String(linhas.length)} />
-      <View style={ficha.bloco}>
-        <Text style={ficha.detalhe}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
-        {podeLancar ? (
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-            <View style={{ flex: 1 }}>
-              <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Botao
-                rotulo="Criar linhas"
-                variante="secundario"
-                testID="gerar-unidades"
-                onPress={() => {
-                  const total = Number(quantidade)
-                  if (!Number.isFinite(total) || total < 1) {
-                    onErro('Informe a quantidade de unidades.')
-                    return
-                  }
-                  onErro(null)
-                  setLinhas((atual) => [...atual, ...criarLinhasEmBranco(total, entrada.campos.filter((campo) => campo.id).map((campo) => ({ id: campo.id ?? '' })), atual.length)])
-                }}
-              />
-            </View>
-          </View>
-        ) : null}
-        {podeLancar && linhas.some((linha) => !linha.id) ? (
-          <Botao
-            rotulo={`Excluir as ${linhas.filter((linha) => !linha.id).length} linhas não salvas`}
-            variante="secundario"
-            testID="limpar-linhas-nao-salvas"
-            onPress={() => setLinhas((atual) => atual.filter((linha) => linha.id))}
-          />
-        ) : null}
-      </View>
-      {linhas.map((linha, indice) => {
-        const repetida = duplicadas.has(indice)
-        const aberta = !linha.id || repetida || abertas.includes(linha.chave)
-        const resumo = [linha.bloco, linha.andar, linha.area ? `${linha.area} m²` : ''].filter(Boolean).join(' · ')
-        return (
-          <View key={linha.chave}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: aberta }}
-              testID={`abrir-unidade-${indice}`}
-              disabled={!linha.id}
-              onPress={() => setAbertas((atual) => (atual.includes(linha.chave) ? atual.filter((item) => item !== linha.chave) : [...atual, linha.chave]))}
-              style={[ficha.bloco, ficha.linha]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={ficha.forte}>{linha.numero.trim() ? `Apto ${linha.numero}` : `Unidade ${indice + 1}`}</Text>
-                {resumo ? <Text style={ficha.detalhe}>{resumo}</Text> : null}
-              </View>
-              {linha.id ? <Text style={{ color: tema.douradoTexto }}>{aberta ? '▴' : '▾'}</Text> : null}
-            </Pressable>
-            {aberta ? (
+        {children}
+        {obraIdInicial === null ? (
+          <>
+            <SecaoDaFicha titulo="Cronograma" />
             <View style={ficha.bloco}>
-              {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
-              {blocosLista.length > 0 || linha.bloco ? (
-                <Seletor rotulo="Bloco" valor={linha.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(blocosLista, linha.bloco))} onChange={(valor) => alterar(indice, 'bloco', valor ?? '')} editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
-              ) : null}
-              <Seletor rotulo="Andar" valor={linha.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(andaresLista, linha.andar))} onChange={(valor) => alterar(indice, 'andar', valor ?? '')} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
-              <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
-              <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
-              <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
-              {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
-                <Campo
-                  key={campo.id}
-                  rotulo={campo.nome}
-                  valor={linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
-                  editavel={podeLancar}
-                  onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
+              <Interruptor rotulo="Incluir as etapas e sub-etapas do modelo" valor={incluirModelo} onChange={setIncluirModelo} desabilitado={idObra !== null} testID="incluir-etapas-do-modelo" />
+              <Text style={ficha.detalhe}>{incluirModelo ? `${etapasDoModelo} etapas do modelo serão criadas.` : 'Você pode incluir depois, no Cronograma.'}</Text>
+            </View>
+          </>
+        ) : null}
+        <SecaoDaFicha titulo="Unidades" direita={String(linhas.length)} />
+        <View style={ficha.bloco}>
+          <Text style={ficha.detalhe}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
+          {podeLancar ? (
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <View style={{ flex: 1 }}>
+                <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Botao
+                  rotulo="Criar linhas"
+                  variante="secundario"
+                  testID="gerar-unidades"
+                  onPress={() => {
+                    const total = Number(quantidade)
+                    if (!Number.isFinite(total) || total < 1) {
+                      onErro('Informe a quantidade de unidades.')
+                      return
+                    }
+                    onErro(null)
+                    setLinhas((atual) => [...atual, ...criarLinhasEmBranco(total, entrada.campos.filter((campo) => campo.id).map((campo) => ({ id: campo.id ?? '' })), atual.length)])
+                  }}
                 />
-              ))}
-              {podeLancar && linha.id ? (
-                confirmando === indice ? (
-                  <View style={{ gap: 8 }}>
-                    <Faixa tom="alerta" texto={`Excluir a unidade ${linha.numero || indice + 1}? Isso não pode ser desfeito.`} />
-                    <Botao rotulo="Sim, excluir" variante="perigo" testID={`confirmar-exclusao-${indice}`} onPress={() => void excluirLinhaSalva(indice)} />
-                    <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmando(null)} />
-                  </View>
-                ) : (
-                  <Botao rotulo="Excluir linha" variante="perigo" testID={`excluir-linha-salva-${indice}`} onPress={() => setConfirmando(indice)} />
-                )
-              ) : null}
-              {podeLancar && !linha.id ? (
-                <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
-              ) : null}
-              {podeLancar ? (
-                <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
+              </View>
+            </View>
+          ) : null}
+          {podeLancar && linhas.some((linha) => !linha.id) ? (
+            <Botao
+              rotulo={`Excluir as ${linhas.filter((linha) => !linha.id).length} linhas não salvas`}
+              variante="secundario"
+              testID="limpar-linhas-nao-salvas"
+              onPress={() => setLinhas((atual) => atual.filter((linha) => linha.id))}
+            />
+          ) : null}
+        </View>
+        {linhas.map((linha, indice) => {
+          const repetida = duplicadas.has(indice)
+          const aberta = !linha.id || repetida || abertas.includes(linha.chave)
+          const resumo = [linha.bloco, linha.andar, linha.area ? `${linha.area} m²` : ''].filter(Boolean).join(' · ')
+          return (
+            <View key={linha.chave}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: aberta }}
+                testID={`abrir-unidade-${indice}`}
+                disabled={!linha.id}
+                onPress={() => setAbertas((atual) => (atual.includes(linha.chave) ? atual.filter((item) => item !== linha.chave) : [...atual, linha.chave]))}
+                style={[ficha.bloco, ficha.linha]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={ficha.forte}>{linha.numero.trim() ? `Apto ${linha.numero}` : `Unidade ${indice + 1}`}</Text>
+                  {resumo ? <Text style={ficha.detalhe}>{resumo}</Text> : null}
+                </View>
+                {linha.id ? <Text style={{ color: tema.douradoTexto }}>{aberta ? '▴' : '▾'}</Text> : null}
+              </Pressable>
+              {aberta ? (
+              <View style={ficha.bloco}>
+                {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
+                {blocosLista.length > 0 || linha.bloco ? (
+                  <Seletor rotulo="Bloco" valor={linha.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(blocosLista, linha.bloco))} onChange={(valor) => alterar(indice, 'bloco', valor ?? '')} editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
+                ) : null}
+                <Seletor rotulo="Andar" valor={linha.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(andaresLista, linha.andar))} onChange={(valor) => alterar(indice, 'andar', valor ?? '')} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
+                <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
+                <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
+                <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
+                {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
+                  <Campo
+                    key={campo.id}
+                    rotulo={campo.nome}
+                    valor={linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
+                    editavel={podeLancar}
+                    onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
+                  />
+                ))}
+                {podeLancar && linha.id ? (
+                  confirmando === indice ? (
+                    <View style={{ gap: 8 }}>
+                      <Faixa tom="alerta" texto={`Excluir a unidade ${linha.numero || indice + 1}? Isso não pode ser desfeito.`} />
+                      <Botao rotulo="Sim, excluir" variante="perigo" testID={`confirmar-exclusao-${indice}`} onPress={() => void excluirLinhaSalva(indice)} />
+                      <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmando(null)} />
+                    </View>
+                  ) : (
+                    <Botao rotulo="Excluir linha" variante="perigo" testID={`excluir-linha-salva-${indice}`} onPress={() => setConfirmando(indice)} />
+                  )
+                ) : null}
+                {podeLancar && !linha.id ? (
+                  <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
+                ) : null}
+                {podeLancar ? (
+                  <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
+                ) : null}
+              </View>
               ) : null}
             </View>
-            ) : null}
-          </View>
-        )
-      })}
+          )
+        })}
       </View>
     </Tela>
   )

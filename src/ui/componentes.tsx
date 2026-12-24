@@ -55,6 +55,7 @@ export function Tela({
   compacto: compactoEscolhido,
   filete,
   subtituloDiscreto,
+  tituloMenor,
   children,
 }: {
   titulo: string
@@ -65,6 +66,8 @@ export function Tela({
   filete?: boolean
   /** Subtítulo menor no cabeçalho grande. */
   subtituloDiscreto?: boolean
+  /** Título longo no cabeçalho grande: letra menor, para caber numa linha. */
+  tituloMenor?: boolean
   voltar?: boolean
   acao?: ReactNode
   /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
@@ -121,7 +124,7 @@ export function Tela({
             {acao}
           </View>
         </View>
-        {teclado ? null : <Text style={compacto ? estilos.tituloCompacto : estilos.titulo} numberOfLines={compacto ? 2 : undefined}>{titulo}</Text>}
+        {teclado ? null : <Text style={compacto ? estilos.tituloCompacto : [estilos.titulo, tituloMenor && { fontSize: 21 }]} numberOfLines={compacto ? 2 : undefined}>{titulo}</Text>}
         {subtitulo && !teclado && !compacto ? <Text style={[estilos.subtitulo, subtituloDiscreto && { fontSize: 13 }]}>{subtitulo}</Text> : null}
       </View>
       <View style={estilos.corpo}>

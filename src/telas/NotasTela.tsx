@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type FiltroDeDocumentoDeCompra } from '@/domain/documentosCompra'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -42,6 +42,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Notas e pedidos recebidos"
+      tituloMenor
       subtitulo={semGritar(obra.nome)}
       subtituloDiscreto
       compacto={false}
@@ -49,13 +50,14 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
       <View style={ficha.folha}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.barraDeAbas} contentContainerStyle={estilos.abas}>
+        <View style={estilos.abas}>
           {abas.map((aba) => (
             <Pressable key={aba.valor} accessibilityRole="button" accessibilityState={{ selected: filtro === aba.valor }} accessibilityLabel={`${aba.nome}, ${contar(aba.valor)}`} onPress={() => setFiltro(aba.valor)} style={[estilos.aba, filtro === aba.valor && estilos.abaMarcada]}>
-              <Text style={[estilos.abaTexto, filtro === aba.valor && estilos.abaTextoMarcado]}>{`${aba.nome} (${contar(aba.valor)})`}</Text>
+              <Text style={[estilos.abaTexto, filtro === aba.valor && estilos.abaTextoMarcado]} numberOfLines={1} adjustsFontSizeToFit>{aba.nome}</Text>
+              <Text style={[estilos.abaTexto, filtro === aba.valor && estilos.abaTextoMarcado]}>{contar(aba.valor)}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
         <View style={ficha.bloco}>
           <Seletor
             rotulo="Etapa"
@@ -105,9 +107,9 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
 }
 
 const estilos = StyleSheet.create({
-  barraDeAbas: { flexGrow: 0, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
-  abas: { gap: 16, paddingHorizontal: 14 },
-  aba: { paddingTop: 13, paddingBottom: 9, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  // As três abas dividem a largura, com a quantidade embaixo do nome, para nenhuma ficar cortada.
+  abas: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { flexShrink: 1, alignItems: 'center', paddingTop: 11, paddingBottom: 7, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   abaMarcada: { borderBottomColor: tema.tinta },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },

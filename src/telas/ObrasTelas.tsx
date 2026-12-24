@@ -2,8 +2,8 @@ import { useRouter } from 'expo-router'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { EmpresaDeVendasDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
-import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { semGritar } from '@/domain/nomes'
@@ -42,27 +42,29 @@ function SecaoEstrutura({ estrutura, onChange, erro, editavel }: { estrutura: En
   const soNumeros = (texto: string) => texto.replace(/\D/g, '')
   return (
     <>
-      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Estrutura do prédio</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>Daqui saem as listas de bloco e de andar das unidades. Ninguém digita andar nem bloco: escolhe na lista.</Text>
-      {estrutura.blocos.map((bloco, indice) => (
-        <View key={`bloco-${indice}`} style={{ gap: 8 }}>
-          <Campo rotulo={`Bloco ${indice + 1}`} valor={bloco} onChange={(valor) => trocar('blocos', indice, valor)} editavel={editavel} testID={`estrutura-bloco-${indice}`} />
-          {editavel ? <Botao rotulo="Excluir bloco" variante="secundario" onPress={() => tirar('blocos', indice)} /> : null}
-        </View>
-      ))}
-      {editavel ? <Botao rotulo="+ Incluir bloco" variante="secundario" testID="incluir-bloco" onPress={() => onChange({ ...estrutura, blocos: [...estrutura.blocos, ''] })} /> : null}
-      <Campo rotulo="Subsolos" valor={estrutura.subsolos} onChange={(valor) => onChange({ ...estrutura, subsolos: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Quantos andares abaixo do térreo. Zero se não tem." testID="estrutura-subsolos" />
-      <Campo rotulo="Andares acima do térreo" valor={estrutura.andares} onChange={(valor) => onChange({ ...estrutura, andares: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Sem contar o térreo nem a cobertura." testID="estrutura-andares" />
-      <Interruptor rotulo="Tem cobertura" valor={estrutura.cobertura} onChange={(valor) => onChange({ ...estrutura, cobertura: valor })} desabilitado={!editavel} />
-      {estrutura.andaresExtras.map((extra, indice) => (
-        <View key={`extra-${indice}`} style={{ gap: 8 }}>
-          <Campo rotulo={`Andar extra ${indice + 1}`} valor={extra} onChange={(valor) => trocar('andaresExtras', indice, valor)} editavel={editavel} dica="Por exemplo Mezanino ou Pilotis." testID={`estrutura-extra-${indice}`} />
-          {editavel ? <Botao rotulo="Excluir andar extra" variante="secundario" onPress={() => tirar('andaresExtras', indice)} /> : null}
-        </View>
-      ))}
-      {editavel ? <Botao rotulo="+ Incluir andar extra" variante="secundario" testID="incluir-andar-extra" onPress={() => onChange({ ...estrutura, andaresExtras: [...estrutura.andaresExtras, ''] })} /> : null}
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>{`Andares na lista (${andares.length}): ${andares.join(', ')}.`}</Text>
-      {erro ? <Text style={{ color: tema.perigo }}>{erro}</Text> : null}
+      <SecaoDaFicha titulo="Estrutura do prédio" />
+      <View style={ficha.bloco}>
+        <Text style={ficha.detalhe}>Daqui saem as listas de bloco e de andar das unidades. Ninguém digita andar nem bloco: escolhe na lista.</Text>
+        {estrutura.blocos.map((bloco, indice) => (
+          <View key={`bloco-${indice}`} style={{ gap: 8 }}>
+            <Campo rotulo={`Bloco ${indice + 1}`} valor={bloco} onChange={(valor) => trocar('blocos', indice, valor)} editavel={editavel} testID={`estrutura-bloco-${indice}`} />
+            {editavel ? <Botao rotulo="Excluir bloco" variante="secundario" onPress={() => tirar('blocos', indice)} /> : null}
+          </View>
+        ))}
+        {editavel ? <Botao rotulo="+ Incluir bloco" variante="secundario" testID="incluir-bloco" onPress={() => onChange({ ...estrutura, blocos: [...estrutura.blocos, ''] })} /> : null}
+        <Campo rotulo="Subsolos" valor={estrutura.subsolos} onChange={(valor) => onChange({ ...estrutura, subsolos: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Quantos andares abaixo do térreo. Zero se não tem." testID="estrutura-subsolos" />
+        <Campo rotulo="Andares acima do térreo" valor={estrutura.andares} onChange={(valor) => onChange({ ...estrutura, andares: soNumeros(valor) })} teclado="number-pad" editavel={editavel} dica="Sem contar o térreo nem a cobertura." testID="estrutura-andares" />
+        <Interruptor rotulo="Tem cobertura" valor={estrutura.cobertura} onChange={(valor) => onChange({ ...estrutura, cobertura: valor })} desabilitado={!editavel} />
+        {estrutura.andaresExtras.map((extra, indice) => (
+          <View key={`extra-${indice}`} style={{ gap: 8 }}>
+            <Campo rotulo={`Andar extra ${indice + 1}`} valor={extra} onChange={(valor) => trocar('andaresExtras', indice, valor)} editavel={editavel} dica="Por exemplo Mezanino ou Pilotis." testID={`estrutura-extra-${indice}`} />
+            {editavel ? <Botao rotulo="Excluir andar extra" variante="secundario" onPress={() => tirar('andaresExtras', indice)} /> : null}
+          </View>
+        ))}
+        {editavel ? <Botao rotulo="+ Incluir andar extra" variante="secundario" testID="incluir-andar-extra" onPress={() => onChange({ ...estrutura, andaresExtras: [...estrutura.andaresExtras, ''] })} /> : null}
+        <Text style={{ color: tema.apagado, fontSize: 13 }}>{`Andares na lista (${andares.length}): ${andares.join(', ')}.`}</Text>
+        {erro ? <Text style={{ color: tema.perigo }}>{erro}</Text> : null}
+      </View>
     </>
   )
 }
@@ -116,99 +118,148 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
   }
   return (
-    <Tela titulo={obra ? 'Editar obra' : 'Nova obra'}>
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Campo rotulo="Nome" valor={entrada.nome} onChange={(valor) => atualizar('nome', valor)} erro={formulario.erros.nome} testID="obra-nome" />
-      <Campo rotulo="Endereço (rua, avenida)" valor={entrada.endereco} onChange={(valor) => atualizar('endereco', valor)} />
-      <Campo rotulo="Número" valor={entrada.numero ?? ''} onChange={(valor) => atualizar('numero', valor)} />
-      <Campo rotulo="Quadra" valor={entrada.quadra ?? ''} onChange={(valor) => atualizar('quadra', valor)} />
-      <Campo rotulo="Lote" valor={entrada.lote ?? ''} onChange={(valor) => atualizar('lote', valor)} />
-      <Campo rotulo="Bairro ou loteamento" valor={entrada.bairro ?? ''} onChange={(valor) => atualizar('bairro', valor)} />
-      <Campo rotulo="CEP" valor={entrada.cep ?? ''} onChange={(valor) => atualizar('cep', formatarCep(valor))} teclado="number-pad" />
-      <Campo rotulo="Comarca do contrato (foro)" valor={entrada.comarca ?? ''} onChange={(valor) => atualizar('comarca', valor)} />
-      <Campo rotulo="Cidade" valor={entrada.cidade} onChange={(valor) => atualizar('cidade', valor)} />
-      <Seletor
-        rotulo="UF"
-        valor={entrada.uf || null}
-        permitirVazio
-        opcoes={['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'].map((uf) => ({ valor: uf, rotulo: uf }))}
-        onChange={(valor) => atualizar('uf', valor ?? '')}
-        erro={formulario.erros.uf}
-      />
-      {statusTravado ? (
-        <Faixa texto={`Status atual: ${obra?.status}. A mudança para obra concluída ou empreendimento finalizado fica na etapa de encerramento, só com o administrador geral.`} />
-      ) : (
+    <SecaoUnidades
+      titulo={obra ? 'Editar obra' : 'Nova obra'}
+      subtitulo={obra ? semGritar(obra.nome) : undefined}
+      erro={formulario.erro}
+      base={base}
+      usuarioId={usuario.id}
+      obraIdInicial={obraId ?? null}
+      entrada={entrada}
+      unidades={base.unidades}
+      podeLancar={pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')}
+      salvando={formulario.salvando}
+      onExecutar={formulario.executar}
+      onErro={formulario.setErro}
+    >
+      <SecaoDaFicha titulo="Identificação" />
+      <View style={ficha.bloco}>
+        <Campo rotulo="Nome" valor={entrada.nome} onChange={(valor) => atualizar('nome', valor)} erro={formulario.erros.nome} testID="obra-nome" />
+      </View>
+      <SecaoDaFicha titulo="Endereço" />
+      <View style={ficha.bloco}>
+        <Campo rotulo="Endereço (rua, avenida)" valor={entrada.endereco} onChange={(valor) => atualizar('endereco', valor)} />
+        <View style={estilos.par}>
+          <View style={estilos.metade}>
+            <Campo rotulo="Número" valor={entrada.numero ?? ''} onChange={(valor) => atualizar('numero', valor)} />
+          </View>
+          <View style={estilos.metade}>
+            <Campo rotulo="Quadra" valor={entrada.quadra ?? ''} onChange={(valor) => atualizar('quadra', valor)} />
+          </View>
+        </View>
+        <View style={estilos.par}>
+          <View style={estilos.metade}>
+            <Campo rotulo="Lote" valor={entrada.lote ?? ''} onChange={(valor) => atualizar('lote', valor)} />
+          </View>
+          <View style={estilos.metade}>
+            <Campo rotulo="CEP" valor={entrada.cep ?? ''} onChange={(valor) => atualizar('cep', formatarCep(valor))} teclado="number-pad" />
+          </View>
+        </View>
+        <Campo rotulo="Bairro ou loteamento" valor={entrada.bairro ?? ''} onChange={(valor) => atualizar('bairro', valor)} />
+        <View style={estilos.par}>
+          <View style={estilos.metade}>
+            <Campo rotulo="Cidade" valor={entrada.cidade} onChange={(valor) => atualizar('cidade', valor)} />
+          </View>
+          <View style={estilos.metade}>
+            <Seletor
+              rotulo="UF"
+              valor={entrada.uf || null}
+              permitirVazio
+              opcoes={['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'].map((uf) => ({ valor: uf, rotulo: uf }))}
+              onChange={(valor) => atualizar('uf', valor ?? '')}
+              erro={formulario.erros.uf}
+            />
+          </View>
+        </View>
+        <Campo rotulo="Comarca do contrato (foro)" valor={entrada.comarca ?? ''} onChange={(valor) => atualizar('comarca', valor)} />
+      </View>
+      <SecaoDaFicha titulo="Situação e prazos" />
+      <View style={ficha.bloco}>
+        {statusTravado ? (
+          <Faixa texto={`Status atual: ${obra?.status}. A mudança para obra concluída ou empreendimento finalizado fica na etapa de encerramento, só com o administrador geral.`} />
+        ) : (
+          <Seletor
+            rotulo="Status"
+            valor={entrada.status}
+            opcoes={STATUS_EDITAVEIS_ETAPA1.map((item) => ({ valor: item, rotulo: item }))}
+            onChange={(valor) => atualizar('status', (valor ?? 'EM PLANEJAMENTO') as StatusEmpreendimento)}
+            erro={formulario.erros.status}
+            dica="Obra concluída e empreendimento finalizado não se marcam por aqui."
+          />
+        )}
+        <View style={estilos.par}>
+          <View style={estilos.metade}>
+            <CampoData rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', valor)} erro={formulario.erros.inicio} />
+          </View>
+          <View style={estilos.metade}>
+            <CampoData rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', valor)} erro={formulario.erros.previsaoTermino} />
+          </View>
+        </View>
+        <CampoData rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', valor)} erro={formulario.erros.dataInicioVendas} />
+      </View>
+      <SecaoDaFicha titulo="Área e valor" />
+      <View style={ficha.bloco}>
+        <View style={estilos.par}>
+          <View style={estilos.metade}>
+            <CampoDecimal rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} />
+          </View>
+          <View style={estilos.metade}>
+            <CampoValor rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} />
+          </View>
+        </View>
+        <Text style={ficha.detalhe}>Os dois são opcionais. Sem a área total, os indicadores por m² usam a soma das unidades. O capital previsto é o valor planejado; o investimento real vem dos lançamentos.</Text>
+      </View>
+      <SecaoDaFicha titulo="Responsáveis" />
+      <View style={ficha.bloco}>
         <Seletor
-          rotulo="Status"
-          valor={entrada.status}
-          opcoes={STATUS_EDITAVEIS_ETAPA1.map((item) => ({ valor: item, rotulo: item }))}
-          onChange={(valor) => atualizar('status', (valor ?? 'EM PLANEJAMENTO') as StatusEmpreendimento)}
-          erro={formulario.erros.status}
-          dica="Obra concluída e empreendimento finalizado não se marcam por aqui."
+          rotulo="Engenheiro"
+          valor={entrada.engenheiroId}
+          permitirVazio
+          opcoes={engenheiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeExibicaoPessoa(pessoa) }))}
+          onChange={(valor) => atualizar('engenheiroId', valor)}
+          erro={formulario.erros.engenheiroId}
+          dica={engenheiros.length === 0
+            ? 'Nenhum engenheiro no cadastro. Cadastre o parceiro marcando "Engenheiro" e volte aqui.'
+            : `${engenheiros.length} ${engenheiros.length === 1 ? 'engenheiro cadastrado' : 'engenheiros cadastrados'}. Toque para escolher e vincular à obra.`}
         />
-      )}
-      <CampoData rotulo="Início" valor={entrada.inicio} onChange={(valor) => atualizar('inicio', valor)} erro={formulario.erros.inicio} />
-      <CampoData rotulo="Previsão de término" valor={entrada.previsaoTermino} onChange={(valor) => atualizar('previsaoTermino', valor)} erro={formulario.erros.previsaoTermino} />
-      <CampoData rotulo="Início de vendas" valor={entrada.dataInicioVendas} onChange={(valor) => atualizar('dataInicioVendas', valor)} erro={formulario.erros.dataInicioVendas} />
-      <CampoDecimal rotulo="Área total (m²)" valor={entrada.areaTotal} onChange={(valor) => atualizar('areaTotal', valor)} erro={formulario.erros.areaTotal} dica="Opcional. Se ficar vazia, os indicadores por m² usarão a soma das unidades." />
-      <CampoValor rotulo="Capital previsto (R$)" valor={entrada.capitalInvestido} onChange={(valor) => atualizar('capitalInvestido', valor)} erro={formulario.erros.capitalInvestido} dica="Opcional. Valor planejado para a obra. O investimento real virá dos lançamentos." />
-      <Seletor
-        rotulo="Engenheiro"
-        valor={entrada.engenheiroId}
-        permitirVazio
-        opcoes={engenheiros.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeExibicaoPessoa(pessoa) }))}
-        onChange={(valor) => atualizar('engenheiroId', valor)}
-        erro={formulario.erros.engenheiroId}
-        dica={engenheiros.length === 0
-          ? 'Nenhum engenheiro no cadastro. Cadastre o parceiro marcando "Engenheiro" e volte aqui.'
-          : `${engenheiros.length} ${engenheiros.length === 1 ? 'engenheiro cadastrado' : 'engenheiros cadastrados'}. Toque para escolher e vincular à obra.`}
-      />
-      {engenheiros.length === 0 ? (
-        <Botao rotulo="Cadastrar engenheiro" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} testID="cadastrar-engenheiro" />
-      ) : null}
-      <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
-      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Equipe da obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>É o mesmo vínculo de Obras em que atua, na ficha do usuário.</Text>
-      {masters.map((item) => (
-        <Text key={item.id} style={{ color: tema.apagado }}>{item.nome} vê todas as obras</Text>
-      ))}
-      {equipe.length === 0 ? <Faixa texto="Não há outros usuários para marcar." /> : null}
-      {!podeEquipe ? <Faixa texto="Só quem gerencia usuários altera a equipe." /> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {equipe.map((item) => {
-          const marcada = entrada.equipeIds.includes(item.id)
-          return (
-            <Pressable
-              key={item.id}
-              disabled={!podeEquipe}
-              testID={`equipe-${item.id}`}
-              onPress={() => alternarEquipe(item.id)}
-              style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, opacity: podeEquipe ? 1 : 0.7 }}
-            >
-              <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{item.nome}</Text>
-            </Pressable>
-          )
-        })}
+        {engenheiros.length === 0 ? (
+          <Botao rotulo="Cadastrar engenheiro" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} testID="cadastrar-engenheiro" />
+        ) : null}
+        <Campo rotulo="Observações" valor={entrada.observacoes} onChange={(valor) => atualizar('observacoes', valor)} multilinha />
+        <Text style={ficha.forte}>Equipe da obra</Text>
+        <Text style={ficha.detalhe}>É o mesmo vínculo de Obras em que atua, na ficha do usuário.</Text>
+        {masters.map((item) => (
+          <Text key={item.id} style={{ color: tema.apagado }}>{item.nome} vê todas as obras</Text>
+        ))}
+        {equipe.length === 0 ? <Faixa texto="Não há outros usuários para marcar." /> : null}
+        {!podeEquipe ? <Faixa texto="Só quem gerencia usuários altera a equipe." /> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {equipe.map((item) => {
+            const marcada = entrada.equipeIds.includes(item.id)
+            return (
+              <Pressable
+                key={item.id}
+                disabled={!podeEquipe}
+                testID={`equipe-${item.id}`}
+                onPress={() => alternarEquipe(item.id)}
+                style={{ height: 40, justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12, opacity: podeEquipe ? 1 : 0.7 }}
+              >
+                <Text numberOfLines={1} style={{ color: marcada ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{item.nome}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
       </View>
       <SecaoEstrutura estrutura={entrada.estrutura} onChange={(estrutura) => atualizar('estrutura', estrutura)} erro={formulario.erros.estrutura} editavel />
-      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Campos da obra</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>O campo entra em todas as unidades desta obra.</Text>
-      {entrada.campos.map((campo, indice) => (
-        <Campo key={campo.id ?? indice} rotulo="Nome do campo" valor={campo.nome} erro={formulario.erros[`campo-${indice}`] ?? formulario.erros.campos} onChange={(valor) => atualizar('campos', entrada.campos.map((item, i) => i === indice ? { ...item, nome: valor } : item))} />
-      ))}
-      <Botao rotulo="+ Incluir campo" variante="secundario" testID="incluir-campo-obra" onPress={() => atualizar('campos', [...entrada.campos, { id: `campo-${Date.now()}`, nome: '' }])} />
-      <SecaoUnidades
-        base={base}
-        usuarioId={usuario.id}
-        obraIdInicial={obraId ?? null}
-        entrada={entrada}
-        unidades={base.unidades}
-        podeLancar={pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'unidades', 'lancar')}
-        salvando={formulario.salvando}
-        onExecutar={formulario.executar}
-        onErro={formulario.setErro}
-      />
-    </Tela>
+      <SecaoDaFicha titulo="Campos da obra" />
+      <View style={ficha.bloco}>
+        <Text style={ficha.detalhe}>O campo entra em todas as unidades desta obra.</Text>
+        {entrada.campos.map((campo, indice) => (
+          <Campo key={campo.id ?? indice} rotulo="Nome do campo" valor={campo.nome} erro={formulario.erros[`campo-${indice}`] ?? formulario.erros.campos} onChange={(valor) => atualizar('campos', entrada.campos.map((item, i) => i === indice ? { ...item, nome: valor } : item))} />
+        ))}
+        <Botao rotulo="+ Incluir campo" variante="secundario" testID="incluir-campo-obra" onPress={() => atualizar('campos', [...entrada.campos, { id: `campo-${Date.now()}`, nome: '' }])} />
+      </View>
+    </SecaoUnidades>
   )
 }
 
@@ -279,7 +330,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
             ))}
           </>
         ) : null}
-      </View>
+        </View>
     </Tela>
   )
 }
@@ -387,7 +438,12 @@ function paraEntrada(linha: LinhaUnidade, campos: { id?: string }[]): EntradaUni
   }
 }
 
+/** A tela inteira da obra: o formulário entra como `children`, e as unidades e o botão de salvar ficam aqui. */
 function SecaoUnidades({
+  titulo,
+  subtitulo,
+  erro,
+  children,
   base,
   usuarioId,
   obraIdInicial,
@@ -398,6 +454,10 @@ function SecaoUnidades({
   onExecutar,
   onErro,
 }: {
+  titulo: string
+  subtitulo?: string
+  erro: string | null
+  children: ReactNode
   base: import('@/domain/tipos').BaseDados
   usuarioId: string
   obraIdInicial: string | null
@@ -413,6 +473,9 @@ function SecaoUnidades({
   const [linhas, setLinhas] = useState<LinhaUnidade[]>(() => linhasDasUnidades(unidades.filter((item) => item.obraId === obraIdInicial)))
   const [aviso, setAviso] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState<number | null>(null)
+  // As unidades já salvas ficam fechadas em uma linha; as novas vêm abertas.
+  const [abertas, setAbertas] = useState<string[]>([])
+  const abrir = (chave: string) => setAbertas((atual) => (atual.includes(chave) ? atual : [...atual, chave]))
   // Só na obra nova: já criar com as etapas do modelo.
   const [incluirModelo, setIncluirModelo] = useState(true)
   const etapasDoModelo = base.modeloEtapas.length || ETAPAS_MODELO.length
@@ -467,6 +530,7 @@ function SecaoUnidades({
       : criarUnidade(obra.base, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
     if (!resultado.ok) {
       setAviso(textoDoErro(resultado, indice))
+      abrir(linha.chave)
       return
     }
     setLinhas((atual) => atual.map((item, i) => (i === indice ? { ...item, id: resultado.id ?? item.id } : item)))
@@ -500,6 +564,7 @@ function SecaoUnidades({
         : criarUnidade(baseAtual, usuarioId, obra.id, paraEntrada(linha, entrada.campos), relogio)
       if (!resultado.ok) {
         setAviso(textoDoErro(resultado, indice))
+        abrir(linha.chave)
         await onExecutar({ ok: true, base: baseAtual, id: obra.id }, 'ficar')
         return
       }
@@ -516,92 +581,135 @@ function SecaoUnidades({
   }
 
   return (
-    <>
+    <Tela
+      titulo={titulo}
+      tituloMenor
+      subtitulo={subtitulo}
+      subtituloDiscreto
+      compacto={false}
+      filete
+      rodape={(
+        <>
+          {erro ? <Faixa tom="erro" texto={erro} /> : null}
+          {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
+          <Botao rotulo={salvando ? 'Salvando…' : 'Salvar obra'} desabilitado={salvando} testID="salvar-obra" onPress={() => void salvarObra()} />
+        </>
+      )}
+    >
+      <View style={ficha.folha}>
+      {children}
       {obraIdInicial === null ? (
         <>
-          <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Cronograma</Text>
-          <Interruptor rotulo="Incluir as etapas e sub-etapas do modelo" valor={incluirModelo} onChange={setIncluirModelo} desabilitado={idObra !== null} testID="incluir-etapas-do-modelo" />
-          <Text style={{ color: tema.apagado, fontSize: 13 }}>{incluirModelo ? `${etapasDoModelo} etapas do modelo serão criadas.` : 'Você pode incluir depois, no Cronograma.'}</Text>
+          <SecaoDaFicha titulo="Cronograma" />
+          <View style={ficha.bloco}>
+            <Interruptor rotulo="Incluir as etapas e sub-etapas do modelo" valor={incluirModelo} onChange={setIncluirModelo} desabilitado={idObra !== null} testID="incluir-etapas-do-modelo" />
+            <Text style={ficha.detalhe}>{incluirModelo ? `${etapasDoModelo} etapas do modelo serão criadas.` : 'Você pode incluir depois, no Cronograma.'}</Text>
+          </View>
         </>
       ) : null}
-      <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>Unidades</Text>
-      <Text style={{ color: tema.apagado, fontSize: 13 }}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
-      {podeLancar ? (
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-          <View style={{ flex: 1 }}>
-            <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
+      <SecaoDaFicha titulo="Unidades" direita={String(linhas.length)} />
+      <View style={ficha.bloco}>
+        <Text style={ficha.detalhe}>A unidade pertence a esta obra e pode ser excluída enquanto não tiver venda. Se houver erro, corrija o cadastro ou exclua a linha. O número do apartamento não é gerado.</Text>
+        {podeLancar ? (
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <Campo rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} teclado="numeric" testID="quantidade-unidades" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Botao
+                rotulo="Criar linhas"
+                variante="secundario"
+                testID="gerar-unidades"
+                onPress={() => {
+                  const total = Number(quantidade)
+                  if (!Number.isFinite(total) || total < 1) {
+                    onErro('Informe a quantidade de unidades.')
+                    return
+                  }
+                  onErro(null)
+                  setLinhas((atual) => [...atual, ...criarLinhasEmBranco(total, entrada.campos.filter((campo) => campo.id).map((campo) => ({ id: campo.id ?? '' })), atual.length)])
+                }}
+              />
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Botao
-              rotulo="Criar linhas"
-              variante="secundario"
-              testID="gerar-unidades"
-              onPress={() => {
-                const total = Number(quantidade)
-                if (!Number.isFinite(total) || total < 1) {
-                  onErro('Informe a quantidade de unidades.')
-                  return
-                }
-                onErro(null)
-                setLinhas((atual) => [...atual, ...criarLinhasEmBranco(total, entrada.campos.filter((campo) => campo.id).map((campo) => ({ id: campo.id ?? '' })), atual.length)])
-              }}
-            />
-          </View>
-        </View>
-      ) : null}
-      {aviso ? <Faixa tom="alerta" texto={aviso} /> : null}
-      {podeLancar && linhas.some((linha) => !linha.id) ? (
-        <Botao
-          rotulo={`Excluir as ${linhas.filter((linha) => !linha.id).length} linhas não salvas`}
-          variante="secundario"
-          testID="limpar-linhas-nao-salvas"
-          onPress={() => setLinhas((atual) => atual.filter((linha) => linha.id))}
-        />
-      ) : null}
+        ) : null}
+        {podeLancar && linhas.some((linha) => !linha.id) ? (
+          <Botao
+            rotulo={`Excluir as ${linhas.filter((linha) => !linha.id).length} linhas não salvas`}
+            variante="secundario"
+            testID="limpar-linhas-nao-salvas"
+            onPress={() => setLinhas((atual) => atual.filter((linha) => linha.id))}
+          />
+        ) : null}
+      </View>
       {linhas.map((linha, indice) => {
         const repetida = duplicadas.has(indice)
+        const aberta = !linha.id || repetida || abertas.includes(linha.chave)
+        const resumo = [linha.bloco, linha.andar, linha.area ? `${linha.area} m²` : ''].filter(Boolean).join(' · ')
         return (
-          <View key={linha.chave} style={{ gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: repetida ? tema.perigo : tema.borda, padding: 12 }}>
-            <Text style={{ color: tema.tinta, fontWeight: '700' }}>{`Unidade ${indice + 1}`}</Text>
-            {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
-            {blocosLista.length > 0 || linha.bloco ? (
-              <Seletor rotulo="Bloco" valor={linha.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(blocosLista, linha.bloco))} onChange={(valor) => alterar(indice, 'bloco', valor ?? '')} editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
-            ) : null}
-            <Seletor rotulo="Andar" valor={linha.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(andaresLista, linha.andar))} onChange={(valor) => alterar(indice, 'andar', valor ?? '')} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
-            <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
-            <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
-            <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
-            {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
-              <Campo
-                key={campo.id}
-                rotulo={campo.nome}
-                valor={linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
-                editavel={podeLancar}
-                onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
-              />
-            ))}
-            {podeLancar && linha.id ? (
-              confirmando === indice ? (
-                <View style={{ gap: 8 }}>
-                  <Faixa tom="alerta" texto={`Excluir a unidade ${linha.numero || indice + 1}? Isso não pode ser desfeito.`} />
-                  <Botao rotulo="Sim, excluir" variante="perigo" testID={`confirmar-exclusao-${indice}`} onPress={() => void excluirLinhaSalva(indice)} />
-                  <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmando(null)} />
-                </View>
-              ) : (
-                <Botao rotulo="Excluir linha" variante="perigo" testID={`excluir-linha-salva-${indice}`} onPress={() => setConfirmando(indice)} />
-              )
-            ) : null}
-            {podeLancar && !linha.id ? (
-              <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
-            ) : null}
-            {podeLancar ? (
-              <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
+          <View key={linha.chave}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: aberta }}
+              testID={`abrir-unidade-${indice}`}
+              disabled={!linha.id}
+              onPress={() => setAbertas((atual) => (atual.includes(linha.chave) ? atual.filter((item) => item !== linha.chave) : [...atual, linha.chave]))}
+              style={[ficha.bloco, ficha.linha]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={ficha.forte}>{linha.numero.trim() ? `Apto ${linha.numero}` : `Unidade ${indice + 1}`}</Text>
+                {resumo ? <Text style={ficha.detalhe}>{resumo}</Text> : null}
+              </View>
+              {linha.id ? <Text style={{ color: tema.douradoTexto }}>{aberta ? '▴' : '▾'}</Text> : null}
+            </Pressable>
+            {aberta ? (
+            <View style={ficha.bloco}>
+              {repetida ? <Faixa tom="alerta" texto="Bloco e número repetidos nesta obra. O salvar desta linha fica bloqueado até corrigir." /> : null}
+              {blocosLista.length > 0 || linha.bloco ? (
+                <Seletor rotulo="Bloco" valor={linha.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(blocosLista, linha.bloco))} onChange={(valor) => alterar(indice, 'bloco', valor ?? '')} editavel={podeLancar} testID={`unidade-bloco-${indice}`} />
+              ) : null}
+              <Seletor rotulo="Andar" valor={linha.andar || null} opcoes={listaDeOpcoes(opcoesComValorAtual(andaresLista, linha.andar))} onChange={(valor) => alterar(indice, 'andar', valor ?? '')} editavel={podeLancar} testID={`unidade-andar-${indice}`} />
+              <Campo rotulo="Número do apartamento" valor={linha.numero} onChange={(valor) => alterar(indice, 'numero', valor)} editavel={podeLancar} testID={`unidade-numero-${indice}`} />
+              <CampoDecimal rotulo="Área (m²)" valor={linha.area} onChange={(valor) => alterar(indice, 'area', valor)} editavel={podeLancar} testID={`unidade-area-${indice}`} />
+              <Campo rotulo="Características" valor={linha.caracteristicas} onChange={(valor) => alterar(indice, 'caracteristicas', valor)} editavel={podeLancar} testID={`unidade-caracteristicas-${indice}`} />
+              {entrada.campos.filter((campo) => campo.nome.trim() && campo.id).map((campo) => (
+                <Campo
+                  key={campo.id}
+                  rotulo={campo.nome}
+                  valor={linha.valoresCampos.find((item) => item.campoId === campo.id)?.valor ?? ''}
+                  editavel={podeLancar}
+                  onChange={(valor) => alterarCampo(indice, campo.id ?? '', valor)}
+                />
+              ))}
+              {podeLancar && linha.id ? (
+                confirmando === indice ? (
+                  <View style={{ gap: 8 }}>
+                    <Faixa tom="alerta" texto={`Excluir a unidade ${linha.numero || indice + 1}? Isso não pode ser desfeito.`} />
+                    <Botao rotulo="Sim, excluir" variante="perigo" testID={`confirmar-exclusao-${indice}`} onPress={() => void excluirLinhaSalva(indice)} />
+                    <Botao rotulo="Cancelar" variante="secundario" onPress={() => setConfirmando(null)} />
+                  </View>
+                ) : (
+                  <Botao rotulo="Excluir linha" variante="perigo" testID={`excluir-linha-salva-${indice}`} onPress={() => setConfirmando(indice)} />
+                )
+              ) : null}
+              {podeLancar && !linha.id ? (
+                <Botao rotulo="Excluir linha" variante="perigo" testID={`remover-linha-${indice}`} onPress={() => setLinhas((atual) => atual.filter((_, i) => i !== indice))} />
+              ) : null}
+              {podeLancar ? (
+                <Botao rotulo="Salvar linha" variante="secundario" desabilitado={salvando || repetida} testID={`salvar-linha-${indice}`} onPress={() => void salvarLinha(indice)} />
+              ) : null}
+            </View>
             ) : null}
           </View>
         )
       })}
-      <Botao rotulo={salvando ? 'Salvando…' : 'Salvar obra'} desabilitado={salvando} testID="salvar-obra" onPress={() => void salvarObra()} />
-    </>
+      </View>
+    </Tela>
   )
 }
+
+const estilos = StyleSheet.create({
+  par: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  metade: { flex: 1, minWidth: 0 },
+})
 

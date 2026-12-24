@@ -2,7 +2,7 @@ import { avisosPadrao } from '@/domain/avisos'
 import { describe, expect, it } from 'vitest'
 import { alertasDeDocumentos, ordenarEmAndamento, textoAlertas } from '@/domain/andamento'
 import { marcarVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade, validarAntecedencia, validarValidade } from '@/domain/documentos'
-import { atualizarObra, criarDocumento, criarObra, novaRevisao, type EntradaObra } from '@/domain/operacoes'
+import { atualizarObra, criarDocumento, criarObra, excluirDocumento, novaRevisao, type EntradaObra } from '@/domain/operacoes'
 import { entradaEstruturaVazia, estruturaVazia } from '@/domain/estrutura'
 import { permissoesPadrao } from '@/domain/permissoes'
 import type { BaseDados, RevisaoDocumento } from '@/domain/tipos'
@@ -243,6 +243,35 @@ describe('documento sem tipo', () => {
     if (!criado.ok || !criado.id) throw new Error('não criou')
     const revisado = novaRevisao(criado.base, 'u-eng', criado.id, { validade: '31/12/2027', arquivo }, relogio)
     expect(revisado.ok && revisado.base.documentos[0]).toMatchObject({ validade: '2027-12-31', antecedenciaDias: 60 })
+  })
+})
+
+describe('documento sem arquivo', () => {
+  const entrada = { ambito: 'OBRA' as const, obraId: 'obra-1', tipoDocumentoId: '', titulo: 'Vistoria da Caixa', validade: '', arquivo: null }
+  function criar() {
+    const criado = criarDocumento(dados(), 'u-rafael', entrada, relogio)
+    if (!criado.ok || !criado.id) throw new Error('não criou')
+    return { base: criado.base, id: criado.id }
+  }
+
+  it('salva sem revisão e aceita atualizar só a validade', () => {
+    const { base, id } = criar()
+    expect(base.revisoes).toHaveLength(0)
+    const comValidade = novaRevisao(base, 'u-rafael', id, { validade: '31/12/2026', arquivo: null }, relogio)
+    expect(comValidade.ok && comValidade.base.documentos[0]!.validade).toBe('2026-12-31')
+  })
+
+  it('depois que tem arquivo, a nova revisão exige arquivo', () => {
+    const { base, id } = criar()
+    const anexado = novaRevisao(base, 'u-rafael', id, { validade: '', arquivo }, relogio)
+    if (!anexado.ok) throw new Error('não anexou')
+    expect(novaRevisao(anexado.base, 'u-rafael', id, { validade: '', arquivo: null }, relogio).ok).toBe(false)
+  })
+
+  it('excluir tira o registro da lista, sem pedir motivo', () => {
+    const { base, id } = criar()
+    const excluido = excluirDocumento(base, 'u-rafael', id, '', relogio)
+    expect(excluido.ok && excluido.base.documentos).toHaveLength(0)
   })
 })
 

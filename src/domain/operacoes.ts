@@ -702,7 +702,8 @@ export type EntradaDocumento = {
   tipoDocumentoId: string
   titulo: string
   validade: string
-  arquivo: ArquivoRevisao
+  /** Opcional: há documento que fica com o órgão, como a vistoria da Caixa. */
+  arquivo: ArquivoRevisao | null
   unidadeId?: string | null
   /** Dias de aviso, só para documento sem tipo. Vazio: vale o padrão. */
   antecedencia?: string
@@ -757,7 +758,9 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
     unidadeId = unidade.id
   }
   if (!entrada.titulo.trim()) return { ok: false, erro: 'Informe o título.', erros: { titulo: 'Informe o título.' } }
-  if (!entrada.arquivo.nomeArquivo.trim()) return { ok: false, erro: 'Anexe o arquivo da revisão.', erros: { arquivo: 'Anexe o arquivo da revisão.' } }
+  const doDocumento = base.revisoes.filter((revisao) => revisao.documentoId === documentoId)
+  // Sem arquivo só quem ainda não tem nenhum: aí dá para registrar ou atualizar só a validade.
+  if (entrada.arquivo ? !entrada.arquivo.nomeArquivo.trim() : doDocumento.length > 0) return { ok: false, erro: 'Anexe o arquivo da revisão.', erros: { arquivo: 'Anexe o arquivo da revisão.' } }
   // Sem tipo (ou numa nova revisão), a validade é opcional.
   const validade = validarValidade({ temValidade: tipo && !revisando ? tipo.temValidade : Boolean(entrada.validade.trim()) }, entrada.validade)
   if (!validade.ok) return { ok: false, erro: validade.erro, erros: { validade: validade.erro } }
@@ -772,7 +775,7 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
   const documentos = documentoId
     ? base.documentos.map((item) => (item.id === id ? { ...item, titulo: entrada.titulo.trim(), validade: validade.validade } : item))
     : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade, ...(antecedenciaDias !== null ? { antecedenciaDias } : {}) }]
-  const doDocumento = base.revisoes.filter((revisao) => revisao.documentoId === id)
+  if (!entrada.arquivo) return { ok: true, id, base: { ...base, documentos } }
   const nova = {
     id: relogio.novoId(),
     documentoId: id,
@@ -800,7 +803,6 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
 export function excluirDocumento(base: BaseDados, autorId: string, documentoId: string, motivo: string, relogio: Relogio): Resultado {
   const documento = base.documentos.find((item) => item.id === documentoId)
   if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
-  if (!motivo.trim()) return { ok: false, erro: 'Informe o motivo da exclusão.', erros: { motivo: 'Informe o motivo da exclusão.' } }
   const atual = ator(base, autorId)
   if (!atual) return { ok: false, erro: SEM_PERMISSAO }
   const modulo: Modulo = documento.ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra'
@@ -811,6 +813,11 @@ export function excluirDocumento(base: BaseDados, autorId: string, documentoId: 
   const podeVer = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'ver', contexto)
   const podeExcluir = pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, modulo, 'excluir', contexto)
   if (!podeVer || !podeExcluir) return { ok: false, erro: SEM_PERMISSAO }
+  // Sem nenhum arquivo não há histórico a guardar: o registro sai da lista.
+  if (!base.revisoes.some((item) => item.documentoId === documentoId)) {
+    return { ok: true, base: { ...base, documentos: base.documentos.filter((item) => item.id !== documentoId) } }
+  }
+  if (!motivo.trim()) return { ok: false, erro: 'Informe o motivo da exclusão.', erros: { motivo: 'Informe o motivo da exclusão.' } }
   const vigente = base.revisoes.find((item) => item.documentoId === documentoId && item.vigente && !item.excluida)
   if (!vigente) return { ok: false, erro: 'Não há revisão vigente para excluir.' }
   return {

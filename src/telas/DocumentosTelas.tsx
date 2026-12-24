@@ -98,7 +98,7 @@ function LinhaDocumento({ base, documento }: { base: BaseDados; documento: Docum
   return (
     <LinhaDaFicha
       titulo={documento.titulo}
-      detalhe={[unidade ? rotuloUnidade(unidade) : '', vigente ? rotuloRevisao(vigente.numero) : 'sem revisão', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', textoSituacaoValidade(situacao)].filter(Boolean).join(' · ')}
+      detalhe={[unidade ? rotuloUnidade(unidade) : '', vigente ? rotuloRevisao(vigente.numero) : 'sem arquivo', documento.validade ? `validade ${formatarDataIso(documento.validade)}` : '', textoSituacaoValidade(situacao)].filter(Boolean).join(' · ')}
       direita={etiqueta}
       onPress={() => router.push(`/documentos/${documento.id}`)}
     />
@@ -215,10 +215,6 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
             desabilitado={formulario.salvando}
             testID="salvar-documento"
             onPress={() => {
-              if (!arquivo) {
-                formulario.setErro('Anexe o arquivo da revisão.')
-                return
-              }
               const resultado = criarDocumento(base, usuario.id, {
                 ambito,
                 obraId: ambito === 'OBRA' ? obraId : null,
@@ -256,9 +252,9 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
           <CampoData rotulo="Validade (opcional)" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Preencha se o documento vence." />
           {validade ? <Campo rotulo="Avisar quantos dias antes" valor={antecedencia} onChange={(texto) => setAntecedencia(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.antecedencia} /> : null}
         </View>
-        <SecaoDaFicha titulo="Arquivo" />
+        <SecaoDaFicha titulo="Arquivo (opcional)" />
         <View style={ficha.bloco}>
-          <Text style={ficha.detalhe}>Anexe o PDF, a foto ou outro arquivo. Ele vira a revisão 01 do documento.</Text>
+          <Text style={ficha.detalhe}>Anexe o PDF, a foto ou outro arquivo, se tiver. Dá para salvar sem e anexar depois.</Text>
           {arquivo ? (
             <Faixa texto={`${arquivo.nomeArquivo}${arquivo.tamanho !== null ? ` · ${textoTamanho(arquivo.tamanho)}` : ''}`} />
           ) : null}
@@ -307,7 +303,7 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
         <SecaoDaFicha titulo="Documento" />
         <DadoDaFicha titulo={documento.ambito === 'EMPRESA' ? 'Pertence a' : 'Obra'} valor={documento.ambito === 'EMPRESA' ? 'Empresa' : obra ? semGritar(obra.nome) : 'Obra'} />
         {unidadeDoc ? <DadoDaFicha titulo="Unidade" valor={rotuloUnidade(unidadeDoc)} /> : null}
-        <DadoDaFicha titulo="Revisão vigente" valor={vigente ? rotuloRevisao(vigente.numero) : 'Sem revisão'} />
+        <DadoDaFicha titulo="Revisão vigente" valor={vigente ? rotuloRevisao(vigente.numero) : revisoes.length ? 'Sem revisão' : 'Sem arquivo'} />
         {documento.validade ? <DadoDaFicha titulo="Validade" valor={formatarDataIso(documento.validade)} /> : null}
         {vigente ? (
           <>
@@ -323,15 +319,15 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
         ) : null}
         {podeIncluir ? (
           <>
-            <SecaoDaFicha titulo="Nova revisão" />
+            <SecaoDaFicha titulo={revisoes.length ? 'Nova revisão' : 'Validade e arquivo'} />
             <View style={ficha.bloco}>
-              <CampoData rotulo="Validade da nova revisão (opcional)" valor={validade} onChange={setValidade} dica="Vazio: mantém a validade atual." />
-              <Botao rotulo={arquivo ? arquivo.nomeArquivo : 'Anexar nova revisão'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido)).catch(() => formulario.setErro('Não foi possível guardar este arquivo no aparelho.'))} />
+              <CampoData rotulo={revisoes.length ? 'Validade da nova revisão (opcional)' : 'Validade (opcional)'} valor={validade} onChange={setValidade} dica="Vazio: mantém a validade atual." />
+              <Botao rotulo={arquivo ? arquivo.nomeArquivo : revisoes.length ? 'Anexar nova revisão' : 'Anexar arquivo'} variante="secundario" onPress={() => void escolherArquivo().then((escolhido) => escolhido && setArquivo(escolhido)).catch(() => formulario.setErro('Não foi possível guardar este arquivo no aparelho.'))} />
               <Botao
-                rotulo={formulario.salvando ? 'Salvando…' : 'Publicar revisão'}
+                rotulo={formulario.salvando ? 'Salvando…' : revisoes.length || arquivo ? 'Publicar revisão' : 'Salvar validade'}
                 desabilitado={formulario.salvando}
                 onPress={() => {
-                  if (!arquivo) {
+                  if (!arquivo && revisoes.length) {
                     formulario.setErro('Anexe o arquivo da nova revisão.')
                     return
                   }
@@ -346,7 +342,7 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
             </View>
           </>
         ) : null}
-        <SecaoDaFicha titulo="Histórico" direita={String(revisoes.length)} />
+        {revisoes.length ? <SecaoDaFicha titulo="Histórico" direita={String(revisoes.length)} /> : null}
         {revisoes.map((revisao) => (
           <LinhaDaFicha
             key={revisao.id}
@@ -359,7 +355,14 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
         {podeExcluir ? (
           <View style={ficha.bloco}>
             {podeExcluir && !pedindoMotivo ? <Botao rotulo="Excluir documento" variante="perigo" testID="excluir-documento" onPress={() => setPedindoMotivo(true)} /> : null}
-            {podeExcluir && pedindoMotivo ? (
+            {podeExcluir && pedindoMotivo && revisoes.length === 0 ? (
+              <>
+                <Faixa tom="alerta" texto="Este documento não tem arquivo: ele sai da lista de vez." />
+                <Botao rotulo="Confirmar exclusão" variante="perigo" testID="confirmar-exclusao" onPress={() => void formulario.executar(excluirDocumento(base, usuario.id, documento.id, '', relogioReal()), documento.ambito === 'EMPRESA' ? '/documentos/empresa' : `/andamento/${documento.obraId}/documentos`)} />
+                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPedindoMotivo(false)} />
+              </>
+            ) : null}
+            {podeExcluir && pedindoMotivo && revisoes.length > 0 ? (
               <>
                 <Faixa tom="alerta" texto="A revisão vigente vai para o histórico, marcada como excluída. As anteriores permanecem. Nada é apagado." />
                 <Campo rotulo="Motivo" valor={motivo} onChange={setMotivo} testID="motivo-exclusao" />

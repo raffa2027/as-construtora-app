@@ -5,6 +5,7 @@ import { Platform, Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataHora, formatarDataIso } from '@/domain/datas'
 import { semGritar } from '@/domain/nomes'
+import { tiposDasCategorias } from '@/domain/tiposDasCategorias'
 import { rotuloUnidade } from '@/domain/unidades'
 import { revisaoVigente, rotuloRevisao, situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
 import {
@@ -265,6 +266,9 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   const obras = obrasVisiveis(base, usuario, perfil)
   const tipos = base.tiposDocumento.filter((tipo) => tipo.ativo && tipo.ambito === ambito)
   const tipo = tipos.find((item) => item.id === tipoId)
+  // As categorias de despesa também valem como tipo. O tipo só é criado ao salvar, por quem pode cadastrar tipos.
+  const sugeridos = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'tipos_documento', 'lancar') ? tiposDasCategorias(base, ambito) : []
+  const sugerido = sugeridos.find((item) => item.categoriaId === tipoId)
   const unidadesDaObra = base.unidades.filter((item) => item.obraId === obraId).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }))
   return (
     <Tela
@@ -286,10 +290,21 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
                 formulario.setErro('Anexe o arquivo da revisão.')
                 return
               }
-              const resultado = criarDocumento(base, usuario.id, {
+              let comTipo = base
+              let tipoDoDocumento = tipoId
+              if (sugerido) {
+                const novo = salvarTipoDocumento(base, usuario.id, null, { nome: sugerido.nome, ambito, temValidade: false, antecedencia: '', ativo: true, porUnidade: false }, relogioReal())
+                if (!novo.ok || !novo.id) {
+                  void formulario.executar(novo)
+                  return
+                }
+                comTipo = novo.base
+                tipoDoDocumento = novo.id
+              }
+              const resultado = criarDocumento(comTipo, usuario.id, {
                 ambito,
                 obraId: ambito === 'OBRA' ? obraId : null,
-                tipoDocumentoId: tipoId,
+                tipoDocumentoId: tipoDoDocumento,
                 unidadeId: tipo?.porUnidade ? unidadeId : null,
                 titulo,
                 validade,
@@ -312,7 +327,15 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
           {ambito === 'OBRA' ? (
             <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => { setObraId(valor); setUnidadeId(null) }} erro={formulario.erros.obraId} />
           ) : null}
-          <Seletor rotulo="Tipo" valor={tipoId} opcoes={tipos.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => { setTipoId(valor); setUnidadeId(null) }} erro={formulario.erros.tipoDocumentoId} dica={tipos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined} />
+          <Seletor
+            rotulo="Tipo"
+            valor={tipoId}
+            opcoes={[...tipos.map((item) => ({ valor: item.id, rotulo: item.nome })), ...sugeridos.map((item) => ({ valor: item.categoriaId, rotulo: item.rotulo }))]}
+            onChange={(valor) => { setTipoId(valor); setUnidadeId(null) }}
+            erro={formulario.erros.tipoDocumentoId}
+            comBusca
+            dica={tipos.length === 0 && sugeridos.length === 0 ? 'Cadastre o tipo antes. Só o administrador cria tipo, no padrão.' : undefined}
+          />
           <NovoTipo key={ambito} ambito={ambito} formulario={formulario} aoCriar={(id) => { setTipoId(id); setUnidadeId(null) }} />
           {tipo?.porUnidade ? (
             <Seletor

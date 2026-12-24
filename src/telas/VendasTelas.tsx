@@ -742,9 +742,14 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'}${venda.reservada ? ` · reservado em ${formatarDataIso(venda.reservadaEm)}` : ` · venda iniciada em ${formatarDataIso(venda.iniciadaEm ?? venda.reservadaEm)}`}${venda.interessado ? ` · ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
-        {podeLancar && aberta && !venda.comissaoDespesaId ? (
+        {(aberta ? podeLancar : admin) && !contaDaComissao ? (
           <View style={{ gap: 8 }}>
-            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => { if (valor) void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar') }} erro={formulario.erros.corretorId} />
+            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => {
+              if (!valor) return
+              // O percentual do cadastro do corretor vem junto, também no campo da comissão.
+              const percentual = corretores.find((item) => item.id === valor)?.comissaoPercentual
+              void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar').then((ok) => { if (ok) setComissao((a) => ({ ...a, percentual: percentual != null ? formatarNumero(percentual) : '' })) })
+            }} erro={formulario.erros.corretorId} />
             {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
           </View>
         ) : null}
@@ -754,15 +759,21 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         <PainelRecolhivel titulo="Comissão do corretor" resumo={calculo.total > 0 ? formatarMoeda(calculo.total) : 'Não definida'}>
           
           <Text style={estilos.detalhe}>{`Pelo percentual: ${formatarMoeda(calculo.porPercentual)} · extra: ${formatarMoeda(calculo.extra)} · total: ${formatarMoeda(calculo.total)}`}</Text>
-          <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
-          <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
-          <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
+          {contaDaComissao ? null : (
+            <>
+              <CampoDecimal rotulo="Percentual (%)" valor={comissao.percentual} onChange={(v) => setComissao((a) => ({ ...a, percentual: v }))} erro={formulario.erros.percentual} dica="Já vem do cadastro do corretor. Dá para ajustar só para esta venda." />
+              <CampoValor rotulo="Valor extra combinado (R$)" valor={comissao.extra} onChange={(v) => setComissao((a) => ({ ...a, extra: v }))} erro={formulario.erros.extra} dica="Sempre um acréscimo à comissão." />
+              <Campo rotulo="Motivo do extra" valor={comissao.motivo} onChange={(v) => setComissao((a) => ({ ...a, motivo: v }))} erro={formulario.erros.motivoDoExtra} />
+            </>
+          )}
           <ComissaoConta base={base} venda={venda} concluida={situacao === 'concluida'} />
-          <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
-            const percentual = interpretarNumero(comissao.percentual)
-            const extra = interpretarNumero(comissao.extra)
-            void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
-          }} />
+          {contaDaComissao ? null : (
+            <Botao pequeno rotulo="Salvar a comissão" variante="secundario" desabilitado={formulario.salvando} testID="salvar-comissao" onPress={() => {
+              const percentual = interpretarNumero(comissao.percentual)
+              const extra = interpretarNumero(comissao.extra)
+              void formulario.executar(definirComissaoDaVenda(base, usuario.id, venda.id, { percentual: typeof percentual === 'number' ? percentual : null, extra: typeof extra === 'number' ? extra : 0, motivoDoExtra: comissao.motivo }), 'ficar')
+            }} />
+          )}
         </PainelRecolhivel>
       ) : null}
 

@@ -321,6 +321,7 @@ export function definirCorretorDaVenda(base: BaseDados, autorId: string, vendaId
   if (typeof achada === 'string') return { ok: false, erro: achada }
   const { venda } = achada
   if (venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) return { ok: false, erro: 'A conta da comissão já foi gerada: o corretor não muda mais.' }
+  if (situacaoDaVenda(venda) === 'concluida' && !ehAdministrador(base, autorId)) return { ok: false, erro: 'Com a venda concluída, só o administrador muda o corretor.' }
   const corretor = corretorId ? base.pessoas.find((item) => item.id === corretorId && item.papeis.includes('CORRETOR')) : undefined
   if (!corretor) return { ok: false, erro: 'Escolha o corretor.', erros: { corretorId: 'Escolha o corretor.' } }
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, corretorId: corretor.id, comissaoPercentual: corretor.comissaoPercentual ?? null }) }
@@ -547,6 +548,7 @@ export function definirComissaoDaVenda(base: BaseDados, autorId: string, vendaId
   if (entrada.extra > 0 && !entrada.motivoDoExtra.trim()) erros.motivoDoExtra = 'Conte o motivo do extra.'
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise a comissão.', erros }
   const { venda } = achada
+  if (venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) return { ok: false, erro: 'A conta da comissão já foi gerada: a comissão não muda mais.' }
   return { ok: true, id: venda.id, base: trocarVenda(base, { ...venda, comissaoPercentual: entrada.percentual, comissaoExtra: Math.round(entrada.extra * 100) / 100, motivoDoExtra: entrada.extra > 0 ? entrada.motivoDoExtra.trim() : '' }) }
 }
 

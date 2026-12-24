@@ -340,6 +340,12 @@ describe('custos da venda e conta da comissão', () => {
     if (!c.ok) throw new Error(c.erro)
     const gerada = gerarContaDaComissao(c.base, admin, vendaId, { vencimento: '22/12/2026', adiantamento: false }, relogio)
     if (!gerada.ok) throw new Error(gerada.erro)
+    // com a conta gerada, a comissão e o corretor não mudam mais
+    expect(definirComissaoDaVenda(gerada.base, admin, vendaId, { percentual: 4, extra: 0, motivoDoExtra: '' }).ok).toBe(false)
+    expect(definirCorretorDaVenda(gerada.base, admin, vendaId, 'c1').ok).toBe(false)
+    // venda concluída sem conta: só o administrador muda o corretor
+    expect(definirCorretorDaVenda(atual, eng, vendaId, 'c1').ok).toBe(false)
+    expect(definirCorretorDaVenda(atual, admin, vendaId, 'c1').ok).toBe(true)
     // sem motivo e sem escolha: recusa
     expect(desfazerUltimaEtapa(gerada.base, admin, vendaId, {}, relogio).ok).toBe(false)
     expect(desfazerUltimaEtapa(gerada.base, admin, vendaId, { motivo: 'Marcado por engano' }, relogio).ok).toBe(false)

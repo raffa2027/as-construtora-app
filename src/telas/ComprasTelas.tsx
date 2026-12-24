@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { ROTULO_SITUACAO } from '@/domain/orcamento'
 import {
@@ -51,48 +52,66 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
     .filter((pedido): pedido is PedidoCompra => pedido !== null && (!soAprovados || pedido.situacao === 'aprovado'))
     .sort((a, b) => Number(a.situacao === 'aprovado') - Number(b.situacao === 'aprovado') || b.numero - a.numero)
   const aAprovar = pedidosParaAprovar(base, usuario.id).filter((item) => item.obraId === obraId).length
+  const secoes = [
+    { titulo: 'Pedem ação', itens: pedidos.filter((pedido) => pedido.situacao !== 'aprovado') },
+    { titulo: 'Aprovados', itens: pedidos.filter((pedido) => pedido.situacao === 'aprovado') },
+  ].filter((secao) => secao.itens.length > 0)
+  const semAnexo = entregasSemAnexo(base, usuario.id)
   return (
     <Tela
       titulo="Pedidos de compra"
-      subtitulo={obra.nome}
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
+      rodape={podeEditarPedido(base, usuario.id, obraId) ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="+ Novo pedido" testID="novo-pedido" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} style={({ pressed }) => [estilos.botaoDoPe, pressed && { opacity: 0.8 }]}>
+          <Text style={estilos.botaoDoPeTexto}>+ Novo pedido</Text>
+        </Pressable>
+      ) : undefined}
     >
-      <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>O material só conta quando é recebido. O estoque e o comparativo com o orçamento vêm depois.</Text>
+      <View style={estilos.ficha}>
         {aAprovar > 0 ? (
-          <View style={estilos.linha}>
-            <Text style={[estilos.detalhe, { flex: 1 }]}>{aAprovar} {aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação.</Text>
-            <Botao pequeno rotulo="Ver" onPress={() => router.push('/pedidos/aprovar')} testID="ir-aprovar-pedidos" />
+          <View style={estilos.aviso}>
+            <Text style={estilos.avisoTexto}>{aAprovar} {aAprovar === 1 ? 'pedido aguarda' : 'pedidos aguardam'} a sua aprovação.</Text>
+            <Botao pequeno variante="secundario" rotulo="Ver" onPress={() => router.push('/pedidos/aprovar')} testID="ir-aprovar-pedidos" />
           </View>
         ) : null}
-        <View style={estilos.linha}>
-          {podeEditarPedido(base, usuario.id, obraId) ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Novo pedido" onPress={() => router.push(`/andamento/${obraId}/compras/novo`)} testID="novo-pedido" /></View> : null}
-        </View>
-        {pedidos.length === 0 ? <Faixa texto="Esta obra ainda não tem pedidos de compra." /> : (
-          <View style={estilos.listaDePedidos}>
-            {pedidos.map((pedido, indice) => (
+        {secoes.map((secao, posicao) => (
+          <View key={secao.titulo}>
+            <View style={estilos.cabecalhoDaFicha}>
+              <Text style={[estilos.coluna, { flex: 1 }]}>{secao.titulo}</Text>
+              {posicao === 0 ? <Text style={estilos.coluna}>Total</Text> : null}
+            </View>
+            {secao.itens.map((pedido) => (
               <Pressable
                 key={pedido.id}
                 accessibilityRole="button"
                 accessibilityLabel={tituloDoPedido(pedido.numero)}
                 onPress={() => router.push(`/andamento/${obraId}/compras/${pedido.id}`)}
-                style={({ pressed }) => [estilos.pedido, indice > 0 && estilos.pedidoSeparado, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [estilos.pedido, pressed && { opacity: 0.7 }]}
                 testID={`pedido-${pedido.numero}`}
               >
-                <Text style={estilos.nome}>{tituloDoPedido(pedido.numero)} · {nomeDoFornecedor(base, pedido.fornecedorId)}</Text>
-                <Text style={estilos.detalhe}>
-                  {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`, entregasSemAnexo(base, usuario.id).some((entrega) => entrega.obraId === pedido.obraId && entrega.numeroPedido === pedido.numero) ? 'documento sem anexo' : ''].filter(Boolean).join(' · ')}
-                </Text>
-                <View style={[estilos.linha, { justifyContent: 'space-between' }]}>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.nome, { flexShrink: 1, marginRight: 8 }]}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                  <View style={{ flexShrink: 0 }}>{pedido.situacao === 'aprovado'
+                <View style={estilos.linha}>
+                  <Text style={[estilos.nome, { flex: 1 }]}>{tituloDoPedido(pedido.numero)}</Text>
+                  <Text style={estilos.totalDoPedido}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
+                </View>
+                <View style={estilos.linha}>
+                  <Text style={estilos.fornecedor}>{nomeDoFornecedor(base, pedido.fornecedorId)}</Text>
+                  <View style={{ flexDirection: 'row' }}>{pedido.situacao === 'aprovado'
                     ? <Etiqueta texto={rotuloDoRecebimento(situacaoDoRecebimento(base, pedido))} tom={TOM_DO_ESTADO[situacaoDoRecebimento(base, pedido).estado]} />
                     : <Etiqueta texto={ROTULO_SITUACAO[pedido.situacao]} tom={TOM_DA_SITUACAO[pedido.situacao]} />}</View>
                 </View>
+                <Text style={estilos.detalhe}>
+                  {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `rev. ${pedido.revisao}` : '', `${pedido.itens.length} ${pedido.itens.length === 1 ? 'item' : 'itens'}`, semAnexo.some((entrega) => entrega.obraId === pedido.obraId && entrega.numeroPedido === pedido.numero) ? 'documento sem anexo' : ''].filter(Boolean).join(' · ')}
+                </Text>
               </Pressable>
             ))}
           </View>
-        )}
+        ))}
+        {pedidos.length === 0 ? <Text style={estilos.nota}>Esta obra ainda não tem pedidos de compra.</Text> : null}
+        <Text style={estilos.nota}>O material só conta quando é recebido.</Text>
       </View>
     </Tela>
   )
@@ -484,9 +503,18 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 const estilos = StyleSheet.create({
   parcelaDoPagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  listaDePedidos: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
-  pedido: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
-  pedidoSeparado: { borderTopWidth: 1, borderTopColor: tema.borda },
+  // A lista de pedidos vai de ponta a ponta, por cima da margem do conteúdo da tela.
+  ficha: { marginHorizontal: -16, marginTop: -16, backgroundColor: tema.papel },
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: tema.douradoFundo, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  avisoTexto: { ...tipografia.texto, color: tema.tinta, fontSize: 14, flex: 1 },
+  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  coluna: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
+  pedido: { paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  totalDoPedido: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, fontVariant: ['tabular-nums'] },
+  fornecedor: { ...tipografia.texto, color: tema.tinta, fontSize: 14, flex: 1 },
+  nota: { ...tipografia.texto, color: tema.apagado, fontSize: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  botaoDoPe: { minHeight: 50, borderRadius: 4, backgroundColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 12 },
+  botaoDoPeTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 15, textAlign: 'center' },
   tabela: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linhaTabela: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: tema.borda },
   modoDesconto: { flexDirection: 'row', alignItems: 'center', gap: 8 },

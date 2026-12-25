@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { aparenciaPadrao, definirAparencia, nomeDaEmpresa, temaPorId, TEMAS } from '@/domain/aparencia'
-import { criarObrasDeTeste, obrasDeTeste } from '@/domain/dadosDeTeste'
 import { descreverUsoLogo, logoPara, validarLogo } from '@/domain/imagens'
 import { definirLogo, relogioReal } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
@@ -14,7 +13,6 @@ import { Quadro, Secao } from '@/ui/quadro'
 import { QuadroLogo } from '@/ui/marca'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { escolherImagem } from '@/telas/escolherImagem'
-import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 
 type Rascunho = {
@@ -50,7 +48,7 @@ export function ConfiguracoesTela() {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null)
   const [escolha, setEscolha] = useState<Partial<Aparencia>>({})
   const [avisos, setAvisos] = useState<Partial<Record<keyof Rascunho, string>>>({})
-  const [secao, setSecao] = useState<'versoes' | 'arquivo' | 'teste' | null>(null)
+  const [secao, setSecao] = useState<'versoes' | 'arquivo' | null>(null)
   if (!base || !usuario || !perfil) return null
   const podeVer = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'configuracao_empresa', 'ver')
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'configuracao_empresa', 'lancar')
@@ -70,7 +68,7 @@ export function ConfiguracoesTela() {
   const varianteLogin = varianteDoFundo(tema.fundo)
   const previaCabecalho = logoPara('cabecalho', previa, varianteCabecalho)
   const previaLogin = logoPara('login', previa, varianteLogin)
-  const alternarSecao = (chave: 'versoes' | 'arquivo' | 'teste') => setSecao((aberta) => (aberta === chave ? null : chave))
+  const alternarSecao = (chave: 'versoes' | 'arquivo') => setSecao((aberta) => (aberta === chave ? null : chave))
   const mudou = rascunho !== null || aparencia.tema !== salva.tema || aparencia.nomeEmpresa !== salva.nomeEmpresa
 
   async function enviar(versao: keyof Rascunho) {
@@ -201,18 +199,6 @@ export function ConfiguracoesTela() {
               <Text style={estilos.padrao}>Voltar ao padrão</Text>
             </Pressable>
           </>
-        ) : null}
-        {usuario.administradorGeral ? (
-          <Secao titulo="Dados de teste" embaixo detalhe="Criar obras fictícias" aberta={secao === 'teste'} onAlternar={() => alternarSecao('teste')}>
-            <Text style={estilos.detalhe}>
-              Cria duas obras fictícias, com etapas, pesos e avanço: uma com etapas abaixo de 100% (o botão Concluir obra deve recusar) e outra com tudo em 100%. Os engenheiros cadastrados passam a atuar nelas. Os nomes terminam com (teste).
-            </Text>
-            {obrasDeTeste(base) > 0 ? (
-              <Faixa texto="Os dados de teste já foram criados. Procure por (teste) no Cadastro de obras." />
-            ) : (
-              <Botao rotulo="Criar obras de teste" variante="secundario" desabilitado={formulario.salvando} testID="criar-dados-de-teste" onPress={() => void formulario.executar(criarObrasDeTeste(base, usuario.id, hojeLocal(), relogioReal()), 'ficar')} />
-            )}
-          </Secao>
         ) : null}
       </View>
     </Tela>

@@ -19,7 +19,7 @@ import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosT
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Filtros } from '@/ui/lista'
+import { Etiqueta, Filtros } from '@/ui/lista'
 import { Quadro, Secao } from '@/ui/quadro'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
@@ -423,7 +423,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
   const despesa = encontrada && contaAPagar(encontrada) && !podeVerContaAPagar(base, usuario.id, encontrada) ? undefined : encontrada
   const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
   const lista = raiz
-  if (!despesa) return <Tela titulo="Despesa"><Faixa tom="erro" texto="Despesa não encontrada." /></Tela>
+  if (!despesa) return <Tela titulo="Despesa" tituloMenor subtituloDiscreto compacto={false} filete><Faixa tom="erro" texto="Despesa não encontrada." /></Tela>
   const admin = podeCorrigirDespesaEm(base, usuario.id, obraId)
   const categoria = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
   const grupo = base.gruposDespesa.find((item) => item.id === categoria?.grupoId)
@@ -471,33 +471,40 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
     if (sim) await formulario.executar(excluirDespesa(base!, usuario!.id, despesaId), lista)
   }
 
+  const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
+  const situacao = aberta
+    ? { texto: diasAteVencer < 0 ? 'Vencida' : 'A pagar', tom: diasAteVencer < 0 ? 'ruim' as const : 'atencao' as const }
+    : reembolsoPendente(despesa) ? { texto: 'A reembolsar', tom: 'atencao' as const } : { texto: 'Paga', tom: 'bom' as const }
+
   return (
-    <Tela titulo="Despesa" subtitulo={despesa.descricao}>
+    <Tela titulo={editando ? 'Corrigir despesa' : 'Despesa'} subtitulo={obraDaDespesa ? semGritar(obraDaDespesa.nome) : 'Empresa'} tituloMenor subtituloDiscreto compacto={false} filete>
       <RolarParaOTopoQuando quando={editando} />
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: 8 }}>
         {formulario.erro && !editando ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {editando ? (
           <FormularioDespesa base={base} obraId={obraId} despesa={despesa} aoConcluir={() => setEditando(false)} aoCancelar={() => setEditando(false)} />
         ) : (
-          <View style={estilos.painel}>
-            <Text style={estilos.total}>{formatarMoeda(despesa.valor)}</Text>
-            <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
-            <Text style={estilos.detalhe}>Ref.: {nomeDoMes(mesDaDespesa(despesa))}</Text>
-            {aberta ? <Text style={estilos.detalhe}>Vencimento: {formatarDataIso(despesa.vencimento ?? despesa.data)}{despesa.parcelaTotal ? ` · parcela ${despesa.parcelaNumero} de ${despesa.parcelaTotal}` : ''}</Text> : <Text style={estilos.detalhe}>Pago em: {formatarDataIso(despesa.data)}</Text>}
-            {despesa.valorOriginal ? <Text style={estilos.detalhe}>Valor combinado: {formatarMoeda(despesa.valorOriginal)} · valor pago: {formatarMoeda(despesa.valor)}</Text> : null}
-            {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
-            {despesa.pagoPorEngenheiro ? <Text style={estilos.detalhe}>Paga por {despesa.pagoPorEngenheiro.nome}, do bolso. {despesa.reembolso?.situacao === 'reembolsada' ? `Reembolsada em ${formatarDataIso(despesa.reembolso.data ?? '')}${despesa.reembolso.porNome ? ` por ${despesa.reembolso.porNome}` : ''}.` : 'Reembolso pendente.'}</Text> : null}
-            {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
-            {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
-            <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
-            {admin ? <Botao rotulo="Corrigir" variante="secundario" onPress={() => setEditando(true)} /> : null}
-          </View>
+          <Quadro titulo={despesa.descricao} direita={<Etiqueta texto={situacao.texto} tom={situacao.tom} />}>
+            <View>
+              <Text style={estilos.total}>{formatarMoeda(despesa.valor)}</Text>
+              {aberta ? <Text style={[estilos.detalhe, diasAteVencer < 0 && { color: tema.perigo }]}>{`Vence em ${formatarDataIso(despesa.vencimento ?? despesa.data)} · ${textoDoVencimento(diasAteVencer)}`}</Text> : <Text style={estilos.detalhe}>{`Paga em ${formatarDataIso(despesa.data)}`}</Text>}
+            </View>
+            <View style={{ gap: 2 }}>
+              <Text style={estilos.detalhe}>{[grupo?.nome, categoria?.nome].filter(Boolean).join(' · ')}</Text>
+              <Text style={estilos.detalhe}>{`Ref.: ${nomeDoMes(mesDaDespesa(despesa))}${despesa.parcelaTotal ? ` · parcela ${despesa.parcelaNumero} de ${despesa.parcelaTotal}` : ''}`}</Text>
+              {despesa.valorOriginal ? <Text style={estilos.detalhe}>Valor combinado: {formatarMoeda(despesa.valorOriginal)} · valor pago: {formatarMoeda(despesa.valor)}</Text> : null}
+              {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
+              {despesa.pagoPorEngenheiro ? <Text style={estilos.detalhe}>Paga por {despesa.pagoPorEngenheiro.nome}, do bolso. {despesa.reembolso?.situacao === 'reembolsada' ? `Reembolsada em ${formatarDataIso(despesa.reembolso.data ?? '')}${despesa.reembolso.porNome ? ` por ${despesa.reembolso.porNome}` : ''}.` : 'Reembolso pendente.'}</Text> : null}
+              {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
+              {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
+              <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
+            </View>
+            {admin ? <Botao pequeno rotulo="Corrigir" variante="secundario" onPress={() => setEditando(true)} /> : null}
+          </Quadro>
         )}
         {aberta && admin && !editando ? (
-          <View style={estilos.painel}>
-            <Faixa tom={diasAteVencer <= 0 ? 'erro' : diasAteVencer <= 5 ? 'alerta' : 'info'} texto={`Conta a pagar: ${textoDoVencimento(diasAteVencer)}.`} />
-            {baixando ? (
-              <>
+          baixando ? (
+            <Quadro titulo="Dar baixa">
                 <CampoData semRolar rotulo="Data do pagamento" valor={dataBaixa} onChange={setDataBaixa} erro={formulario.erros.data} />
                 <CampoValor semRolar rotulo="Valor pago (R$)" valor={valorBaixa} onChange={setValorBaixa} erro={formulario.erros.valor} />
                 <Text style={estilos.detalhe}>Se pagou juros, multa ou teve desconto, mude o valor. O valor combinado fica guardado.</Text>
@@ -505,12 +512,11 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
                 <EscolherAnexo aoEscolher={(arquivos) => setComprovantes((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
                 <Botao rotulo="Confirmar a baixa" onPress={() => void confirmarBaixa()} desabilitado={formulario.salvando} testID="confirmar-baixa" />
                 <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setBaixando(false)} />
-              </>
-            ) : <Botao rotulo="Dar baixa (marcar como paga)" onPress={abrirBaixa} testID="dar-baixa" />}
-          </View>
+            </Quadro>
+          ) : <Botao rotulo="Dar baixa (marcar como paga)" onPress={abrirBaixa} testID="dar-baixa" />
         ) : null}
         {reembolsoPendente(despesa) && admin && !editando ? (
-          <View style={estilos.painel}>
+          <Quadro titulo="Reembolso">
             <Faixa tom="alerta" texto={`A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.${despesa.anexos.length === 0 ? ' Sem nota nem recibo: confira com quem recebeu antes de reembolsar.' : ''}`} />
             {reembolsando ? (
               <>
@@ -521,12 +527,11 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
                 <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setReembolsando(false)} />
               </>
             ) : <Botao rotulo="Dar baixa no reembolso" onPress={() => setReembolsando(true)} testID="dar-baixa-reembolso" />}
-          </View>
+          </Quadro>
         ) : null}
         {admin && !editando && !aberta && despesa.vencimento ? <Botao rotulo="Desfazer a baixa (voltar a ficar a pagar)" variante="suave" onPress={() => void desfazerAPagar()} desabilitado={formulario.salvando} testID="desfazer-baixa" /> : null}
         {admin && !editando && despesa.reembolso?.situacao === 'reembolsada' ? <Botao rotulo="Desfazer a baixa do reembolso" variante="suave" onPress={() => void desfazerODoReembolso()} desabilitado={formulario.salvando} testID="desfazer-reembolso" /> : null}
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Notas, boletos e comprovantes</Text>
+        <Quadro titulo="Notas, boletos e comprovantes">
           {despesa.anexos.length === 0 && !aberta ? (
             despesa.dispensaComprovanteEm
               ? <Faixa texto={`Sem comprovante, dispensado por ${despesa.dispensaComprovantePorNome ?? 'o administrador'}.`} />
@@ -539,8 +544,8 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
           {admin && despesa.anexos.length === 0 && !aberta ? (
             <Botao rotulo={despesa.dispensaComprovanteEm ? 'Voltar a exigir o comprovante' : 'Sem comprovante, e está tudo certo'} variante="secundario" onPress={() => void dispensar(!despesa.dispensaComprovanteEm)} desabilitado={formulario.salvando} />
           ) : null}
-        </View>
-        {admin && !editando ? <Botao rotulo="Excluir despesa" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
+        </Quadro>
+        {admin && !editando ? <Pressable accessibilityRole="button" accessibilityLabel="Excluir despesa" hitSlop={8} onPress={() => void excluir()} disabled={formulario.salvando}><Text style={estilos.excluir}>Excluir despesa</Text></Pressable> : null}
       </View>
     </Tela>
   )
@@ -554,10 +559,9 @@ export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string | null; 
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  total: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
+  total: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
+  excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
   seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },

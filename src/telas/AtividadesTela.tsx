@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { atividadesOrdenadas, definirAtividadeAtiva, excluirAtividade, podeCadastrarAtividade, podeCorrigirAtividades, podeVerAtividades, salvarAtividade, usoDaAtividade } from '@/domain/atividades'
 import { relogioReal } from '@/domain/operacoes'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Cartao, Faixa, SemPermissao, Tela } from '@/ui/componentes'
+import { Botao, Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ListaDeCadastro } from '@/ui/listaDeCadastro'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -60,42 +62,49 @@ export function AtividadesTela() {
   }
 
   return (
-    <Tela titulo="Atividades de empreitada" subtitulo="Usadas nos contratos e no cadastro dos empreiteiros">
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Atividades de empreitada" subtitulo="Contratos e empreiteiros" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        {podeCadastrar && editando === null ? <Botao rotulo="Nova atividade" onPress={() => abrir('nova')} testID="nova-atividade" /> : null}
         {editando !== null ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>{editando === 'nova' ? 'Nova atividade' : 'Editar atividade'}</Text>
-            <Campo rotulo="Nome da atividade" valor={nome} onChange={setNome} erro={formulario.erros.nome} dica="Por exemplo: alvenaria, reboco, pintura, instalação elétrica." />
-            <Botao rotulo="Salvar atividade" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-atividade" />
-            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(null)} />
-            {editando !== 'nova' ? <Botao rotulo={base.atividadesEmpreitada.find((item) => item.id === editando)?.inativo ? 'Reativar atividade' : 'Inativar atividade'} variante="secundario" onPress={() => void alternarAtiva()} desabilitado={formulario.salvando} /> : null}
-            {editando !== 'nova' ? <Botao rotulo="Excluir atividade" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
-          </View>
-        ) : null}
-        {podeCadastrar && !podeCorrigir ? <Text style={estilos.nota}>Você cadastra atividades novas. Para corrigir, inativar ou excluir uma que já está na lista, fale com o administrador.</Text> : null}
-        {base.atividadesEmpreitada.length > 6 ? <Campo rotulo="Buscar" valor={busca} onChange={setBusca} /> : null}
-        {base.atividadesEmpreitada.length === 0 ? <Faixa texto="Nenhuma atividade cadastrada ainda." /> : null}
-        {atividades.map((atividade) => {
-          const uso = usoDaAtividade(base, atividade.id)
-          return (
-            <Cartao
-              key={atividade.id}
-              titulo={atividade.nome}
-              detalhe={[atividade.inativo ? 'INATIVA' : '', `${uso.empreiteiros} ${uso.empreiteiros === 1 ? 'empreiteiro' : 'empreiteiros'}`, `${uso.contratos} ${uso.contratos === 1 ? 'contrato' : 'contratos'}`].filter(Boolean).join(' · ')}
-              onPress={podeCorrigir ? () => abrir(atividade.id) : undefined}
-              testID={`atividade-${atividade.id}`}
-            />
-          )
-        })}
+          <>
+            <Quadro titulo={editando === 'nova' ? 'Nova atividade' : 'Editar atividade'}>
+              <Campo rotulo="Nome da atividade" valor={nome} onChange={setNome} erro={formulario.erros.nome} dica="Por exemplo: alvenaria, reboco, pintura, instalação elétrica." />
+              <Botao rotulo="Salvar atividade" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-atividade" />
+              <Botao rotulo="Cancelar" variante="secundario" onPress={() => setEditando(null)} />
+              {editando !== 'nova' ? <Botao rotulo={base.atividadesEmpreitada.find((item) => item.id === editando)?.inativo ? 'Reativar atividade' : 'Inativar atividade'} variante="secundario" onPress={() => void alternarAtiva()} desabilitado={formulario.salvando} /> : null}
+            </Quadro>
+            {editando !== 'nova' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Excluir atividade" hitSlop={8} onPress={() => void excluir()} disabled={formulario.salvando}>
+                <Text style={estilos.excluir}>Excluir atividade</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {podeCadastrar ? <Botao rotulo="Nova atividade" onPress={() => abrir('nova')} testID="nova-atividade" /> : null}
+            {podeCadastrar && !podeCorrigir ? <Text style={estilos.nota}>Você cadastra atividades novas. Para corrigir, inativar ou excluir uma que já está na lista, fale com o administrador.</Text> : null}
+            {base.atividadesEmpreitada.length > 6 ? <Campo rotulo="Buscar" valor={busca} onChange={setBusca} /> : null}
+            {base.atividadesEmpreitada.length === 0 ? <Faixa texto="Nenhuma atividade cadastrada ainda." /> : null}
+            {atividades.length > 0 ? (
+              <ListaDeCadastro
+                linhas={atividades.map((atividade) => {
+                  const uso = usoDaAtividade(base, atividade.id)
+                  return {
+                    chave: atividade.id, nome: atividade.nome, selo: atividade.inativo ? 'Inativa' : undefined, testID: `atividade-${atividade.id}`,
+                    detalhe: `${uso.empreiteiros} ${uso.empreiteiros === 1 ? 'empreiteiro' : 'empreiteiros'} · ${uso.contratos} ${uso.contratos === 1 ? 'contrato' : 'contratos'}`,
+                    aoEditar: podeCorrigir ? () => abrir(atividade.id) : undefined,
+                  }
+                })}
+              />
+            ) : null}
+          </>
+        )}
       </View>
     </Tela>
   )
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
 })

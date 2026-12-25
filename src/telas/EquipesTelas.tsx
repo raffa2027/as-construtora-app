@@ -4,10 +4,9 @@ import { salvarFuncao } from '@/domain/equipes'
 import { relogioReal } from '@/domain/operacoes'
 import { pode } from '@/domain/permissoes'
 import { Botao, Campo, Faixa, Interruptor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { ListaDeCadastro } from '@/ui/listaDeCadastro'
+import { Quadro } from '@/ui/quadro'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Text } from '@/ui/texto'
-import { tema } from '@/ui/tema'
 
 /** Cadastro das funções (pedreiro, servente…) que o engenheiro escolhe na equipe presente do diário. */
 export function FuncoesDaEquipe() {
@@ -38,40 +37,30 @@ export function FuncoesDaEquipe() {
   }
 
   return (
-    <Tela
-      titulo="Equipes e profissionais"
-      subtitulo="Funções que o engenheiro escolhe no diário de obra."
-      rodape={!podeLancar ? undefined : aberto ? (
-        <>
-          <Botao rotulo={editando ? 'Salvar função' : 'Cadastrar função'} testID="salvar-funcao" desabilitado={formulario.salvando} onPress={salvar} />
-          <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
-        </>
-      ) : (
-        <Botao rotulo="+ Nova função" testID="nova-funcao" onPress={() => setAberto(true)} />
-      )}
-    >
-      {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      {aberto ? (
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: tema.tinta, fontSize: 18, fontWeight: '700' }}>{editando ? 'Alterar função' : 'Nova função'}</Text>
-          <Campo rotulo="Nome da função" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="funcao-nome" dica="Exemplo: Pedreiro, Servente, Eletricista." />
-          {editando ? <Interruptor rotulo="Ativa (aparece na escolha do diário)" valor={ativa} onChange={setAtiva} /> : null}
-        </View>
-      ) : funcoes.length === 0 ? (
-        <Vazio titulo="Nenhuma função cadastrada" texto="Cadastre as funções para o engenheiro escolher na equipe do diário." />
-      ) : (
-        <Lista>
-          {funcoes.map((funcao, indice) => (
-            <Linha
-              key={funcao.id}
-              primeira={indice === 0}
-              titulo={funcao.nome}
-              direita={funcao.ativa ? undefined : <Etiqueta texto="Inativa" tom="neutro" />}
-              onPress={podeLancar ? () => { setEditando(funcao.id); setNome(funcao.nome); setAtiva(funcao.ativa); setAberto(true) } : undefined}
-            />
-          ))}
-        </Lista>
-      )}
+    <Tela titulo="Equipes e profissionais" subtitulo="Funções do diário" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {aberto ? (
+          <Quadro titulo={editando ? 'Alterar função' : 'Nova função'}>
+            <Campo rotulo="Nome da função" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="funcao-nome" dica="Exemplo: Pedreiro, Servente, Eletricista." />
+            {editando ? <Interruptor rotulo="Ativa (aparece na escolha do diário)" valor={ativa} onChange={setAtiva} /> : null}
+            <Botao rotulo={editando ? 'Salvar função' : 'Cadastrar função'} testID="salvar-funcao" desabilitado={formulario.salvando} onPress={salvar} />
+            <Botao rotulo="Cancelar" variante="secundario" onPress={fechar} />
+          </Quadro>
+        ) : (
+          <>
+            {podeLancar ? <Botao rotulo="+ Nova função" testID="nova-funcao" onPress={() => setAberto(true)} /> : null}
+            {funcoes.length === 0 ? <Vazio titulo="Nenhuma função cadastrada" texto="Cadastre as funções para o engenheiro escolher na equipe do diário." /> : (
+              <ListaDeCadastro
+                linhas={funcoes.map((funcao) => ({
+                  chave: funcao.id, nome: funcao.nome, selo: funcao.ativa ? undefined : 'Inativa',
+                  aoEditar: podeLancar ? () => { setEditando(funcao.id); setNome(funcao.nome); setAtiva(funcao.ativa); setAberto(true) } : undefined,
+                }))}
+              />
+            )}
+          </>
+        )}
+      </View>
     </Tela>
   )
 }

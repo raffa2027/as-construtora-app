@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { relogioReal } from '@/domain/operacoes'
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
 import { definirMaterialAtivo, excluirMaterial, materiaisOrdenados, podeCorrigirMateriais, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, Cartao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ListaDeCadastro } from '@/ui/listaDeCadastro'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -66,41 +68,52 @@ export function MateriaisTela() {
   }
 
   return (
-    <Tela titulo="Lista de materiais" subtitulo="Usada nos pedidos de compra">
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Lista de materiais" subtitulo="Pedidos de compra" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        {podeEditar && editando === null ? <Botao rotulo="Novo material" onPress={() => abrir('novo')} testID="novo-material" /> : null}
         {editando !== null ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>{editando === 'novo' ? 'Novo material' : 'Editar material'}</Text>
-            <Campo rotulo="Nome do material" valor={nome} onChange={setNome} erro={formulario.erros.nome} />
-            <Seletor rotulo="Unidade" valor={unidade} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={setUnidade} erro={formulario.erros.unidade} />
-            <Campo rotulo="Código na SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números. Deixe em branco se o material não tem código." />
-            <Botao rotulo="Salvar material" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-material" />
-            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(null)} />
-            {editando !== 'novo' ? <Botao rotulo={base.materiais.find((item) => item.id === editando)?.inativo ? 'Reativar material' : 'Inativar material'} variante="secundario" onPress={() => void alternarAtivo()} desabilitado={formulario.salvando} /> : null}
-            {editando !== 'novo' ? <Botao rotulo="Excluir material" variante="perigo" onPress={() => void excluir()} desabilitado={formulario.salvando} /> : null}
-          </View>
-        ) : null}
-        {podeEditar && !podeCorrigir ? <Text style={estilos.nota}>Você cadastra materiais novos. Para corrigir ou excluir um que já está na lista, fale com o administrador.</Text> : null}
-        {base.materiais.length > 6 ? <Campo rotulo="Buscar" valor={busca} onChange={setBusca} /> : null}
-        {base.materiais.length === 0 ? <Faixa texto="Nenhum material cadastrado ainda." /> : null}
-        {materiais.map((material) => (
-          <Cartao
-            key={material.id}
-            titulo={material.nome}
-            detalhe={[material.inativo ? 'INATIVO' : '', `Unidade: ${material.unidade.toLowerCase()}`, material.codigoSinapi ? `SINAPI ${material.codigoSinapi}` : ''].filter(Boolean).join(' · ')}
-            onPress={podeCorrigir ? () => abrir(material.id) : undefined}
-            testID={`material-${material.id}`}
-          />
-        ))}
+          <>
+            <Quadro titulo={editando === 'novo' ? 'Novo material' : 'Editar material'}>
+              <Campo rotulo="Nome do material" valor={nome} onChange={setNome} erro={formulario.erros.nome} />
+              <View style={estilos.dois}>
+                <View style={estilos.metade}><Seletor rotulo="Unidade" valor={unidade} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={setUnidade} erro={formulario.erros.unidade} /></View>
+                <View style={estilos.metade}><Campo rotulo="Código SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números." /></View>
+              </View>
+              <Botao rotulo="Salvar material" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-material" />
+              <Botao rotulo="Cancelar" variante="secundario" onPress={() => setEditando(null)} />
+              {editando !== 'novo' ? <Botao rotulo={base.materiais.find((item) => item.id === editando)?.inativo ? 'Reativar material' : 'Inativar material'} variante="secundario" onPress={() => void alternarAtivo()} desabilitado={formulario.salvando} /> : null}
+            </Quadro>
+            {editando !== 'novo' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Excluir material" hitSlop={8} onPress={() => void excluir()} disabled={formulario.salvando}>
+                <Text style={estilos.excluir}>Excluir material</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {podeEditar ? <Botao rotulo="Novo material" onPress={() => abrir('novo')} testID="novo-material" /> : null}
+            {podeEditar && !podeCorrigir ? <Text style={estilos.nota}>Você cadastra materiais novos. Para corrigir ou excluir um que já está na lista, fale com o administrador.</Text> : null}
+            {base.materiais.length > 6 ? <Campo rotulo="Buscar" valor={busca} onChange={setBusca} /> : null}
+            {base.materiais.length === 0 ? <Faixa texto="Nenhum material cadastrado ainda." /> : null}
+            {materiais.length > 0 ? (
+              <ListaDeCadastro
+                linhas={materiais.map((material) => ({
+                  chave: material.id, nome: material.nome, selo: material.inativo ? 'Inativo' : undefined, testID: `material-${material.id}`,
+                  detalhe: [material.unidade.toLowerCase(), material.codigoSinapi ? `SINAPI ${material.codigoSinapi}` : ''].filter(Boolean).join(' · '),
+                  aoEditar: podeCorrigir ? () => abrir(material.id) : undefined,
+                }))}
+              />
+            ) : null}
+          </>
+        )}
       </View>
     </Tela>
   )
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  dois: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  metade: { flex: 1, flexBasis: 0 },
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
+  excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
 })

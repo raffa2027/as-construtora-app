@@ -794,8 +794,11 @@ export type Despesa = {
   parcelaTotal?: number
   baixaEm?: string
   baixaPorNome?: string
-  /** Quem recebeu, em texto livre. */
+  /** Quem recebeu, em texto livre. Na diária, o nome do parceiro escolhido. */
   recebedor: string
+  /** Pagamento de diária: sempre com etapa e parceiro, para comparar com as diárias previstas no orçamento. */
+  diaria?: true
+  parceiroId?: string
   etapaId: string | null
   observacao: string
   /** Notas, boletos, recibos e comprovantes (foto ou PDF). Sem nenhum, o administrador é avisado, a menos que dispense. */

@@ -75,11 +75,11 @@ function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[
   return titulo('3. Resultado por apartamento') + `<table>${linhas}</table><div class="nota">Verde: lucro. Vermelho: prejuízo. A linha preta é o zero.</div>`
 }
 
-/** Orçado × realizado por etapa, com a mesma conta da tela de orçado × realizado (material e empreitadas). */
+/** Orçado × realizado por etapa, com a mesma conta da tela de orçado × realizado (material, empreitadas e diárias). */
 function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
   const comparativo = comparativoDaObra(base, obraId)
   const linhas = comparativo.linhas.filter((linha) => linha.orcado > 0 || linha.realizado > 0)
-  if (!linhas.length) return `<h2>Orçado × realizado</h2><div class="nota">A obra não tem orçamento aprovado nem gasto de material ou empreitada ligado às etapas.</div>`
+  if (!linhas.length) return `<h2>Orçado × realizado</h2><div class="nota">A obra não tem orçamento aprovado nem gasto de material, empreitada ou diária ligado às etapas.</div>`
   const cabecalho = '<div style="page-break-before:always"></div><h2>Orçado × realizado</h2>'
   const maior = Math.max(...linhas.map((l) => Math.max(l.orcado, l.realizado)))
   const diferenca = (orcado: number, realizado: number) => {
@@ -94,7 +94,7 @@ function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
   return cabecalho + titulo('4. Por etapa da obra', 10)
     + `<div class="nota" style="margin:0 0 4pt">${quadrado(AZUL_CLARO)} Orçado &nbsp;&nbsp; ${quadrado(AZUL)} Realizado</div>`
     + `<table>${barras}<tr class="total"><td>Total das etapas</td><td></td><td class="d">${valores(orcado, realizado)}</td><td class="d">${diferenca(orcado, realizado)}</td></tr></table>`
-    + '<div class="nota">Vermelho: gasto acima do orçado. Verde: dentro do orçado. O orçado e o realizado são os da tela de orçado × realizado: material e empreitadas de mão de obra.</div>'
+    + '<div class="nota">Vermelho: gasto acima do orçado. Verde: dentro do orçado. O orçado e o realizado são os da tela de orçado × realizado: material, empreitadas de mão de obra e diárias.</div>'
 }
 
 const ESTILO = `* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

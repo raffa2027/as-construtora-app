@@ -5,12 +5,13 @@ import { resumoDaObra, totaisDoOrcamento, totalDoItem } from '@/domain/orcamento
 import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
 
 /**
- * Orçado × realizado por etapa, em material e em empreitadas de mão de obra.
+ * Orçado × realizado por etapa, em material, empreitadas de mão de obra e diárias.
  * Material: o orçado é o material do orçamento aprovado (SINAPI e itens próprios de material); o realizado é o que foi recebido
  * direto para a etapa mais o que saiu do estoque para ela, pelo preço médio.
  * Empreitadas: o orçado é o valor das empreitadas do orçamento aprovado (previsão); o contratado é o dos contratos aprovados (compromisso);
  * o realizado é o que o administrador registrou como pago nesses contratos.
- * A mão de obra da SINAPI e os itens próprios de mão de obra ou equipamento não têm realizado e ficam de fora.
+ * Diárias: o orçado são os itens próprios do tipo diária; o realizado são as despesas de diária já pagas na etapa.
+ * A mão de obra da SINAPI e os itens próprios de equipamento e outros não têm realizado e ficam de fora.
  */
 
 function arredondar(valor: number): number {
@@ -21,6 +22,11 @@ function arredondar(valor: number): number {
 export function materialDoOrcamento(orcamento: Pick<OrcamentoEtapa, 'itens' | 'empreitadas'>): number {
   const proprios = orcamento.itens.filter((item) => item.origem === 'proprio' && item.tipoCusto === 'material').reduce((soma, item) => soma + totalDoItem(item), 0)
   return arredondar(totaisDoOrcamento(orcamento).materialSinapi + proprios)
+}
+
+/** Diárias previstas num orçamento (no item próprio, o tipo de custo `mao_de_obra`). */
+export function diariasDoOrcamento(orcamento: Pick<OrcamentoEtapa, 'itens'>): number {
+  return arredondar(orcamento.itens.filter((item) => item.origem === 'proprio' && item.tipoCusto === 'mao_de_obra').reduce((soma, item) => soma + totalDoItem(item), 0))
 }
 
 export type SituacaoDoGasto = 'dentro' | 'atencao' | 'estourou' | 'sem_orcamento' | 'sem_gasto'
@@ -35,7 +41,7 @@ export const ROTULO_GASTO: Record<SituacaoDoGasto, string> = {
 
 export type LinhaDoComparativo = {
   etapa: Etapa
-  /** Material mais empreitadas. */
+  /** Material mais empreitadas mais diárias. */
   orcado: number
   realizado: number
   materialOrcado: number
@@ -43,6 +49,8 @@ export type LinhaDoComparativo = {
   empreitadaOrcada: number
   empreitadaContratada: number
   empreitadaPaga: number
+  diariaOrcada: number
+  diariaPaga: number
   /** Recebido direto para a etapa. */
   direto: number
   /** Usado do estoque na etapa. */
@@ -97,10 +105,13 @@ export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoD
     const empreitadaOrcada = daEtapa?.orcado ?? 0
     const empreitadaContratada = daEtapa?.contratado ?? 0
     const empreitadaPaga = daEtapa?.pago ?? 0
-    const orcado = arredondar(materialOrcado + empreitadaOrcada)
-    const realizado = arredondar(gasto.total + empreitadaPaga)
+    const diariaOrcada = arredondar(item.grupos.reduce((soma, grupo) => soma + (grupo.vigente ? diariasDoOrcamento(grupo.vigente) : 0), 0))
+    // Conta a pagar ainda não é gasto; o que o engenheiro pagou do bolso já é.
+    const diariaPaga = arredondar(base.despesas.filter((despesa) => despesa.obraId === obraId && despesa.etapaId === item.etapa.id && despesa.diaria && despesa.situacao !== 'a_pagar').reduce((soma, despesa) => soma + despesa.valor, 0))
+    const orcado = arredondar(materialOrcado + empreitadaOrcada + diariaOrcada)
+    const realizado = arredondar(gasto.total + empreitadaPaga + diariaPaga)
     return {
-      etapa: item.etapa, orcado, realizado, materialOrcado, materialRealizado: gasto.total, empreitadaOrcada, empreitadaContratada, empreitadaPaga,
+      etapa: item.etapa, orcado, realizado, materialOrcado, materialRealizado: gasto.total, empreitadaOrcada, empreitadaContratada, empreitadaPaga, diariaOrcada, diariaPaga,
       direto: gasto.direto, doEstoque: gasto.doEstoque,
       diferenca: arredondar(orcado - realizado), percentual: orcado > 0 ? Math.round((realizado / orcado) * 1000) / 10 : null,
       situacao: situacaoDoGasto(orcado, realizado),

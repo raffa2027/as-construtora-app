@@ -44,7 +44,7 @@ function Informacao({ nome, valor, recuo }: { nome: string; valor: string; recuo
   )
 }
 
-/** Uma etapa: a situação e a barra; ao tocar, o material e as empreitadas. */
+/** Uma etapa: a situação e a barra; ao tocar, o material, as empreitadas e as diárias. */
 function Etapa({ linha }: { linha: LinhaDoComparativo }) {
   const [aberta, setAberta] = useState(false)
   return (
@@ -68,6 +68,8 @@ function Etapa({ linha }: { linha: LinhaDoComparativo }) {
           <Informacao recuo nome="Empreitada orçada" valor={formatarMoeda(linha.empreitadaOrcada)} />
           <Informacao recuo nome="Empreitada contratada" valor={formatarMoeda(linha.empreitadaContratada)} />
           <Informacao recuo nome="Empreitada paga" valor={formatarMoeda(linha.empreitadaPaga)} />
+          <Informacao recuo nome="Diárias orçadas" valor={formatarMoeda(linha.diariaOrcada)} />
+          <Informacao recuo nome="Diárias pagas" valor={formatarMoeda(linha.diariaPaga)} />
           <Informacao recuo nome="Diferença" valor={comSinal(linha.diferenca)} />
         </View>
       ) : null}

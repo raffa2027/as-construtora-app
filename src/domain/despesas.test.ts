@@ -45,6 +45,21 @@ describe('despesas da obra', () => {
     expect(resumo.pago).toBe(2300)
   })
 
+  it('a diária pede etapa e parceiro, e grava o nome dele em quem recebeu', () => {
+    const { base, admin } = cenario()
+    const pedreiro = { id: 'ped', nome: 'João Pedreiro', razaoSocial: '', nomeFantasia: '', papeis: ['PRESTADOR'] } as unknown as BaseDados['pessoas'][number]
+    const comPessoa: BaseDados = { ...base, pessoas: [pedreiro], etapas: [{ id: 'e1', obraId: 'obra-1', nome: 'Fundação' } as unknown as BaseDados['etapas'][number]] }
+    const diaria = { ...entrada, categoriaId: 'c1', diaria: true }
+    const semNada = salvarDespesa(comPessoa, admin, 'obra-1', null, diaria, relogio)
+    expect(semNada.ok ? {} : semNada.erros).toMatchObject({ parceiroId: expect.any(String), etapaId: expect.any(String) })
+    const certa = salvarDespesa(comPessoa, admin, 'obra-1', null, { ...diaria, parceiroId: 'ped', etapaId: 'e1' }, relogio)
+    if (!certa.ok) throw new Error(certa.erro)
+    expect(certa.base.despesas.at(-1)).toMatchObject({ diaria: true, parceiroId: 'ped', recebedor: 'João Pedreiro', etapaId: 'e1' })
+    const corrigida = salvarDespesa(certa.base, admin, 'obra-1', certa.id!, { ...entrada, categoriaId: 'c1' }, relogio)
+    if (!corrigida.ok) throw new Error(corrigida.erro)
+    expect(corrigida.base.despesas.at(-1)!.diaria).toBeUndefined()
+  })
+
   it('o engenheiro lança com categoria; categoria de empresa ou inexistente é recusada; valor e data obrigatórios', () => {
     const { base, eng } = cenario()
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio).ok).toBe(true)

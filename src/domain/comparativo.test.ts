@@ -76,10 +76,10 @@ function comRecebimento() {
 }
 
 describe('orçado × realizado', () => {
-  it('o orçado é só o material do orçamento aprovado, sem mão de obra', () => {
+  it('o orçado soma material, empreitadas e diárias do orçamento aprovado', () => {
     const { base } = comOrcamento()
     const linha = comparativoDaObra(base, 'obra-1').linhas.find((l) => l.etapa.id === 'fund')!
-    expect(linha).toMatchObject({ materialOrcado: 2000, empreitadaOrcada: 1000, orcado: 3000 })
+    expect(linha).toMatchObject({ materialOrcado: 2000, empreitadaOrcada: 1000, diariaOrcada: 500, diariaPaga: 0, orcado: 3500 })
     expect(materialDoOrcamento(base.orcamentos[0]!)).toBe(2000)
     expect(comparativoDaObra(base, 'obra-1').orcamentoTotal).toBe(3500)
   })
@@ -88,14 +88,22 @@ describe('orçado × realizado', () => {
     const { base, eng, materialId } = comRecebimento()
     // Direto na Fundação: 10 x 10 = 100. Estoque: 50 sacos a 32 = 1.600, ainda sem uso.
     const antes = comparativoDaObra(base, 'obra-1')
-    expect(antes.linhas[0]).toMatchObject({ realizado: 100, direto: 100, doEstoque: 0, orcado: 3000, materialOrcado: 2000 })
+    expect(antes.linhas[0]).toMatchObject({ realizado: 100, direto: 100, doEstoque: 0, orcado: 3500, materialOrcado: 2000 })
     expect(antes.emEstoque).toBe(1600)
     const s = registrarSaida(base, eng, 'obra-1', { materialId, etapaId: 'fund', quantidade: 30, data: '2026-12-11', observacao: '' }, relogio)
     if (!s.ok) throw new Error(s.erro)
     const depois = comparativoDaObra(s.base, 'obra-1')
-    expect(depois.linhas[0]).toMatchObject({ realizado: 1060, doEstoque: 960, diferenca: 1940, percentual: 35.3 })
+    expect(depois.linhas[0]).toMatchObject({ realizado: 1060, doEstoque: 960, diferenca: 2440, percentual: 30.3 })
     expect(depois.emEstoque).toBe(640)
     expect(depois.realizado).toBe(1060)
+  })
+
+  it('a diária paga na etapa entra no realizado; a que está a pagar, não', () => {
+    const { base } = comOrcamento()
+    const paga = { id: 'd1', obraId: 'obra-1', etapaId: 'fund', diaria: true as const, valor: 300 }
+    const despesas = [paga, { ...paga, id: 'd2', valor: 200, situacao: 'a_pagar' as const }, { ...paga, id: 'd3', valor: 90, diaria: undefined }] as unknown as BaseDados['despesas']
+    const linha = comparativoDaObra({ ...base, despesas }, 'obra-1').linhas.find((l) => l.etapa.id === 'fund')!
+    expect(linha).toMatchObject({ diariaOrcada: 500, diariaPaga: 300, realizado: 300 })
   })
 
   it('classifica o gasto: dentro, perto do limite, acima, sem orçamento', () => {

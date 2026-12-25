@@ -2,7 +2,7 @@ import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDe
 import { formatarMoeda } from '@/domain/datas'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
-import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
+import { nomeDaPessoa, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
@@ -51,6 +51,9 @@ export type EntradaDespesa = {
   valor: number
   data: string
   recebedor: string
+  /** Pagamento de diária (só na obra): pede a etapa e o parceiro, e o nome dele vira o `recebedor`. */
+  diaria?: boolean
+  parceiroId?: string | null
   etapaId: string | null
   /** Atendimento de pós-obra a que o gasto pertence (opcional). */
   atendimentoId?: string | null
@@ -144,7 +147,12 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
   // Conta a pagar pede o arquivo da conta. Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
   if (!atual && !corrige && aPagar && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
-  if (!atual && pagador && !entrada.recebedor.trim()) erros.recebedor = 'Diga quem recebeu o pagamento.'
+  const diaria = !empresa && Boolean(entrada.diaria)
+  const parceiro = diaria ? base.pessoas.find((item) => item.id === entrada.parceiroId) ?? null : null
+  const recebedor = parceiro ? nomeDaPessoa(parceiro) : entrada.recebedor.trim()
+  if (diaria && !parceiro) erros.parceiroId = 'Escolha o parceiro que recebeu a diária.'
+  if (diaria && !entrada.etapaId) erros.etapaId = 'Escolha a etapa da diária.'
+  if (!atual && pagador && !diaria && !recebedor) erros.recebedor = 'Diga quem recebeu o pagamento.'
   if (pagador && !corrige && obraId && dataValida(dataBase) && Number.isFinite(entrada.valor) && entrada.valor > 0 && !erros.tipo) {
     const limite = limiteMensalDoEngenheiro(base, obraId)
     const usado = usadoNoMes(base, obraId, pagador.id, dataBase.slice(0, 7))
@@ -176,7 +184,8 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
   const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
   const comum = {
-    categoriaId: entrada.categoriaId, recebedor: entrada.recebedor.trim(),
+    categoriaId: entrada.categoriaId, recebedor,
+    ...(parceiro ? { diaria: true as const, parceiroId: parceiro.id } : {}),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
     ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
     ...(!empresa && entrada.atendimentoId ? { atendimentoId: entrada.atendimentoId } : {}),
@@ -199,7 +208,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     return { ok: true, id: novas[0].id, base: { ...base, despesas: [...base.despesas, ...novas] } }
   }
   const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
-  const { atendimentoId: _anterior, ...semAtendimento } = atual
+  const { atendimentoId: _anterior, diaria: _diaria, parceiroId: _parceiro, ...semAtendimento } = atual
   const novo: Despesa = {
     ...semAtendimento, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
     data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,

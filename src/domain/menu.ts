@@ -19,7 +19,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'aprovacoes-pedidos', titulo: 'Pedidos a aprovar', curto: 'Pedidos', grupo: 'Aprovações', rota: '/pedidos/aprovar', modulo: 'pedidos', acao: 'aprovar' },
   { id: 'contas-a-pagar', titulo: 'Contas a pagar', curto: 'A pagar', grupo: 'Financeiro', rota: '/contas-a-pagar', soAdministrador: true },
   { id: 'contas-a-receber', titulo: 'Contas a receber', curto: 'A receber', grupo: 'Financeiro', rota: '/contas-a-receber', soAdministrador: true },
-  { id: 'fluxo', titulo: 'A pagar e a receber', curto: 'Fluxo', grupo: 'Financeiro', rota: '/a-pagar-e-a-receber', soAdministrador: true },
+  { id: 'fluxo', titulo: 'Fluxo de caixa', curto: 'Fluxo', grupo: 'Financeiro', rota: '/a-pagar-e-a-receber', soAdministrador: true },
   { id: 'resultado', titulo: 'Resultado das obras', curto: 'Resultado', grupo: 'Financeiro', rota: '/resultado-das-obras', soAdministrador: true },
   { id: 'despesas-empresa', titulo: 'Despesas administrativas', curto: 'Desp. adm.', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
   { id: 'contas-recorrentes', titulo: 'Contas recorrentes', curto: 'Recorrentes', grupo: 'Financeiro', rota: '/cadastros/contas-recorrentes', soAdministrador: true },

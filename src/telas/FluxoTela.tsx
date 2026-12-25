@@ -59,7 +59,7 @@ export function FluxoTela() {
   const alternar = (chave: string) => setAbertos((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
 
   return (
-    <Tela titulo="A pagar e a receber" subtitulo="Contas a receber das vendas e contas a pagar, por obra ou por mês.">
+    <Tela titulo="Fluxo de caixa" subtitulo="Contas a receber das vendas e contas a pagar, por obra ou por mês.">
       <View style={{ gap: 12 }}>
         <Filtros
           valor={atalho}

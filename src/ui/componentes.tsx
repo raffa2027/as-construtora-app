@@ -57,6 +57,7 @@ export function Tela({
   filete,
   subtituloDiscreto,
   tituloMenor,
+  larga,
   children,
 }: {
   titulo: string
@@ -69,6 +70,8 @@ export function Tela({
   subtituloDiscreto?: boolean
   /** Título longo no cabeçalho grande: letra menor, para caber numa linha. */
   tituloMenor?: boolean
+  /** Conteúdo mais largo, para as listas em colunas no computador. */
+  larga?: boolean
   voltar?: boolean
   acao?: ReactNode
   /** Fica parado abaixo do cabeçalho enquanto o conteúdo rola. */
@@ -147,7 +150,7 @@ export function Tela({
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
           <RolagemDaTela.Provider value={rolagem}>
           <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
-            <View style={estilos.miolo}>{compacto && subtitulo ? <Text style={estilos.subtituloCompacto}>{subtitulo}</Text> : null}{children}</View>
+            <View style={[estilos.miolo, larga && { maxWidth: 1280 }]}>{compacto && subtitulo ? <Text style={estilos.subtituloCompacto}>{subtitulo}</Text> : null}{children}</View>
           </ScrollView>
           </RolagemDaTela.Provider>
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}

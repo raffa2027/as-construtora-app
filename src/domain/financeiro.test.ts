@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { criarBaseInicial } from '@/dados/seed'
+import { daObra, linhasDoFinanceiro, resumoDoFinanceiro } from '@/domain/financeiro'
+import type { BaseDados, ContratoEmpreitada } from '@/domain/tipos'
+
+const HOJE = '2026-12-12'
+
+function cenario() {
+  const inicial = criarBaseInicial()
+  const admin = inicial.usuarios.find((u) => u.administradorGeral)!
+  const contrato = {
+    id: 'c1', obraId: 'obra-1', etapaId: 'e1', numero: 1, atividade: 'Alvenaria', atividadeId: 'at-1', detalhe: '', empreiteiroId: 'emp', valor: 1000, data: '2026-12-01',
+    observacao: '', orcamentoEmpreitadaId: null, anexos: [], situacao: 'aprovado', criadoEm: '2026-12-01T10:00:00Z', criadoPorId: 'eng', criadoPorNome: 'Yuri', atualizadoEm: '2026-12-01T10:00:00Z',
+    decididoEm: null, decididoPorId: null, decididoPorNome: null, motivoDevolucao: null, dataFim: null, concluidaEm: null, concluidaPorNome: null, avisos: [],
+    parcelas: [{ id: 'p1', rotulo: 'Sinal', valor: 600, data: '2026-12-01' }, { id: 'p2', rotulo: 'Parcela 1', valor: 400, data: '2026-12-14' }],
+  } as ContratoEmpreitada
+  const base: BaseDados = {
+    ...inicial, obras: [{ ...inicial.obras[0]!, id: 'obra-1' }], contratosEmpreitada: [contrato],
+    pagamentosEmpreitada: [{ id: 'pg1', contratoId: 'c1', parcelaId: 'p1', valor: 250, data: '2026-12-05', observacao: '', anexos: [], criadoEm: '2026-12-05T10:00:00Z' } as unknown as BaseDados['pagamentosEmpreitada'][number]],
+  }
+  return { base, admin: admin.id }
+}
+
+describe('financeiro', () => {
+  it('junta o que está em aberto e o que foi pago, e separa o vencido', () => {
+    const { base, admin } = cenario()
+    const linhas = linhasDoFinanceiro(base, admin, HOJE)
+    expect(linhas.filter((item) => item.aba === 'pagar').map((item) => [item.detalhe, item.valor, item.vencida])).toEqual([['Sinal', 350, true], ['Parcela 1', 400, false]])
+    expect(linhas.filter((item) => item.aba === 'pagos').map((item) => [item.valor, item.data])).toEqual([[250, '2026-12-05']])
+
+    const resumo = resumoDoFinanceiro(linhas, '', (data) => data.startsWith('2026-12'))
+    expect(resumo.pagar).toEqual({ vencidos: 350, aVencer: 400, total: 750, feito: 250 })
+    expect(resumo.receber).toEqual({ vencidos: 0, aVencer: 0, total: 0, feito: 0 })
+    expect(resumoDoFinanceiro(linhas, '', () => false).pagar.feito).toBe(0)
+  })
+
+  it('filtra por obra ou pela empresa', () => {
+    const { base, admin } = cenario()
+    const linhas = linhasDoFinanceiro(base, admin, HOJE)
+    expect(linhas.every((item) => daObra(item, 'obra-1'))).toBe(true)
+    expect(linhas.some((item) => daObra(item, 'empresa'))).toBe(false)
+  })
+})

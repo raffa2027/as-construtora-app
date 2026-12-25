@@ -1,5 +1,5 @@
-import { ContasAReceberTela } from '@/telas/ContasAReceberTela'
+import { FinanceiroTela } from '@/telas/FinanceiroTela'
 
-export default function Pagina() {
-  return <ContasAReceberTela />
+export default function Rota() {
+  return <FinanceiroTela abaInicial="receber" />
 }

@@ -4,7 +4,7 @@ import { formatarDataIso, interpretarData } from '@/domain/datas'
 import { CampoData } from '@/ui/componentes'
 import { Filtros } from '@/ui/lista'
 
-export type AtalhoDePeriodo = 'ano' | 'passado' | 'outro'
+export type AtalhoDePeriodo = 'ano' | 'passado' | 'outro' | 'tudo'
 
 function datasDoAtalho(atalho: AtalhoDePeriodo, hoje: string): { de: string; ate: string } {
   const ano = Number(hoje.slice(0, 4))
@@ -20,7 +20,7 @@ export function limitesDoMes(mes: string): { de: string; ate: string } {
 }
 
 /** Período das telas de contas: um atalho (este ano, ano passado, tudo) ou duas datas escolhidas, para a lista não acumular com o tempo. */
-export function usePeriodo(hoje: string, inicial: 'ano' | 'passado' = 'ano') {
+export function usePeriodo(hoje: string, inicial: 'ano' | 'passado' | 'tudo' = 'ano') {
   const comeco = datasDoAtalho(inicial, hoje)
   const [atalho, setAtalho] = useState<AtalhoDePeriodo>(inicial)
   const [de, setDe] = useState(comeco.de ? formatarDataIso(comeco.de) : '')
@@ -37,7 +37,7 @@ export function usePeriodo(hoje: string, inicial: 'ano' | 'passado' = 'ano') {
     setAte(datas.ate ? formatarDataIso(datas.ate) : '')
   }
   return {
-    atalho, de, ate, deIso, ateIso, escolher,
+    inicial, atalho, de, ate, deIso, ateIso, escolher,
     /** Põe um período de datas (aaaa-mm-dd), como o de um mês escolhido no resumo. */
     definir: (inicio: string, fim: string) => { setAtalho('outro'); setDe(inicio ? formatarDataIso(inicio) : ''); setAte(fim ? formatarDataIso(fim) : '') },
     limitado: Boolean(deIso || ateIso),
@@ -57,6 +57,7 @@ export function FiltroDePeriodo({ periodo }: { periodo: Periodo }) {
         valor={periodo.atalho}
         onChange={(valor) => periodo.escolher(valor as AtalhoDePeriodo)}
         opcoes={[
+          ...(periodo.inicial === 'tudo' ? [{ valor: 'tudo', nome: 'Tudo' }] : []),
           { valor: 'ano', nome: 'Este ano' }, { valor: 'passado', nome: 'Ano passado' },
           ...(periodo.atalho === 'outro' ? [{ valor: 'outro', nome: 'Período escolhido' }] : []),
         ]}

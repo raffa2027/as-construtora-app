@@ -1,4 +1,4 @@
-import { comparativoDaObra } from '@/domain/comparativo'
+import { custosPorEtapa, comparativoDaObra } from '@/domain/comparativo'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { LOGO_PDF } from '@/domain/logoPdf'
 import { contratosNoFluxo, fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
@@ -141,11 +141,11 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const grupos = resumo.grupos.map((g) => `<tr class="g"><td colspan="2">${escaparHtml(g.nome)}</td></tr>`
     + g.categorias.map((c) => `<tr><td class="i">${escaparHtml(c.nome)}</td><td class="d">${moeda(c.pago + c.aPagar)}${c.aPagar > 0 ? ` <small>(a pagar ${moeda(c.aPagar)})</small>` : ''}</td></tr>`).join('') + `<tr class="sub"><td>Subtotal · ${escaparHtml(g.nome)}</td><td class="d">${moeda(g.pago + g.aPagar)}</td></tr>`).join('')
 
-  const porEtapaLista = base.etapas.filter((e) => e.obraId === obraId)
-    .map((e) => ({ nome: e.nome, total: base.despesas.filter((d) => d.obraId === obraId && !d.unidadeId && d.etapaId === e.id).reduce((soma, d) => soma + d.valor, 0) }))
-    .filter((item) => item.total > 0)
-  const totalDasEtapas = porEtapaLista.reduce((soma, item) => soma + item.total, 0)
-  const porEtapa = porEtapaLista.map((item) => `<tr><td>${escaparHtml(item.nome)}</td><td class="d">${moeda(item.total)}</td></tr>`).join('')
+  const etapas = custosPorEtapa(base, obraId)
+  const valor = (numero: number) => (numero > 0 ? moeda(numero) : '—')
+  const colunas = (despesas: number, material: number, empreitada: number, total: number) => `<td class="d">${valor(despesas)}</td><td class="d">${valor(material)}</td><td class="d">${valor(empreitada)}</td><td class="d">${moeda(total)}</td>`
+  const somaDasEtapas = (campo: 'despesas' | 'material' | 'empreitada' | 'total') => etapas.reduce((soma, item) => soma + item[campo], 0)
+  const porEtapa = etapas.map((item) => `<tr><td>${escaparHtml(item.nome)}</td>${colunas(item.despesas, item.material, item.empreitada, item.total)}</tr>`).join('')
 
   const posObraLista = base.despesas.filter((d) => d.obraId === obraId && d.posObra && !d.unidadeId).sort((a, b) => a.data.localeCompare(b.data))
   const atendimentos = atendimentosDaObra(base, obraId).reverse()
@@ -194,8 +194,8 @@ ${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
 <h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
 ${tabelaDeTransferencias(base, obraId, '')}
 <div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
-<h2>Custos da obra por etapa</h2><table>${porEtapa}<tr class="sub"><td>Total das etapas</td><td class="d">${moeda(totalDasEtapas)}</td></tr></table>
-<div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>
+<h2>Custos da obra por etapa</h2><table><tr><th>Etapa</th><th class="d">Despesas</th><th class="d">Material</th><th class="d">Empreitada</th><th class="d">Total</th></tr>${porEtapa}<tr class="sub"><td>Total das etapas</td>${colunas(somaDasEtapas('despesas'), somaDasEtapas('material'), somaDasEtapas('empreitada'), somaDasEtapas('total'))}</tr></table>
+<div class="nota">Empreitadas pelo valor contratado, pagas ou não. Material pelo que foi recebido direto na etapa ou usado do estoque. Engenheiro e encarregado, material ainda no estoque ou não recebido, terreno, taxas de venda e despesas sem etapa não aparecem aqui: por isso este total pode ser menor que o custo da obra.</div>
 ${gastosPosObra}<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}
 ${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão e material na entrega)', moeda(fluxo.pagar.previsto))}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { contratosNoFluxo, totaisDoFluxo } from '@/domain/fluxo'
+import { custosPorEtapa } from '@/domain/comparativo'
 import { daObra, linhasDoFinanceiro, resumoDoFinanceiro } from '@/domain/financeiro'
 import { lancamentosDoResumo } from '@/domain/resumoDespesas'
 import type { BaseDados, ContratoEmpreitada } from '@/domain/tipos'
@@ -56,6 +57,9 @@ describe('custo da obra com contrato em aberto', () => {
     const lancamentos = lancamentosDoResumo(base, 'obra-1')
     const somar = (aPagar: boolean) => lancamentos.filter((item) => item.aPagar === aPagar).reduce((total, item) => total + item.valor, 0)
     expect([somar(false), somar(true)]).toEqual([250, 750])
+
+    const etapa = { id: 'e1', obraId: 'obra-1', nome: 'Fundação', ordem: 1 } as unknown as BaseDados['etapas'][number]
+    expect(custosPorEtapa({ ...base, etapas: [etapa] }, 'obra-1')).toEqual([{ nome: 'Fundação', despesas: 0, material: 0, empreitada: 1000, total: 1000 }])
 
     const semAprovar = { ...base, contratosEmpreitada: base.contratosEmpreitada.map((item) => ({ ...item, situacao: 'aguardando' as const })) }
     expect(lancamentosDoResumo(semAprovar, 'obra-1').some((item) => item.aPagar)).toBe(false)

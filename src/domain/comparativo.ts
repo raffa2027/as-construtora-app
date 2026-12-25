@@ -117,3 +117,15 @@ export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoD
     orcamentoTotal: resumo.totalAprovado,
   }
 }
+
+export type CustoDaEtapa = { nome: string; despesas: number; material: number; empreitada: number; total: number }
+
+/** O que cada etapa custou: despesas ligadas a ela, material recebido ou usado nela e empreitadas aprovadas, pagas ou não. */
+export function custosPorEtapa(base: BaseDados, obraId: string): CustoDaEtapa[] {
+  return comparativoDaObra(base, obraId).linhas.map((linha) => {
+    const despesas = arredondar(base.despesas.filter((item) => item.obraId === obraId && !item.unidadeId && item.etapaId === linha.etapa.id).reduce((soma, item) => soma + item.valor, 0))
+    const material = linha.materialRealizado
+    const empreitada = Math.max(linha.empreitadaContratada, linha.empreitadaPaga)
+    return { nome: linha.etapa.nome, despesas, material, empreitada, total: arredondar(despesas + material + empreitada) }
+  }).filter((item) => item.total > 0)
+}

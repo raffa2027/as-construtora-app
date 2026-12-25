@@ -32,9 +32,17 @@ export function textoDoVencimento(vencimento: VencimentoDaParcelaCompra): string
   return `${vencimento.dias} ${vencimento.dias === 1 ? 'dia' : 'dias'} depois da aprovação`
 }
 
-/** "Sinal + 30 dias", "À vista", "Na entrega": o resumo de uma condição para a lista. */
+/** A forma curta de uma condição, para ler de relance: "Sinal / 30 / 60 / 90 dias", "Sinal / Entrega", "À vista". */
 export function resumoDaCondicao(condicao: CondicaoPagamento): string {
-  return condicao.parcelas.map((parcela, i) => rotuloDaParcela(parcela, i, condicao.parcelas.length)).join(' + ')
+  const { parcelas } = condicao
+  if (parcelas.length === 1) return parcelas[0]!.tipo === 'entrega' ? 'Na entrega' : 'À vista'
+  return parcelas.map((parcela, i) => {
+    if (parcela.tipo === 'aprovacao') return i === 0 ? 'Sinal' : 'Aprovação'
+    if (parcela.tipo === 'entrega') return 'Entrega'
+    // "dias" só no último número de uma sequência.
+    if (parcelas[i + 1]?.tipo === 'dias') return String(parcela.dias)
+    return `${parcela.dias} ${parcela.dias === 1 ? 'dia' : 'dias'}`
+  }).join(' / ')
 }
 
 function rotuloDaParcela(vencimento: VencimentoDaParcelaCompra, posicao: number, quantidade: number): string {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { excluirCondicaoPagamento, MAXIMO_DE_PARCELAS, podeGerirCondicoes, resumoDaCondicao, ROTULO_VENCIMENTO, salvarCondicaoPagamento, textoDoVencimento } from '@/domain/condicoesPagamento'
+import { excluirCondicaoPagamento, MAXIMO_DE_PARCELAS, podeGerirCondicoes, resumoDaCondicao, ROTULO_VENCIMENTO, salvarCondicaoPagamento } from '@/domain/condicoesPagamento'
 import { relogioReal } from '@/domain/operacoes'
 import type { VencimentoDaParcelaCompra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -105,8 +105,8 @@ export function CondicoesPagamentoTela() {
           {(edicao === null ? base.condicoesPagamento : []).map((condicao) => (
             <View key={condicao.id} style={estilos.item}>
               <Text style={estilos.nome}>{condicao.nome}</Text>
-              <Text style={estilos.detalhe}>{resumoDaCondicao(condicao)}</Text>
-              <Text style={estilos.detalhe}>{condicao.parcelas.map((item, i) => `${i + 1}ª ${textoDoVencimento(item)}`).join(' · ')}</Text>
+              <Text style={estilos.resumo}>{resumoDaCondicao(condicao)}</Text>
+              <Text style={estilos.detalhe}>{`${condicao.parcelas.length} ${condicao.parcelas.length === 1 ? 'parcela' : 'parcelas'}`}</Text>
                 <View style={estilos.linha}>
                   <Pressable accessibilityRole="button" onPress={() => abrir(condicao.id)}><Text style={estilos.link}>Editar</Text></Pressable>
                   <Pressable accessibilityRole="button" onPress={() => excluir(condicao.id, condicao.nome)}><Text style={estilos.remover}>Excluir</Text></Pressable>
@@ -125,6 +125,7 @@ const estilos = StyleSheet.create({
   item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   linha: { flexDirection: 'row', gap: 18, marginTop: 4 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  resumo: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 17 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },

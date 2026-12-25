@@ -30,7 +30,7 @@ describe('condições de pagamento', () => {
     const { base, admin } = cenario()
     expect(base.condicoesPagamento.map((c) => c.nome)).toEqual(['À vista', 'Contra a entrega', 'Sinal + contra a entrega'])
     const nova = aceita(salvarCondicaoPagamento(base, admin.id, { nome: 'Sinal + 30 dias', parcelas: [{ tipo: 'aprovacao', dias: 0 }, { tipo: 'dias', dias: 30 }] }, relogio)).base
-    expect(resumoDaCondicao(nova.condicoesPagamento[3]!)).toBe('Sinal + 30 dias')
+    expect(resumoDaCondicao(nova.condicoesPagamento[3]!)).toBe('Sinal / 30 dias')
     expect(salvarCondicaoPagamento(nova, admin.id, { nome: 'sinal + 30 DIAS', parcelas: [{ tipo: 'entrega', dias: 0 }] }, relogio).ok).toBe(false)
     expect(salvarCondicaoPagamento(base, admin.id, { nome: 'X', parcelas: [{ tipo: 'dias', dias: 30 }] }, relogio).ok).toBe(false)
     expect(salvarCondicaoPagamento(base, admin.id, { nome: '', parcelas: [{ tipo: 'entrega', dias: 0 }] }, relogio).ok).toBe(false)
@@ -134,5 +134,18 @@ describe('parcelas que acompanham o total', () => {
     expect(digitadasDepoisDe(['a'], 'b', ['a', 'b', 'c'])).toEqual(['a', 'b'])
     expect(digitadasDepoisDe(['a', 'b'], 'c', ['a', 'b', 'c'])).toEqual(['b', 'c'])
     expect(digitadasDepoisDe([], 'b', ['a', 'b'], ['a'])).toEqual(['b'])
+  })
+})
+
+describe('resumoDaCondicao', () => {
+  const de = (...parcelas: [('aprovacao' | 'entrega' | 'dias'), number?][]) => resumoDaCondicao({ id: 'c', nome: 'x', parcelas: parcelas.map(([tipo, dias]) => ({ tipo, dias: dias ?? 0 })) })
+
+  it('escreve a condição na forma curta', () => {
+    expect(de(['aprovacao'])).toBe('À vista')
+    expect(de(['entrega'])).toBe('Na entrega')
+    expect(de(['aprovacao'], ['dias', 30], ['dias', 60], ['dias', 90])).toBe('Sinal / 30 / 60 / 90 dias')
+    expect(de(['dias', 30], ['dias', 60], ['dias', 90])).toBe('30 / 60 / 90 dias')
+    expect(de(['aprovacao'], ['entrega'])).toBe('Sinal / Entrega')
+    expect(de(['aprovacao'], ['dias', 30], ['entrega'])).toBe('Sinal / 30 dias / Entrega')
   })
 })

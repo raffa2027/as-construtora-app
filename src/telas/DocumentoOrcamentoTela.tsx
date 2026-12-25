@@ -9,10 +9,10 @@ import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, Interruptor, SemPermissao, Tela } from '@/ui/componentes'
 
 /** O orçamento da etapa (ou da obra inteira) como documento, igual ao PDF, com as formas de enviar. */
-export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etapaId?: string }) {
+export function DocumentoDoOrcamento({ obraId, etapaId, incluirAndamento }: { obraId: string; etapaId?: string; incluirAndamento?: boolean }) {
   const { base, usuario } = useFormulario()
   const { height } = useWindowDimensions()
-  const [comAndamento, setComAndamento] = useState(false)
+  const [comAndamento, setComAndamento] = useState(Boolean(incluirAndamento))
   const [gerando, setGerando] = useState(false)
   const [aviso, setAviso] = useState<{ tom: 'info' | 'erro'; texto: string } | null>(null)
   if (!base || !usuario) return null

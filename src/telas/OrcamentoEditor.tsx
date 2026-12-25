@@ -1,5 +1,5 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
-import { usePreventRemove } from 'expo-router'
+import { usePreventRemove, useRouter } from 'expo-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
@@ -114,6 +114,7 @@ export function OrcamentoEditor({ obraId, etapaId, numero: numeroDoOrcamento }: 
 function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }: { obraId: string; etapaId: string; numero: number; rascunho: RascunhoOrcamento | null }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
+  const router = useRouter()
   const largo = useWindowDimensions().width >= LARGURA_DE_COMPUTADOR
   const [liberado, setLiberado] = useState(false)
   const grupo = base ? (gruposDaEtapa(base, etapaId).find((item) => item.numero === numeroDoOrcamento) ?? null) : null
@@ -256,7 +257,16 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   async function salvar() {
     setIncluido(null)
     setAberto(null)
-    await formulario.executar(salvarOrcamento(base!, usuario!.id, etapaId, numeroDoOrcamento, conteudo, relogio), 'ficar')
+    return formulario.executar(salvarOrcamento(base!, usuario!.id, etapaId, numeroDoOrcamento, conteudo, relogio), 'ficar')
+  }
+
+  /** O documento mostra o que está salvo: com mudança pendente, salva antes. */
+  async function visualizar() {
+    if (sujo) {
+      const sim = await confirmar('Salvar antes de visualizar?', 'Há alterações não salvas. O documento mostra só o que está salvo.', 'Salvar e visualizar', 'Cancelar')
+      if (!sim || !(await salvar())) return
+    }
+    router.push(`/andamento/${obraId}/orcamento/${etapaId}/documento?andamento=1`)
   }
 
   async function enviar() {
@@ -300,15 +310,21 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   }
 
   const situacao = mostrado?.situacao ?? 'sem_orcamento'
+  const verOrcamento = mostrado || (editavel && sujo) ? (
+    <Pressable accessibilityRole="button" hitSlop={6} onPress={() => void visualizar()} disabled={formulario.salvando} style={estilos.verOrcamento} testID="visualizar-orcamento">
+      <Text style={estilos.verOrcamentoTexto}>Visualizar orçamento</Text>
+    </Pressable>
+  ) : null
   const rodape = editavel ? (
     <View style={{ gap: 6 }}>
+      {verOrcamento}
       {sujo ? <Text style={estilos.meta}>Há alterações não salvas, guardadas como rascunho.</Text> : null}
       <View style={estilos.linhaDoForm}>
         <View style={{ flex: 1.2 }}><Botao pequeno umaLinha rotulo={sujo ? 'Salvar orçamento' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" /></View>
         {mostrado ? <View style={{ flex: 1.4 }}><Botao pequeno umaLinha rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /></View> : null}
       </View>
     </View>
-  ) : undefined
+  ) : verOrcamento ?? undefined
 
   return (
     <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape} fixo={editavel ? <BarraDeFerramentas painel={painel} onEscolher={(novo) => setPainel((atualPainel) => (atualPainel === novo ? null : novo))} /> : undefined} tituloMenor subtituloDiscreto compacto={false} filete>
@@ -683,6 +699,8 @@ const estilos = estilosDoTema(() => ({
   descricaoDaFechada: { ...tipografia.texto, color: tema.tinta, fontSize: 13, lineHeight: 18 },
   acoes: { flexDirection: 'row', gap: 14 },
   editar: { ...tipografia.texto, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
+  verOrcamento: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 12 },
+  verOrcamentoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   confirmacao: { ...tipografia.titulo, color: tema.sucesso, backgroundColor: tema.sucessoFundo, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12 },
   recemIncluido: { backgroundColor: tema.sucessoFundo, borderLeftWidth: 4, borderLeftColor: tema.sucesso },
   trocar: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6 },

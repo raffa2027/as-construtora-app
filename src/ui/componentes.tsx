@@ -167,7 +167,10 @@ export function Botao({
   desabilitado,
   testID,
   pequeno,
+  umaLinha,
 }: {
+  /** Não quebra o rótulo: encolhe a letra se faltar largura. */
+  umaLinha?: boolean
   rotulo: string
   onPress: () => void
   /** `suave`: só o contorno e o texto em cinza, sem fundo, para uma ação que existe mas não deve chamar atenção (ex.: desfazer). */
@@ -197,6 +200,8 @@ export function Botao({
       ]}
     >
       <Text
+        numberOfLines={umaLinha ? 1 : undefined}
+        adjustsFontSizeToFit={umaLinha}
         style={[
           estilos.botaoTexto,
           pequeno && estilos.botaoTextoPequeno,

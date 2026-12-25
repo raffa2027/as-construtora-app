@@ -1,6 +1,6 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { usePreventRemove } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
 import { formatarDataIso, formatarMoeda, quantidadeParaTexto } from '@/domain/datas'
@@ -10,6 +10,7 @@ import {
   podeAprovarOrcamento, podeVerOrcamento, precoDoItem, problemasParaEnviar, retirarEnvio, ROTULO_SITUACAO, salvarOrcamento, tituloDoOrcamento, totaisDoOrcamento, UNIDADES_DO_ITEM_PROPRIO,
   totalDoItem, trocarModoDoItem,
 } from '@/domain/orcamento'
+import { nomeDaPessoa } from '@/domain/pedidos'
 import { conteudoIgual, conteudoVazio, rascunhoValeOferecer, type ConteudoOrcamento, type RascunhoOrcamento } from '@/domain/rascunhoOrcamento'
 import type { EmpreitadaOrcamento, ItemOrcamento, ModoComposicao, SituacaoOrcamento, TipoCustoProprio } from '@/domain/tipos'
 import type { ResultadoDeBusca } from '@/nuvem/sinapi'
@@ -128,6 +129,10 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const [devolvendo, setDevolvendo] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [recente, setRecente] = useState<string | null>(null)
+  /** O item ou a empreitada aberta para edição. O resto fica em linhas fechadas. */
+  const [aberto, setAberto] = useState<string | null>(null)
+  /** O último incluído, com a confirmação, para ficar claro que entrou. */
+  const [incluido, setIncluido] = useState<{ id: string; texto: string } | null>(null)
   const [atividade, setAtividade] = useState('')
   const [detalhe, setDetalhe] = useState('')
   const [valorEmpreitada, setValorEmpreitada] = useState(0)
@@ -193,6 +198,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (!criado.ok) return criado.erro
     trocarItens((itens) => [...itens, criado.item])
     setRecente(criado.item.id)
+    setIncluido({ id: criado.item.id, texto: 'Item adicionado' })
     return null
   }
 
@@ -203,7 +209,10 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (!unidade && tipoCusto !== 'mao_de_obra') return setErroProprio('Escolha a unidade na lista.')
     if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
     if (!(preco > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: tipoCusto === 'mao_de_obra' ? 'diária' : unidade, quantidade, preco, tipoCusto })])
+    const novoItem = relogio.novoId()
+    setIncluido({ id: novoItem, texto: 'Item adicionado' })
+    setAberto(null)
+    trocarItens((itens) => [...itens, itemProprio({ id: novoItem, descricao: nome, unidade: tipoCusto === 'mao_de_obra' ? 'diária' : unidade, quantidade, preco, tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
@@ -220,7 +229,10 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   function adicionarEmpreitada() {
     if (!atividade.trim()) return setErroEmpreitada('Escolha a atividade na lista.')
     if (!(valorEmpreitada > 0)) return setErroEmpreitada('Informe o valor da empreitada.')
-    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), ...(detalhe.trim() ? { detalhe: detalhe.trim() } : {}), valor: valorEmpreitada, empreiteiroId: empreiteiroNovo }])
+    const novaEmpreitada = relogio.novoId()
+    setIncluido({ id: novaEmpreitada, texto: 'Empreitada adicionada' })
+    setAberto(null)
+    trocarEmpreitadas((lista) => [...lista, { id: novaEmpreitada, atividade: atividade.trim(), ...(detalhe.trim() ? { detalhe: detalhe.trim() } : {}), valor: valorEmpreitada, empreiteiroId: empreiteiroNovo }])
     setAtividade('')
     setDetalhe('')
     setValorEmpreitada(0)
@@ -242,6 +254,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   }
 
   async function salvar() {
+    setIncluido(null)
+    setAberto(null)
     await formulario.executar(salvarOrcamento(base!, usuario!.id, etapaId, numeroDoOrcamento, conteudo, relogio), 'ficar')
   }
 
@@ -290,8 +304,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     <View style={{ gap: 6 }}>
       {sujo ? <Text style={estilos.meta}>Há alterações não salvas, guardadas como rascunho.</Text> : null}
       <View style={estilos.linhaDoForm}>
-        <View style={{ flex: 1 }}><Botao pequeno rotulo={sujo ? 'Salvar etapa' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" /></View>
-        {mostrado ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /></View> : null}
+        <View style={{ flex: 1.2 }}><Botao pequeno umaLinha rotulo={sujo ? 'Salvar orçamento' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" /></View>
+        {mostrado ? <View style={{ flex: 1.4 }}><Botao pequeno umaLinha rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /></View> : null}
       </View>
     </View>
   ) : undefined
@@ -327,7 +341,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             {itemRecente ? (
               <>
                 <Text style={estilos.nome}>Item adicionado. Informe a quantidade:</Text>
-                <View style={estilos.cartao}><LinhaDoItem {...propsDaLinha(itemRecente, atual.itens.indexOf(itemRecente))} /></View>
+                <View style={estilos.cartao}><LinhaDoItem {...propsDaLinha(itemRecente, atual.itens.indexOf(itemRecente))} aberto /></View>
                 <Botao rotulo="Buscar outro item" onPress={() => setRecente(null)} testID="buscar-outro" />
                 <Botao rotulo="Concluir" variante="secundario" onPress={() => { setRecente(null); setPainel(null) }} />
               </>
@@ -377,6 +391,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           </View>
         ) : null}
 
+        {incluido && editavel && painel === null ? <Text accessibilityLiveRegion="polite" style={estilos.confirmacao}>✓ {incluido.texto}</Text> : null}
         <View style={estilos.quadro}>
           <Text style={estilos.faixa}>Itens ({atual.itens.length})</Text>
           {atual.itens.length === 0 ? <Text style={[estilos.detalhe, estilos.linhaDoQuadro]}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
@@ -386,12 +401,12 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
               <Text style={[estilos.meta, estilos.aDireita, estilos.colunaQuantidade]}>Quantidade</Text>
               <Text style={[estilos.meta, estilos.aDireita, estilos.colunaPreco]}>Preço unitário</Text>
               <Text style={[estilos.meta, estilos.aDireita, estilos.colunaTotal]}>Total</Text>
-              {editavel ? <View style={estilos.colunaExcluir} /> : null}
+              {editavel ? <View style={estilos.colunaAcoes} /> : null}
             </View>
           ) : null}
           {atual.itens.map((item, indice) => (
-            <View key={item.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra]}>
-              <LinhaDoItem {...propsDaLinha(item, indice)} largo={largo} />
+            <View key={item.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra, editavel && incluido?.id === item.id && estilos.recemIncluido]}>
+              <LinhaDoItem {...propsDaLinha(item, indice)} largo={largo} aberto={aberto === item.id} onEditar={() => { setAberto(item.id); setIncluido(null) }} onConcluir={() => setAberto(null)} />
             </View>
           ))}
         </View>
@@ -399,20 +414,43 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         <View style={estilos.quadro}>
           <Text style={estilos.faixa}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
           {atual.empreitadas.length === 0 ? <Text style={[estilos.detalhe, estilos.linhaDoQuadro]}>Nenhuma empreitada.{editavel ? ' Use o botão Empreitada, no alto. Uma etapa pode ter várias, com empreiteiros diferentes.' : ''}</Text> : null}
-          {atual.empreitadas.map((empreitada, indice) => (
-            <View key={empreitada.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra]}>
-              <View style={estilos.linhaHorizontal}>
-                <Text style={[estilos.nome, { flex: 1 }]}>Empreitada {indice + 1}</Text>
-                {editavel ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a empreitada ${indice + 1}`} onPress={() => trocarEmpreitadas((lista) => lista.filter((outra) => outra.id !== empreitada.id))} style={estilos.excluir}>
-                    <Text style={estilos.excluirTexto}>Excluir</Text>
-                  </Pressable>
-                ) : null}
+          {atual.empreitadas.map((empreitada, indice) => {
+            const excluir = editavel ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a empreitada ${indice + 1}`} hitSlop={10} onPress={() => trocarEmpreitadas((lista) => lista.filter((outra) => outra.id !== empreitada.id))}>
+                <Text style={estilos.excluirItem}>Excluir</Text>
+              </Pressable>
+            ) : null
+            const empreiteiro = base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)
+            return (
+              <View key={empreitada.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra, editavel && incluido?.id === empreitada.id && estilos.recemIncluido]}>
+                {editavel && aberto === empreitada.id ? (
+                  <>
+                    <View style={estilos.linhaHorizontal}>
+                      <Text style={[estilos.nome, { flex: 1 }]}>Empreitada {indice + 1}</Text>
+                      {excluir}
+                    </View>
+                    <CamposDaEmpreitada editavel dados={empreitada} onChange={(parcial) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, ...parcial } : outra)))}
+                      aoLado={<CampoReaisLivre baixo rotulo="Valor (R$)" valor={empreitada.valor} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />} />
+                    <Botao pequeno rotulo="Concluir" onPress={() => setAberto(null)} />
+                  </>
+                ) : (
+                  <LinhaFechada
+                    titulo={[empreitada.atividade || 'Sem atividade', empreitada.detalhe].filter(Boolean).join(' · ')}
+                    detalhe={empreiteiro ? nomeDaPessoa(empreiteiro) : 'Empreiteiro não escolhido'}
+                    valor={empreitada.valor}
+                    acoes={editavel ? (
+                      <>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Editar a empreitada ${indice + 1}`} hitSlop={10} onPress={() => { setAberto(empreitada.id); setIncluido(null) }}>
+                          <Text style={estilos.editar}>Editar</Text>
+                        </Pressable>
+                        {excluir}
+                      </>
+                    ) : null}
+                  />
+                )}
               </View>
-              <CamposDaEmpreitada editavel={editavel} dados={empreitada} onChange={(parcial) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, ...parcial } : outra)))}
-                aoLado={<CampoReaisLivre baixo rotulo="Valor (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />} />
-            </View>
-          ))}
+            )
+          })}
         </View>
 
         <Quadro titulo="Totais">
@@ -447,6 +485,23 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   )
 }
 
+/** Um item ou empreitada já incluído: o que é e quanto custa, sem caixas de digitar. */
+function LinhaFechada({ titulo, detalhe, valor, alerta, acoes }: { titulo: string; detalhe: string; valor: number; alerta?: string; acoes: ReactNode }) {
+  return (
+    <View style={estilos.fechada}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={estilos.descricaoDaFechada}>{titulo}</Text>
+        <Text style={estilos.meta}>{detalhe}</Text>
+        {alerta ? <Text style={estilos.falta}>{alerta}</Text> : null}
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+        <Text style={estilos.numero}>{formatarMoeda(valor)}</Text>
+        {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}
+      </View>
+    </View>
+  )
+}
+
 function LinkDePerigo({ rotulo, onPress, desabilitado }: { rotulo: string; onPress: () => void; desabilitado?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: desabilitado }} disabled={desabilitado} onPress={onPress} style={[estilos.link, desabilitado && { opacity: 0.5 }]}>
@@ -465,11 +520,15 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
 }
 
 /** Um item do orçamento: no celular em blocos, no computador numa linha só, debaixo dos nomes das colunas. */
-function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onModo, onExcluir }: {
+function LinhaDoItem({ indice, item, editavel: podeMudar, largo, aberto, onEditar, onConcluir, onQuantidade, onPreco, onModo, onExcluir }: {
   indice: number
   item: ItemOrcamento
   editavel: boolean
   largo?: boolean
+  /** Aberto para edição; fechado, mostra só o que é e quanto custa. */
+  aberto?: boolean
+  onEditar?: () => void
+  onConcluir?: () => void
   onQuantidade: (valor: number) => void
   onPreco: (valor: number) => void
   onModo: () => void
@@ -480,9 +539,17 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
   const diaria = item.origem === 'proprio' && item.tipoCusto === 'mao_de_obra'
   const unidade = diaria ? (item.quantidade === 1 ? 'diária' : 'diárias') : item.unidade.toLowerCase()
 
-  const excluir = editavel ? (
+  // Daqui para baixo, `editavel` é este item aberto para edição.
+  const editavel = podeMudar && Boolean(aberto)
+  const excluir = podeMudar ? (
     <Pressable accessibilityRole="button" accessibilityLabel={`Excluir o item ${indice + 1}`} onPress={onExcluir} hitSlop={10}>
       <Text style={estilos.excluirItem}>Excluir</Text>
+    </Pressable>
+  ) : null
+
+  const abrirOuFechar = podeMudar && (editavel ? onConcluir : onEditar) ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${editavel ? 'Concluir' : 'Editar'} o item ${indice + 1}`} onPress={editavel ? onConcluir : onEditar} hitSlop={10}>
+      <Text style={estilos.editar}>{editavel ? 'Concluir' : 'Editar'}</Text>
     </Pressable>
   ) : null
 
@@ -499,7 +566,7 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
         </Pressable>
       ) : null}
       {equipamentoFora ? <Text style={estilos.meta}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {unidade}) não está incluso. Lance à parte se for usar.</Text> : null}
-      {semQuantidade && editavel ? <Text style={estilos.falta}>Informe a quantidade.</Text> : null}
+      {semQuantidade && podeMudar ? <Text style={estilos.falta}>Informe a quantidade.</Text> : null}
     </View>
   )
 
@@ -517,7 +584,7 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
 
   if (largo) {
     return (
-      <View style={[estilos.colunas, semQuantidade && editavel && estilos.semQuantidade]}>
+      <View style={[estilos.colunas, semQuantidade && podeMudar && estilos.semQuantidade]}>
         <View style={{ flex: 1 }}>{descricao}</View>
         <View style={[estilos.colunaQuantidade, estilos.quantidadeNaLinha]}>
           <View style={{ flex: 1 }}>{quantidade}</View>
@@ -525,7 +592,21 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
         </View>
         <View style={estilos.colunaPreco}>{preco}</View>
         <View style={estilos.colunaTotal}>{total}</View>
-        {editavel ? <View style={estilos.colunaExcluir}>{excluir}</View> : null}
+        {podeMudar ? <View style={estilos.colunaAcoes}>{abrirOuFechar}{excluir}</View> : null}
+      </View>
+    )
+  }
+
+  if (podeMudar && !editavel) {
+    return (
+      <View style={semQuantidade && estilos.semQuantidade}>
+        <LinhaFechada
+          titulo={`${indice + 1}. ${item.descricao}`}
+          detalhe={`${etiquetaDoItem(item)} · ${`${quantidadeParaTexto(item.quantidade)} ${unidade}`.trim()} × ${formatarMoeda(precoDoItem(item))}`}
+          valor={totalDoItem(item)}
+          alerta={semQuantidade ? 'Informe a quantidade.' : undefined}
+          acoes={<>{abrirOuFechar}{excluir}</>}
+        />
       </View>
     )
   }
@@ -547,6 +628,7 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
           {total}
         </View>
       </View>
+      {editavel && onConcluir ? <Botao pequeno rotulo="Concluir" onPress={onConcluir} /> : null}
     </View>
   )
 }
@@ -596,9 +678,13 @@ const estilos = estilosDoTema(() => ({
   colunaQuantidade: { width: 130 },
   colunaPreco: { width: 110 },
   colunaTotal: { width: 110 },
-  colunaExcluir: { width: 50, alignItems: 'flex-end' },
-  excluir: { paddingHorizontal: 8, paddingVertical: 6 },
-  excluirTexto: { ...tipografia.titulo, color: tema.perigo, fontSize: 13 },
+  colunaAcoes: { width: 110, flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
+  fechada: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  descricaoDaFechada: { ...tipografia.texto, color: tema.tinta, fontSize: 13, lineHeight: 18 },
+  acoes: { flexDirection: 'row', gap: 14 },
+  editar: { ...tipografia.texto, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
+  confirmacao: { ...tipografia.titulo, color: tema.sucesso, backgroundColor: tema.sucessoFundo, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12 },
+  recemIncluido: { backgroundColor: tema.sucessoFundo, borderLeftWidth: 4, borderLeftColor: tema.sucesso },
   trocar: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6 },
   trocarTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda, marginVertical: 2 },

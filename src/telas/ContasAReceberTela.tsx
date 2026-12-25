@@ -4,21 +4,24 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { nomeDoMes } from '@/domain/despesas'
 import { podeGerirEmpresas } from '@/domain/empresas'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
-import { contasAReceber } from '@/domain/vendas'
+import { contasAReceber, receberParcelaDoExtra, type ContaAReceber } from '@/domain/vendas'
 import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
 import { useFormulario } from '@/telas/usarFormulario'
+import { abrirUnidadeNaVenda } from '@/telas/VendasTelas'
+import { confirmar } from '@/ui/confirmar'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
-import { Etiqueta, Filtros } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
 type Aba = 'abertas' | 'atrasadas' | 'recebidas'
 
-/** O que a empresa tem a receber das vendas: o valor da Caixa e as parcelas do valor extra. Só consulta; o recebimento se registra na própria venda. */
+/** O que a empresa tem a receber das vendas: o valor da Caixa e as parcelas do valor extra. A parcela do cliente tem baixa aqui; o valor da Caixa conclui a venda e é registrado nela. */
 export function ContasAReceberTela() {
-  const { base, usuario } = useFormulario()
+  const { base, usuario, executar, erro, salvando } = useFormulario()
   const router = useRouter()
   const [aba, setAba] = useState<Aba>('abertas')
   const [obraId, setObraId] = useState('')
@@ -77,11 +80,26 @@ export function ContasAReceberTela() {
   const ordenadas = [...daAba].sort((a, b) => (a.vencimento ?? '9999').localeCompare(b.vencimento ?? '9999') || a.obra.localeCompare(b.obra))
   const alternar = (id: string) => setExpandidas((lista) => (lista.includes(id) ? lista.filter((chave) => chave !== id) : [...lista, id]))
   const todasAbertas = ordenadas.length > 0 && ordenadas.every((item) => expandidas.includes(item.id))
+  const admin = usuario.administradorGeral
+  function abrirVenda(item: ContaAReceber) {
+    abrirUnidadeNaVenda()
+    router.push(`/andamento/${item.obraId}/vendas/${item.unidadeId}`)
+  }
+  async function desfazer(item: ContaAReceber) {
+    const sim = await confirmar('Desfazer a baixa?', `${item.unidade} · ${item.descricao}: a parcela volta a ficar em aberto.`, 'Desfazer a baixa', 'Cancelar')
+    if (sim) await executar(receberParcelaDoExtra(base!, usuario!.id, item.vendaId, item.id.slice(item.vendaId.length + 1), null), 'ficar')
+  }
   const obrasComVenda = base.obras.filter((obra) => base.vendasUnidade.some((venda) => venda.obraId === obra.id))
   return (
-    <Tela titulo="Contas a receber" subtitulo="O valor da Caixa e as parcelas do valor extra das vendas.">
-      <View style={{ gap: 12 }}>
-        <Filtros valor={visao} onChange={(valor) => setVisao(valor as 'resumo' | 'contas')} opcoes={[{ valor: 'resumo', nome: 'Resumo' }, { valor: 'contas', nome: 'Contas' }]} />
+    <Tela titulo="Contas a receber" subtitulo="O valor da Caixa e as parcelas do valor extra das vendas." tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 10 }}>
+        <View style={estilos.seletorVisao}>
+          {([['resumo', 'Resumo'], ['contas', 'Contas']] as const).map(([valor, nome]) => (
+            <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: visao === valor }} onPress={() => setVisao(valor)} style={[estilos.visao, visao === valor && estilos.visaoMarcada]}>
+              <Text style={[estilos.visaoTexto, visao === valor && { color: tema.branco }]}>{nome}</Text>
+            </Pressable>
+          ))}
+        </View>
         {visao === 'resumo' ? (
         <>
         <View style={estilos.resumo}>
@@ -118,15 +136,13 @@ export function ContasAReceberTela() {
         {obrasComVenda.length > 1 ? (
           <Seletor rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas as obras" opcoes={obrasComVenda.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} />
         ) : null}
-        <Filtros
-          valor={aba}
-          onChange={(valor) => { setAba(valor as Aba); setMes('') }}
-          opcoes={[
-            { valor: 'abertas', nome: 'A receber', quantidade: abertas.length },
-            { valor: 'atrasadas', nome: 'Em atraso', quantidade: atrasadas.length },
-            { valor: 'recebidas', nome: 'Recebidas', quantidade: recebidas.length },
-          ]}
-        />
+        <View style={estilos.abas}>
+          {([['abertas', 'A receber', abertas.length], ['atrasadas', 'Em atraso', atrasadas.length], ['recebidas', 'Recebidas', recebidas.length]] as const).map(([valor, nome, quantidade]) => (
+            <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: aba === valor }} onPress={() => { setAba(valor); setMes('') }} style={[estilos.aba, aba === valor && estilos.abaMarcada]}>
+              <Text style={[estilos.abaTexto, aba === valor && estilos.abaTextoMarcado]}>{`${nome} (${quantidade})`}</Text>
+            </Pressable>
+          ))}
+        </View>
         {aba === 'atrasadas' ? <Text style={estilos.rotulo}>O que está em atraso aparece sempre, de qualquer data.</Text> : <FiltroDePeriodo periodo={periodo} />}
         {meses.length > 0 ? (
           <View style={estilos.navegadorMes}>
@@ -143,29 +159,44 @@ export function ContasAReceberTela() {
             <Text style={estilos.expandirTodas}>{todasAbertas ? 'Recolher todas' : 'Expandir todas'}</Text>
           </Pressable>
         ) : null}
+        {erro ? <Faixa tom="erro" texto={erro} /> : null}
         {ordenadas.length === 0 ? <Faixa texto={aba === 'recebidas' ? 'Nada recebido ainda.' : aba === 'atrasadas' ? 'Nenhuma parcela em atraso.' : 'Nada a receber no momento.'} /> : (
-          <View style={estilos.lista}>
-            {ordenadas.map((item, indice) => {
+          <View style={{ gap: 6 }}>
+            {ordenadas.map((item) => {
               const aberta = expandidas.includes(item.id)
-              const detalhe = `${item.descricao}${item.situacao === 'recebida' ? ` · recebido em ${formatarDataIso(item.recebidoEm ?? '')}${item.conta ? ` · ${item.conta}` : ''}` : item.vencimento ? ` · vence em ${formatarDataIso(item.vencimento)}` : ' · sem data combinada'}`
+              const recebida = item.situacao === 'recebida'
+              const quando = recebida ? `recebido em ${formatarDataIso(item.recebidoEm ?? '')}` : item.vencimento ? formatarDataIso(item.vencimento) : 'sem data combinada'
               return (
-                <View key={item.id} style={[estilos.linha, indice > 0 && estilos.separador]}>
-                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(item.id)} style={estilos.cabecalho}>
-                    <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{`${item.obra} · ${item.unidade}`}</Text>
-                    {aberta ? null : <Text style={estilos.valorLinha}>{formatarMoeda(item.valor)}</Text>}
-                    <Text style={estilos.setaLinha}>{aberta ? '▴' : '▾'}</Text>
+                <View key={item.id} style={estilos.conta}>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => alternar(item.id)} style={{ gap: 2 }}>
+                    <View style={estilos.cabecalho}>
+                      <Text style={[estilos.linhaTitulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{`${semGritar(item.obra)} · ${item.unidade}`}</Text>
+                      <Text style={estilos.valorLinha}>{formatarMoeda(item.valor)}</Text>
+                    </View>
+                    <View style={estilos.cabecalho}>
+                      <Text style={[estilos.rotulo, { flex: 1 }]} numberOfLines={aberta ? 3 : 1}>{`${item.descricao} · ${quando}`}</Text>
+                      {item.situacao === 'atrasada' ? <Etiqueta texto="Em atraso" tom="ruim" /> : null}
+                    </View>
                   </Pressable>
                   {aberta ? (
                     <>
-                      <Text style={estilos.rotulo}>{detalhe}</Text>
-                      <View style={estilos.rodape}>
-                        <Text style={estilos.valorLinha}>{formatarMoeda(item.valor)}</Text>
-                        {item.situacao === 'atrasada' ? <Etiqueta texto="Em atraso" tom="ruim" /> : null}
-                        <View style={{ flex: 1 }} />
-                        <Botao pequeno rotulo="Abrir" variante="suave" onPress={() => router.push(`/andamento/${item.obraId}/vendas/${item.unidadeId}`)} />
+                      {item.conta ? <Text style={estilos.rotulo}>{item.conta}</Text> : null}
+                      <View style={estilos.botoes}>
+                        {item.tipo === 'caixa' && !recebida ? (
+                          <View style={{ flex: 1 }}><Botao pequeno rotulo="Abrir a venda e receber" onPress={() => abrirVenda(item)} /></View>
+                        ) : (
+                          <View style={{ flex: 1 }}><Botao pequeno rotulo="Abrir venda" variante="secundario" onPress={() => abrirVenda(item)} /></View>
+                        )}
+                        {item.tipo === 'parcela' && admin ? (
+                          <View style={{ flex: 1 }}>
+                            {recebida
+                              ? <Botao pequeno rotulo="Desfazer baixa" variante="suave" onPress={() => void desfazer(item)} desabilitado={salvando} />
+                              : <Botao pequeno rotulo="Dar baixa" onPress={() => router.push({ pathname: '/receber', params: { id: item.id } })} />}
+                          </View>
+                        ) : null}
                       </View>
                     </>
-                  ) : item.situacao === 'atrasada' ? <Etiqueta texto="Em atraso" tom="ruim" /> : null}
+                  ) : null}
                 </View>
               )
             })}
@@ -173,7 +204,7 @@ export function ContasAReceberTela() {
         )}
         </>
         ) : null}
-        <Text style={estilos.rotulo}>Para registrar um recebimento, abra o apartamento: o valor da Caixa na etapa Dinheiro recebido, e as parcelas no cartão Valor extra do cliente.</Text>
+        <Text style={estilos.rotulo}>As parcelas do cliente têm baixa aqui. O valor da Caixa é recebido na venda, na etapa Dinheiro recebido.</Text>
       </View>
     </Tela>
   )
@@ -181,18 +212,27 @@ export function ContasAReceberTela() {
 
 const estilos = StyleSheet.create({
   resumo: { flexDirection: 'row', gap: 8 },
-  item: { flex: 1, flexBasis: 0, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, gap: 2 },
+  item: { flex: 1, flexBasis: 0, backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 10, gap: 2 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  lista: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   linha: { gap: 6, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rodape: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  conta: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 6 },
+  botoes: { flexDirection: 'row', gap: 8 },
+  seletorVisao: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  visao: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
+  visaoMarcada: { backgroundColor: tema.tinta },
+  visaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   linhaTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  setaLinha: { fontSize: 14, color: tema.tinta },
   expandirTodas: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
-  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
+  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 6, paddingVertical: 4 },
   seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   setaOff: { opacity: 0.25 },
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },

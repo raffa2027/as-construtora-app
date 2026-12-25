@@ -106,6 +106,11 @@ const ABAS_DA_UNIDADE: { chave: ChaveDaAba; rotulo: string }[] = [{ chave: 'vend
 /** A última aba aberta, para voltar onde estava na próxima unidade. */
 let ultimaAba: ChaveDaAba = 'venda'
 
+/** Para quem chega de outra tela querendo a venda, e não a última aba vista. */
+export function abrirUnidadeNaVenda() {
+  ultimaAba = 'venda'
+}
+
 export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeId: string }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario

@@ -9,6 +9,7 @@ import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { atendimentoEmHtml } from '@/domain/relatorioDiario'
 import { entregarPdf } from '@/ui/pdf'
+import { semGritar } from '@/domain/nomes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO, salvarAtendimento, SITUACOES_DO_ATENDIMENTO } from '@/domain/posObra'
 import { obraConcluida, type FotoDiario, type SituacaoDoAtendimento } from '@/domain/tipos'
@@ -17,7 +18,8 @@ import { FotoDoDiario, VisualizadorDeFotos } from '@/telas/DiarioTelas'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
+import { Quadro } from '@/ui/quadro'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -31,11 +33,20 @@ function useContexto(obraId: string) {
   return { base, usuario, obra, ver: permite('ver'), lancar: permite('lancar') }
 }
 
-function Chip({ texto, marcado, onPress }: { texto: string; marcado: boolean; onPress: () => void }) {
+/** Opções numa faixa só: o filtro da lista e a situação do atendimento. */
+function Faixinha<T extends string>({ opcoes, valor, onEscolher, desabilitada }: { opcoes: { valor: T; rotulo: string }[]; valor: T; onEscolher: (valor: T) => void; desabilitada?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={texto} accessibilityState={{ selected: marcado }} onPress={onPress} style={[estilos.chip, marcado && estilos.chipMarcado]}>
-      <Text style={[estilos.chipTexto, marcado && { color: tema.sobrePrimaria }]}>{texto}</Text>
-    </Pressable>
+    <View style={estilos.faixa}>
+      {opcoes.map((opcao, indice) => {
+        const marcada = opcao.valor === valor
+        return (
+          <Pressable key={opcao.valor} accessibilityRole="button" accessibilityLabel={opcao.rotulo} accessibilityState={{ selected: marcada, disabled: desabilitada }} disabled={desabilitada} onPress={() => onEscolher(opcao.valor)}
+            style={[estilos.opcao, indice > 0 && estilos.divisa, marcada && estilos.opcaoMarcada]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.opcaoTexto, marcada && { color: tema.sobrePrimaria }]}>{opcao.rotulo}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
   )
 }
 
@@ -55,30 +66,39 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Diário de pós-obra"
-      subtitulo={obra.nome}
+      subtitulo={semGritar(obra.nome)}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={lancar && concluida ? <Botao rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
     >
-      {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : null}
-      <View style={estilos.chips}>
-        <Chip texto={`Todos ${todos.length}`} marcado={filtro === 'todos'} onPress={() => setFiltro('todos')} />
-        {SITUACOES_DO_ATENDIMENTO.map((situacao) => <Chip key={situacao} texto={`${ROTULO_SITUACAO_ATENDIMENTO[situacao]} ${contar(situacao)}`} marcado={filtro === situacao} onPress={() => setFiltro(situacao)} />)}
+      <View style={{ gap: 8 }}>
+        {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : null}
+        <Faixinha valor={filtro} onEscolher={setFiltro} opcoes={[{ valor: 'todos' as const, rotulo: `Todos ${todos.length}` }, ...SITUACOES_DO_ATENDIMENTO.map((situacao) => ({ valor: situacao, rotulo: `${ROTULO_SITUACAO_ATENDIMENTO[situacao]} ${contar(situacao)}` }))]} />
+        {todos.length === 0 ? <Vazio titulo="Nenhum atendimento ainda" texto="Registre aqui reparos e retrabalhos depois da obra concluída, com data e fotos." /> : null}
+        {todos.length > 0 && lista.length === 0 ? <Text style={estilos.detalhe}>Nenhum atendimento nesta situação.</Text> : null}
+        {lista.length ? (
+          <View style={estilos.quadro}>
+            <Text style={estilos.faixaDoQuadro}>Atendimentos</Text>
+            {lista.map((item, indice) => {
+              const custo = custoDoAtendimento(base, obraId, item.id).total
+              return (
+                <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.local} onPress={() => router.push(`/andamento/${obraId}/pos-obra/${item.id}`)} style={({ pressed }) => [estilos.linha, indice % 2 === 1 && estilos.zebra, pressed && { opacity: 0.7 }]}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={estilos.nome}>{item.local}</Text>
+                    <Text style={estilos.detalhe} numberOfLines={2}>{[formatarDataIso(item.data), item.feito || item.pedido, item.fotos.length ? `${item.fotos.length} ${item.fotos.length === 1 ? 'foto' : 'fotos'}` : ''].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <Etiqueta texto={ROTULO_SITUACAO_ATENDIMENTO[item.situacao]} tom={TOM[item.situacao]} />
+                    {custo > 0 ? <Text style={estilos.nome}>{formatarMoeda(custo)}</Text> : null}
+                  </View>
+                </Pressable>
+              )
+            })}
+          </View>
+        ) : null}
       </View>
-      {todos.length === 0 ? <Vazio titulo="Nenhum atendimento ainda" texto="Registre aqui reparos e retrabalhos depois da obra concluída, com data e fotos." /> : null}
-      {todos.length > 0 && lista.length === 0 ? <Text style={estilos.detalhe}>Nenhum atendimento nesta situação.</Text> : null}
-      {lista.length ? (
-        <Lista>
-          {lista.map((item, indice) => (
-            <Linha
-              key={item.id}
-              primeira={indice === 0}
-              titulo={item.local}
-              detalhe={[formatarDataIso(item.data), item.feito || item.pedido, custoDoAtendimento(base, obraId, item.id).total > 0 ? formatarMoeda(custoDoAtendimento(base, obraId, item.id).total) : '', item.fotos.length ? `${item.fotos.length} ${item.fotos.length === 1 ? 'foto' : 'fotos'}` : ''].filter(Boolean).join(' · ')}
-              direita={<Etiqueta texto={ROTULO_SITUACAO_ATENDIMENTO[item.situacao]} tom={TOM[item.situacao]} />}
-              onPress={() => router.push(`/andamento/${obraId}/pos-obra/${item.id}`)}
-            />
-          ))}
-        </Lista>
-      ) : null}
     </Tela>
   )
 }
@@ -143,77 +163,110 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
   return (
     <Tela
       titulo={existente ? 'Atendimento' : 'Novo atendimento'}
-      subtitulo={obra?.nome}
+      subtitulo={obra ? semGritar(obra.nome) : undefined}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={somenteLeitura ? undefined : (
         <>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          <Botao rotulo="Salvar atendimento" testID="salvar-atendimento" desabilitado={formulario.salvando} onPress={salvar} />
+          <Botao pequeno rotulo="Salvar atendimento" testID="salvar-atendimento" desabilitado={formulario.salvando} onPress={salvar} />
         </>
       )}
     >
-      {somenteLeitura ? <Faixa texto="Seu perfil só consulta o diário." /> : null}
-      <CampoData semRolar rotulo="Data" valor={data} onChange={setData} erro={formulario.erros.data} />
-      <Campo semRolar rotulo="Local (apartamento ou área comum)" valor={local} onChange={setLocal} erro={formulario.erros.local} />
-      <Campo semRolar rotulo="O que foi pedido" valor={pedido} onChange={setPedido} multilinha erro={formulario.erros.pedido} />
-      <Campo semRolar rotulo="O que foi feito" valor={feito} onChange={setFeito} multilinha erro={formulario.erros.feito} />
-      <Campo semRolar rotulo="Quem fez (opcional)" valor={quemFez} onChange={setQuemFez} />
-      <Text style={estilos.titulo}>Situação</Text>
-      <View style={estilos.chips}>
-        {SITUACOES_DO_ATENDIMENTO.map((item) => <Chip key={item} texto={ROTULO_SITUACAO_ATENDIMENTO[item]} marcado={situacao === item} onPress={() => setSituacao(item)} />)}
-      </View>
-      <Text style={estilos.titulo}>Fotos</Text>
-      {somenteLeitura ? null : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Botao rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} />
-          <Botao rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} />
-        </View>
-      )}
-      {erroFoto ? <Text style={estilos.erro}>{erroFoto}</Text> : <Text style={estilos.detalhe}>Antes e depois, se tiver.</Text>}
-      {fotos.map((foto, indice) => (
-        <View key={foto.id} style={[estilos.bloco, { flexDirection: 'row', gap: 10, alignItems: 'flex-start' }]}>
-          <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Ampliar foto ${indice + 1}`} onPress={() => setFotoAberta(indice)}>
-            <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
-          </Pressable>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Campo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
-            {somenteLeitura ? null : (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Remover foto ${indice + 1}`} onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))}>
-                <Text style={[estilos.link, { color: tema.perigo }]}>Remover foto</Text>
-              </Pressable>
-            )}
+      <View style={{ gap: 8 }}>
+        {somenteLeitura ? <Faixa texto="Seu perfil só consulta o diário." /> : null}
+        <Quadro titulo="O que aconteceu">
+          <View style={estilos.lado}>
+            <View style={{ flex: 1 }}><CampoData baixo semRolar rotulo="Data" valor={data} onChange={setData} erro={formulario.erros.data} dica="" /></View>
+            <View style={{ flex: 1.5 }}><Campo baixo semRolar rotulo="Local (apto ou área comum)" valor={local} onChange={setLocal} erro={formulario.erros.local} /></View>
           </View>
-        </View>
-      ))}
-      <VisualizadorDeFotos fotos={fotos} indice={fotoAberta} onMudar={setFotoAberta} />
-      {existente ? (
-        <>
-          {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
-          <Botao rotulo="Gerar PDF do atendimento" variante="secundario" testID="gerar-pdf-atendimento" onPress={() => void gerarPdf()} />
-        </>
-      ) : null}
-      <Text style={estilos.titulo}>Custo</Text>
-      {custo && custo.total > 0 ? (
-        <View style={estilos.bloco}>
-          {custo.despesas.map((item) => <Text key={item.id} style={estilos.detalhe}>{`${formatarDataIso(item.data)} · ${item.descricao} · ${formatarMoeda(item.valor)}`}</Text>)}
-          {custo.pedidos.map((item) => <Text key={item.numero} style={estilos.detalhe}>{`Material · Pedido ${item.numero} · ${formatarMoeda(item.valor)}`}</Text>)}
-          <Text style={estilos.titulo}>{`Total: ${formatarMoeda(custo.total)}`}</Text>
-        </View>
-      ) : <Text style={estilos.detalhe}>Nenhum gasto ligado a este atendimento ainda. Ao lançar a despesa ou o pedido, escolha este atendimento.</Text>}
-      <Text style={estilos.detalhe}>Material comprado: use Pedidos de compra. Mão de obra e outros serviços deste atendimento: use Despesas da obra, que ficam marcadas como pós-obra.</Text>
-      <Botao rotulo="Ir para os pedidos de compra" variante="secundario" testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)} />
-      <Botao rotulo="Ir para as despesas da obra" variante="secundario" testID="ir-despesas-obra" onPress={() => router.push(`/andamento/${obraId}/despesas`)} />
+          <Campo baixo semRolar rotulo="O que foi pedido" valor={pedido} onChange={setPedido} multilinha erro={formulario.erros.pedido} />
+          <Campo baixo semRolar rotulo="O que foi feito" valor={feito} onChange={setFeito} multilinha erro={formulario.erros.feito} />
+          <Campo baixo semRolar rotulo="Quem fez (opcional)" valor={quemFez} onChange={setQuemFez} />
+          <View style={{ gap: 2 }}>
+            <Text style={estilos.rotulo}>Situação</Text>
+            <Faixinha valor={situacao} onEscolher={setSituacao} opcoes={SITUACOES_DO_ATENDIMENTO.map((item) => ({ valor: item, rotulo: ROTULO_SITUACAO_ATENDIMENTO[item] }))} />
+          </View>
+        </Quadro>
+        <Quadro titulo={fotos.length ? `Fotos (${fotos.length})` : 'Fotos'}>
+          {somenteLeitura ? null : (
+            <View style={estilos.lado}>
+              <View style={{ flex: 1 }}><Botao pequeno rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} /></View>
+              <View style={{ flex: 1 }}><Botao pequeno rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} /></View>
+            </View>
+          )}
+          {erroFoto ? <Text style={estilos.erro}>{erroFoto}</Text> : fotos.length === 0 ? <Text style={estilos.detalhe}>Antes e depois, se tiver.</Text> : null}
+          {fotos.map((foto, indice) => (
+            <View key={foto.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Ampliar foto ${indice + 1}`} onPress={() => setFotoAberta(indice)}>
+                <FotoDoDiario foto={foto} rotulo={`Foto ${indice + 1}`} miniatura />
+              </Pressable>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Campo baixo rotulo={`Legenda ${indice + 1}`} valor={foto.legenda} onChange={(legenda) => setFotos((atual) => atual.map((item) => (item.id === foto.id ? { ...item, legenda } : item)))} />
+                {somenteLeitura ? null : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remover foto ${indice + 1}`} hitSlop={8} onPress={() => setFotos((atual) => atual.filter((item) => item.id !== foto.id))}>
+                    <Text style={[estilos.link, { color: tema.perigo }]}>Remover foto</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          ))}
+        </Quadro>
+        <VisualizadorDeFotos fotos={fotos} indice={fotoAberta} onMudar={setFotoAberta} />
+        {existente ? (
+          <>
+            <Quadro titulo="Custo">
+              {custo && custo.total > 0 ? (
+                <View style={{ gap: 4 }}>
+                  {custo.despesas.map((item) => <LinhaDeCusto key={item.id} nome={`${formatarDataIso(item.data)} · ${item.descricao}`} valor={item.valor} />)}
+                  {custo.pedidos.map((item) => <LinhaDeCusto key={item.numero} nome={`Material · Pedido ${item.numero}`} valor={item.valor} />)}
+                  <View style={estilos.total}>
+                    <Text style={[estilos.nome, { flex: 1 }]}>Total</Text>
+                    <Text style={estilos.nome}>{formatarMoeda(custo.total)}</Text>
+                  </View>
+                </View>
+              ) : <Text style={estilos.detalhe}>Nenhum gasto ligado a este atendimento ainda.</Text>}
+              <Text style={estilos.detalhe}>Para lançar um gasto deste atendimento, abra e escolha este atendimento em:</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
+                <Pressable accessibilityRole="button" hitSlop={8} testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)}><Text style={estilos.link}>Pedidos de compra</Text></Pressable>
+                <Pressable accessibilityRole="button" hitSlop={8} testID="ir-despesas-obra" onPress={() => router.push(`/andamento/${obraId}/despesas`)}><Text style={estilos.link}>Despesas da obra</Text></Pressable>
+              </View>
+            </Quadro>
+            {erroPdf ? <Faixa tom="alerta" texto={erroPdf} /> : null}
+            <Botao pequeno rotulo="Gerar PDF do atendimento" variante="secundario" testID="gerar-pdf-atendimento" onPress={() => void gerarPdf()} />
+          </>
+        ) : null}
+      </View>
     </Tela>
   )
 }
 
+function LinhaDeCusto({ nome, valor }: { nome: string; valor: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Text style={[estilos.detalhe, { flex: 1 }]}>{nome}</Text>
+      <Text style={estilos.detalhe}>{formatarMoeda(valor)}</Text>
+    </View>
+  )
+}
+
 const estilos = estilosDoTema(() => ({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
-  chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
-  chipTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
-  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  faixa: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  opcao: { flex: 1, paddingHorizontal: 3, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
+  divisa: { borderLeftWidth: 1, borderLeftColor: tema.primaria },
+  opcaoMarcada: { backgroundColor: tema.primaria },
+  opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textAlign: 'center' },
+  quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
+  faixaDoQuadro: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
+  linha: { flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9 },
+  zebra: { backgroundColor: tema.papel },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  rotulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12, lineHeight: 17 },
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
-  link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
-  bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 8, paddingHorizontal: 12, gap: 4 },
+  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
+  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  total: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: tema.fio, paddingTop: 6 },
 }))

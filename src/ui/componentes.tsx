@@ -310,7 +310,7 @@ export function Campo({
       autoCorrect={!senha && !semMaiusculas}
       placeholderTextColor={tema.apagado}
       selectTextOnFocus={selecionarAoFocar}
-      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, baixo && estilos.inputBaixo, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}
+      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, baixo && estilos.inputBaixo, baixo && multilinha && estilos.multilinhaBaixa, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}
     />
   )
   const comAcessorio = acessorio ? (
@@ -689,6 +689,7 @@ const estilos = estilosDoTema(() => ({
   campoBaixo: { gap: 2 },
   rotuloBaixo: { fontSize: 12 },
   sufixoCaixaBaixa: { left: 10, right: 10 },
+  multilinhaBaixa: { minHeight: 64 },
   inputBaixo: { minHeight: 38, paddingVertical: 5, paddingHorizontal: 9, fontSize: 15 },
   inputCelula: { width: '100%', minHeight: 36, paddingVertical: 4, paddingHorizontal: 5, fontSize: 14, textAlign: 'right' },
   inputCompacto: { width: 96, minHeight: 40, paddingVertical: 6, textAlign: 'right' },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { contratosNoFluxo, totaisDoFluxo } from '@/domain/fluxo'
 import { daObra, linhasDoFinanceiro, resumoDoFinanceiro } from '@/domain/financeiro'
 import type { BaseDados, ContratoEmpreitada } from '@/domain/tipos'
 
@@ -32,6 +33,12 @@ describe('financeiro', () => {
     expect(resumo.pagar).toEqual({ vencidos: 350, aVencer: 400, total: 750, feito: 250 })
     expect(resumo.receber).toEqual({ vencidos: 0, aVencer: 0, total: 0, feito: 0 })
     expect(resumoDoFinanceiro(linhas, '', () => false).pagar.feito).toBe(0)
+  })
+
+  it('leva contratos e pedidos ao fluxo de caixa, com o mesmo total do Contas a pagar', () => {
+    const { base, admin } = cenario()
+    const totais = totaisDoFluxo(contratosNoFluxo(base, admin, HOJE))
+    expect(totais.pagar).toEqual({ aReceber: 750, atrasado: 350, quitado: 250, previsto: 0 })
   })
 
   it('filtra por obra ou pela empresa', () => {

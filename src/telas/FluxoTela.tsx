@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
-import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
+import { agruparPorMes, agruparPorObra, contratosNoFluxo, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
 import { relogioReal } from '@/domain/operacoes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros, Lista, type Tom } from '@/ui/lista'
+import { Quadro } from '@/ui/quadro'
+import { QuadroDeContas } from '@/ui/quadroDeContas'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -42,7 +44,7 @@ export function FluxoTela() {
   const dataAte = interpretarData(ate)
   const deIso = typeof dataDe === 'string' ? dataDe : ''
   const ateIso = typeof dataAte === 'string' ? dataAte : ''
-  const todos = fluxoFinanceiro(base, hoje)
+  const todos = [...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, usuario.id, hoje)]
   const itens = filtrarFluxo(todos, { obraId, de: deIso, ate: ateIso })
   const totais = totaisDoFluxo(itens)
   const grupos = visao === 'obra' ? agruparPorObra(itens) : agruparPorMes(itens)
@@ -59,8 +61,8 @@ export function FluxoTela() {
   const alternar = (chave: string) => setAbertos((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
 
   return (
-    <Tela titulo="Fluxo de caixa" subtitulo="Contas a receber das vendas e contas a pagar, por obra ou por mês.">
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Fluxo de caixa" subtitulo="Obras e empresa" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 10 }}>
         <Filtros
           valor={atalho}
           onChange={(valor) => escolher(valor as Atalho)}
@@ -77,18 +79,19 @@ export function FluxoTela() {
           <Seletor rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas as obras" opcoes={[...obrasDoFluxo.map(([valor, rotulo]) => ({ valor, rotulo })), ...(temSemObra ? [{ valor: SEM_OBRA, rotulo: 'Empresa (sem obra)' }] : [])]} onChange={(valor) => setObraId(valor ?? '')} />
         ) : null}
 
-        <Text style={estilos.secao}>Total geral</Text>
-        <View style={estilos.linha}>
-          <Cartao titulo="A receber" valor={totais.receber.aReceber} detalhe={`Vencido ${formatarMoeda(totais.receber.atrasado)} · Recebido ${formatarMoeda(totais.receber.quitado)}`} atraso={totais.receber.atrasado > 0} />
-          <Cartao titulo="A pagar" valor={totais.pagar.aReceber} detalhe={`Vencido ${formatarMoeda(totais.pagar.atrasado)} · Pago ${formatarMoeda(totais.pagar.quitado)}`} atraso={totais.pagar.atrasado > 0} />
+        <View style={[estilos.linha, { alignItems: 'flex-start' }]}>
+          {([['pagar', 'A pagar', 'Pagos', '/contas-a-pagar'], ['receber', 'A receber', 'Recebidos', '/contas-a-receber']] as const).map(([lado, titulo, rotuloFeito, rota]) => (
+            <QuadroDeContas
+              key={lado} titulo={titulo} rotuloFeito={rotuloFeito} feito={totais[lado].quitado}
+              vencidos={totais[lado].atrasado} aVencer={totais[lado].aReceber - totais[lado].atrasado} semData={totais[lado].previsto} total={totais[lado].aReceber + totais[lado].previsto}
+              onAbrir={() => router.push(rota)} onAbrirFeito={() => router.push(rota)} style={{ flex: 1, flexBasis: 0 }}
+            />
+          ))}
         </View>
-        <View style={estilos.cartaoSaldo}>
-          <Text style={estilos.rotulo}>Saldo confirmado (a receber menos a pagar)</Text>
-          <Text style={[estilos.valorGrande, { color: corDoSaldo(totais.saldoConfirmado) }]}>{formatarMoeda(totais.saldoConfirmado)}</Text>
-          {totais.receber.previsto > 0 || totais.pagar.previsto > 0 ? (
-            <Text style={estilos.rotulo}>{`Previsto, sem data: a receber ${formatarMoeda(totais.receber.previsto)} · a pagar ${formatarMoeda(totais.pagar.previsto)}. Saldo contando o previsto: ${formatarMoeda(totais.saldoComPrevisto)}.`}</Text>
-          ) : null}
-        </View>
+        <Quadro titulo="Saldo (a receber menos a pagar)">
+          <Text style={[estilos.valorGrande, { color: corDoSaldo(totais.saldoComPrevisto) }]}>{formatarMoeda(totais.saldoComPrevisto)}</Text>
+          {totais.receber.previsto > 0 || totais.pagar.previsto > 0 ? <Text style={estilos.rotulo}>{`Só o que já tem data: ${formatarMoeda(totais.saldoConfirmado)}`}</Text> : null}
+        </Quadro>
 
         <Filtros valor={visao} onChange={(valor) => setVisao(valor as Visao)} opcoes={[{ valor: 'obra', nome: 'Por obra' }, { valor: 'mes', nome: 'Por mês' }]} />
         {grupos.length === 0 ? <Faixa texto="Nada neste período." /> : (
@@ -98,19 +101,9 @@ export function FluxoTela() {
             ))}
           </View>
         )}
-        <Text style={estilos.rotulo}>O previsto (valor da Caixa e comissão do corretor) não tem data: aparece nos totais e na visão por obra, e não em nenhum mês. A parcela com baixa sem pagamento não entra.</Text>
+        <Text style={estilos.rotulo}>O que não tem data (valor da Caixa, comissão do corretor e material a pagar na entrega): aparece nos totais e na visão por obra, e não em nenhum mês. A parcela com baixa sem pagamento não entra.</Text>
       </View>
     </Tela>
-  )
-}
-
-function Cartao({ titulo, valor, detalhe, atraso }: { titulo: string; valor: number; detalhe: string; atraso: boolean }) {
-  return (
-    <View style={[estilos.cartao, atraso ? { borderColor: tema.perigoBorda } : null]}>
-      <Text style={estilos.rotulo}>{titulo}</Text>
-      <Text style={estilos.valorGrande}>{formatarMoeda(valor)}</Text>
-      <Text style={estilos.rotulo}>{detalhe}</Text>
-    </View>
   )
 }
 
@@ -150,12 +143,9 @@ function Grupo({ grupo, aberto, onAlternar, mostrarObra, onAbrir }: { grupo: Gru
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', gap: 8 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
-  cartao: { flex: 1, flexBasis: 0, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, gap: 3 },
-  cartaoSaldo: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 3 },
   valorGrande: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
-  grupo: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  grupo: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   grupoCabecalho: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 },
   grupoTitulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   seta: { fontSize: 16, color: tema.tinta },

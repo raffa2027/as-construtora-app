@@ -1,3 +1,4 @@
+import { contasDeContrato, contasNaEntrega, pagamentosRealizados } from '@/domain/baixa'
 import { comissaoDaVenda, contasAReceber, situacaoDaVenda, tituloDaUnidade } from '@/domain/vendas'
 import type { BaseDados } from '@/domain/tipos'
 
@@ -74,6 +75,22 @@ export function fluxoFinanceiro(base: BaseDados, hoje: string): ItemDoFluxo[] {
     })
   }
   return lista
+}
+
+/** Empreitadas, equipe técnica e material, que não são despesas: o que falta pagar e cada pagamento feito. Sem data, só o material a pagar na entrega. */
+export function contratosNoFluxo(base: BaseDados, usuarioId: string, hoje: string): ItemDoFluxo[] {
+  const obra = (id: string) => base.obras.find((item) => item.id === id)?.nome ?? 'Obra'
+  const abertas = [...contasDeContrato(base, usuarioId, hoje).filter((item) => item.situacao !== 'paga'), ...contasNaEntrega(base, usuarioId)]
+  return [
+    ...abertas.map((item): ItemDoFluxo => ({
+      id: `k-${item.chave}`, lado: 'pagar', obraId: item.obraId, obra: obra(item.obraId), descricao: `${item.titulo} · ${item.parcela}`,
+      data: item.data || null, valor: item.falta, situacao: !item.data ? 'previsto' : item.situacao === 'atrasada' ? 'atrasada' : 'a_vencer',
+    })),
+    ...pagamentosRealizados(base, usuarioId, hoje).map((item): ItemDoFluxo => ({
+      id: `g-${item.chave}`, lado: 'pagar', obraId: item.obraId, obra: obra(item.obraId), descricao: `${item.titulo} · ${item.parcela}`,
+      data: item.data, valor: item.valor, situacao: 'quitada',
+    })),
+  ]
 }
 
 export type FiltroDoFluxo = {

@@ -5,7 +5,7 @@ import { desfazerPagamento } from '@/domain/baixa'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { desfazerBaixa as desfazerBaixaDaDespesa, nomeDoMes } from '@/domain/despesas'
-import { daObra, linhasDoFinanceiro, resumoDoFinanceiro, type AbaFinanceiro, type LinhaFinanceira, type QuadroFinanceiro } from '@/domain/financeiro'
+import { daObra, linhasDoFinanceiro, resumoDoFinanceiro, type AbaFinanceiro, type LinhaFinanceira } from '@/domain/financeiro'
 import { relogioReal } from '@/domain/operacoes'
 import { receberParcelaDoExtra } from '@/domain/vendas'
 import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
@@ -13,6 +13,7 @@ import { useFormulario } from '@/telas/usarFormulario'
 import { abrirUnidadeNaVenda } from '@/telas/VendasTelas'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { QuadroDeContas } from '@/ui/quadroDeContas'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -25,13 +26,13 @@ const semCifrao = (valor: number) => formatarMoeda(valor).replace(/^R\$\s?/, '')
 
 type Acao = { rotulo: string; principal?: boolean; aoTocar: () => void }
 
-/** Contas a pagar e a receber numa tela só, das obras e da empresa. Só o administrador. */
-export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber' }) {
+/** Contas a pagar ou a receber, em linhas: cada lado na sua tela. Só o administrador. */
+export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   const { base, usuario, executar, erro, salvando } = useFormulario()
   const router = useRouter()
   const largo = useWindowDimensions().width >= LARGURA_DE_COMPUTADOR
   const hoje = relogio.agora().slice(0, 10)
-  const [aba, setAba] = useState<AbaFinanceiro>(abaInicial)
+  const [aba, setAba] = useState<AbaFinanceiro>(lado)
   const [busca, setBusca] = useState('')
   const [obra, setObra] = useState('')
   const [abertas, setAbertas] = useState<string[]>([])
@@ -44,7 +45,7 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
 
   const linhas = linhasDoFinanceiro(base, usuario.id, hoje)
-  const resumo = resumoDoFinanceiro(linhas, obra, periodoFeito.dentro)
+  const resumo = resumoDoFinanceiro(linhas, obra, periodoFeito.dentro)[lado]
   const emAberto = aba === 'pagar' || aba === 'receber'
   const periodo = emAberto ? periodoAberto : periodoFeito
   const daAba = linhas.filter((item) => item.aba === aba && daObra(item, obra))
@@ -116,36 +117,18 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
     return item.data.startsWith(hoje.slice(0, 4)) ? completa.slice(0, 5) : `${completa.slice(0, 6)}${completa.slice(8)}`
   }
 
-  const quadro = (titulo: string, dados: QuadroFinanceiro, aberta: AbaFinanceiro, feita: AbaFinanceiro, rotuloFeito: string) => (
-    <View style={[estilos.quadro, !largo && { flex: 1, flexBasis: 0 }]}>
-      <Pressable accessibilityRole="button" onPress={() => trocarAba(aberta)}>
-        <Text style={estilos.quadroTitulo}>{titulo}</Text>
-        {([['Vencidos', dados.vencidos, estilos.vermelho], ['A vencer', dados.aVencer, null], ['Total', dados.total, null]] as const).map(([rotulo, valor, cor]) => (
-          <View key={rotulo} style={[estilos.quadroLinha, rotulo === 'Total' && estilos.quadroTotal]}>
-            <Text style={[estilos.quadroRotulo, cor]}>{rotulo}</Text>
-            <Text style={[estilos.quadroValor, cor]} numberOfLines={1} adjustsFontSizeToFit>{semCifrao(valor)}</Text>
-          </View>
-        ))}
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => trocarAba(feita)} style={[estilos.quadroLinha, estilos.quadroFeito]}>
-        <Text style={estilos.quadroRotulo}>{rotuloFeito}</Text>
-        <Text style={estilos.quadroValor} numberOfLines={1} adjustsFontSizeToFit>{semCifrao(dados.feito)}</Text>
-      </Pressable>
-    </View>
-  )
-
-  const quadros = (
-    <View style={largo ? { width: 250, gap: 10 } : { flexDirection: 'row', gap: 7 }}>
-      {quadro('A pagar', resumo.pagar, 'pagar', 'pagos', 'Pagos')}
-      {quadro('A receber', resumo.receber, 'receber', 'recebidos', 'Recebidos')}
-    </View>
+  const quadro = (
+    <QuadroDeContas
+      titulo={lado === 'pagar' ? 'A pagar' : 'A receber'} vencidos={resumo.vencidos} aVencer={resumo.aVencer} total={resumo.total}
+      rotuloFeito={lado === 'pagar' ? 'Pagos' : 'Recebidos'} feito={resumo.feito}
+      onAbrir={() => trocarAba(lado)} onAbrirFeito={() => trocarAba(lado === 'pagar' ? 'pagos' : 'recebidos')} style={largo ? { width: 250 } : null}
+    />
   )
 
   const contagem = (quem: AbaFinanceiro) => linhas.filter((item) => item.aba === quem && daObra(item, obra)).length
-  const opcoesDeAba: [AbaFinanceiro, string][] = [
-    ['pagar', `A pagar (${contagem('pagar')})`], ['pagos', 'Pagos'], ['receber', `A receber (${contagem('receber')})`], ['recebidos', 'Recebidos'],
-    ...(aba === 'reembolsar' ? [['reembolsar', 'A reembolsar'] as [AbaFinanceiro, string]] : []),
-  ]
+  const opcoesDeAba: [AbaFinanceiro, string][] = lado === 'pagar'
+    ? [['pagar', `A pagar (${contagem('pagar')})`], ['pagos', 'Pagos'], ...(aba === 'reembolsar' ? [['reembolsar', 'A reembolsar'] as [AbaFinanceiro, string]] : [])]
+    : [['receber', `A receber (${contagem('receber')})`], ['recebidos', 'Recebidos']]
   const nomeDoPeriodo = periodo.atalho === 'tudo' ? 'todas as datas' : periodo.atalho === 'ano' ? 'este ano' : periodo.atalho === 'passado' ? 'ano passado' : `${periodo.de || '…'} a ${periodo.ate || '…'}`
 
   const lista = (
@@ -165,8 +148,8 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
       <View style={largo ? { flexDirection: 'row', gap: 8 } : { gap: 6 }}>
         <View style={largo ? { width: 260 } : null}>
           <Seletor
-            compacto rotulo="Obra" valor={obra || null} permitirVazio rotuloVazio="Todas e a empresa" comBusca onChange={(valor) => setObra(valor ?? '')}
-            opcoes={[{ valor: 'empresa', rotulo: 'Empresa' }, ...base.obras.map((item) => ({ valor: item.id, rotulo: obraSemGritar(item.id) ?? item.nome }))]}
+            compacto rotulo="Obra" valor={obra || null} permitirVazio rotuloVazio={lado === 'pagar' ? 'Todas e a empresa' : 'Todas as obras'} comBusca onChange={(valor) => setObra(valor ?? '')}
+            opcoes={[...(lado === 'pagar' ? [{ valor: 'empresa', rotulo: 'Empresa' }] : []), ...base.obras.map((item) => ({ valor: item.id, rotulo: obraSemGritar(item.id) ?? item.nome }))]}
           />
         </View>
         <View style={largo ? { flex: 1 } : null}><Campo rotulo="Buscar por nome ou descrição" valor={busca} onChange={setBusca} /></View>
@@ -190,7 +173,7 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
             <Pressable key={mes} accessibilityRole="button" onPress={() => { const limites = limitesDoMes(mes); periodoAberto.definir(limites.de, limites.ate); setVerMeses(false) }} style={[estilos.linha, estilos.linhaMes]}>
               <Text style={estilos.mesNome}>{nomeDoMes(mes)}</Text>
               <View style={estilos.mesFaixa}><View style={[estilos.mesBarra, { width: `${maiorMes > 0 ? Math.max(4, (valor / maiorMes) * 100) : 0}%` }]} /></View>
-              <Text style={estilos.quadroValor}>{semCifrao(valor)}</Text>
+              <Text style={estilos.valor}>{semCifrao(valor)}</Text>
             </Pressable>
           ))}
         </View>
@@ -268,9 +251,9 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
   )
 
   return (
-    <Tela titulo="Financeiro" subtitulo="Obras e empresa" tituloMenor subtituloDiscreto compacto={false} filete larga>
+    <Tela titulo={lado === 'pagar' ? 'Contas a pagar' : 'Contas a receber'} subtitulo={lado === 'pagar' ? 'Obras e empresa' : 'Vendas'} tituloMenor subtituloDiscreto compacto={false} filete larga>
       <View style={largo ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : { gap: 8 }}>
-        {quadros}
+        {quadro}
         {lista}
       </View>
     </Tela>
@@ -279,14 +262,7 @@ export function FinanceiroTela({ abaInicial }: { abaInicial: 'pagar' | 'receber'
 
 const estilos = StyleSheet.create({
   vermelho: { color: tema.perigo },
-  quadro: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
-  quadroTitulo: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.tinta, fontSize: 13, textAlign: 'center', paddingVertical: 6 },
-  quadroLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, paddingHorizontal: 8, paddingVertical: 4 },
-  quadroTotal: { borderTopWidth: 2, borderTopColor: tema.tinta },
-  quadroFeito: { backgroundColor: tema.douradoFundo },
-  quadroRotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
-  quadroValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, flexShrink: 1, textAlign: 'right' },
-  abas: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
   abaMarcada: { borderBottomColor: tema.tinta },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },

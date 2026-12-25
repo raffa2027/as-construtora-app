@@ -307,11 +307,15 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         {mostrado?.situacao === 'aprovado' ? <Faixa tom="info" texto={`Aprovado${mostrado.decididoEm ? ` em ${formatarDataIso(mostrado.decididoEm.slice(0, 10))}` : ''}${mostrado.decididoPorNome ? ` por ${mostrado.decididoPorNome}` : ''}. Para corrigir, abra uma revisão. Para acrescentar, use um orçamento complementar.`} /> : null}
         {!mostrado && !editavel ? <Faixa texto="Esta etapa ainda não tem orçamento." /> : null}
         {oferta ? (
-          <View style={{ gap: 8 }}>
-            <Faixa tom="alerta" texto={`Há um rascunho não salvo, guardado neste aparelho${oferta.guardadoEm ? ` em ${formatarDataIso(oferta.guardadoEm.slice(0, 10))}` : ''}. Quer recuperá-lo?`} />
+          <View style={estilos.rascunho}>
+            <Text style={estilos.rascunhoTexto}>{`Há um rascunho não salvo, guardado neste aparelho${oferta.guardadoEm ? ` em ${formatarDataIso(oferta.guardadoEm.slice(0, 10))}` : ''}. Quer recuperá-lo?`}</Text>
             <View style={estilos.linhaHorizontal}>
-              <View style={{ flex: 1 }}><Botao rotulo="Recuperar rascunho" onPress={() => { setConteudo({ itens: oferta.itens, empreitadas: oferta.empreitadas }); setOferta(null) }} /></View>
-              <View style={{ flex: 1 }}><Botao rotulo="Descartar rascunho" variante="secundario" onPress={() => { void apagarRascunhoOrcamento(usuario.id, etapaId, numeroDoOrcamento).catch(() => undefined); setOferta(null) }} /></View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Recuperar rascunho" hitSlop={8} onPress={() => { setConteudo({ itens: oferta.itens, empreitadas: oferta.empreitadas }); setOferta(null) }} style={[estilos.opcao, estilos.opcaoPrincipal]}>
+                <Text style={[estilos.opcaoTexto, { color: tema.sobrePrimaria }]}>Recuperar</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Descartar rascunho" hitSlop={8} onPress={() => { void apagarRascunhoOrcamento(usuario.id, etapaId, numeroDoOrcamento).catch(() => undefined); setOferta(null) }} style={estilos.opcao}>
+                <Text style={estilos.opcaoTexto}>Descartar</Text>
+              </Pressable>
             </View>
           </View>
         ) : null}
@@ -551,6 +555,11 @@ const estilos = estilosDoTema(() => ({
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   cartao: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 8 },
   linhaHorizontal: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rascunho: { backgroundColor: tema.alertaFundo, borderRadius: 8, padding: 10, gap: 8 },
+  rascunhoTexto: { ...tipografia.texto, color: tema.alerta, fontSize: 13, lineHeight: 18 },
+  opcao: { borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, backgroundColor: tema.branco, paddingHorizontal: 14, paddingVertical: 6 },
+  opcaoPrincipal: { backgroundColor: tema.primaria },
+  opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   topoDoItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   descricaoDoItem: { ...tipografia.texto, color: tema.tinta, fontSize: 13, lineHeight: 18, flex: 1 },
   meta: { ...tipografia.texto, color: tema.apagado, fontSize: 11, lineHeight: 15 },

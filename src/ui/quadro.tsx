@@ -23,16 +23,18 @@ const estilos = StyleSheet.create({
   direita: { flexDirection: 'row', gap: 4 },
   corpo: { paddingHorizontal: 12, paddingVertical: 10, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10 },
+  empilhada: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
+  linhaAberta: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   alerta: { ...tipografia.titulo, color: tema.perigo },
 })
 
-/** Um assunto fechado numa linha, que abre ali mesmo ao tocar. */
-export function Secao({ titulo, detalhe, alerta, aberta, onAlternar, children }: { titulo: string; detalhe?: string; alerta?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode }) {
+/** Um assunto fechado numa linha, que abre ali mesmo ao tocar. Com `embaixo`, o resumo (mais longo) fica sob o título. */
+export function Secao({ titulo, detalhe, alerta, embaixo, aberta, onAlternar, children }: { titulo: string; detalhe?: string; alerta?: boolean; embaixo?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode }) {
   return (
     <View style={estilos.quadro}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={estilos.linha}>
-        <Text style={estilos.titulo}>{`${aberta ? '▾' : '▸'} ${titulo}`}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={[estilos.linha, embaixo && estilos.empilhada, embaixo && aberta && estilos.linhaAberta]}>
+        <Text style={[estilos.titulo, embaixo && { flex: 0 }]}>{`${aberta ? '▾' : '▸'} ${titulo}`}</Text>
         {detalhe ? <Text style={[estilos.detalhe, alerta && estilos.alerta]}>{detalhe}</Text> : null}
       </Pressable>
       {aberta ? <View style={estilos.corpo}>{children}</View> : null}

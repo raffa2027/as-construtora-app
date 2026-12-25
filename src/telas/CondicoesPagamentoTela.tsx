@@ -6,6 +6,7 @@ import type { VencimentoDaParcelaCompra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -74,41 +75,42 @@ export function CondicoesPagamentoTela() {
   const opcoes = total === 1 ? OPCOES_UMA_PARCELA : OPCOES_VARIAS
 
   return (
-    <Tela titulo="Condições de pagamento" subtitulo="Como o fornecedor é pago. No pedido aprovado, você escolhe uma condição e ajusta as datas e os valores.">
+    <Tela titulo="Condições de pagamento" subtitulo="Fornecedores" tituloMenor subtituloDiscreto compacto={false} filete>
       <RolarParaOTopoQuando quando={edicao} />
-      <View style={{ gap: 12 }}>
-        {formulario.erro && edicao === null ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      <View style={{ gap: 8 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {edicao === null ? <Botao rotulo="Nova condição" onPress={() => abrir('novo')} testID="nova-condicao" /> : (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>{edicao === 'novo' ? 'Nova condição' : 'Editar condição'}</Text>
-            <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} dica='Por exemplo: "Sinal + 30 dias".' />
-            <Campo rotulo="Número de parcelas" valor={quantidade} onChange={mudarQuantidade} teclado="number-pad" dica={`De 1 a ${MAXIMO_DE_PARCELAS}.`} />
-            {total >= 1 && total <= MAXIMO_DE_PARCELAS ? linhas.map((linha, i) => (
-              <View key={i} style={estilos.parcela}>
-                <Text style={estilos.nome}>{total === 1 ? 'Pagamento' : i === 0 ? 'Parcela 1 (sinal)' : `Parcela ${i + 1}`}</Text>
-                <Seletor rotulo="Vence" valor={linha.tipo} opcoes={opcoes} onChange={(valor) => mudarLinha(i, { tipo: (valor ?? 'aprovacao') as Linha['tipo'] })} />
-                {linha.tipo === 'dias' ? <Campo rotulo="Dias depois da aprovação" valor={linha.dias} onChange={(texto) => mudarLinha(i, { dias: texto.replace(/\D/g, '').slice(0, 3) })} teclado="number-pad" /> : null}
-              </View>
-            )) : <Faixa tom="alerta" texto={`Informe de 1 a ${MAXIMO_DE_PARCELAS} parcelas.`} />}
-            {formulario.erros.parcelas ? <Faixa tom="erro" texto={formulario.erros.parcelas} /> : null}
-            <Text style={estilos.detalhe}>No pedido, o valor é dividido igualmente entre as parcelas e você pode alterar a data e o valor de cada uma.</Text>
+          <>
+            <Quadro titulo={edicao === 'novo' ? 'Nova condição' : 'Editar condição'}>
+              <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} dica='Por exemplo: "Sinal + 30 dias".' />
+              <Campo rotulo="Número de parcelas" valor={quantidade} onChange={mudarQuantidade} teclado="number-pad" dica={`De 1 a ${MAXIMO_DE_PARCELAS}.`} />
+            </Quadro>
+            <Quadro titulo="Quando vence cada parcela">
+              {total >= 1 && total <= MAXIMO_DE_PARCELAS ? linhas.map((linha, i) => (
+                <View key={i} style={[estilos.parcela, i > 0 && estilos.separada]}>
+                  <Text style={estilos.nome}>{total === 1 ? 'Pagamento' : i === 0 ? 'Parcela 1 (sinal)' : `Parcela ${i + 1}`}</Text>
+                  <Seletor rotulo="Vence" valor={linha.tipo} opcoes={opcoes} onChange={(valor) => mudarLinha(i, { tipo: (valor ?? 'aprovacao') as Linha['tipo'] })} />
+                  {linha.tipo === 'dias' ? <Campo rotulo="Dias depois da aprovação" valor={linha.dias} onChange={(texto) => mudarLinha(i, { dias: texto.replace(/\D/g, '').slice(0, 3) })} teclado="number-pad" /> : null}
+                </View>
+              )) : <Faixa tom="alerta" texto={`Informe de 1 a ${MAXIMO_DE_PARCELAS} parcelas.`} />}
+              {formulario.erros.parcelas ? <Faixa tom="erro" texto={formulario.erros.parcelas} /> : null}
+              <Text style={estilos.detalhe}>No pedido, o valor é dividido igualmente entre as parcelas e você pode alterar a data e o valor de cada uma.</Text>
+            </Quadro>
             <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar condição'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-condicao" />
-            <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
-          </View>
+            <Botao rotulo="Cancelar" variante="secundario" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
+          </>
         )}
-        {base.condicoesPagamento.length === 0 ? <Faixa texto="Nenhuma condição cadastrada ainda." /> : null}
+        {edicao === null && base.condicoesPagamento.length === 0 ? <Faixa texto="Nenhuma condição cadastrada ainda." /> : null}
         <View style={{ gap: 8 }}>
-          {base.condicoesPagamento.map((condicao) => (
+          {(edicao === null ? base.condicoesPagamento : []).map((condicao) => (
             <View key={condicao.id} style={estilos.item}>
               <Text style={estilos.nome}>{condicao.nome}</Text>
               <Text style={estilos.detalhe}>{resumoDaCondicao(condicao)}</Text>
               <Text style={estilos.detalhe}>{condicao.parcelas.map((item, i) => `${i + 1}ª ${textoDoVencimento(item)}`).join(' · ')}</Text>
-              {edicao === null ? (
                 <View style={estilos.linha}>
                   <Pressable accessibilityRole="button" onPress={() => abrir(condicao.id)}><Text style={estilos.link}>Editar</Text></Pressable>
                   <Pressable accessibilityRole="button" onPress={() => excluir(condicao.id, condicao.nome)}><Text style={estilos.remover}>Excluir</Text></Pressable>
                 </View>
-              ) : null}
             </View>
           ))}
         </View>
@@ -118,11 +120,10 @@ export function CondicoesPagamentoTela() {
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
-  item: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
+  parcela: { gap: 6 },
+  separada: { borderTopWidth: 1, borderTopColor: tema.fio, paddingTop: 8 },
+  item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   linha: { flexDirection: 'row', gap: 18, marginTop: 4 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },

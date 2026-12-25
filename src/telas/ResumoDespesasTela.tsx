@@ -1,5 +1,6 @@
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
+import { semGritar } from '@/domain/nomes'
 import { createElement, useState } from 'react'
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { WebView } from 'react-native-webview'
@@ -53,7 +54,8 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   return (
     <Tela
       titulo={obraId ? 'Resumo de despesas' : 'Despesas administrativas'}
-      subtitulo={obra?.nome ?? 'Sem relação com uma obra'}
+      subtitulo={obra ? semGritar(obra.nome) : 'Empresa'}
+      tituloMenor subtituloDiscreto compacto={false} filete
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >
       <View style={{ gap: 10 }}>
@@ -114,7 +116,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
 
 const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
+  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 6, paddingVertical: 4 },
   seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   setaOff: { opacity: 0.25 },
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
@@ -122,10 +124,10 @@ const estilos = StyleSheet.create({
   mesDica: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textAlign: 'center' },
   folha: { borderWidth: 1, borderColor: '#d8d8d8', borderRadius: 8, overflow: 'hidden', backgroundColor: '#ffffff' },
   cartoes: { flexDirection: 'row', gap: 8 },
-  cartao: { flex: 1, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 10, gap: 2 },
+  cartao: { flex: 1, backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, padding: 10, gap: 2 },
   cartaoRotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   cartaoValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
-  bloco: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  bloco: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: tema.fundo },
   nomeGrupo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   valorGrupo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },

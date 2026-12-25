@@ -4,11 +4,14 @@ import { categoriasParaLancar } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { definirContaRecorrenteAtiva, excluirContaRecorrente, podeGerirContasRecorrentes, salvarContaRecorrente, vencimentoNoMes } from '@/domain/contasRecorrentes'
 import { nomeDoMes } from '@/domain/despesas'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
+import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -68,13 +71,14 @@ export function ContasRecorrentesTela() {
 
   const editando = edicao !== null && edicao !== 'novo'
   return (
-    <Tela titulo="Contas recorrentes" subtitulo="Contas que se repetem todo mês com o mesmo valor, como a contabilidade. O app cria a conta a pagar de cada mês. Luz e água, que variam, continuam lançadas à mão.">
+    <Tela titulo="Despesas administrativas" subtitulo="Empresa" tituloMenor subtituloDiscreto compacto={false} filete>
       <RolarParaOTopoQuando quando={edicao} />
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: 8 }}>
+        {edicao === null ? <AbasDeDespesas ativa="recorrentes" obraId={null} /> : null}
+        {edicao === null ? <Text style={estilos.detalhe}>Contas que se repetem todo mês com o mesmo valor. O app cria a conta a pagar de cada mês. Luz e água, que variam, continuam lançadas à mão.</Text> : null}
         {formulario.erro && edicao === null ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {edicao === null ? <Botao rotulo="Nova conta recorrente" onPress={() => abrir('novo')} testID="nova-recorrente" /> : (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>{editando ? 'Editar conta recorrente' : 'Nova conta recorrente'}</Text>
+          <Quadro titulo={editando ? 'Editar conta recorrente' : 'Nova conta recorrente'}>
             <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
             <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
             <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: o nome do escritório." />
@@ -84,7 +88,7 @@ export function ContasRecorrentesTela() {
               : <CampoData semRolar rotulo="Primeiro vencimento" valor={primeiro} onChange={setPrimeiro} erro={formulario.erros.primeiroVencimento} dica="O dia desta data vira o dia de todos os meses." />}
             <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar conta recorrente'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-recorrente" />
             <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
-          </View>
+          </Quadro>
         )}
         {base.contasRecorrentes.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
         <View style={{ gap: 8 }}>
@@ -94,8 +98,11 @@ export function ContasRecorrentesTela() {
             const titulo = [categoria?.nome ?? 'Categoria removida', conta.detalhe].filter(Boolean).join(' · ')
             return (
               <View key={conta.id} style={[estilos.item, !conta.ativa ? { opacity: 0.6 } : null]}>
-                <Text style={estilos.nome}>{titulo}</Text>
-                <Text style={estilos.detalhe}>{`${formatarMoeda(conta.valor)} · todo dia ${conta.dia} · ${obra ? obra.nome : 'Empresa'}`}</Text>
+                <View style={estilos.topo}>
+                  <Text style={[estilos.nome, { flex: 1 }]}>{titulo}</Text>
+                  <Text style={estilos.nome}>{formatarMoeda(conta.valor)}</Text>
+                </View>
+                <Text style={estilos.detalhe}>{`Todo dia ${conta.dia} · `}<Text style={estilos.lugar}>{obra ? semGritar(obra.nome) : 'Empresa'}</Text></Text>
                 <Text style={estilos.detalhe}>
                   {conta.ativa
                     ? `Desde ${nomeDoMes(conta.inicio)}${conta.geradaAte ? ` · última conta criada: ${formatarDataIso(vencimentoNoMes(conta.geradaAte, conta.dia))}` : ''}`
@@ -118,10 +125,10 @@ export function ContasRecorrentesTela() {
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  item: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
+  item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
+  topo: { flexDirection: 'row', gap: 8 },
+  lugar: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   linha: { flexDirection: 'row', gap: 18, marginTop: 4 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },

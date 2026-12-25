@@ -11,6 +11,7 @@ import {
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, Despesa } from '@/domain/tipos'
@@ -19,18 +20,12 @@ import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Filtros } from '@/ui/lista'
+import { Quadro, Secao } from '@/ui/quadro'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
-
-/** Fundo da linha de uma conta a pagar: amarelo claro perto do vencimento, vermelho claro se já venceu. */
-function fundoDaConta(despesa: Despesa, hoje: string) {
-  if (!contaAPagar(despesa)) return undefined
-  const destaque = destaqueDaConta(diasParaOPrazo(despesa.vencimento ?? despesa.data, hoje))
-  return destaque === 'vencida' ? { backgroundColor: tema.contaVencidaFundo } : destaque === 'proxima' ? { backgroundColor: tema.contaProximaFundo } : undefined
-}
 
 const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
 
@@ -119,6 +114,13 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     setMesEscolhido(somarMeses(mesDaDespesa(anterior), 1))
   }
 
+  const resposta = situacaoEscolhida ? (aPagar ? 'a_pagar' : pagoPeloEngenheiro ? 'engenheiro' : 'paga') : ''
+  const respostas = [
+    ...(ehAdmin ? [{ valor: 'paga', nome: obraId ? 'Já foi paga pela empresa' : 'Já foi paga', explica: 'Entra como paga, na data que você informar.' }] : []),
+    { valor: 'a_pagar', nome: 'A pagar', explica: 'Vai para Contas a pagar. Depois de pagar, dê baixa.' },
+    ...(obraId ? [{ valor: 'engenheiro', nome: ehAdmin ? 'O engenheiro pagou (reembolsar)' : 'Eu paguei (receber de volta)', explica: 'A empresa fica devendo o valor a quem pagou.' }] : []),
+  ]
+
   async function salvar() {
     const numero = interpretarNumero(valor)
     const dia = interpretarData(data)
@@ -139,28 +141,39 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   }
 
   return (
-    <View style={estilos.painel}>
-      <Text style={estilos.titulo}>{despesa ? 'Corrigir despesa' : 'Nova despesa'}</Text>
+    <View style={{ gap: 8 }}>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {!despesa && podeContaAPagar ? (
-        <Filtros
-          valor={situacaoEscolhida ? (aPagar ? 'a_pagar' : pagoPeloEngenheiro ? 'engenheiro' : 'paga') : ''}
-          onChange={(valor) => { setAPagar(valor === 'a_pagar'); setPagoPeloEngenheiro(valor === 'engenheiro'); setSituacaoEscolhida(true) }}
-          opcoes={[...(ehAdmin ? [{ valor: 'paga', nome: 'Paga pela empresa' }] : []), { valor: 'a_pagar', nome: 'A pagar' }, ...(obraId ? [{ valor: 'engenheiro', nome: 'Paga pelo engenheiro' }] : [])]}
-        />
+        <Quadro titulo="Essa despesa já foi paga?">
+          <View style={{ gap: 6 }}>
+            {respostas.map((item) => (
+              <Pressable key={item.valor} accessibilityRole="radio" accessibilityState={{ selected: resposta === item.valor }} onPress={() => { setAPagar(item.valor === 'a_pagar'); setPagoPeloEngenheiro(item.valor === 'engenheiro'); setSituacaoEscolhida(true) }} style={[estilos.resposta, resposta === item.valor && estilos.respostaMarcada]} testID={`situacao-${item.valor}`}>
+                <Text style={[estilos.respostaTexto, resposta === item.valor && { color: tema.branco }]}>{item.nome}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {respostas.find((item) => item.valor === resposta) ? <Text style={estilos.detalhe}>{respostas.find((item) => item.valor === resposta)!.explica}</Text> : null}
+          {situacaoEscolhida && pagoPeloEngenheiro ? (
+            ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso. Anexe a nota ou o recibo, se houver, e diga quem recebeu. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>
+          ) : null}
+        </Quadro>
       ) : despesa && aPagar ? <Text style={estilos.detalhe}>Conta a pagar. A situação muda ao dar baixa.</Text> : null}
-      {!despesa && situacaoEscolhida && pagoPeloEngenheiro ? (
-        <>
-          {ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso. Anexe a nota ou o recibo, se houver, e diga quem recebeu. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>}
-        </>
-      ) : null}
-      {precisaEscolher ? <Text style={estilos.detalhe}>Escolha acima como a despesa foi ou vai ser paga: pela empresa, a pagar ou pelo engenheiro. O resto do formulário aparece em seguida.</Text> : (
+      {precisaEscolher ? <Text style={estilos.detalhe}>Responda acima. O resto do formulário aparece em seguida.</Text> : (
       <>
+      <Quadro titulo="O que é">
       <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
         <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
       {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
+      <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
+      {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
+      <Campo semRolar rotulo={pagoPeloEngenheiro && !despesa ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
+      {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
+      {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
+      <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      </Quadro>
+      <Quadro titulo="Valor e data">
       <CampoValor semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
       {aPagar && !despesa ? (
         <Campo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
@@ -183,9 +196,9 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
           <Text style={[estilos.soma, conferencia.bate ? estilos.somaOk : estilos.somaErro]}>{conferencia.texto}</Text>
         </>
       ) : aPagar ? (
-        <CampoData semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
+        <CampoData semRolar rotulo="Data de vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
       ) : (
-        <CampoData semRolar rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
+        <CampoData semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} />
       )}
       {varias ? <Text style={estilos.detalhe}>O mês de referência de cada parcela é o mês do vencimento dela.</Text> : <View style={{ gap: 6 }}>
         <Text style={estilos.rotuloMes}>Mês de referência</Text>
@@ -197,20 +210,14 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         <Text style={estilos.detalhe}>O mês a que a despesa se refere, mesmo que o pagamento seja em outro. Sem mexer, acompanha a data.</Text>
         {formulario.erros.mesReferencia ? <Text style={estilos.erroTexto}>{formulario.erros.mesReferencia}</Text> : null}
       </View>}
-      <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
-      {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
-      <Campo semRolar rotulo={pagoPeloEngenheiro && !despesa ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
-      {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
-      {obraId ? <Seletor rotulo="Etapa (opcional)" valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio rotuloVazio="Geral da obra" erro={formulario.erros.etapaId} /> : null}
-      <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      </Quadro>
       {!despesa ? (
-        <View style={{ gap: 8 }}>
-          <Text style={estilos.titulo}>{exigeAnexo ? 'Conta (obrigatório)' : pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}</Text>
+        <Quadro titulo={exigeAnexo ? 'Conta (obrigatório)' : pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}>
           {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
           <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa, feita pelo administrador.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
-        </View>
+        </Quadro>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Botao rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" />
@@ -235,6 +242,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const [de, setDe] = useState('')
   const [ate, setAte] = useState('')
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const [doEngenheiro, setDoEngenheiro] = useState(false)
   const [mes, setMes] = useState('')
   const [limite, setLimite] = useState<string | null>(null)
   const [avisoDoQuadro, setAvisoDoQuadro] = useState<string | null>(null)
@@ -258,6 +266,12 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const sem = todas.filter((item) => !contaAPagar(item.despesa) && item.despesa.anexos.length === 0).length
   const meses = mesesComDespesa(todas)
   const posicao = meses.indexOf(mes)
+  const doMes = mes ? filtrarDespesas(todas, { comprovante: 'todos', busca: '', grupoId: '', categoriaId: '', etapaId: '', mes, de: '', ate: '' }) : todas
+  const somar = (itens: typeof todas) => itens.reduce((soma, item) => soma + item.despesa.valor, 0)
+  const pagoNoMes = somar(doMes.filter((item) => !contaAPagar(item.despesa)))
+  const aPagarNoMes = somar(doMes.filter((item) => contaAPagar(item.despesa)))
+  const semNoMes = doMes.filter((item) => !contaAPagar(item.despesa) && item.despesa.anexos.length === 0).length
+  const semCifrao = (valor: number) => formatarMoeda(valor).replace(/^R\$\s?/, '')
   const filtrosAtivos = [grupoId, categoriaId, etapaId, mes ? '' : de, mes ? '' : ate].filter(Boolean).length
   // Das setas: com "todos os meses", ‹ vai ao mês mais recente e › ao mais antigo; no resto, anda um mês para trás ou para a frente.
   const irParaOMesAnterior = () => setMes(posicao > 0 ? meses[posicao - 1] : posicao === -1 ? (meses.at(-1) ?? '') : mes)
@@ -268,20 +282,34 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
 
   return (
     <Tela
-      titulo={titulo}
-      subtitulo={obra?.nome ?? 'Sem relação com uma obra'}
+      titulo={novo ? 'Nova despesa' : titulo}
+      subtitulo={obra ? semGritar(obra.nome) : 'Empresa'}
+      tituloMenor subtituloDiscreto compacto={false} filete
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >
       <RolarParaOTopoQuando quando={novo} />
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 8 }}>
         {!novo ? <AbasDeDespesas ativa="lancamentos" obraId={obraId} /> : null}
-        {!novo ? <Text style={estilos.detalhe}>{obraId ? 'Terreno, cartório, projetos, concessionárias, taxas, vendas e outras despesas lançadas à mão. Mão de obra por contrato e material por pedido entram sozinhos no resumo.' : 'Contabilidade, taxas e documentos da empresa e outras despesas que não são de uma obra. Só o administrador vê e lança.'}</Text> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
         ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        {!novo ? (
+          <View style={estilos.quadroDoMes}>
+            <View style={estilos.mesDoQuadro}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={irParaOMesAnterior} disabled={meses.length === 0 || posicao === 0} hitSlop={8} style={[estilos.seta, (meses.length === 0 || posicao === 0) && estilos.setaOff]} testID="mes-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={mes ? 'Ver todos os meses' : 'Todos os meses'} onPress={() => setMes('')} style={{ flex: 1 }}>
+                <Text style={estilos.nomeMes}>{mes ? nomeDoMes(mes) : 'Todos os meses'}</Text>
+                {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={irParaOProximoMes} disabled={meses.length === 0 || posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, (meses.length === 0 || posicao === meses.length - 1) && estilos.setaOff]} testID="mes-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
+            </View>
+            <View style={estilos.linhaDoQuadro}><Text style={estilos.detalhe}>Pago</Text><Text style={estilos.linhaValor}>{semCifrao(pagoNoMes)}</Text></View>
+            <View style={estilos.linhaDoQuadro}><Text style={estilos.detalhe}>A pagar</Text><Text style={estilos.linhaValor}>{semCifrao(aPagarNoMes)}</Text></View>
+            <View style={estilos.linhaDoQuadro}><Text style={[estilos.detalhe, semNoMes > 0 && { color: tema.perigo }]}>Sem comprovante</Text><Text style={[estilos.linhaValor, semNoMes > 0 && { color: tema.perigo }]}>{semNoMes}</Text></View>
+          </View>
+        ) : null}
         {!novo && obraId && admin ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>Engenheiro: contas a pagar que ele vê e limite do que paga</Text>
+          <Secao titulo="Engenheiro: o que vê e pode pagar" detalhe={`limite ${formatarMoeda(limiteMensalDoEngenheiro(base, obraId))}`} aberta={doEngenheiro} onAlternar={() => setDoEngenheiro((v) => !v)}>
             <Filtros
               valor={visao}
               onChange={(valor) => { setAvisoDoQuadro(null); void formulario.executar(definirVisaoDasContas(base, usuario.id, obraId, valor as VisaoDasContas), 'ficar') }}
@@ -306,37 +334,21 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
             {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
             {avisoDoQuadro && !formulario.erro ? <Faixa tom="info" texto={avisoDoQuadro} /> : null}
             <Text style={estilos.detalhe}>{visao === 'todas' ? 'O engenheiro vê e recebe alertas de todas as contas a pagar desta obra. Baixa, correção e exclusão continuam só suas.' : 'O engenheiro vê e recebe alertas só das contas que ele mesmo lançou.'}</Text>
-          </View>
+          </Secao>
         ) : null}
         {!novo ? (
           <>
-        <Filtros
-          valor={comprovante}
-          onChange={(valor) => setComprovante(valor as FiltroDeDespesas['comprovante'])}
-          opcoes={[
-            { valor: 'todos', nome: 'Todas', quantidade: todas.length },
-            { valor: 'com', nome: 'Com comprovante', quantidade: todas.length - sem - abertas },
-            { valor: 'sem', nome: 'Sem comprovante', quantidade: sem },
-            ...(abertas > 0 ? [{ valor: 'a_pagar', nome: 'A pagar', quantidade: abertas }] : []),
-          ]}
-        />
-        <Campo rotulo="Buscar por descrição, categoria, quem recebeu…" valor={busca} onChange={setBusca} />
-        {meses.length > 0 ? (
-          <View style={estilos.navegadorMes}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={irParaOMesAnterior} disabled={posicao === 0} hitSlop={8} style={[estilos.seta, posicao === 0 && estilos.setaOff]} testID="mes-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={mes ? 'Ver todos os meses' : 'Todos os meses'} onPress={() => setMes('')} style={{ flex: 1 }}>
-              <Text style={estilos.nomeMes}>{mes ? `Ref.: ${nomeDoMes(mes)}` : 'Ref.: todos os meses'}</Text>
-              {mes ? <Text style={estilos.mesDica}>toque para ver todos</Text> : null}
+        <View style={estilos.abas}>
+          {([['todos', 'Todas', todas.length], ...(abertas > 0 ? [['a_pagar', 'A pagar', abertas] as const] : []), ['sem', 'Sem comprovante', sem], ['com', 'Com', todas.length - sem - abertas]] as const).map(([valor, nome, quantidade]) => (
+            <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: comprovante === valor }} onPress={() => setComprovante(valor)} style={[estilos.aba, comprovante === valor && estilos.abaMarcada]}>
+              <Text style={[estilos.abaTexto, comprovante === valor && estilos.abaTextoMarcado]}>{`${nome} (${quantidade})`}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={irParaOProximoMes} disabled={posicao === meses.length - 1} hitSlop={8} style={[estilos.seta, posicao === meses.length - 1 && estilos.setaOff]} testID="mes-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
-          </View>
-        ) : null}
-        <View style={estilos.barraTotal}>
-          <Text style={estilos.totalLinha}>{lista.length} {lista.length === 1 ? 'despesa' : 'despesas'} · {formatarMoeda(total)}{totalAPagar > 0 ? ` · a pagar ${formatarMoeda(totalAPagar)}` : ''}</Text>
-          <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-despesas">
-            <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
-          </Pressable>
+          ))}
         </View>
+        <Campo rotulo="Buscar por descrição, categoria, quem recebeu…" valor={busca} onChange={setBusca} />
+        <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-despesas">
+          <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
+        </Pressable>
         {filtrosAbertos ? (
           <View style={estilos.filtros}>
             <Seletor compacto rotulo="Grupo" valor={grupoId || null} opcoes={grupos.map((item) => ({ valor: item.id, rotulo: item.nome }))} comBusca onChange={(valor) => { setGrupoId(valor ?? ''); setCategoriaId('') }} permitirVazio rotuloVazio="Todos os grupos" />
@@ -351,22 +363,39 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
         {todas.length > 0 && lista.length === 0 ? <Faixa texto="Nenhuma despesa com esses filtros." /> : null}
         {lista.length > 0 ? (
           <View style={estilos.lista}>
-            {lista.map((linha, indice) => (
-              <Pressable key={linha.despesa.id} accessibilityRole="button" onPress={() => router.push(`${raiz}/${linha.despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador, fundoDaConta(linha.despesa, hoje)]} testID={`despesa-${linha.despesa.id}`}>
-                <View style={{ flex: 1, minWidth: 110 }}>
-                  <Text style={estilos.linhaTitulo} numberOfLines={1}>{linha.despesa.descricao}</Text>
-                  <Text style={estilos.linhaDetalhe} numberOfLines={1}>{[linha.categoria, contaAPagar(linha.despesa) ? `vence em ${formatarDataIso(linha.despesa.vencimento ?? linha.despesa.data)}` : `pago em ${formatarDataIso(linha.despesa.data)}`, linha.despesa.recebedor, reembolsoPendente(linha.despesa) && linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? 'sem comprovante' : ''].filter(Boolean).join(' · ')}</Text>
-                </View>
-                {linha.despesa.posObra ? <Text style={estilos.selo}>Pós-obra</Text> : null}
-                {reembolsoPendente(linha.despesa) ? <Text style={estilos.selo}>A reembolsar</Text> : null}
-                {contaAPagar(linha.despesa) ? <Text style={estilos.selo}>{diasParaOPrazo(linha.despesa.vencimento ?? linha.despesa.data, hoje) < 0 ? 'Vencida' : 'A pagar'}</Text> : null}
-                {!contaAPagar(linha.despesa) && !reembolsoPendente(linha.despesa) && linha.despesa.anexos.length === 0 && !linha.despesa.dispensaComprovanteEm ? <Text style={estilos.selo}>Sem comprov.</Text> : null}
-                {linha.despesa.anexos.length > 0 ? <Text style={estilos.linhaDetalhe}>{linha.despesa.anexos.length} 📎</Text> : null}
-                <Text style={estilos.linhaValor}>{formatarMoeda(linha.despesa.valor)}</Text>
-              </Pressable>
-            ))}
+            {lista.map((linha, indice) => {
+              const despesa = linha.despesa
+              const emAberto = contaAPagar(despesa)
+              const vencimento = despesa.vencimento ?? despesa.data
+              const destaque = emAberto ? destaqueDaConta(diasParaOPrazo(vencimento, hoje)) : null
+              const cor = destaque === 'vencida' ? { color: tema.perigo } : null
+              const semComprovante = !emAberto && despesa.anexos.length === 0 && !despesa.dispensaComprovanteEm
+              const data = formatarDataIso(emAberto ? vencimento : despesa.data)
+              const situacao = [
+                emAberto ? (destaque === 'vencida' ? 'vencida' : 'a pagar') : '', reembolsoPendente(despesa) ? 'a reembolsar' : '', despesa.posObra ? 'pós-obra' : '',
+                despesa.anexos.length > 0 ? `${despesa.anexos.length} 📎` : '',
+              ]
+              return (
+                <Pressable key={despesa.id} accessibilityRole="button" onPress={() => router.push(`${raiz}/${despesa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador, indice % 2 === 1 && estilos.zebra, destaque === 'proxima' && { backgroundColor: tema.contaProximaFundo }]} testID={`despesa-${despesa.id}`}>
+                  <Text style={[estilos.linhaData, cor]}>{despesa.data.startsWith(hoje.slice(0, 4)) || emAberto ? data.slice(0, 5) : `${data.slice(0, 6)}${data.slice(8)}`}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[estilos.linhaTitulo, cor]} numberOfLines={1}>{despesa.descricao}</Text>
+                    <Text style={[estilos.linhaDetalhe, cor]} numberOfLines={2}>
+                      {[linha.categoria, despesa.recebedor, ...situacao].filter(Boolean).join(' · ')}
+                      {semComprovante ? <Text style={estilos.semComprovante}> · sem comprovante</Text> : null}
+                    </Text>
+                  </View>
+                  <Text style={[estilos.linhaValor, cor]}>{semCifrao(despesa.valor)}</Text>
+                </Pressable>
+              )
+            })}
+            <View style={estilos.rodapeDaLista}>
+              <Text style={estilos.rodapeTexto}>{`${lista.length} ${lista.length === 1 ? 'despesa' : 'despesas'}${totalAPagar > 0 ? ` · a pagar ${semCifrao(totalAPagar)}` : ''}`}</Text>
+              <Text style={estilos.rodapeTexto}>{semCifrao(total + totalAPagar)}</Text>
+            </View>
           </View>
         ) : null}
+        {obraId ? <Text style={estilos.detalhe}>Mão de obra por contrato e material por pedido entram sozinhos no resumo.</Text> : null}
           </>
         ) : null}
       </View>
@@ -542,10 +571,24 @@ const estilos = StyleSheet.create({
   parcelaLinha: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  barraTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  totalLinha: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },
+  resposta: { minHeight: 42, borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+  respostaMarcada: { backgroundColor: tema.tinta },
+  respostaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textAlign: 'center' },
+  quadroDoMes: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
+  mesDoQuadro: { flexDirection: 'row', alignItems: 'center', backgroundColor: tema.douradoFundo, paddingHorizontal: 6 },
+  linhaDoQuadro: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 4 },
+  abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  zebra: { backgroundColor: tema.papel },
+  linhaData: { ...tipografia.texto, color: tema.apagado, fontSize: 11, width: 46 },
+  semComprovante: { ...tipografia.titulo, color: tema.perigo, fontSize: 12 },
+  rodapeDaLista: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, backgroundColor: tema.tinta, paddingHorizontal: 10, paddingVertical: 7 },
+  rodapeTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 13 },
   lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },

@@ -68,7 +68,7 @@ export const DIAS_DE_AVISO_DA_CONTA = 5
 export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar das obras são lançadas só por quem lança despesas na obra, e as da empresa são só do administrador.'
 export const SEM_ANEXO_NA_CONTA = 'Anexe a foto ou o PDF da conta.'
 
-export const SEM_TIPO_NA_DESPESA = 'Escolha "A pagar" ou "Paga pelo engenheiro". A despesa paga pela empresa é lançada pelo administrador.'
+export const SEM_TIPO_NA_DESPESA = 'Diga se a despesa é a pagar ou se você já pagou. A que a empresa já pagou é lançada pelo administrador.'
 
 /** Limite mensal que o engenheiro pode pagar por conta própria nesta obra. Sem valor definido, zero. */
 export const limiteMensalDoEngenheiro = (base: Pick<BaseDados, 'obras'>, obraId: string): number => base.obras.find((item) => item.id === obraId)?.limiteMensalEngenheiro ?? 0

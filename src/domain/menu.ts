@@ -22,7 +22,6 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'fluxo', titulo: 'Fluxo de caixa', curto: 'Fluxo', grupo: 'Financeiro', rota: '/a-pagar-e-a-receber', soAdministrador: true },
   { id: 'resultado', titulo: 'Resultado das obras', curto: 'Resultado', grupo: 'Financeiro', rota: '/resultado-das-obras', soAdministrador: true },
   { id: 'despesas-empresa', titulo: 'Despesas administrativas', curto: 'Desp. adm.', grupo: 'Financeiro', rota: '/empresa/despesas', soAdministrador: true },
-  { id: 'contas-recorrentes', titulo: 'Contas recorrentes', curto: 'Recorrentes', grupo: 'Financeiro', rota: '/cadastros/contas-recorrentes', soAdministrador: true },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Financeiro', rota: '/cadastros/categorias-despesa', soAdministrador: true },
   { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Financeiro', rota: '/cadastros/condicoes-pagamento', soAdministrador: true },
   { id: 'empresas', titulo: 'Empresas e contas', curto: 'Empresas', grupo: 'Financeiro', rota: '/cadastros/empresas', soAdministrador: true },

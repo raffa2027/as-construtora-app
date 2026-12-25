@@ -11,7 +11,7 @@ import { ETAPAS_DA_VENDA, ROTULO_TIPO_DE_CONTA, ROTULO_TIPO_DE_EMPRESA, TIPOS_DE
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoDecimal, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
-import { Quadro, Secao } from '@/ui/quadro'
+import { Secao } from '@/ui/quadro'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -30,6 +30,8 @@ export function EmpresasTela() {
   const [cnpj, setCnpj] = useState('')
   const [contas, setContas] = useState<EntradaConta[]>([])
   const [local, setLocal] = useState({ logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' })
+  // Partes do formulário abertas: 'empresa', 'endereco', 'contas' e 'conta-N'.
+  const [partes, setPartes] = useState<string[]>([])
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
 
@@ -41,8 +43,26 @@ export function EmpresasTela() {
     setCnpj(empresa ? formatarCnpj(empresa.cnpj) : '')
     setContas(empresa ? empresa.contas.map((item) => ({ ...item })) : [])
     setLocal({ logradouro: empresa?.logradouro ?? '', numero: empresa?.numero ?? '', bairro: empresa?.bairro ?? '', cidade: empresa?.cidade ?? '', uf: empresa?.uf ?? '', cep: formatarCep(empresa?.cep ?? '') })
+    // Empresa nova precisa de tudo: já vem aberta.
+    setPartes(empresa ? [] : ['empresa', 'endereco', 'contas'])
     formulario.setErro(null)
   }
+  const comErro = (...campos: string[]) => campos.some((campo) => Boolean(formulario.erros[campo]))
+  const errosDaConta = (i: number) => Object.keys(formulario.erros).some((campo) => campo.startsWith(`conta${i}`))
+  const aberta = (parte: string, erro: boolean) => erro || partes.includes(parte)
+  const abrirOuFechar = (parte: string) => setPartes((lista) => (lista.includes(parte) ? lista.filter((item) => item !== parte) : [...lista, parte]))
+  function incluirConta() {
+    setPartes((lista) => [...lista, `conta-${contas.length}`])
+    setContas((lista) => [...lista, contaVazia()])
+  }
+  function tirarConta(indice: number) {
+    // As contas de baixo sobem uma posição: fecha todas para não abrir a errada.
+    setPartes((lista) => lista.filter((item) => !item.startsWith('conta-')))
+    setContas((lista) => lista.filter((_, j) => j !== indice))
+  }
+  const resumoDaEmpresa = [razao.trim(), cnpj].filter(Boolean).join(' · ') || 'Preencher'
+  const resumoDoEndereco = [local.cidade.trim(), local.uf].filter(Boolean).join(' · ') || 'Não informado'
+  const resumoDasContas = contas.length === 0 ? 'Nenhuma conta' : contas.length === 1 ? ['1 conta', contas[0]!.banco.trim()].filter(Boolean).join(' · ') : `${contas.length} contas`
   const mudarConta = (indice: number, mudanca: Partial<EntradaConta>) => setContas((lista) => lista.map((item, i) => (i === indice ? { ...item, ...mudanca } : item)))
 
   async function salvar() {
@@ -70,12 +90,12 @@ export function EmpresasTela() {
           </>
         ) : (
           <>
-            <Quadro titulo={edicao === 'nova' ? 'Nova empresa' : 'Editar empresa'}>
+            <Secao embaixo titulo="Empresa" detalhe={resumoDaEmpresa} aberta={aberta('empresa', comErro('tipo', 'razaoSocial', 'cnpj'))} onAlternar={() => abrirOuFechar('empresa')}>
               <Seletor rotulo="Tipo" valor={tipo} opcoes={TIPOS_DE_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_EMPRESA[valor] }))} onChange={(valor) => setTipo((valor ?? 'SPE') as TipoDeEmpresa)} erro={formulario.erros.tipo} />
               <Campo rotulo="Razão social" valor={razao} onChange={setRazao} erro={formulario.erros.razaoSocial} />
               <Campo rotulo="CNPJ" valor={cnpj} onChange={(v) => setCnpj(formatarCnpj(v))} teclado="number-pad" erro={formulario.erros.cnpj} />
-            </Quadro>
-            <Quadro titulo="Endereço da sede">
+            </Secao>
+            <Secao embaixo titulo="Endereço da sede" detalhe={resumoDoEndereco} aberta={aberta('endereco', comErro('uf', 'cep'))} onAlternar={() => abrirOuFechar('endereco')}>
               <Campo rotulo="Rua ou avenida" valor={local.logradouro} onChange={(v) => setLocal({ ...local, logradouro: v })} />
               <View style={estilos.dois}>
                 <View style={estilos.metade}><Campo rotulo="Número" valor={local.numero} onChange={(v) => setLocal({ ...local, numero: v })} /></View>
@@ -86,26 +106,32 @@ export function EmpresasTela() {
                 <View style={estilos.metade}><Seletor rotulo="UF" valor={local.uf || null} permitirVazio opcoes={UFS.map((uf) => ({ valor: uf, rotulo: uf }))} onChange={(v) => setLocal({ ...local, uf: v ?? '' })} erro={formulario.erros.uf} /></View>
                 <View style={estilos.metade}><Campo rotulo="CEP" valor={local.cep} onChange={(v) => setLocal({ ...local, cep: formatarCep(v) })} teclado="number-pad" erro={formulario.erros.cep} /></View>
               </View>
-            </Quadro>
-            <Quadro titulo="Contas bancárias">
-              {contas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma conta ainda.</Text> : null}
+            </Secao>
+            <Secao embaixo titulo="Contas bancárias" detalhe={resumoDasContas} aberta={aberta('contas', contas.some((_, i) => errosDaConta(i)))} onAlternar={() => abrirOuFechar('contas')}>
               {contas.map((conta, i) => (
-                <View key={conta.id ?? `nova-${i}`} style={[estilos.conta, i > 0 && estilos.separada]}>
-                  <Text style={estilos.nome}>{`Conta ${i + 1}`}</Text>
+                <Secao
+                  key={conta.id ?? `nova-${i}`} embaixo titulo={conta.apelido.trim() || `Conta ${i + 1}`}
+                  detalhe={[conta.banco.trim(), conta.agencia && `ag. ${conta.agencia}`, conta.conta].filter(Boolean).join(' · ') || 'Preencher'}
+                  aberta={aberta(`conta-${i}`, errosDaConta(i))} onAlternar={() => abrirOuFechar(`conta-${i}`)}
+                >
                   <Campo rotulo="Nome da conta" valor={conta.apelido} onChange={(v) => mudarConta(i, { apelido: v })} erro={formulario.erros[`conta${i}apelido`]} dica='Por exemplo: "Conta SPE Tabata".' />
-                  <Seletor rotulo="Tipo da conta" valor={conta.tipoConta} opcoes={TIPOS_DE_CONTA_DA_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_CONTA[valor] }))} onChange={(valor) => mudarConta(i, { tipoConta: (valor ?? 'CORRENTE') as TipoDeContaDaEmpresa })} />
-                  <Campo rotulo="Código do banco (opcional)" valor={conta.codigoBanco ?? ''} onChange={(v) => mudarConta(i, { codigoBanco: v.replace(/\D/g, '').slice(0, 4) })} teclado="number-pad" erro={formulario.erros[`conta${i}codigo`]} dica="Por exemplo: 104 (Caixa), 001 (Banco do Brasil), 341 (Itaú)." />
-                  <Campo rotulo="Nome do banco" valor={conta.banco} onChange={(v) => mudarConta(i, { banco: v })} dica='Por exemplo: "Caixa Econômica Federal".' />
+                  <View style={estilos.dois}>
+                    <View style={estilos.metade}><Campo rotulo="Código (opcional)" valor={conta.codigoBanco ?? ''} onChange={(v) => mudarConta(i, { codigoBanco: v.replace(/\D/g, '').slice(0, 4) })} teclado="number-pad" erro={formulario.erros[`conta${i}codigo`]} dica="Ex.: 104, 001, 341." /></View>
+                    <View style={estilos.metade}><Campo rotulo="Nome do banco" valor={conta.banco} onChange={(v) => mudarConta(i, { banco: v })} dica="Ex.: Caixa." /></View>
+                  </View>
                   <View style={estilos.dois}>
                     <View style={estilos.metade}><Campo rotulo="Agência" valor={conta.agencia} onChange={(v) => mudarConta(i, { agencia: v })} /></View>
                     <View style={estilos.metade}><Campo rotulo="Conta" valor={conta.conta} onChange={(v) => mudarConta(i, { conta: v })} /></View>
                   </View>
-                  <Campo rotulo="PIX (opcional)" valor={conta.pix} onChange={(v) => mudarConta(i, { pix: v })} />
-                  <Pressable accessibilityRole="button" onPress={() => setContas((lista) => lista.filter((_, j) => j !== i))}><Text style={estilos.remover}>Tirar esta conta</Text></Pressable>
-                </View>
+                  <View style={estilos.dois}>
+                    <View style={estilos.metade}><Seletor rotulo="Tipo" valor={conta.tipoConta} opcoes={TIPOS_DE_CONTA_DA_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_CONTA[valor] }))} onChange={(valor) => mudarConta(i, { tipoConta: (valor ?? 'CORRENTE') as TipoDeContaDaEmpresa })} /></View>
+                    <View style={estilos.metade}><Campo rotulo="PIX (opcional)" valor={conta.pix} onChange={(v) => mudarConta(i, { pix: v })} /></View>
+                  </View>
+                  <Pressable accessibilityRole="button" onPress={() => tirarConta(i)}><Text style={estilos.remover}>Tirar esta conta</Text></Pressable>
+                </Secao>
               ))}
-              <Botao pequeno rotulo="Incluir conta" variante="secundario" onPress={() => setContas((lista) => [...lista, contaVazia()])} testID="incluir-conta" />
-            </Quadro>
+              <Botao pequeno rotulo="Incluir conta" variante="secundario" onPress={incluirConta} testID="incluir-conta" />
+            </Secao>
             <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar empresa'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-empresa" />
             <Botao rotulo="Cancelar" variante="secundario" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
           </>
@@ -265,8 +291,6 @@ export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
 }
 
 const estilos = StyleSheet.create({
-  conta: { gap: 6 },
-  separada: { borderTopWidth: 1, borderTopColor: tema.fio, paddingTop: 8 },
   dois: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   metade: { flex: 1, flexBasis: 0 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8 },

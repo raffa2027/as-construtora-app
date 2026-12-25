@@ -8,12 +8,15 @@ import { resultadoDaObra, type ResultadoDaUnidade } from '@/domain/resultado'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { entregarPdf } from '@/ui/pdf'
-import { Filtros } from '@/ui/lista'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const cor = (valor: number) => (valor < 0 ? tema.perigo : tema.sucesso)
 const sinal = (valor: number) => `${valor < 0 ? '−' : ''}${formatarMoeda(Math.abs(valor))}`
+// Nas linhas dos quadros o "R$" sai: o título já diz que é dinheiro.
+const numero = (valor: number) => sinal(valor).replace(/R\$\s?/, '')
+const menos = (valor: number) => `− ${numero(valor)}`
 
 /** Resultado da obra e de cada apartamento. Só o administrador, e só com a obra concluída. */
 export function ResultadoTela() {
@@ -35,37 +38,57 @@ export function ResultadoTela() {
   const alternar = (id: string) => setAbertas((lista) => (lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id]))
 
   return (
-    <Tela titulo="Resultado das obras" subtitulo="Receita, imposto e custos de cada apartamento e da obra inteira.">
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Resultado das obras" subtitulo="Obras concluídas" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="alerta" texto={formulario.erro} /> : null}
         {obras.length === 0 ? <Faixa texto="Nenhuma obra com unidades cadastradas." /> : (
           <>
             {obras.length > 1 ? <Seletor rotulo="Obra" valor={escolhida?.id ?? null} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} /> : null}
-            <Filtros valor={terreno} onChange={(valor) => setTerreno(valor as 'com' | 'sem')} opcoes={[{ valor: 'com', nome: 'Com terreno' }, { valor: 'sem', nome: 'Sem terreno' }]} />
+            <View style={estilos.chave}>
+              {([['com', 'Com terreno'], ['sem', 'Sem terreno']] as const).map(([valor, rotulo]) => (
+                <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: terreno === valor }} onPress={() => setTerreno(valor)} style={[estilos.opcao, terreno === valor && estilos.opcaoMarcada]} testID={`terreno-${valor}`}>
+                  <Text style={[estilos.opcaoTexto, terreno === valor && { color: tema.branco }]}>{rotulo}</Text>
+                </Pressable>
+              ))}
+            </View>
             {resultado && !resultado.pronto ? (
               <View style={{ gap: 6 }}>{resultado.motivos.map((motivo) => <Faixa key={motivo} tom="alerta" texto={motivo} />)}</View>
             ) : null}
             {resultado?.pronto ? (
               <>
-                <View style={estilos.cartao}>
-                  <Text style={estilos.rotulo}>{`Resultado da obra · ${resultado.comTerreno ? 'com' : 'sem'} terreno`}</Text>
-                  <Text style={[estilos.grande, { color: cor(resultado.totais.resultado) }]}>{sinal(resultado.totais.resultado)}</Text>
-                  <Text style={estilos.rotulo}>{`${resultado.totais.margem !== null ? `Margem de ${formatarNumero(resultado.totais.margem)}% sobre a receita · ` : ''}${resultado.totais.unidadesVendidas} de ${resultado.totais.unidades} unidades vendidas`}</Text>
-                </View>
-                <View style={estilos.cartao}>
-                  <Linha rotulo="Receita da Caixa" valor={formatarMoeda(resultado.totais.receitaCaixa)} />
-                  <Linha rotulo="Valor extra dos clientes (sem imposto)" valor={formatarMoeda(resultado.totais.receitaExtra)} />
-                  {resultado.totais.perdaComInadimplencia > 0 ? <Linha rotulo="Baixado sem pagamento (não entra)" valor={formatarMoeda(resultado.totais.perdaComInadimplencia)} cor={tema.perigo} /> : null}
-                  <Linha rotulo="Imposto sobre o valor da Caixa" valor={`− ${formatarMoeda(resultado.totais.imposto)}`} />
-                  <Linha rotulo="Custo da obra" valor={`− ${formatarMoeda(resultado.totais.custoDaObra)}`} />
-                  {resultado.comTerreno ? <Linha rotulo="Terreno e taxas da compra" valor={`− ${formatarMoeda(resultado.totais.terreno)}`} /> : null}
-                  <Linha rotulo="Custos das vendas" valor={`− ${formatarMoeda(resultado.totais.custosDaVenda)}`} />
-                  <Linha rotulo="Resultado" valor={sinal(resultado.totais.resultado)} cor={cor(resultado.totais.resultado)} forte />
-                  <Text style={estilos.rotulo}>{`Já recebido da receita: ${formatarMoeda(resultado.totais.recebido)}. Contas da obra ainda a pagar, já contadas nos custos: ${formatarMoeda(resultado.totais.aPagar)}.`}</Text>
-                </View>
+                <Quadro titulo={`Resultado da obra · ${resultado.comTerreno ? 'com' : 'sem'} terreno`}>
+                  <View style={{ alignItems: 'center', gap: 2 }}>
+                    <Text style={[estilos.grande, { color: cor(resultado.totais.resultado) }]} numberOfLines={1} adjustsFontSizeToFit>{sinal(resultado.totais.resultado)}</Text>
+                    <Text style={[estilos.rotulo, { textAlign: 'center' }]}>{`${resultado.totais.margem !== null ? `Margem de ${formatarNumero(resultado.totais.margem)}% sobre a receita · ` : ''}${resultado.totais.unidadesVendidas} de ${resultado.totais.unidades} unidades vendidas`}</Text>
+                  </View>
+                </Quadro>
+                <Quadro titulo="Receita">
+                  <Linha rotulo="Receita da Caixa" valor={numero(resultado.totais.receitaCaixa)} />
+                  <Linha rotulo="Valor extra dos clientes (sem imposto)" valor={numero(resultado.totais.receitaExtra)} />
+                  {resultado.totais.perdaComInadimplencia > 0 ? <Linha rotulo="Baixado sem pagamento (não entra)" valor={numero(resultado.totais.perdaComInadimplencia)} cor={tema.perigo} /> : null}
+                  <Linha rotulo="Já recebido da receita" valor={numero(resultado.totais.recebido)} />
+                </Quadro>
+                <Quadro titulo="Custos">
+                  <Linha rotulo="Imposto sobre o valor da Caixa" valor={menos(resultado.totais.imposto)} />
+                  <Linha rotulo="Custo da obra" valor={menos(resultado.totais.custoDaObra)} />
+                  {resultado.comTerreno ? <Linha rotulo="Terreno e taxas da compra" valor={menos(resultado.totais.terreno)} /> : null}
+                  <Linha rotulo="Custos das vendas" valor={menos(resultado.totais.custosDaVenda)} />
+                  <View style={estilos.total}>
+                    <Text style={estilos.totalTexto}>Resultado</Text>
+                    <Text style={estilos.totalTexto}>{numero(resultado.totais.resultado)}</Text>
+                  </View>
+                </Quadro>
+                {resultado.totais.aPagar > 0 ? (
+                  <View style={estilos.aviso}>
+                    <Linha rotulo="A pagar, já contado nos custos" valor={numero(resultado.totais.aPagar)} cor={tema.perigo} />
+                  </View>
+                ) : null}
                 <Botao rotulo="Gerar PDF do resultado" variante="secundario" testID="gerar-pdf-resultado" onPress={() => void gerarPdf()} />
-                <Text style={estilos.secao}>Por apartamento</Text>
-                {resultado.unidades.map((item) => <Unidade key={item.unidadeId} item={item} aberta={abertas.includes(item.unidadeId)} comTerreno={resultado.comTerreno} onAlternar={() => alternar(item.unidadeId)} />)}
+                <Quadro titulo="Por apartamento">
+                  <View>
+                    {resultado.unidades.map((item, indice) => <Unidade key={item.unidadeId} item={item} primeira={indice === 0} aberta={abertas.includes(item.unidadeId)} comTerreno={resultado.comTerreno} onAlternar={() => alternar(item.unidadeId)} />)}
+                  </View>
+                </Quadro>
                 <Text style={estilos.rotulo}>O custo da obra e o terreno são divididos pela área privativa de cada unidade. O imposto incide só sobre o valor da Caixa. Despesas da empresa que não são de nenhuma obra ficam de fora. A comissão do corretor ainda sem conta entra como custo previsto.</Text>
               </>
             ) : null}
@@ -76,36 +99,36 @@ export function ResultadoTela() {
   )
 }
 
-function Linha({ rotulo, valor, cor: corDoValor, forte }: { rotulo: string; valor: string; cor?: string; forte?: boolean }) {
+function Linha({ rotulo, valor, cor: corDoValor }: { rotulo: string; valor: string; cor?: string }) {
   return (
     <View style={estilos.linha}>
-      <Text style={[estilos.rotulo, { flex: 1 }, forte ? { color: tema.tinta, fontWeight: '700' } : null]}>{rotulo}</Text>
-      <Text style={[estilos.valor, corDoValor ? { color: corDoValor } : null, forte ? { fontSize: 15 } : null]}>{valor}</Text>
+      <Text style={[estilos.rotulo, { flex: 1 }, corDoValor ? { color: corDoValor } : null]}>{rotulo}</Text>
+      <Text style={[estilos.valor, corDoValor ? { color: corDoValor } : null]}>{valor}</Text>
     </View>
   )
 }
 
-function Unidade({ item, aberta, comTerreno, onAlternar }: { item: ResultadoDaUnidade; aberta: boolean; comTerreno: boolean; onAlternar: () => void }) {
+function Unidade({ item, primeira, aberta, comTerreno, onAlternar }: { item: ResultadoDaUnidade; primeira: boolean; aberta: boolean; comTerreno: boolean; onAlternar: () => void }) {
   return (
-    <View style={estilos.cartao}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={estilos.topo}>
+    <View style={!primeira && estilos.separador}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={[estilos.topo, aberta && estilos.topoAberto]}>
         <View style={{ flex: 1 }}>
           <Text style={estilos.titulo}>{item.titulo}</Text>
           <Text style={estilos.rotulo}>{`${formatarNumero(item.area)} m²${item.vendida ? '' : ' · sem venda'}${item.margem !== null ? ` · margem ${formatarNumero(item.margem)}%` : ''}`}</Text>
         </View>
-        <Text style={[estilos.valor, { color: cor(item.resultado) }]}>{sinal(item.resultado)}</Text>
+        <Text style={[estilos.valor, { color: cor(item.resultado) }]}>{numero(item.resultado)}</Text>
         <Text style={estilos.seta}>{aberta ? '▴' : '▾'}</Text>
       </Pressable>
       {aberta ? (
-        <View style={{ gap: 4 }}>
-          <Linha rotulo="Valor da Caixa" valor={formatarMoeda(item.receitaCaixa)} />
-          <Linha rotulo="Valor extra do cliente" valor={formatarMoeda(item.receitaExtra)} />
-          {item.perdaComInadimplencia > 0 ? <Linha rotulo="Baixado sem pagamento" valor={formatarMoeda(item.perdaComInadimplencia)} cor={tema.perigo} /> : null}
-          <Linha rotulo={`Imposto (${item.rotuloDoImposto})`} valor={`− ${formatarMoeda(item.imposto)}`} />
-          <Linha rotulo={`Custo da obra (${formatarNumero(item.participacao * 100)}% da área)`} valor={`− ${formatarMoeda(item.custoDaObra)}`} />
-          {comTerreno ? <Linha rotulo="Terreno e taxas" valor={`− ${formatarMoeda(item.terreno)}`} /> : null}
-          <Linha rotulo="Custos da venda" valor={`− ${formatarMoeda(item.custosDaVenda)}`} />
-          <Linha rotulo="Já recebido" valor={formatarMoeda(item.recebido)} />
+        <View style={estilos.detalhe}>
+          <Linha rotulo="Valor da Caixa" valor={numero(item.receitaCaixa)} />
+          <Linha rotulo="Valor extra do cliente" valor={numero(item.receitaExtra)} />
+          {item.perdaComInadimplencia > 0 ? <Linha rotulo="Baixado sem pagamento" valor={numero(item.perdaComInadimplencia)} cor={tema.perigo} /> : null}
+          <Linha rotulo={`Imposto (${item.rotuloDoImposto})`} valor={menos(item.imposto)} />
+          <Linha rotulo={`Custo da obra (${formatarNumero(item.participacao * 100)}% da área)`} valor={menos(item.custoDaObra)} />
+          {comTerreno ? <Linha rotulo="Terreno e taxas" valor={menos(item.terreno)} /> : null}
+          <Linha rotulo="Custos da venda" valor={menos(item.custosDaVenda)} />
+          <Linha rotulo="Já recebido" valor={numero(item.recebido)} />
         </View>
       ) : null}
     </View>
@@ -113,13 +136,21 @@ function Unidade({ item, aberta, comTerreno, onAlternar }: { item: ResultadoDaUn
 }
 
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 6 },
-  topo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  opcao: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
+  opcaoMarcada: { backgroundColor: tema.tinta },
+  opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  grande: { ...tipografia.titulo, fontSize: 22 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  seta: { fontSize: 14, color: tema.tinta },
+  grande: { ...tipografia.titulo, fontSize: 26 },
+  total: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.tinta, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8 },
+  totalTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 14 },
+  aviso: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 10, paddingVertical: 6 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.fio },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 6 },
+  topoAberto: { backgroundColor: tema.douradoFundo },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  seta: { fontSize: 12, color: tema.tinta },
+  detalhe: { paddingLeft: 16, paddingRight: 6, paddingVertical: 6, gap: 2 },
 })

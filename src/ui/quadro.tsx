@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -22,4 +22,20 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
   direita: { flexDirection: 'row', gap: 4 },
   corpo: { paddingHorizontal: 12, paddingVertical: 10, gap: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
+  alerta: { ...tipografia.titulo, color: tema.perigo },
 })
+
+/** Um assunto fechado numa linha, que abre ali mesmo ao tocar. */
+export function Secao({ titulo, detalhe, alerta, aberta, onAlternar, children }: { titulo: string; detalhe?: string; alerta?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode }) {
+  return (
+    <View style={estilos.quadro}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={estilos.linha}>
+        <Text style={estilos.titulo}>{`${aberta ? '▾' : '▸'} ${titulo}`}</Text>
+        {detalhe ? <Text style={[estilos.detalhe, alerta && estilos.alerta]}>{detalhe}</Text> : null}
+      </Pressable>
+      {aberta ? <View style={estilos.corpo}>{children}</View> : null}
+    </View>
+  )
+}

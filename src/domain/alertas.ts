@@ -288,7 +288,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     alertas.push({
       id: `parcela-${item.contrato.id}-${item.parcela.id}`, quando: maisRecente(somarDias(item.parcela.data, item.dias < 0 ? 1 : -DIAS_DE_AVISO_DA_PARCELA), item.contrato.decididoEm), titulo: `Parcela ${quando}: ${item.parcela.rotulo} · ${tituloDoContrato(item.contrato.numero)}`,
       detalhe: [nomeDaObra(item.contrato.obraId), item.contrato.atividade, nomeDoEmpreiteiro(item.contrato.empreiteiroId), `falta pagar ${formatarMoeda(item.falta)}`, `prevista para ${formatarDataIso(item.parcela.data)}`].filter(Boolean).join(' · '),
-      rota: rotaDoContrato(item.contrato.obraId, item.contrato.id), grave: item.dias < 0,
+      rota: '/contas-a-pagar', grave: item.dias < 0,
     })
   }
   for (const { contrato, aviso } of avisosDeContratoNaoVistos(base, usuario.id)) {
@@ -321,7 +321,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `servico-parcela-${item.contrato.id}-${item.parcela.id}`, quando: maisRecente(somarDias(item.parcela.data, item.dias < 0 ? 1 : -DIAS_DE_AVISO_DA_PARCELA_DE_SERVICO), item.contrato.criadoEm),
       titulo: `${item.dias < 0 ? 'Parcela atrasada' : 'Parcela da equipe técnica'}: ${nomeDoContratadoServico(base, item.contrato)}`,
       detalhe: [nomeDaObra(item.contrato.obraId), tituloDoContratoServico(item.contrato.numero), item.parcela.rotulo, `${formatarMoeda(item.falta)} em ${formatarDataIso(item.parcela.data)}`].filter(Boolean).join(' · '),
-      rota: `/andamento/${item.contrato.obraId}/equipe/${item.contrato.id}`, grave: item.dias < 0,
+      rota: '/contas-a-pagar', grave: item.dias < 0,
     })
   }
   for (const item of parcelasDeCompraEmAtencao(base, usuario.id, hoje)) {
@@ -329,7 +329,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       id: `compra-parcela-${item.plano.id}-${item.parcela.id}`, quando: maisRecente(item.parcela.naEntrega ? '' : somarDias(item.parcela.data, item.situacao === 'atrasada' ? 1 : -DIAS_DE_AVISO_DA_PARCELA), item.pedido.decididoEm),
       titulo: `${item.situacao === 'atrasada' ? 'Parcela de material atrasada' : 'Parcela de material a pagar'}: ${nomeDoFornecedor(item.pedido.fornecedorId)}`,
       detalhe: [nomeDaObra(item.plano.obraId), tituloDoPedido(item.plano.numeroPedido), item.parcela.rotulo, `${formatarMoeda(item.falta)}${item.parcela.naEntrega ? ' na entrega' : ` em ${formatarDataIso(item.parcela.data)}`}`].filter(Boolean).join(' · '),
-      rota: `/andamento/${item.plano.obraId}/compras/${item.pedido.id}`, grave: item.situacao === 'atrasada',
+      rota: '/contas-a-pagar', grave: item.situacao === 'atrasada',
     })
   }
   for (const contrato of contratosServicoSemAnexo(base, usuario.id)) {

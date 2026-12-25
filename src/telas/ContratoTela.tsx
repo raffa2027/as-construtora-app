@@ -8,7 +8,7 @@ import {
   anexarAoPagamento, parcelasTravadas, reajustarCombinado, removerAnexoDoPagamento,
   gerarCronograma, parcelasDoContrato, ROTULO_SITUACAO_PARCELA, type EntradaParcela,
   alterarPrazoContrato, anexarAoContrato, aprovarContrato, avisosDeContratoNaoVistos, concluirContrato, contratosDaObra, diasParaOPrazo, marcarAvisoDeContratoVisto, reabrirContrato, textoDoPrazo, devolverContrato, empreitadasOrcadas, excluirContrato, excluirPagamentoEmpreitada, podeAprovarContrato,
-  podePagarEmpreitada, podeProporContrato, podeVerContratos, registrarPagamentoEmpreitada, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
+  podePagarEmpreitada, podeProporContrato, podeVerContratos, removerAnexoContrato, ROTULO_SITUACAO_CONTRATO, salvarContrato, tituloDoContrato,
 } from '@/domain/empreitadas'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeDaPessoa } from '@/domain/pedidos'
@@ -64,12 +64,6 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   const [devolvendo, setDevolvendo] = useState(false)
   const [motivo, setMotivo] = useState('')
-  const [pagando, setPagando] = useState(false)
-  const [pagoValor, setPagoValor] = useState('')
-  const [pagoData, setPagoData] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
-  const [pagoObs, setPagoObs] = useState('')
-  const [pagoParcela, setPagoParcela] = useState<string | null>(null)
-  const [pagoAnexos, setPagoAnexos] = useState<ArquivoRevisao[]>([])
   const [reajustando, setReajustando] = useState(false)
   const [reajuste, setReajuste] = useState<{ id: string; rotulo: string; valor: string; data: string; travada: boolean }[]>([])
   const [reajusteFim, setReajusteFim] = useState('')
@@ -257,23 +251,6 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     const sim = await confirmar('Reabrir esta empreitada?', 'Ela volta a ficar em andamento e o alerta de prazo volta a valer.', 'Reabrir', 'Cancelar')
     if (!sim) return
     await formulario.executar(reabrirContrato(base, usuario.id, contrato.id, relogio), 'ficar')
-  }
-
-  async function pagar() {
-    if (!contrato) return
-    const iso = interpretarData(pagoData)
-    const numero = interpretarNumero(pagoValor)
-    const resultado = registrarPagamentoEmpreitada(
-      base, usuario.id, obraId, { contratoId: contrato.id, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: pagoObs, parcelaId: pagoParcela, anexos: pagoAnexos }, relogio,
-    )
-    const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) {
-      setPagando(false)
-      setPagoValor('')
-      setPagoObs('')
-      setPagoParcela(null)
-      setPagoAnexos([])
-    }
   }
 
   function abrirReajuste() {
@@ -565,32 +542,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
                 {podePagarEmpreitada(base, usuario.id, obraId) ? <EscolherAnexo aoEscolher={(arquivos) => void anexarComprovante(pagamento.id, arquivos)} desabilitado={formulario.salvando} /> : null}
               </View>
             ))}
-            {podePagarEmpreitada(base, usuario.id, obraId) && !pagando ? <Botao pequeno rotulo="Registrar pagamento" variante="secundario" onPress={() => { setPagando(true); formulario.setErro(null) }} testID="registrar-pagamento-abrir" /> : null}
-            {pagando ? (
-              <View style={{ gap: 10 }}>
-                {contrato.parcelas.length > 0 ? (
-                  <Seletor
-                    rotulo="Parcela que está sendo paga" valor={pagoParcela} permitirVazio rotuloVazio="Pagamento avulso"
-                    opcoes={parcelasDoContrato(base, contrato, relogio.agora().slice(0, 10)).filter((item) => item.situacao !== 'paga').map((item) => ({ valor: item.parcela.id, rotulo: `${item.parcela.rotulo} · falta ${formatarMoeda(item.falta)}` }))}
-                    onChange={(id) => {
-                      setPagoParcela(id)
-                      const escolhida = parcelasDoContrato(base, contrato, relogio.agora().slice(0, 10)).find((item) => item.parcela.id === id)
-                      if (escolhida) setPagoValor(textoDoValor(escolhida.falta))
-                    }}
-                  />
-                ) : null}
-                <CampoValor semRolar rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={formulario.erros.valor} />
-                <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={formulario.erros.data} />
-                <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} multilinha />
-                <Text style={estilos.titulo}>Comprovante do pagamento</Text>
-                <Text style={estilos.detalhe}>PDF ou foto do comprovante do banco. Se ainda não tiver, pode anexar depois: você receberá um alerta até anexar.</Text>
-                {pagoAnexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setPagoAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
-                <EscolherAnexo aoEscolher={(arquivos) => setPagoAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
-                <Botao rotulo="Registrar pagamento" onPress={() => void pagar()} desabilitado={formulario.salvando} testID="registrar-pagamento" />
-                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setPagando(false)} />
-              </View>
-            ) : null}
-            {!podePagarEmpreitada(base, usuario.id, obraId) ? <Text style={estilos.detalhe}>Os pagamentos são registrados pelo administrador.</Text> : null}
+            <Text style={estilos.detalhe}>{podePagarEmpreitada(base, usuario.id, obraId) ? 'Os pagamentos são registrados em Contas a pagar, no Financeiro.' : 'Os pagamentos são registrados pelo administrador.'}</Text>
           </View>
         ) : null}
 

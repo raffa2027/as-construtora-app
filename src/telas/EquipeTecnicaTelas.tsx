@@ -5,7 +5,7 @@ import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mas
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
   anexarAoContratoServico, anexarAoPagamentoServico, contratosServicoDaObra, editarContratoServico, excluirContratoServico, excluirGratificacao, excluirPagamentoServico, gerarParcelasMensais, gratificadoDoContratoServico,
-  nomeDoContratadoServico, pagoDoContratoServico, parceirosDaFuncao, parcelasDoContratoServico, podeGerirEquipeTecnica, registrarGratificacao, registrarPagamentoServico,
+  nomeDoContratadoServico, pagoDoContratoServico, parceirosDaFuncao, parcelasDoContratoServico, podeGerirEquipeTecnica, registrarGratificacao,
   removerAnexoDoContratoServico, ROTULO_FUNCAO, salvarContratoServico, tituloDoContratoServico,
 } from '@/domain/equipeTecnica'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -133,7 +133,6 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const { usuario, obra } = useObraDaEquipe(base, contrato.obraId)
   const router = useRouter()
   const formulario = useFormulario()
-  const pagamentoForm = useFormulario()
   const gratificacaoForm = useFormulario()
   const edicaoForm = useFormulario()
   const [editando, setEditando] = useState(false)
@@ -142,11 +141,6 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const [eInicio, setEInicio] = useState(formatarDataIso(contrato.inicio))
   const [eFim, setEFim] = useState(formatarDataIso(contrato.fim))
   const [eObs, setEObs] = useState(contrato.observacao)
-  const [pagoValor, setPagoValor] = useState('')
-  const [pagoData, setPagoData] = useState(() => formatarDataIso(hojeLocal()))
-  const [pagoParcela, setPagoParcela] = useState('')
-  const [pagoObs, setPagoObs] = useState('')
-  const [pagoAnexos, setPagoAnexos] = useState<ArquivoRevisao[]>([])
   const [gValor, setGValor] = useState('')
   const [gData, setGData] = useState(() => formatarDataIso(hojeLocal()))
   const [gMotivo, setGMotivo] = useState('')
@@ -177,17 +171,6 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   async function removerAnexo(anexoId: string) {
     const sim = await confirmar('Remover este anexo?', 'O documento deixa de ficar guardado neste contrato.', 'Remover', 'Cancelar')
     if (sim) await formulario.executar(removerAnexoDoContratoServico(base, usuario!.id, contrato.id, anexoId), 'ficar')
-  }
-  /** Ao escolher a parcela, o valor vem preenchido com o que falta dela. Dá para mudar. */
-  function escolherParcela(id: string | null) {
-    setPagoParcela(id ?? '')
-    const linha = parcelas.find((item) => item.parcela.id === id)
-    if (linha) setPagoValor(mascararValor(String(Math.round(linha.falta * 100))))
-  }
-  async function pagar() {
-    const resultado = registrarPagamentoServico(base, usuario!.id, contrato.id, { data: data(pagoData), valor: numero(pagoValor), observacao: pagoObs, parcelaId: pagoParcela || null, anexos: pagoAnexos }, relogio)
-    const salvou = await pagamentoForm.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setPagoValor(''); setPagoData(formatarDataIso(hojeLocal())); setPagoParcela(''); setPagoObs(''); setPagoAnexos([]) }
   }
   async function gratificar() {
     const resultado = registrarGratificacao(base, usuario!.id, contrato.id, { data: data(gData), valor: numero(gValor), motivo: gMotivo, anexos: gAnexos }, relogio)
@@ -267,17 +250,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
               <Pressable accessibilityRole="button" onPress={() => excluirPag(item.id)}><Text style={estilos.remover}>Excluir pagamento</Text></Pressable>
             </View>
           ))}
-          <View style={estilos.pagamento}>
-            <Text style={estilos.nome}>Registrar pagamento</Text>
-            <Seletor rotulo="Parcela (opcional)" valor={pagoParcela} opcoes={[{ valor: '', rotulo: 'Pagamento avulso' }, ...parcelas.filter((l) => l.situacao !== 'paga').map((l) => ({ valor: l.parcela.id, rotulo: `${l.parcela.rotulo} · ${formatarDataIso(l.parcela.data)} · falta ${formatarMoeda(l.falta)}` }))]} onChange={escolherParcela} />
-            <CampoValor rotulo="Valor pago (R$)" valor={pagoValor} onChange={setPagoValor} erro={pagamentoForm.erros.valor} />
-            <CampoData rotulo="Data do pagamento" valor={pagoData} onChange={setPagoData} erro={pagamentoForm.erros.data} />
-            <Campo rotulo="Observação (opcional)" valor={pagoObs} onChange={setPagoObs} />
-            {pagoAnexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setPagoAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
-            <EscolherAnexo aoEscolher={(arquivos) => setPagoAnexos((atual) => [...atual, ...arquivos])} desabilitado={pagamentoForm.salvando} />
-            {pagamentoForm.erro ? <Faixa tom="erro" texto={pagamentoForm.erro} /> : null}
-            <Botao rotulo={pagamentoForm.salvando ? 'Salvando…' : 'Registrar pagamento'} onPress={pagar} desabilitado={pagamentoForm.salvando} />
-          </View>
+          <Text style={estilos.detalhe}>Os pagamentos são registrados em Contas a pagar, no Financeiro.</Text>
         </View>
 
         <View style={estilos.painel}>

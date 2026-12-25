@@ -1,9 +1,9 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
 import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
-import { formatarDataIso, formatarMoeda } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, quantidadeParaTexto } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import {
   abrirRevisao, aprovarOrcamentos, avisosDoOrcamento, descartarOrcamento, devolverOrcamento, enviarParaAprovacao, gruposDaEtapa, itemDaSinapi, itemProprio, podeEditarOrcamento,
@@ -23,6 +23,8 @@ import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
+/** A partir desta largura, cada item cabe numa linha só. */
+const LARGURA_DE_COMPUTADOR = 900
 const EDITAVEIS: SituacaoOrcamento[] = ['em_elaboracao', 'devolvido']
 export const TOM_DA_SITUACAO: Record<SituacaoOrcamento | 'sem_orcamento', Tom> = {
   sem_orcamento: 'neutro',
@@ -110,6 +112,7 @@ export function OrcamentoEditor({ obraId, etapaId, numero: numeroDoOrcamento }: 
 function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }: { obraId: string; etapaId: string; numero: number; rascunho: RascunhoOrcamento | null }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
+  const largo = useWindowDimensions().width >= LARGURA_DE_COMPUTADOR
   const [liberado, setLiberado] = useState(false)
   const grupo = base ? (gruposDaEtapa(base, etapaId).find((item) => item.numero === numeroDoOrcamento) ?? null) : null
   const mostrado = grupo?.aberto ?? grupo?.vigente ?? null
@@ -353,9 +356,18 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         <View style={estilos.quadro}>
           <Text style={estilos.faixa}>Itens ({atual.itens.length})</Text>
           {atual.itens.length === 0 ? <Text style={[estilos.detalhe, estilos.linhaDoQuadro]}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
+          {largo && atual.itens.length > 0 ? (
+            <View style={[estilos.linhaDoQuadro, estilos.colunas]}>
+              <Text style={[estilos.meta, { flex: 1 }]}>Descrição</Text>
+              <Text style={[estilos.meta, estilos.aDireita, estilos.colunaQuantidade]}>Quantidade</Text>
+              <Text style={[estilos.meta, estilos.aDireita, estilos.colunaPreco]}>Preço unitário</Text>
+              <Text style={[estilos.meta, estilos.aDireita, estilos.colunaTotal]}>Total</Text>
+              {editavel ? <View style={estilos.colunaExcluir} /> : null}
+            </View>
+          ) : null}
           {atual.itens.map((item, indice) => (
             <View key={item.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra]}>
-              <LinhaDoItem {...propsDaLinha(item, indice)} />
+              <LinhaDoItem {...propsDaLinha(item, indice)} largo={largo} />
             </View>
           ))}
         </View>
@@ -429,10 +441,12 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
   )
 }
 
-function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, onExcluir }: {
+/** Um item do orçamento: no celular em blocos, no computador numa linha só, debaixo dos nomes das colunas. */
+function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onModo, onExcluir }: {
   indice: number
   item: ItemOrcamento
   editavel: boolean
+  largo?: boolean
   onQuantidade: (valor: number) => void
   onPreco: (valor: number) => void
   onModo: () => void
@@ -440,43 +454,73 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
 }) {
   const semQuantidade = !(item.quantidade > 0)
   const equipamentoFora = item.origem === 'composicao' && item.modo !== 'com_mao_de_obra' && (item.partes?.equipamento ?? 0) > 0
-  return (
-    <View style={[{ gap: 6 }, semQuantidade && editavel && estilos.semQuantidade]}>
-      <View style={estilos.linhaHorizontal}>
-        <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.descricao}</Text>
-        {editavel ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Excluir o item ${indice + 1}`} onPress={onExcluir} style={estilos.excluir}>
-            <Text style={estilos.excluirTexto}>Excluir</Text>
-          </Pressable>
-        ) : null}
+  const unidade = item.unidade.toLowerCase()
+
+  const excluir = editavel ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Excluir o item ${indice + 1}`} onPress={onExcluir} hitSlop={10}>
+      <Text style={estilos.excluirItem}>Excluir</Text>
+    </Pressable>
+  ) : null
+
+  const descricao = (
+    <View style={{ gap: 3 }}>
+      <View style={estilos.topoDoItem}>
+        <Text style={estilos.descricaoDoItem}>{indice + 1}. {item.descricao}</Text>
+        {largo ? null : excluir}
       </View>
-      <View style={[estilos.linhaHorizontal, { flexWrap: 'wrap' }]}>
-        <Etiqueta texto={etiquetaDoItem(item)} tom={item.origem === 'proprio' ? 'atencao' : 'info'} />
-        <Text style={estilos.detalhe}>{[item.codigo ? `código ${item.codigo}` : '', item.unidade, mesPorExtenso(item.mes)].filter(Boolean).join(' · ')}</Text>
-      </View>
+      <Text style={estilos.meta}>{[etiquetaDoItem(item), item.codigo ? `código ${item.codigo}` : '', mesPorExtenso(item.mes)].filter(Boolean).join(' · ')}</Text>
       {item.origem === 'composicao' && editavel ? (
         <Pressable accessibilityRole="button" onPress={onModo} style={estilos.trocar}>
           <Text style={estilos.trocarTexto}>{item.modo === 'com_mao_de_obra' ? 'Trocar para sem mão de obra' : 'Trocar para com mão de obra'}</Text>
         </Pressable>
       ) : null}
-      {equipamentoFora ? <Text style={estilos.detalhe}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {item.unidade.toLowerCase()}) não está incluso. Lance à parte se for usar.</Text> : null}
-      <View style={estilos.linhaCampos}>
-        <View style={{ flex: 1, minWidth: 130 }}>
-          <CampoQuantidade rotulo={item.unidade ? `Quantidade (${item.unidade.toLowerCase()})` : 'Quantidade'} valor={item.quantidade} onChange={onQuantidade} editavel={editavel} compacto erro={semQuantidade && editavel ? 'Informe a quantidade.' : undefined} />
+      {equipamentoFora ? <Text style={estilos.meta}>Equipamento da composição ({formatarMoeda(item.partes?.equipamento ?? 0)} por {unidade}) não está incluso. Lance à parte se for usar.</Text> : null}
+      {semQuantidade && editavel ? <Text style={estilos.falta}>Informe a quantidade.</Text> : null}
+    </View>
+  )
+
+  const quantidade = editavel ? (
+    <CampoQuantidade celula rotulo={unidade ? `Quantidade (${unidade})` : 'Quantidade'} valor={item.quantidade} onChange={onQuantidade} />
+  ) : (
+    <Text style={[estilos.numero, largo && estilos.aDireita]}>{`${quantidadeParaTexto(item.quantidade)} ${unidade}`.trim()}</Text>
+  )
+  const preco = editavel && item.origem === 'proprio' ? (
+    <CampoReaisLivre celula rotulo="Preço unitário (R$)" valor={item.precoProprio ?? 0} onChange={onPreco} />
+  ) : (
+    <Text style={[estilos.numero, largo && estilos.aDireita]}>{formatarMoeda(precoDoItem(item))}</Text>
+  )
+  const total = <Text style={[estilos.numero, estilos.aDireita]}>{formatarMoeda(totalDoItem(item))}</Text>
+
+  if (largo) {
+    return (
+      <View style={[estilos.colunas, semQuantidade && editavel && estilos.semQuantidade]}>
+        <View style={{ flex: 1 }}>{descricao}</View>
+        <View style={[estilos.colunaQuantidade, estilos.quantidadeNaLinha]}>
+          <View style={{ flex: 1 }}>{quantidade}</View>
+          {editavel && unidade ? <Text style={estilos.numero}>{unidade}</Text> : null}
         </View>
-        <View style={{ flex: 1, minWidth: 130 }}>
-          {item.origem === 'proprio' ? (
-            <CampoReaisLivre rotulo="Preço unitário (R$)" valor={item.precoProprio ?? 0} onChange={onPreco} editavel={editavel} compacto />
-          ) : (
-            <View style={{ gap: 2 }}>
-              <Text style={estilos.detalhe}>Preço unitário</Text>
-              <Text style={estilos.valor}>{formatarMoeda(precoDoItem(item))}</Text>
-            </View>
-          )}
+        <View style={estilos.colunaPreco}>{preco}</View>
+        <View style={estilos.colunaTotal}>{total}</View>
+        {editavel ? <View style={estilos.colunaExcluir}>{excluir}</View> : null}
+      </View>
+    )
+  }
+
+  return (
+    <View style={[{ gap: 6 }, semQuantidade && editavel && estilos.semQuantidade]}>
+      {descricao}
+      <View style={estilos.blocos}>
+        <View style={[estilos.bloco, { flex: 1.1 }]}>
+          <Text style={estilos.rotuloDoBloco}>{editavel && unidade ? `Quantidade (${unidade})` : 'Quantidade'}</Text>
+          {quantidade}
         </View>
-        <View style={{ flex: 1, minWidth: 110 }}>
-          <Text style={estilos.detalhe}>Total</Text>
-          <Text style={estilos.nome}>{formatarMoeda(totalDoItem(item))}</Text>
+        <View style={[estilos.bloco, estilos.divisa]}>
+          <Text style={estilos.rotuloDoBloco}>Preço unitário</Text>
+          {preco}
+        </View>
+        <View style={[estilos.bloco, estilos.divisa, estilos.blocoDoTotal]}>
+          <Text style={[estilos.rotuloDoBloco, estilos.aDireita]}>Total</Text>
+          {total}
         </View>
       </View>
     </View>
@@ -503,7 +547,24 @@ const estilos = estilosDoTema(() => ({
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   cartao: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 8 },
   linhaHorizontal: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  linhaCampos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 },
+  topoDoItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  descricaoDoItem: { ...tipografia.texto, color: tema.tinta, fontSize: 13, lineHeight: 18, flex: 1 },
+  meta: { ...tipografia.texto, color: tema.apagado, fontSize: 11, lineHeight: 15 },
+  falta: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
+  excluirItem: { ...tipografia.texto, color: tema.perigo, fontSize: 12, textDecorationLine: 'underline' },
+  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  aDireita: { textAlign: 'right' },
+  blocos: { flexDirection: 'row', borderWidth: 1, borderColor: tema.fio, borderRadius: 6, overflow: 'hidden', backgroundColor: tema.branco },
+  bloco: { flex: 1, paddingHorizontal: 7, paddingVertical: 3, gap: 1 },
+  divisa: { borderLeftWidth: 1, borderLeftColor: tema.fio },
+  blocoDoTotal: { backgroundColor: tema.papel },
+  rotuloDoBloco: { ...tipografia.texto, color: tema.apagado, fontSize: 10 },
+  colunas: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  quantidadeNaLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  colunaQuantidade: { width: 130 },
+  colunaPreco: { width: 110 },
+  colunaTotal: { width: 110 },
+  colunaExcluir: { width: 50, alignItems: 'flex-end' },
   excluir: { paddingHorizontal: 8, paddingVertical: 6 },
   excluirTexto: { ...tipografia.titulo, color: tema.perigo, fontSize: 13 },
   trocar: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6 },

@@ -49,6 +49,10 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
     <Tela
       titulo={etapa?.nome ?? obra.nome}
       subtitulo={etapa ? 'Orçamento da etapa' : 'Orçamento da obra'}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       rodape={(
         <View style={{ gap: 8 }}>
           {aviso ? <Faixa tom={aviso.tom} texto={aviso.texto} /> : null}
@@ -57,7 +61,7 @@ export function DocumentoDoOrcamento({ obraId, etapaId }: { obraId: string; etap
         </View>
       )}
     >
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: 8 }}>
         {etapaId ? <Interruptor rotulo="Incluir o que ainda está em elaboração" valor={comAndamento} onChange={setComAndamento} /> : null}
         <View style={{ height: Math.max(360, height - 380), borderWidth: 1, borderColor: '#d8d8d8', borderRadius: 8, overflow: 'hidden', backgroundColor: '#ffffff' }}>
           {Platform.OS === 'web'

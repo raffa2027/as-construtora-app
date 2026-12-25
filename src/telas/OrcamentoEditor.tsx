@@ -18,6 +18,7 @@ import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -61,7 +62,7 @@ function BarraDeFerramentas({ painel, onEscolher }: { painel: Painel | null; onE
             accessibilityLabel={item.rotulo}
             testID={`ferramenta-${item.id}`}
             onPress={() => onEscolher(item.id)}
-            style={({ pressed }) => [estilos.ferramenta, ativo && estilos.ferramentaAtiva, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [estilos.ferramenta, item.id !== 'busca' && estilos.ferramentaDivisa, ativo && estilos.ferramentaAtiva, pressed && { opacity: 0.7 }]}
           >
             <Text style={[estilos.ferramentaTexto, ativo && { color: tema.sobrePrimaria }]}>{item.rotulo}</Text>
           </Pressable>
@@ -102,7 +103,7 @@ export function OrcamentoEditor({ obraId, etapaId, numero: numeroDoOrcamento }: 
   const etapa = base.etapas.find((item) => item.id === etapaId && item.obraId === obraId)
   if (!etapa) return <Tela titulo="Orçamento"><Faixa tom="erro" texto="Etapa não encontrada." /></Tela>
   if (!podeVerOrcamento(base, usuario.id, obraId)) return <SemPermissao />
-  if (rascunho === undefined) return <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={etapa.nome}><Carregando /></Tela>
+  if (rascunho === undefined) return <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={etapa.nome} tituloMenor subtituloDiscreto compacto={false} filete><Carregando /></Tela>
   return <EditorInterno key={`${etapaId}-${numeroDoOrcamento}`} obraId={obraId} etapaId={etapaId} numero={numeroDoOrcamento} rascunho={rascunho} />
 }
 
@@ -289,15 +290,15 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   ) : undefined
 
   return (
-    <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape} fixo={editavel ? <BarraDeFerramentas painel={painel} onEscolher={(novo) => setPainel((atualPainel) => (atualPainel === novo ? null : novo))} /> : undefined}>
-      <View style={{ gap: 14 }}>
+    <Tela titulo={tituloDoOrcamento(numeroDoOrcamento)} subtitulo={[etapa.nome, obra?.nome].filter(Boolean).join(' · ')} rodape={rodape} fixo={editavel ? <BarraDeFerramentas painel={painel} onEscolher={(novo) => setPainel((atualPainel) => (atualPainel === novo ? null : novo))} /> : undefined} tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         <View style={estilos.linhaHorizontal}>
           <Etiqueta texto={ROTULO_SITUACAO[situacao]} tom={TOM_DA_SITUACAO[situacao]} />
           {mostrado && mostrado.revisao > 1 ? <Etiqueta texto={`Revisão ${mostrado.revisao}`} tom="neutro" /> : null}
         </View>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {mostrado?.situacao === 'devolvido' && mostrado.motivoDevolucao ? <Faixa tom="alerta" texto={`Devolvido${mostrado.decididoPorNome ? ` por ${mostrado.decididoPorNome}` : ''}: ${mostrado.motivoDevolucao}`} /> : null}
-        {mostrado?.situacao === 'aguardando' ? <Faixa tom="info" texto={`Enviado${mostrado.enviadoEm ? ` em ${formatarDataIso(mostrado.enviadoEm.slice(0, 10))}` : ''}${mostrado.enviadoPorNome ? ` por ${mostrado.enviadoPorNome}` : ''}. Está travado até o administrador decidir.`} /> : null}
+        {mostrado?.situacao === 'aguardando' ? <Text style={estilos.detalhe}>{`Enviado${mostrado.enviadoEm ? ` em ${formatarDataIso(mostrado.enviadoEm.slice(0, 10))}` : ''}${mostrado.enviadoPorNome ? ` por ${mostrado.enviadoPorNome}` : ''}. Está travado até o administrador decidir.`}</Text> : null}
         {mostrado?.situacao === 'aprovado' ? <Faixa tom="info" texto={`Aprovado${mostrado.decididoEm ? ` em ${formatarDataIso(mostrado.decididoEm.slice(0, 10))}` : ''}${mostrado.decididoPorNome ? ` por ${mostrado.decididoPorNome}` : ''}. Para corrigir, abra uma revisão. Para acrescentar, use um orçamento complementar.`} /> : null}
         {!mostrado && !editavel ? <Faixa texto="Esta etapa ainda não tem orçamento." /> : null}
         {oferta ? (
@@ -315,7 +316,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
             {itemRecente ? (
               <>
                 <Text style={estilos.nome}>Item adicionado. Informe a quantidade:</Text>
-                <LinhaDoItem {...propsDaLinha(itemRecente, atual.itens.indexOf(itemRecente))} />
+                <View style={estilos.cartao}><LinhaDoItem {...propsDaLinha(itemRecente, atual.itens.indexOf(itemRecente))} /></View>
                 <Botao rotulo="Buscar outro item" onPress={() => setRecente(null)} testID="buscar-outro" />
                 <Botao rotulo="Concluir" variante="secundario" onPress={() => { setRecente(null); setPainel(null) }} />
               </>
@@ -349,30 +350,37 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           </View>
         ) : null}
 
-        <Text style={estilos.secao}>Itens ({atual.itens.length})</Text>
-        {atual.itens.length === 0 ? <Text style={estilos.detalhe}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
-        {atual.itens.map((item, indice) => <LinhaDoItem key={item.id} {...propsDaLinha(item, indice)} />)}
-
-        <Text style={estilos.secao}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
-        {atual.empreitadas.length === 0 ? <Text style={estilos.detalhe}>Nenhuma empreitada.{editavel ? ' Use o botão Empreitada, no alto. Uma etapa pode ter várias, com empreiteiros diferentes.' : ''}</Text> : null}
-        {atual.empreitadas.map((empreitada, indice) => (
-          <View key={empreitada.id} style={estilos.cartao}>
-            <View style={estilos.linhaHorizontal}>
-              <Text style={[estilos.nome, { flex: 1 }]}>Empreitada {indice + 1}</Text>
-              {editavel ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a empreitada ${indice + 1}`} onPress={() => trocarEmpreitadas((lista) => lista.filter((outra) => outra.id !== empreitada.id))} style={estilos.excluir}>
-                  <Text style={estilos.excluirTexto}>Excluir</Text>
-                </Pressable>
-              ) : null}
+        <View style={estilos.quadro}>
+          <Text style={estilos.faixa}>Itens ({atual.itens.length})</Text>
+          {atual.itens.length === 0 ? <Text style={[estilos.detalhe, estilos.linhaDoQuadro]}>Nenhum item ainda.{editavel ? ' Use os botões do alto para buscar na SINAPI ou lançar um item próprio.' : ''}</Text> : null}
+          {atual.itens.map((item, indice) => (
+            <View key={item.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra]}>
+              <LinhaDoItem {...propsDaLinha(item, indice)} />
             </View>
-            <Campo rotulo="Atividade" valor={empreitada.atividade} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, atividade: texto } : outra)))} />
-            <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />
-            <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
-          </View>
-        ))}
+          ))}
+        </View>
 
-        <Text style={estilos.secao}>Totais</Text>
-        <View style={estilos.cartao}>
+        <View style={estilos.quadro}>
+          <Text style={estilos.faixa}>Empreitadas de mão de obra ({atual.empreitadas.length})</Text>
+          {atual.empreitadas.length === 0 ? <Text style={[estilos.detalhe, estilos.linhaDoQuadro]}>Nenhuma empreitada.{editavel ? ' Use o botão Empreitada, no alto. Uma etapa pode ter várias, com empreiteiros diferentes.' : ''}</Text> : null}
+          {atual.empreitadas.map((empreitada, indice) => (
+            <View key={empreitada.id} style={[estilos.linhaDoQuadro, indice % 2 === 1 && estilos.zebra]}>
+              <View style={estilos.linhaHorizontal}>
+                <Text style={[estilos.nome, { flex: 1 }]}>Empreitada {indice + 1}</Text>
+                {editavel ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Excluir a empreitada ${indice + 1}`} onPress={() => trocarEmpreitadas((lista) => lista.filter((outra) => outra.id !== empreitada.id))} style={estilos.excluir}>
+                    <Text style={estilos.excluirTexto}>Excluir</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <Campo rotulo="Atividade" valor={empreitada.atividade} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, atividade: texto } : outra)))} />
+              <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />
+              <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
+            </View>
+          ))}
+        </View>
+
+        <Quadro titulo="Totais">
           <LinhaDeTotal rotulo="Material SINAPI" valor={totais.materialSinapi} />
           <LinhaDeTotal rotulo="Mão de obra SINAPI" valor={totais.maoDeObraSinapi} />
           {totais.outrosSinapi !== 0 ? <LinhaDeTotal rotulo="Equipamento e outros da SINAPI" valor={totais.outrosSinapi} /> : null}
@@ -380,16 +388,15 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           <LinhaDeTotal rotulo="Itens próprios" valor={totais.proprios} />
           <View style={estilos.separador} />
           <LinhaDeTotal rotulo="Total do orçamento" valor={totais.total} forte />
-        </View>
+        </Quadro>
         {avisos.map((aviso) => <Faixa key={aviso} tom="alerta" texto={aviso} />)}
         {problemas.length > 0 && !sujo ? <Faixa tom="alerta" texto={`Para enviar, falta acertar: ${problemas.join(' ')}`} /> : null}
 
         {mostrado?.situacao === 'aguardando' && podeEditar && mostrado.enviadoPorId === usuario.id ? <Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /> : null}
         {mostrado?.situacao === 'aguardando' && podeAprovar ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.nome}>Sua decisão</Text>
+          <View style={{ gap: 8 }}>
             <Botao rotulo="Aprovar este orçamento" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este" />
-            <Botao rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} variante="secundario" onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
+            <LinkDePerigo rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
             {devolvendo ? (
               <>
                 <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o orçamento." />
@@ -399,9 +406,17 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
           </View>
         ) : null}
         {mostrado?.situacao === 'aprovado' && podeEditar && !grupo?.aberto ? <Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /> : null}
-        {editavel && mostrado ? <Botao rotulo="Descartar este orçamento" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
+        {editavel && mostrado ? <LinkDePerigo rotulo="Descartar este orçamento" onPress={() => void descartar()} desabilitado={formulario.salvando} /> : null}
       </View>
     </Tela>
+  )
+}
+
+function LinkDePerigo({ rotulo, onPress, desabilitado }: { rotulo: string; onPress: () => void; desabilitado?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: desabilitado }} disabled={desabilitado} onPress={onPress} style={[estilos.link, desabilitado && { opacity: 0.5 }]}>
+      <Text style={estilos.linkTexto}>{rotulo}</Text>
+    </Pressable>
   )
 }
 
@@ -426,7 +441,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
   const semQuantidade = !(item.quantidade > 0)
   const equipamentoFora = item.origem === 'composicao' && item.modo !== 'com_mao_de_obra' && (item.partes?.equipamento ?? 0) > 0
   return (
-    <View style={[estilos.cartao, semQuantidade && editavel && { borderColor: tema.alerta }]}>
+    <View style={[{ gap: 6 }, semQuantidade && editavel && estilos.semQuantidade]}>
       <View style={estilos.linhaHorizontal}>
         <Text style={[estilos.nome, { flex: 1 }]}>{indice + 1}. {item.descricao}</Text>
         {editavel ? (
@@ -469,17 +484,24 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
 }
 
 const estilos = estilosDoTema(() => ({
-  barra: { flexDirection: 'row', gap: 8 },
-  ferramenta: { flex: 1, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 8, paddingVertical: 12, alignItems: 'center' },
-  ferramentaAtiva: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  barra: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  ferramenta: { flex: 1, paddingHorizontal: 4, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  ferramentaDivisa: { borderLeftWidth: 1, borderLeftColor: tema.primaria },
+  ferramentaAtiva: { backgroundColor: tema.primaria },
   ferramentaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textAlign: 'center' },
-  painel: { backgroundColor: tema.suave, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 4 },
+  painel: { backgroundColor: tema.suave, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 10 },
+  quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
+  faixa: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
+  linhaDoQuadro: { borderTopWidth: 1, borderTopColor: tema.fio, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  zebra: { backgroundColor: tema.papel },
+  semQuantidade: { borderLeftWidth: 3, borderLeftColor: tema.alerta, paddingLeft: 8 },
+  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12 },
+  linkTexto: { ...tipografia.titulo, color: tema.perigo, fontSize: 13, textDecorationLine: 'underline' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
+  cartao: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 8 },
   linhaHorizontal: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   linhaCampos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 },
   excluir: { paddingHorizontal: 8, paddingVertical: 6 },

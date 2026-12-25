@@ -6,9 +6,11 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { aprovarOrcamentos, avisosDoOrcamento, devolverOrcamento, orcamentosParaAprovar, podeAprovarOrcamento, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
 import type { OrcamentoEtapa } from '@/domain/tipos'
+import { semGritar } from '@/domain/nomes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { AcoesDaFila, GrupoDaObra, ItemDaFila } from '@/ui/filaDeAprovacao'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -60,8 +62,8 @@ export function AprovacaoDeOrcamentos() {
   ) : undefined
 
   return (
-    <Tela titulo="Orçamentos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} aguardando sua decisão`} rodape={rodape}>
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Orçamentos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} aguardando sua decisão`} rodape={rodape} tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {fila.length === 0 ? <Vazio titulo="Nada para aprovar" texto="Quando o engenheiro enviar um orçamento, ele aparece aqui." /> : (
           <Pressable accessibilityRole="button" onPress={() => setMarcados(validos.length === fila.length ? [] : fila.map((item) => item.id))} style={estilos.todos}>
@@ -69,44 +71,34 @@ export function AprovacaoDeOrcamentos() {
           </Pressable>
         )}
         {porObra.map((obraId) => (
-          <View key={obraId} style={{ gap: 8 }}>
-            <Text style={estilos.obra}>{base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra'}</Text>
-            {fila.filter((item) => item.obraId === obraId).map((orcamento) => {
+          <GrupoDaObra key={obraId} nome={semGritar(base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra')}>
+            {fila.filter((item) => item.obraId === obraId).map((orcamento, indice) => {
               const etapa = base.etapas.find((item) => item.id === orcamento.etapaId)
               const totais = totaisDoOrcamento(orcamento)
               const marcado = validos.includes(orcamento.id)
               return (
-                <View key={orcamento.id} style={[estilos.cartao, marcado && { borderColor: tema.primaria }]}>
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcado }} accessibilityLabel={`Marcar ${etapa?.nome ?? 'etapa'}`} onPress={() => alternar(orcamento.id)} style={estilos.linha}>
-                    <View style={[estilos.caixa, marcado && estilos.caixaMarcada]}>{marcado ? <Text style={estilos.visto}>✓</Text> : null}</View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={estilos.nome}>{etapa?.nome ?? 'Etapa'}</Text>
-                      <Text style={estilos.detalhe}>
-                        {[tituloDoOrcamento(orcamento.numero), orcamento.revisao > 1 ? `revisão ${orcamento.revisao}` : '', orcamento.enviadoPorNome ? `enviado por ${orcamento.enviadoPorNome}` : '', orcamento.enviadoEm ? formatarDataIso(orcamento.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
-                      </Text>
-                    </View>
-                    <Text style={estilos.nome}>{formatarMoeda(totais.total)}</Text>
-                  </Pressable>
+                <ItemDaFila key={orcamento.id} marcado={marcado} zebra={indice % 2 === 1} rotulo={`Marcar ${etapa?.nome ?? 'etapa'}`} aoMarcar={() => alternar(orcamento.id)}
+                  titulo={etapa?.nome ?? 'Etapa'}
+                  detalhe={[tituloDoOrcamento(orcamento.numero), orcamento.revisao > 1 ? `revisão ${orcamento.revisao}` : '', orcamento.enviadoPorNome ? `enviado por ${orcamento.enviadoPorNome}` : '', orcamento.enviadoEm ? formatarDataIso(orcamento.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
+                  valor={formatarMoeda(totais.total)}
+                >
                   <Text style={estilos.detalhe}>
                     {orcamento.itens.length} {orcamento.itens.length === 1 ? 'item' : 'itens'}
                     {orcamento.empreitadas.length ? ` · ${orcamento.empreitadas.length} ${orcamento.empreitadas.length === 1 ? 'empreitada' : 'empreitadas'} (${formatarMoeda(totais.empreitada)})` : ''}
                     {totais.proprios > 0 ? ` · itens próprios ${formatarMoeda(totais.proprios)}` : ''}
                   </Text>
                   {avisosDoOrcamento(orcamento).map((aviso) => <Faixa key={aviso} tom="alerta" texto={aviso} />)}
-                  <View style={estilos.linha}>
-                    <View style={{ flex: 1 }}><Botao rotulo="Ver os itens" variante="secundario" onPress={() => router.push(`/andamento/${orcamento.obraId}/orcamento/${orcamento.etapaId}/${orcamento.numero}`)} /></View>
-                    <View style={{ flex: 1 }}><Botao rotulo={devolvendo === orcamento.id ? 'Cancelar' : 'Devolver'} variante="fantasma" onPress={() => { setDevolvendo(devolvendo === orcamento.id ? null : orcamento.id); setMotivo('') }} /></View>
-                  </View>
+                  <AcoesDaFila devolvendo={devolvendo === orcamento.id} aoVer={() => router.push(`/andamento/${orcamento.obraId}/orcamento/${orcamento.etapaId}/${orcamento.numero}`)} aoDevolver={() => { setDevolvendo(devolvendo === orcamento.id ? null : orcamento.id); setMotivo('') }} />
                   {devolvendo === orcamento.id ? (
                     <View style={{ gap: 8 }}>
                       <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o orçamento." />
                       <Botao rotulo="Devolver ao engenheiro" variante="perigo" onPress={() => void devolver(orcamento)} desabilitado={formulario.salvando} />
                     </View>
                   ) : null}
-                </View>
+                </ItemDaFila>
               )
             })}
-          </View>
+          </GrupoDaObra>
         ))}
       </View>
     </Tela>
@@ -114,14 +106,7 @@ export function AprovacaoDeOrcamentos() {
 }
 
 const estilos = estilosDoTema(() => ({
-  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  caixa: { width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.branco },
-  caixaMarcada: { backgroundColor: tema.primaria },
-  visto: { color: tema.sobrePrimaria, fontSize: 16, lineHeight: 18 },
-  todos: { alignSelf: 'flex-start', paddingVertical: 6 },
-  todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 11, lineHeight: 16 },
+  todos: { alignSelf: 'flex-start', paddingVertical: 4 },
+  todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
 }))

@@ -6,9 +6,11 @@ import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { aprovarPedidos, devolverPedido, nomeDaPessoa, pedidosParaAprovar, podeAprovarPedido, resumoDosDestinos, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
 import type { PedidoCompra } from '@/domain/tipos'
+import { semGritar } from '@/domain/nomes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { AcoesDaFila, GrupoDaObra, ItemDaFila } from '@/ui/filaDeAprovacao'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -58,8 +60,8 @@ export function AprovacaoDePedidos() {
   ) : undefined
 
   return (
-    <Tela titulo="Pedidos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} aguardando sua decisão`} rodape={rodape}>
-      <View style={{ gap: 12 }}>
+    <Tela titulo="Pedidos a aprovar" subtitulo={fila.length === 0 ? undefined : `${fila.length} aguardando sua decisão`} rodape={rodape} tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {fila.length === 0 ? <Vazio titulo="Nada para aprovar" texto="Quando o engenheiro enviar um pedido de compra, ele aparece aqui." /> : (
           <Pressable accessibilityRole="button" onPress={() => setMarcados(validos.length === fila.length ? [] : fila.map((item) => item.id))} style={estilos.todos}>
@@ -67,23 +69,16 @@ export function AprovacaoDePedidos() {
           </Pressable>
         )}
         {porObra.map((obraId) => (
-          <View key={obraId} style={{ gap: 8 }}>
-            <Text style={estilos.obra}>{base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra'}</Text>
-            {fila.filter((item) => item.obraId === obraId).map((pedido) => {
+          <GrupoDaObra key={obraId} nome={semGritar(base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra')}>
+            {fila.filter((item) => item.obraId === obraId).map((pedido, indice) => {
               const fornecedor = base.pessoas.find((pessoa) => pessoa.id === pedido.fornecedorId)
               const marcado = validos.includes(pedido.id)
               return (
-                <View key={pedido.id} style={[estilos.cartao, marcado && { borderColor: tema.primaria }]}>
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcado }} accessibilityLabel={`Marcar ${tituloDoPedido(pedido.numero)}`} onPress={() => alternar(pedido.id)} style={estilos.linha}>
-                    <View style={[estilos.caixa, marcado && estilos.caixaMarcada]}>{marcado ? <Text style={estilos.visto}>✓</Text> : null}</View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={estilos.nome}>{tituloDoPedido(pedido.numero)} · {fornecedor ? nomeDaPessoa(fornecedor) : 'Fornecedor'}</Text>
-                      <Text style={estilos.detalhe}>
-                        {[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '', pedido.enviadoPorNome ? `enviado por ${pedido.enviadoPorNome}` : '', pedido.enviadoEm ? formatarDataIso(pedido.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
-                      </Text>
-                    </View>
-                    <Text style={estilos.nome}>{formatarMoeda(totaisDoPedido(pedido).total)}</Text>
-                  </Pressable>
+                <ItemDaFila key={pedido.id} marcado={marcado} zebra={indice % 2 === 1} rotulo={`Marcar ${tituloDoPedido(pedido.numero)}`} aoMarcar={() => alternar(pedido.id)}
+                  titulo={`${tituloDoPedido(pedido.numero)} · ${fornecedor ? nomeDaPessoa(fornecedor) : 'Fornecedor'}`}
+                  detalhe={[resumoDosDestinos(base, pedido.itens), pedido.revisao > 1 ? `revisão ${pedido.revisao}` : '', pedido.enviadoPorNome ? `enviado por ${pedido.enviadoPorNome}` : '', pedido.enviadoEm ? formatarDataIso(pedido.enviadoEm.slice(0, 10)) : ''].filter(Boolean).join(' · ')}
+                  valor={formatarMoeda(totaisDoPedido(pedido).total)}
+                >
                   <Text style={estilos.detalhe}>{pedido.itens.length} {pedido.itens.length === 1 ? 'item' : 'itens'}{pedido.desconto > 0 ? ` · desconto de ${formatarMoeda(pedido.desconto)}` : ''}</Text>
                   {pedido.pagamento ? (
                     <View style={estilos.pagamento}>
@@ -96,20 +91,17 @@ export function AprovacaoDePedidos() {
                       ))}
                     </View>
                   ) : <Faixa tom="alerta" texto="Pedido sem condição de pagamento (anterior à regra nova)." />}
-                  <View style={estilos.linha}>
-                    <View style={{ flex: 1 }}><Botao rotulo="Ver os itens" variante="secundario" onPress={() => router.push(`/andamento/${pedido.obraId}/compras/${pedido.id}`)} /></View>
-                    <View style={{ flex: 1 }}><Botao rotulo={devolvendo === pedido.id ? 'Cancelar' : 'Devolver'} variante="fantasma" onPress={() => { setDevolvendo(devolvendo === pedido.id ? null : pedido.id); setMotivo('') }} /></View>
-                  </View>
+                  <AcoesDaFila devolvendo={devolvendo === pedido.id} aoVer={() => router.push(`/andamento/${pedido.obraId}/compras/${pedido.id}`)} aoDevolver={() => { setDevolvendo(devolvendo === pedido.id ? null : pedido.id); setMotivo('') }} />
                   {devolvendo === pedido.id ? (
                     <View style={{ gap: 8 }}>
                       <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o pedido." />
                       <Botao rotulo="Devolver ao engenheiro" variante="perigo" onPress={() => void devolver(pedido)} desabilitado={formulario.salvando} />
                     </View>
                   ) : null}
-                </View>
+                </ItemDaFila>
               )
             })}
-          </View>
+          </GrupoDaObra>
         ))}
       </View>
     </Tela>
@@ -117,16 +109,10 @@ export function AprovacaoDePedidos() {
 }
 
 const estilos = estilosDoTema(() => ({
-  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  pagamento: { gap: 2, backgroundColor: tema.fundo, borderRadius: 8, padding: 8 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 11, lineHeight: 16 },
+  todos: { alignSelf: 'flex-start', paddingVertical: 4 },
+  todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
+  pagamento: { gap: 1 },
   parcela: { flexDirection: 'row', gap: 8 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  caixa: { width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: tema.primaria, alignItems: 'center', justifyContent: 'center', backgroundColor: tema.branco },
-  caixaMarcada: { backgroundColor: tema.primaria },
-  visto: { color: tema.sobrePrimaria, fontSize: 16, lineHeight: 18 },
-  todos: { alignSelf: 'flex-start', paddingVertical: 6 },
-  todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
 }))

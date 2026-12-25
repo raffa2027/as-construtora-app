@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { useCallback, useEffect, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { conferirReferencia, type Conferencia } from '@/domain/sinapi/conferencia'
 import { ErroDeFormato, lerArquivoSinapi, type Referencia } from '@/domain/sinapi/importacao'
@@ -8,7 +8,8 @@ import { buscarItens, carregarItensDoMes, importarReferencia, listarMeses, mesEm
 import { nuvemLigada } from '@/nuvem/cliente'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
-import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
+import { Etiqueta, Linha, Lista } from '@/ui/lista'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -141,14 +142,13 @@ export function SinapiTela() {
   }
 
   return (
-    <Tela titulo="Tabela SINAPI" subtitulo="Goiás, com desoneração">
-      <View style={{ gap: 14 }}>
+    <Tela titulo="Tabela SINAPI" subtitulo="Goiás, com desoneração" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
         {!nuvemLigada ? <Faixa tom="alerta" texto="A tabela SINAPI fica na nuvem. Entre com a conta da empresa, com internet." /> : null}
         {erro ? <Faixa tom="erro" texto={erro} /> : null}
         {pronto ? <Faixa tom="info" texto={pronto} /> : null}
 
-        <View style={estilos.cartao}>
-          <Text style={estilos.titulo}>Mês em uso</Text>
+        <Quadro titulo="Mês em uso">
           {meses === null ? <Text style={estilos.detalhe}>Carregando…</Text> : emUso ? (
             <>
               <Text style={estilos.destaque}>{nomeDoMes(emUso.mes)}</Text>
@@ -156,7 +156,7 @@ export function SinapiTela() {
             </>
           ) : <Text style={estilos.detalhe}>Nenhum mês importado ainda.</Text>}
           {meses && meses.length > 1 ? <Text style={estilos.detalhe}>Também guardados: {meses.filter((item) => item !== emUso).map((item) => nomeDoMes(item.mes)).join(', ')}</Text> : null}
-        </View>
+        </Quadro>
 
         {etapa === 'inicio' ? (
           noComputador ? (
@@ -179,11 +179,13 @@ export function SinapiTela() {
           <View style={{ gap: 8 }}>
             <Text style={estilos.titulo}>Consultar a tabela</Text>
             <Campo rotulo="Buscar por palavras" valor={texto} onChange={setTexto} dica="Mínimo de 3 letras. Palavras em qualquer ordem." />
-            <Filtros
-              opcoes={[{ valor: 'todos', nome: 'Todos' }, { valor: 'composicao', nome: 'Composições' }, { valor: 'insumo', nome: 'Insumos' }]}
-              valor={tipo}
-              onChange={(valor) => setTipo(valor as 'todos' | 'composicao' | 'insumo')}
-            />
+            <View style={estilos.chave}>
+              {([['todos', 'Todos'], ['composicao', 'Composições'], ['insumo', 'Insumos']] as const).map(([valor, rotulo]) => (
+                <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: tipo === valor }} onPress={() => setTipo(valor)} style={[estilos.parte, tipo === valor && estilos.marcada]} testID={`sinapi-${valor}`}>
+                  <Text style={[estilos.parteTexto, tipo === valor && { color: tema.branco }]}>{rotulo}</Text>
+                </Pressable>
+              ))}
+            </View>
             {erroBusca ? <Faixa tom="erro" texto={`A busca não respondeu: ${erroBusca}`} /> : null}
             {buscando ? <Text style={estilos.detalhe}>Buscando…</Text> : null}
             {achados && achados.length === 0 ? <Text style={estilos.detalhe}>Nada encontrado.</Text> : null}
@@ -220,8 +222,7 @@ function ConferenciaCartao({ conferencia }: { conferencia: Conferencia }) {
   const { insumos, composicoes, insumosAntes, composicoesAntes } = conferencia
   return (
     <View style={{ gap: 10 }}>
-      <View style={estilos.cartao}>
-        <Text style={estilos.titulo}>Conferência do arquivo de {nomeDoMes(conferencia.mes)}</Text>
+      <Quadro titulo={`Conferência do arquivo de ${nomeDoMes(conferencia.mes)}`}>
         <Text style={estilos.detalhe}>
           Insumos com preço: {formatarNumero(insumos.comPreco, 0)} de {formatarNumero(insumos.total, 0)}{insumosAntes ? ` (antes: ${formatarNumero(insumosAntes.comPreco, 0)})` : ''}
         </Text>
@@ -232,7 +233,7 @@ function ConferenciaCartao({ conferencia }: { conferencia: Conferencia }) {
           <Text style={estilos.detalhe}>Comparado com {nomeDoMes(conferencia.mesAnterior)}: {conferencia.novos} itens novos, {conferencia.sumiram} que não aparecem mais, {conferencia.precosQueMudaramMuito} com preço mudado em mais de 30%.</Text>
         ) : <Text style={estilos.detalhe}>Primeira importação: não há mês anterior para comparar.</Text>}
         <Text style={estilos.detalhe}>Composições com a divisão material e mão de obra diferente do custo oficial: {conferencia.divergentes}.</Text>
-      </View>
+      </Quadro>
       {conferencia.avisos.length === 0 ? <Faixa texto="Nada estranho encontrado. Confira os números e importe." /> : conferencia.avisos.map((aviso) => <Faixa key={aviso.texto} tom={aviso.gravidade === 'atencao' ? 'alerta' : 'info'} texto={aviso.texto} />)}
       {conferencia.maioresVariacoes.length > 0 ? (
         <View style={{ gap: 6 }}>
@@ -263,7 +264,10 @@ function ConferenciaCartao({ conferencia }: { conferencia: Conferencia }) {
 }
 
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 14, gap: 4 },
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  parte: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
+  marcada: { backgroundColor: tema.tinta },
+  parteTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 24 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },

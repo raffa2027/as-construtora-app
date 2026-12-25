@@ -72,8 +72,8 @@ export function FluxoTela() {
           ]}
         />
         <View style={estilos.linha}>
-          <View style={{ flex: 1, flexBasis: 0 }}><CampoData rotulo="De" valor={de} onChange={(valor) => { setDe(valor); setAtalho('outro') }} /></View>
-          <View style={{ flex: 1, flexBasis: 0 }}><CampoData rotulo="Até" valor={ate} onChange={(valor) => { setAte(valor); setAtalho('outro') }} /></View>
+          <View style={{ flex: 1, flexBasis: 0 }}><CampoData dica="" rotulo="De" valor={de} onChange={(valor) => { setDe(valor); setAtalho('outro') }} /></View>
+          <View style={{ flex: 1, flexBasis: 0 }}><CampoData dica="" rotulo="Até" valor={ate} onChange={(valor) => { setAte(valor); setAtalho('outro') }} /></View>
         </View>
         {obrasDoFluxo.length + (temSemObra ? 1 : 0) > 1 ? (
           <Seletor rotulo="Obra" valor={obraId || null} permitirVazio rotuloVazio="Todas as obras" opcoes={[...obrasDoFluxo.map(([valor, rotulo]) => ({ valor, rotulo })), ...(temSemObra ? [{ valor: SEM_OBRA, rotulo: 'Empresa (sem obra)' }] : [])]} onChange={(valor) => setObraId(valor ?? '')} />

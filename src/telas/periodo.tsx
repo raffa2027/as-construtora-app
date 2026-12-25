@@ -63,8 +63,8 @@ export function FiltroDePeriodo({ periodo }: { periodo: Periodo }) {
         ]}
       />
       <View style={estilos.linha}>
-        <View style={{ flex: 1, flexBasis: 0 }}><CampoData rotulo="De" valor={periodo.de} onChange={periodo.mudarDe} /></View>
-        <View style={{ flex: 1, flexBasis: 0 }}><CampoData rotulo="Até" valor={periodo.ate} onChange={periodo.mudarAte} /></View>
+        <View style={{ flex: 1, flexBasis: 0 }}><CampoData dica="" rotulo="De" valor={periodo.de} onChange={periodo.mudarDe} /></View>
+        <View style={{ flex: 1, flexBasis: 0 }}><CampoData dica="" rotulo="Até" valor={periodo.ate} onChange={periodo.mudarAte} /></View>
       </View>
     </View>
   )

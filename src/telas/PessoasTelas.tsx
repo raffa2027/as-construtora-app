@@ -24,7 +24,7 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, type BaseDados, type PapelPessoa, type Pessoa } from '@/domain/tipos'
+import { ROTULO_PAPEL, type BaseDados, type PapelPessoa, type Pessoa, type TipoPessoa } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
 import { Botao, Campo, CampoDecimal, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
@@ -60,6 +60,11 @@ const ABAS_DE_PARCEIROS: { chave: string; nome: string; papeis: PapelPessoa[] }[
   { chave: 'equipe', nome: 'Equipe técnica', papeis: ['ENGENHEIRO', 'ENCARREGADO'] },
   { chave: 'vendas', nome: 'Vendas', papeis: ['CORRETOR', 'CORRESPONDENTE'] },
 ]
+
+/** No formulário, os mesmos grupos das abas, sem o "Todos". */
+const GRUPOS_DE_PARCEIROS = ABAS_DE_PARCEIROS.slice(1)
+const NOME_CURTO_DO_PAPEL: Partial<Record<PapelPessoa, string>> = { MATERIAL: 'Fornecedor', CORRESPONDENTE: 'Correspondente' }
+const TIPOS_NA_ORDEM: [TipoPessoa, string][] = [['PF', 'Física'], ['EMPRESA', 'Empresa'], ['MEI', 'MEI']]
 
 function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
   if (campo === 'cpf') return formatarCpf(texto)
@@ -219,7 +224,6 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   }
   const vinculado = (pessoa?.usuarioId ? base.usuarios.find((item) => item.id === pessoa.usuarioId) : undefined)
     ?? base.usuarios.find((item) => pessoa && item.fornecedorId === pessoa.id)
-  const juridica = rascunho.tipoPessoa !== 'PF'
   const abrirOuFechar = (parte: string) => setPartes((lista) => (lista.includes(parte) ? lista.filter((item) => item !== parte) : [...lista, parte]))
   const camposDePagamento = campos.filter((campo) => campo.grupo === 'pagamento')
   const resumoDoPagamento = rascunho.pix.trim() ? `Pix: ${rascunho.pix.trim()}` : rascunho.banco.trim() || 'Não informado'
@@ -276,45 +280,42 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Quadro titulo="Que parceiro é">
         {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          {PAPEIS_PESSOA.filter((papel) => administrador || !PAPEIS_SO_ADMINISTRADOR.includes(papel) || rascunho.papeis.includes(papel)).map((papel) => {
-            const marcado = rascunho.papeis.includes(papel)
-            return (
-              <Pressable
-                key={papel}
-                disabled={!podeLancar}
-                testID={`papel-${papel}`}
-                onPress={() => definir('papeis', alternarPapel(rascunho.papeis, papel))}
-                style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.tinta : tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.tinta, paddingHorizontal: 12 }}
-              >
-                <Text numberOfLines={1} style={{ color: marcado ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>
-              </Pressable>
-            )
-          })}
+        {GRUPOS_DE_PARCEIROS.map((grupo) => {
+          const papeis = grupo.papeis.filter((papel) => administrador || !PAPEIS_SO_ADMINISTRADOR.includes(papel) || rascunho.papeis.includes(papel))
+          if (papeis.length === 0) return null
+          return (
+            <View key={grupo.chave} style={{ gap: 4 }}>
+              <Text style={estilos.grupo}>{grupo.nome}</Text>
+              <View style={estilos.grade}>
+                {papeis.map((papel) => {
+                  const marcado = rascunho.papeis.includes(papel)
+                  return (
+                    <Pressable
+                      key={papel} disabled={!podeLancar} testID={`papel-${papel}`}
+                      accessibilityRole="checkbox" accessibilityState={{ checked: marcado, disabled: !podeLancar }} accessibilityLabel={ROTULO_PAPEL[papel]}
+                      onPress={() => definir('papeis', alternarPapel(rascunho.papeis, papel))}
+                      style={[estilos.opcao, marcado && estilos.opcaoMarcada]}
+                    >
+                      <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.opcaoTexto, marcado && { color: tema.branco }]}>{`${marcado ? '✓ ' : ''}${NOME_CURTO_DO_PAPEL[papel] ?? ROTULO_PAPEL[papel]}`}</Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+            </View>
+          )
+        })}
+      </Quadro>
+      <Quadro titulo="Pessoa">
+        <View style={estilos.chave}>
+          {TIPOS_NA_ORDEM.map(([tipo, nome]) => (
+            <Pressable
+              key={tipo} accessibilityRole="radio" accessibilityState={{ selected: rascunho.tipoPessoa === tipo, disabled: !podeLancar }} disabled={!podeLancar}
+              testID={`tipo-${tipo}`} onPress={() => definir('tipoPessoa', tipo)} style={[estilos.parte, rascunho.tipoPessoa === tipo && estilos.opcaoMarcada]}
+            >
+              <Text style={[estilos.opcaoTexto, rascunho.tipoPessoa === tipo && { color: tema.branco }]}>{nome}</Text>
+            </Pressable>
+          ))}
         </View>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!podeLancar}
-            testID="tipo-PF"
-            onPress={() => definir('tipoPessoa', 'PF')}
-            style={{ flex: 1, height: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: rascunho.tipoPessoa === 'PF' ? tema.tinta : tema.branco, borderWidth: 1.5, borderColor: tema.tinta }}
-          >
-            <Text numberOfLines={1} style={{ color: rascunho.tipoPessoa === 'PF' ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa física</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!podeLancar}
-            testID="tipo-PJ"
-            onPress={() => definir('tipoPessoa', rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
-            style={{ flex: 1, height: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: juridica ? tema.tinta : tema.branco, borderWidth: 1.5, borderColor: tema.tinta }}
-          >
-            <Text numberOfLines={1} style={{ color: juridica ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa jurídica</Text>
-          </Pressable>
-        </View>
-        {juridica ? (
-          <Interruptor rotulo="É MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
-        ) : null}
       </Quadro>
       <Quadro titulo="Dados">
         {campos.filter((campo) => campo.grupo !== 'pagamento').map(desenharCampo)}
@@ -356,6 +357,14 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
 }
 
 const estilos = StyleSheet.create({
+  grupo: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 },
+  grade: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 },
+  // Duas colunas iguais; um grupo com uma opção só ocupa a primeira.
+  opcao: { width: '49%', height: 40, borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  opcaoMarcada: { backgroundColor: tema.tinta },
+  opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden' },
+  parte: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   abas: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
   abaMarcada: { borderBottomColor: tema.tinta },

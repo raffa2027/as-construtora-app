@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { contaParaBaixa, contasDeContrato, desfazerBaixaDeContrato, registrarBaixa } from '@/domain/baixa'
+import { contaParaBaixa, contasDeContrato, desfazerPagamento, pagamentosRealizados, registrarBaixa } from '@/domain/baixa'
 import type { BaseDados, ContratoEmpreitada, Pessoa, Relogio } from '@/domain/tipos'
 
 let n = 0
@@ -48,9 +48,15 @@ describe('baixa no Contas a pagar', () => {
     expect(contaParaBaixa(resto.base, admin, 'empreitada-c1-p2', HOJE)?.situacao).toBe('paga')
     expect(registrarBaixa(resto.base, admin, 'empreitada-c1-p2', entrada(1), relogio).ok).toBe(false)
 
-    const desfeito = desfazerBaixaDeContrato(resto.base, admin, 'empreitada-c1-p2')
+    // Os dois pagamentos aparecem como pagos, do mais novo para o mais antigo.
+    const pagos = pagamentosRealizados(resto.base, admin, HOJE)
+    expect(pagos.map((item) => [item.valor, item.total, item.falta, item.situacao])).toEqual([[250, 400, 0, 'Quitação'], [150, 400, 0, 'Pagamento parcial · 1º pagamento']])
+    expect(pagamentosRealizados(parte.base, admin, HOJE)[0]).toMatchObject({ valor: 150, falta: 250, situacao: 'Pagamento parcial · 1º pagamento' })
+
+    // Desfaz um pagamento por vez.
+    const desfeito = desfazerPagamento(resto.base, admin, pagos[0]!.chave)
     if (!desfeito.ok) throw new Error(desfeito.erro)
-    expect(desfeito.base.pagamentosEmpreitada).toEqual([])
+    expect(contaParaBaixa(desfeito.base, admin, 'empreitada-c1-p2', HOJE)).toMatchObject({ pago: 150, falta: 250 })
   })
 
   it('empreitada sem parcelas vira uma conta só, que vence na data final ou na de início', () => {
@@ -63,7 +69,9 @@ describe('baixa no Contas a pagar', () => {
     const pago = registrarBaixa(comFinal, admin, 'empreitada-c1-unica', entrada(1000), relogio)
     if (!pago.ok) throw new Error(pago.erro)
     expect(contaParaBaixa(pago.base, admin, 'empreitada-c1-unica', HOJE)?.situacao).toBe('paga')
-    const desfeito = desfazerBaixaDeContrato(pago.base, admin, 'empreitada-c1-unica')
+    const unico = pagamentosRealizados(pago.base, admin, HOJE)[0]!
+    expect(unico.situacao).toBeNull()
+    const desfeito = desfazerPagamento(pago.base, admin, unico.chave)
     expect(desfeito.ok && desfeito.base.pagamentosEmpreitada).toEqual([])
   })
 
@@ -72,6 +80,9 @@ describe('baixa no Contas a pagar', () => {
     expect(chaves(base, admin)).toEqual(['empreitada-c1-p1', 'empreitada-c1-p2', 'empreitada-c1-p3'])
     expect(chaves(base, eng)).toEqual([])
     expect(registrarBaixa(base, eng, 'empreitada-c1-p1', entrada(10), relogio).ok).toBe(false)
+    const pago = registrarBaixa(base, admin, 'empreitada-c1-p1', entrada(10), relogio)
+    if (!pago.ok) throw new Error(pago.erro)
+    expect(pagamentosRealizados(pago.base, eng, HOJE)).toEqual([])
   })
 
   it('o alerta de parcela leva ao Contas a pagar', () => {

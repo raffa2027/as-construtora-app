@@ -1,12 +1,9 @@
-import { parcelasDeCompraParaPagar } from '@/domain/condicoesPagamento'
+import { parcelasDeCompraParaPagar, planoDoPedido } from '@/domain/condicoesPagamento'
 import { formatarMoeda } from '@/domain/datas'
-import {
-  desfazerBaixaDaParcelaDeEmpreitada, diasParaOPrazo, parcelasDeEmpreitadaParaPagar, podePagarEmpreitada,
-  registrarPagamentoEmpreitada, SO_ADMIN_PAGA_EMPREITADA, tituloDoContrato, type SituacaoParcela,
-} from '@/domain/empreitadas'
-import { desfazerBaixaDaParcelaDeServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, registrarPagamentoServico, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
+import { diasParaOPrazo, excluirPagamentoEmpreitada, parcelasDeEmpreitadaParaPagar, podePagarEmpreitada, registrarPagamentoEmpreitada, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
+import { excluirPagamentoServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, registrarPagamentoServico, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import type { Resultado } from '@/domain/operacoes'
-import { comprasAPagarNaEntrega, desfazerBaixaDaParcelaDeCompra, registrarPagamentoCompra } from '@/domain/pagamentosCompra'
+import { comprasAPagarNaEntrega, excluirPagamentoCompra, podePagarCompra, registrarPagamentoCompra, saldosDosPedidos } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import type { ArquivoRevisao, BaseDados, ContratoEmpreitada, Relogio } from '@/domain/tipos'
 
@@ -146,24 +143,92 @@ export function registrarBaixa(base: BaseDados, usuarioId: string, chave: string
   return { ok: false, erro: 'Conta não encontrada.' }
 }
 
-/** Apaga o pagamento registrado na conta, que volta a ficar em aberto. */
-export function desfazerBaixaDeContrato(base: BaseDados, usuarioId: string, chave: string): Resultado {
-  for (const contrato of base.contratosServico) {
-    const parcela = contrato.parcelas.find((item) => chave === `servico-${contrato.id}-${item.id}`)
-    if (parcela) return desfazerBaixaDaParcelaDeServico(base, usuarioId, contrato.id, parcela.id)
+export type PagamentoRealizado = {
+  chave: string
+  tipo: ContaDeContrato['tipo']
+  titulo: string
+  /** "Parcela 2", "Valor do contrato", "Pedido" ou "Pagamento avulso". */
+  parcela: string
+  documento: string
+  obraId: string
+  rota: string
+  data: string
+  valor: number
+  observacao: string
+  comprovantes: number
+  /** Valor combinado da conta que este pagamento quita (no todo ou em parte). Zero no pagamento avulso. */
+  total: number
+  /** O que ainda falta hoje nessa conta. */
+  falta: number
+  /** Nulo quando um pagamento só quitou a conta, ou no avulso. */
+  situacao: string | null
+}
+
+type Lancamento = { id: string; conta: string; tipo: ContaDeContrato['tipo']; titulo: string; parcela: string; documento: string; obraId: string; rota: string; data: string; valor: number; observacao: string; comprovantes: number; criadoEm: string; total: number; falta: number }
+
+/** Todo pagamento feito em contrato ou pedido, inclusive o que pagou só parte, do mais novo para o mais antigo. */
+export function pagamentosRealizados(base: BaseDados, usuarioId: string, hoje: string): PagamentoRealizado[] {
+  const contas = new Map(contasDeContrato(base, usuarioId, hoje).map((item) => [item.chave, item]))
+  const lancamentos: Lancamento[] = []
+  const lancar = (conta: string, pagamento: { id: string; data: string; valor: number; observacao: string; anexos: unknown[]; criadoEm: string }, dados: Pick<Lancamento, 'tipo' | 'titulo' | 'documento' | 'obraId' | 'rota'>, reserva?: { parcela: string; total: number; falta: number }) => {
+    const achada = contas.get(conta)
+    lancamentos.push({
+      ...dados, id: pagamento.id, conta: achada || reserva ? conta : '', parcela: achada?.parcela ?? reserva?.parcela ?? 'Pagamento avulso',
+      total: achada?.valor ?? reserva?.total ?? 0, falta: achada?.falta ?? reserva?.falta ?? 0,
+      data: pagamento.data, valor: pagamento.valor, observacao: pagamento.observacao, comprovantes: pagamento.anexos.length, criadoEm: pagamento.criadoEm,
+    })
   }
-  for (const contrato of base.contratosEmpreitada) {
-    if (chave === `empreitada-${contrato.id}-unica`) {
-      if (!podePagarEmpreitada(base, usuarioId, contrato.obraId)) return { ok: false, erro: SO_ADMIN_PAGA_EMPREITADA }
-      if (!base.pagamentosEmpreitada.some((item) => item.contratoId === contrato.id)) return { ok: false, erro: 'Este contrato não tem pagamento.' }
-      return { ok: true, base: { ...base, pagamentosEmpreitada: base.pagamentosEmpreitada.filter((item) => item.contratoId !== contrato.id) } }
+
+  // Quem pode pagar um contrato de equipe é quem vê as parcelas dele.
+  const equipes = new Set(parcelasDeServicoParaPagar(base, usuarioId, hoje).map((item) => item.contrato.id))
+  for (const contrato of base.contratosServico.filter((item) => equipes.has(item.id))) {
+    const dados = { tipo: 'equipe técnica' as const, titulo: `${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`, documento: tituloDoContratoServico(contrato.numero), obraId: contrato.obraId, rota: `/andamento/${contrato.obraId}/equipe/${contrato.id}` }
+    for (const pagamento of contrato.pagamentos) lancar(`servico-${contrato.id}-${pagamento.parcelaId}`, pagamento, dados)
+  }
+
+  for (const pagamento of base.pagamentosEmpreitada) {
+    const contrato = base.contratosEmpreitada.find((item) => item.id === pagamento.contratoId)
+    if (!contrato || !podePagarEmpreitada(base, usuarioId, contrato.obraId)) continue
+    const dados = { tipo: 'empreitada' as const, titulo: `${nomeDe(base, contrato.empreiteiroId, 'Empreiteiro')} · ${contrato.atividade}`, documento: tituloDoContrato(contrato.numero), obraId: contrato.obraId, rota: rotaDaEmpreitada(contrato) }
+    lancar(contrato.parcelas.length === 0 ? `empreitada-${contrato.id}-unica` : `empreitada-${contrato.id}-${pagamento.parcelaId}`, pagamento, dados)
+  }
+
+  const saldos = saldosDosPedidos(base)
+  for (const pagamento of base.pagamentosCompra) {
+    if (!podePagarCompra(base, usuarioId, pagamento.obraId)) continue
+    const saldo = saldos.find((item) => item.pedido.obraId === pagamento.obraId && item.pedido.numero === pagamento.numeroPedido)
+    if (!saldo) continue
+    const plano = planoDoPedido(base, pagamento.obraId, pagamento.numeroPedido)
+    const dados = { tipo: 'material' as const, titulo: `${nomeDe(base, saldo.pedido.fornecedorId ?? '', 'Fornecedor')} · ${tituloDoPedido(pagamento.numeroPedido)}`, documento: tituloDoPedido(pagamento.numeroPedido), obraId: pagamento.obraId, rota: `/andamento/${pagamento.obraId}/compras/${saldo.pedido.id}` }
+    // Sem combinado, a conta é o pedido inteiro.
+    if (plano) lancar(`compra-${plano.id}-${pagamento.parcelaId}`, pagamento, dados)
+    else lancar(`pedido-${saldo.pedido.id}`, pagamento, dados, { parcela: 'Pedido', total: saldo.total, falta: saldo.aPagar })
+  }
+
+  const antigoPrimeiro = [...lancamentos].sort((a, b) => a.data.localeCompare(b.data) || a.criadoEm.localeCompare(b.criadoEm))
+  const acumulado = new Map<string, { quantos: number; soma: number }>()
+  return antigoPrimeiro.map((item): PagamentoRealizado => {
+    let situacao: string | null = null
+    if (item.conta) {
+      const antes = acumulado.get(item.conta) ?? { quantos: 0, soma: 0 }
+      const agora = { quantos: antes.quantos + 1, soma: arredondar(antes.soma + item.valor) }
+      acumulado.set(item.conta, agora)
+      const quitou = agora.soma >= item.total - 0.004
+      if (!quitou) situacao = `Pagamento parcial · ${agora.quantos}º pagamento`
+      else if (agora.quantos > 1) situacao = 'Quitação'
     }
-    const parcela = contrato.parcelas.find((item) => chave === `empreitada-${contrato.id}-${item.id}`)
-    if (parcela) return desfazerBaixaDaParcelaDeEmpreitada(base, usuarioId, contrato.id, parcela.id)
-  }
-  for (const plano of base.planosPagamentoCompra) {
-    const parcela = plano.parcelas.find((item) => chave === `compra-${plano.id}-${item.id}`)
-    if (parcela) return desfazerBaixaDaParcelaDeCompra(base, usuarioId, plano.obraId, plano.numeroPedido, parcela.id)
-  }
-  return { ok: false, erro: 'Conta não encontrada.' }
+    return {
+      chave: `${item.tipo}|${item.id}`, tipo: item.tipo, titulo: item.titulo, parcela: item.parcela, documento: item.documento, obraId: item.obraId, rota: item.rota,
+      data: item.data, valor: item.valor, observacao: item.observacao, comprovantes: item.comprovantes, total: item.total, falta: item.falta, situacao,
+    }
+  }).reverse()
+}
+
+/** Apaga um pagamento; o que ele cobria volta a ficar em aberto. */
+export function desfazerPagamento(base: BaseDados, usuarioId: string, chave: string): Resultado {
+  const [tipo, id = ''] = chave.split('|')
+  if (tipo === 'empreitada') return excluirPagamentoEmpreitada(base, usuarioId, id)
+  if (tipo === 'material') return excluirPagamentoCompra(base, usuarioId, id)
+  const contrato = base.contratosServico.find((item) => item.pagamentos.some((pagamento) => pagamento.id === id))
+  return contrato ? excluirPagamentoServico(base, usuarioId, contrato.id, id) : { ok: false, erro: 'Pagamento não encontrado.' }
 }

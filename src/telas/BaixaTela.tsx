@@ -10,6 +10,7 @@ import type { ArquivoRevisao } from '@/domain/tipos'
 import { EscolherAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, SemPermissao, Tela } from '@/ui/componentes'
+import { confirmar } from '@/ui/confirmar'
 import { ficha } from '@/ui/ficha'
 import { tema } from '@/ui/tema'
 import { Text } from '@/ui/texto'
@@ -38,6 +39,8 @@ export function BaixaTela({ chave }: { chave: string }) {
     const iso = interpretarData(data)
     const numero = interpretarNumero(valor)
     const resultado = registrarBaixa(base!, usuario!.id, chave, { data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao, anexos }, relogio)
+    const sobra = resultado.ok && typeof numero === 'number' ? Math.round((conta!.falta - numero) * 100) / 100 : 0
+    if (sobra > 0 && !(await confirmar('Pagamento parcial', `Vão ficar ${formatarMoeda(sobra)} em aberto. Confirma?`, 'Confirmar', 'Cancelar'))) return
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok) router.back()
   }

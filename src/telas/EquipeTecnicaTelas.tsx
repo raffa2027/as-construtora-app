@@ -14,11 +14,14 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import type { ArquivoRevisao, BaseDados, ContratoServico, FuncaoServico } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { semGritar } from '@/domain/nomes'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoValor, Cartao, Faixa, SemPermissao, Seletor, Tela, Vazio } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoValor, Faixa, SemPermissao, Seletor, Tela, Vazio } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { MenuLateral } from '@/ui/menuLateral'
 import { Text } from '@/ui/texto'
+import { Quadro, Secao } from '@/ui/quadro'
+import { Etiqueta } from '@/ui/lista'
 import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
@@ -30,6 +33,19 @@ function numero(texto: string): number {
 function data(texto: string): string {
   const iso = interpretarData(texto)
   return iso && iso !== 'invalida' ? iso : ''
+}
+
+function Valores({ itens }: { itens: [string, number][] }) {
+  return (
+    <View style={estilos.valores}>
+      {itens.map(([rotulo, valor]) => (
+        <View key={rotulo} style={{ flex: 1 }}>
+          <Text style={estilos.detalhe}>{rotulo}</Text>
+          <Text style={estilos.nome} numberOfLines={1} adjustsFontSizeToFit>{formatarMoeda(valor)}</Text>
+        </View>
+      ))}
+    </View>
+  )
 }
 
 function useObraDaEquipe(base: BaseDados, obraId: string) {
@@ -49,22 +65,28 @@ export function ListaEquipeTecnica({ obraId }: { obraId: string }) {
   const contratos = contratosServicoDaObra(base, obraId)
   const hoje = hojeLocal()
   return (
-    <Tela titulo="Equipe técnica" subtitulo={obra.nome} lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
-      <Text style={estilos.detalhe}>Contratos de prestação de serviço do engenheiro e do encarregado, com as parcelas mensais e as gratificações. Só o administrador vê esta tela.</Text>
-      <Botao rotulo="Novo contrato" onPress={() => router.push(`/andamento/${obraId}/equipe/novo`)} />
-      {contratos.length === 0 ? <Vazio titulo="Nenhum contrato" texto="Cadastre o contrato do engenheiro ou do encarregado desta obra." /> : null}
-      {contratos.map((contrato) => {
-        const atrasadas = parcelasDoContratoServico(contrato, hoje).filter((linha) => linha.situacao === 'atrasada').length
-        return (
-          <Cartao
-            key={contrato.id}
-            titulo={`${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`}
-            detalhe={`${tituloDoContratoServico(contrato.numero)} · ${formatarMoeda(contrato.valorMensal)} por mês · pago ${formatarMoeda(pagoDoContratoServico(contrato))} de ${formatarMoeda(contrato.valor)}`}
-            detalhe2={[atrasadas ? `${atrasadas} parcela(s) atrasada(s)` : '', contrato.anexos.length === 0 ? 'Sem o contrato assinado' : ''].filter(Boolean).join(' · ') || undefined}
-            onPress={() => router.push(`/andamento/${obraId}/equipe/${contrato.id}`)}
-          />
-        )
-      })}
+    <Tela titulo="Equipe técnica" subtitulo={semGritar(obra.nome)} tituloMenor subtituloDiscreto compacto={false} filete lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+      <View style={{ gap: 8 }}>
+        <Botao rotulo="Novo contrato" onPress={() => router.push(`/andamento/${obraId}/equipe/novo`)} />
+        <Text style={estilos.detalhe}>Contratos do engenheiro e do encarregado, com as parcelas mensais e as gratificações. Só o administrador vê.</Text>
+        {contratos.length === 0 ? <Vazio titulo="Nenhum contrato" texto="Cadastre o contrato do engenheiro ou do encarregado desta obra." /> : null}
+        {contratos.map((contrato) => {
+          const atrasadas = parcelasDoContratoServico(contrato, hoje).filter((linha) => linha.situacao === 'atrasada').length
+          const pago = pagoDoContratoServico(contrato)
+          return (
+            <Pressable key={contrato.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/equipe/${contrato.id}`)}>
+              <Quadro
+                titulo={`${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`}
+                direita={atrasadas ? <Etiqueta texto={`${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}`} tom="ruim" /> : undefined}
+              >
+                <Text style={estilos.detalhe}>{`${tituloDoContratoServico(contrato.numero)} · ${formatarDataIso(contrato.inicio)} a ${formatarDataIso(contrato.fim)}`}</Text>
+                <Valores itens={[['Por mês', contrato.valorMensal], ['Pago', pago], ['Falta', Math.max(0, contrato.valor - pago)]]} />
+                {contrato.anexos.length === 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Sem o contrato assinado" tom="ruim" /></View> : null}
+              </Quadro>
+            </Pressable>
+          )
+        })}
+      </View>
     </Tela>
   )
 }
@@ -105,7 +127,7 @@ function Novo({ base, obraId }: { base: BaseDados; obraId: string }) {
   }
 
   return (
-    <Tela titulo="Novo contrato de serviço" subtitulo={obra?.nome}>
+    <Tela titulo="Novo contrato de serviço" subtitulo={semGritar(obra?.nome ?? '')} tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 10 }}>
         <Seletor rotulo="Função" valor={funcao} opcoes={[{ valor: 'engenheiro', rotulo: 'Engenheiro' }, { valor: 'encarregado', rotulo: 'Encarregado' }]} onChange={(v) => { setFuncao(v as FuncaoServico); setPessoaId('') }} />
         <Seletor
@@ -117,11 +139,10 @@ function Novo({ base, obraId }: { base: BaseDados; obraId: string }) {
         <CampoData rotulo="Data final" valor={fim} onChange={setFim} erro={formulario.erros.fim} dica="Uma parcela por mês, no mesmo dia do início, até esta data." />
         {previa.ok ? <Text style={estilos.detalhe}>{previa.datas.length} parcela(s) mensais · total {formatarMoeda(previa.total)}</Text> : null}
         <Campo rotulo="Observação (opcional)" valor={obs} onChange={setObs} multilinha />
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Contrato assinado</Text>
+        <Quadro titulo="Contrato assinado">
           {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
-        </View>
+        </Quadro>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar contrato'} onPress={salvar} desabilitado={formulario.salvando} />
       </View>
@@ -136,6 +157,9 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const gratificacaoForm = useFormulario()
   const edicaoForm = useFormulario()
   const [editando, setEditando] = useState(false)
+  const [abertas, setAbertas] = useState<string[]>([])
+  const aberta = (secao: string) => abertas.includes(secao)
+  const alternar = (secao: string) => () => setAbertas((atual) => (atual.includes(secao) ? atual.filter((item) => item !== secao) : [...atual, secao]))
   const [ePessoa, setEPessoa] = useState(contrato.pessoaId)
   const [eMensal, setEMensal] = useState(mascararValor(String(Math.round(contrato.valorMensal * 100))))
   const [eInicio, setEInicio] = useState(formatarDataIso(contrato.inicio))
@@ -149,6 +173,9 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const hoje = hojeLocal()
   const parcelas = parcelasDoContratoServico(contrato, hoje)
   const pago = pagoDoContratoServico(contrato)
+  const proxima = parcelas.find((linha) => linha.situacao !== 'paga')
+  const pagas = parcelas.filter((linha) => linha.situacao === 'paga').length
+  const semComprovante = contrato.pagamentos.some((item) => item.anexos.length === 0)
   const abrir = (anexoId: string) => router.push(`/andamento/${contrato.obraId}/equipe/anexo/${anexoId}`)
 
   const temLancamento = contrato.pagamentos.length > 0 || contrato.gratificacoes.length > 0
@@ -191,19 +218,20 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   }
 
   return (
-    <Tela titulo={`${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`} subtitulo={`${obra?.nome ?? ''} · ${tituloDoContratoServico(contrato.numero)}`}>
-      <View style={{ gap: 12 }}>
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Combinado</Text>
-          <Text style={estilos.detalhe}>{formatarMoeda(contrato.valorMensal)} por mês · de {formatarDataIso(contrato.inicio)} a {formatarDataIso(contrato.fim)}</Text>
-          <Text style={estilos.detalhe}>Total {formatarMoeda(contrato.valor)} · pago {formatarMoeda(pago)} · saldo {formatarMoeda(Math.max(0, contrato.valor - pago))}</Text>
+    <Tela titulo={tituloDoContratoServico(contrato.numero)} subtitulo={semGritar(obra?.nome ?? '')} tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        <Quadro titulo={`${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`} direita={proxima?.situacao === 'atrasada' ? <Etiqueta texto="Atrasada" tom="ruim" /> : undefined}>
+          <Valores itens={[['Contrato', contrato.valor], ['Pago', pago], ['Falta', Math.max(0, contrato.valor - pago)]]} />
+          <Text style={estilos.detalhe}>{`${formatarMoeda(contrato.valorMensal)} por mês · ${formatarDataIso(contrato.inicio)} a ${formatarDataIso(contrato.fim)}`}</Text>
+          <Text style={estilos.detalhe}>{proxima ? `${proxima.situacao === 'atrasada' ? 'Parcela atrasada' : 'Próxima parcela'}: ${formatarDataIso(proxima.parcela.data)} · ${formatarMoeda(proxima.falta)}` : 'Todas as parcelas estão pagas.'}</Text>
+        </Quadro>
+
+        <Secao titulo="Combinado e edição" aberta={aberta('combinado')} onAlternar={alternar('combinado')}>
           {contrato.observacao ? <Text style={estilos.detalhe}>{contrato.observacao}</Text> : null}
           {!editando ? <Botao pequeno rotulo="Editar contrato" variante="secundario" onPress={abrirEdicao} testID="editar-contrato-servico" /> : null}
-        </View>
-
         {editando ? (
-          <View style={estilos.painel}>
-            <Text style={estilos.titulo}>Editar contrato</Text>
+          <View style={{ gap: 10 }}>
             <Text style={estilos.detalhe}>Parcelas que já têm pagamento não mudam. As outras são refeitas pelo novo valor e pelas novas datas.</Text>
             <Seletor
               rotulo="Parceiro" valor={ePessoa} opcoes={parceirosDaFuncao(base, contrato.funcao).map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => setEPessoa(v ?? contrato.pessoaId)}
@@ -218,16 +246,19 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
             <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} desabilitado={edicaoForm.salvando} />
           </View>
         ) : null}
+        </Secao>
 
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Contrato assinado</Text>
+        <Secao
+          titulo="Contrato assinado" aberta={aberta('assinado')} onAlternar={alternar('assinado')}
+          detalhe={contrato.anexos.length === 0 ? 'falta anexar' : `${contrato.anexos.length} ${contrato.anexos.length === 1 ? 'anexo' : 'anexos'}`}
+          alerta={contrato.anexos.length === 0}
+        >
           {contrato.anexos.length === 0 ? <Faixa tom="alerta" texto="Sem o contrato assinado. Anexe a foto ou o PDF." /> : null}
           {contrato.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} onRemover={() => removerAnexo(anexo.id)} />)}
           <EscolherAnexo aoEscolher={anexar} desabilitado={formulario.salvando} />
-        </View>
+        </Secao>
 
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Parcelas</Text>
+        <Secao titulo="Parcelas" aberta={aberta('parcelas')} onAlternar={alternar('parcelas')} detalhe={`${pagas} de ${parcelas.length} pagas`}>
           {parcelas.map((linha) => (
             <View key={linha.parcela.id} style={estilos.pagamento}>
               <Text style={estilos.nome}>{linha.parcela.rotulo} · {formatarMoeda(linha.parcela.valor)} · {formatarDataIso(linha.parcela.data)}</Text>
@@ -236,10 +267,13 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
               </Text>
             </View>
           ))}
-        </View>
+        </Secao>
 
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Pagamentos</Text>
+        <Secao
+          titulo="Pagamentos" aberta={aberta('pagamentos')} onAlternar={alternar('pagamentos')}
+          detalhe={semComprovante ? 'falta comprovante' : `${contrato.pagamentos.length} ${contrato.pagamentos.length === 1 ? 'feito' : 'feitos'}`}
+          alerta={semComprovante}
+        >
           {contrato.pagamentos.length === 0 ? <Text style={estilos.detalhe}>Nenhum pagamento registrado.</Text> : null}
           {contrato.pagamentos.map((item) => (
             <View key={item.id} style={estilos.pagamento}>
@@ -251,10 +285,9 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
             </View>
           ))}
           <Text style={estilos.detalhe}>Os pagamentos são registrados em Contas a pagar, no Financeiro.</Text>
-        </View>
+        </Secao>
 
-        <View style={estilos.painel}>
-          <Text style={estilos.titulo}>Gratificações · {formatarMoeda(gratificadoDoContratoServico(contrato))}</Text>
+        <Secao titulo="Gratificações" aberta={aberta('gratificacoes')} onAlternar={alternar('gratificacoes')} detalhe={formatarMoeda(gratificadoDoContratoServico(contrato))}>
           <Text style={estilos.detalhe}>Ficam fora do valor contratado e podem ser lançadas a qualquer momento, inclusive no fim da obra.</Text>
           {contrato.gratificacoes.map((item) => (
             <View key={item.id} style={estilos.pagamento}>
@@ -274,10 +307,9 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
             {gratificacaoForm.erro ? <Faixa tom="erro" texto={gratificacaoForm.erro} /> : null}
             <Botao rotulo={gratificacaoForm.salvando ? 'Salvando…' : 'Registrar gratificação'} onPress={gratificar} desabilitado={gratificacaoForm.salvando} />
           </View>
-        </View>
+        </Secao>
 
-        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        <Botao rotulo="Excluir contrato" variante="perigo" onPress={excluir} desabilitado={formulario.salvando} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Excluir contrato" hitSlop={8} onPress={excluir} disabled={formulario.salvando}><Text style={estilos.excluirContrato}>Excluir contrato</Text></Pressable>
       </View>
     </Tela>
   )
@@ -294,8 +326,8 @@ export function VerAnexoDoServico({ obraId, anexoId }: { obraId: string; anexoId
 }
 
 const estilos = StyleSheet.create({
-  painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 10 },
-  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  valores: { flexDirection: 'row', gap: 8 },
+  excluirContrato: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 8 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   pagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },

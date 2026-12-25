@@ -1,18 +1,18 @@
 import { useRouter } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatarMoeda } from '@/domain/datas'
-import { maoDeObraDaObra, podeAprovarContrato, podeProporContrato, podeVerContratos, ROTULO_SITUACAO_CONTRATO, tituloDoContrato } from '@/domain/empreitadas'
+import { maoDeObraDaObra, podeAprovarContrato, podeProporContrato, podeVerContratos, tituloDoContrato } from '@/domain/empreitadas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { SituacaoContrato } from '@/domain/tipos'
+import { semGritar } from '@/domain/nomes'
+import { EtiquetasDoContrato } from '@/telas/etiquetasDoContrato'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Tela } from '@/ui/componentes'
-import { Etiqueta, type Tom } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
-
-export const TOM_DO_CONTRATO: Record<SituacaoContrato, Tom> = { aguardando: 'atencao', aprovado: 'bom', devolvido: 'ruim' }
 
 function Valor({ legenda, valor, alerta }: { legenda: string; valor: number; alerta?: boolean }) {
   return (
@@ -42,43 +42,44 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Empreitadas"
-      subtitulo={obra.nome}
+      subtitulo={semGritar(obra.nome)}
+      tituloMenor
+      subtituloDiscreto
+      compacto={false}
+      filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>
-          O orçamento só prevê. O que vale é o contrato com o empreiteiro: o engenheiro propõe, o administrador aprova, e o contrato assinado vai em anexo. Os pagamentos são registrados pelo administrador.
-        </Text>
+      <View style={{ gap: 8 }}>
         {podePropor ? <Botao rotulo="Novo contrato de empreitada" onPress={() => abrir('novo')} testID="novo-contrato" /> : null}
-        <View style={[estilos.cartao, estilos.total]}>
-          <Text style={estilos.nome}>Total da obra</Text>
+        <Text style={estilos.detalhe}>O orçamento só prevê. O que vale é o contrato aprovado, com o assinado em anexo.</Text>
+        <Quadro titulo="Total da obra">
           <View style={estilos.valores}><Valor legenda="Orçado (previsão)" valor={mao.orcado} /><Valor legenda="Contratado" valor={mao.contratado} /></View>
           <View style={estilos.valores}>
             <Valor legenda="Pago" valor={mao.pago} />
             <Valor legenda={mao.contratado - mao.pago < 0 ? 'Pago acima do contrato' : 'Falta pagar'} valor={Math.abs(Math.round((mao.contratado - mao.pago) * 100) / 100)} alerta={mao.contratado - mao.pago < 0} />
           </View>
-        </View>
+        </Quadro>
         {etapas.length === 0 ? <Faixa texto="Nenhuma etapa desta obra tem empreitada orçada nem contrato ainda." /> : null}
         {etapas.map((item) => (
           <View key={item.etapa.id} style={{ gap: 8 }}>
-            <Text style={estilos.secao}>{item.etapa.nome}</Text>
-            <Text style={estilos.detalhe}>Orçado {formatarMoeda(item.orcado)} · Contratado {formatarMoeda(item.contratado)} · Pago {formatarMoeda(item.pago)}</Text>
+            <View style={estilos.etapa}>
+              <Text style={estilos.secao}>{item.etapa.nome}</Text>
+              <Text style={estilos.detalhe}>orçado {formatarMoeda(item.orcado)}</Text>
+            </View>
+            <Text style={estilos.detalhe}>Contratado {formatarMoeda(item.contratado)} · Pago {formatarMoeda(item.pago)}</Text>
             {item.contratado > item.orcado + 0.005 && item.orcado > 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Contratado acima do orçado" tom="atencao" /></View> : null}
             {item.contratos.length === 0 ? <Faixa texto="Sem contrato nesta etapa ainda." /> : null}
             {item.contratos.map((linha) => (
-              <Pressable key={linha.contrato.id} accessibilityRole="button" accessibilityLabel={`Abrir ${tituloDoContrato(linha.contrato.numero)}`} onPress={() => abrir(linha.contrato.id)} style={estilos.cartao}>
-                <Text style={estilos.nome}>{tituloDoContrato(linha.contrato.numero)} · {linha.contrato.atividade}</Text>
-                {linha.contrato.detalhe ? <Text style={estilos.detalhe}>{linha.contrato.detalhe}</Text> : null}
-                {linha.empreiteiro ? <Text style={estilos.detalhe}>{linha.empreiteiro}</Text> : null}
-                <View style={estilos.valores}>
-                  <Valor legenda="Contrato" valor={linha.contrato.valor} />
-                  <Valor legenda="Pago" valor={linha.pago} />
-                  <Valor legenda={linha.falta < 0 ? 'Acima' : 'Falta'} valor={Math.abs(linha.falta)} alerta={linha.falta < 0} />
-                </View>
-                <View style={estilos.etiquetas}>
-                  <Etiqueta texto={ROTULO_SITUACAO_CONTRATO[linha.contrato.situacao]} tom={TOM_DO_CONTRATO[linha.contrato.situacao]} />
-                  {linha.contrato.situacao === 'aprovado' && linha.contrato.anexos.length === 0 ? <Etiqueta texto="Sem contrato anexado" tom="ruim" /> : null}
-                </View>
+              <Pressable key={linha.contrato.id} accessibilityRole="button" accessibilityLabel={`Abrir ${tituloDoContrato(linha.contrato.numero)}`} onPress={() => abrir(linha.contrato.id)}>
+                <Quadro titulo={`${tituloDoContrato(linha.contrato.numero)} · ${linha.contrato.atividade}`} direita={<EtiquetasDoContrato contrato={linha.contrato} falta={linha.falta} />}>
+                  {linha.contrato.detalhe || linha.empreiteiro ? <Text style={estilos.detalhe}>{[linha.contrato.detalhe, linha.empreiteiro].filter(Boolean).join(' · ')}</Text> : null}
+                  <View style={estilos.valores}>
+                    <Valor legenda="Contrato" valor={linha.contrato.valor} />
+                    <Valor legenda="Pago" valor={linha.pago} />
+                    <Valor legenda={linha.falta < 0 ? 'Acima' : 'Falta'} valor={Math.abs(linha.falta)} alerta={linha.falta < 0} />
+                  </View>
+                  {linha.contrato.situacao === 'aprovado' && linha.contrato.anexos.length === 0 ? <View style={{ flexDirection: 'row' }}><Etiqueta texto="Sem contrato anexado" tom="ruim" /></View> : null}
+                </Quadro>
               </Pressable>
             ))}
           </View>
@@ -89,14 +90,11 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
 }
 
 const estilos = StyleSheet.create({
-  cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
-  total: { borderColor: tema.tinta },
   valores: { flexDirection: 'row', gap: 8 },
   valor: { flex: 1, gap: 2 },
-  etiquetas: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   legenda: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
-  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 6 },
-  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  etapa: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8, paddingBottom: 4, borderBottomWidth: 2, borderBottomColor: tema.tinta },
+  secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', flex: 1 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
 })

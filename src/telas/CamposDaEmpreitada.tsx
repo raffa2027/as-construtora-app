@@ -1,11 +1,14 @@
-import { useState } from 'react'
-import { View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { Pressable, View } from 'react-native'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeDaPessoa } from '@/domain/pedidos'
 import type { EmpreitadaOrcamento } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Seletor } from '@/ui/componentes'
+import { estilosDoTema } from '@/ui/estilosDoTema'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
 
 const relogio = relogioReal()
 /** Texto digitado antes de existir a escolha pelo cadastro: continua aparecendo na lista. */
@@ -14,7 +17,13 @@ const TEXTO_ANTIGO = 'texto-antigo'
 export type DadosDaEmpreitada = Pick<EmpreitadaOrcamento, 'atividade' | 'detalhe' | 'empreiteiroId'>
 
 /** Atividade (do cadastro, com busca), detalhe e empreiteiro de uma empreitada do orçamento. */
-export function CamposDaEmpreitada({ dados, editavel, onChange }: { dados: DadosDaEmpreitada; editavel: boolean; onChange: (parcial: Partial<DadosDaEmpreitada>) => void }) {
+export function CamposDaEmpreitada({ dados, editavel, onChange, aoLado }: {
+  dados: DadosDaEmpreitada
+  editavel: boolean
+  onChange: (parcial: Partial<DadosDaEmpreitada>) => void
+  /** O valor, que fica na mesma linha do empreiteiro. */
+  aoLado: ReactNode
+}) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const [nova, setNova] = useState<string | null>(null)
@@ -53,20 +62,33 @@ export function CamposDaEmpreitada({ dados, editavel, onChange }: { dados: Dados
 
   return (
     <View style={{ gap: 8 }}>
-      <Seletor rotulo="Atividade" valor={atual?.id ?? (dados.atividade ? TEXTO_ANTIGO : null)} opcoes={opcoes} onChange={escolher} editavel={editavel} comBusca mensagemVazia="Nenhuma atividade cadastrada. Cadastre uma nova abaixo." />
+      <Seletor baixo rotulo="Atividade" valor={atual?.id ?? (dados.atividade ? TEXTO_ANTIGO : null)} opcoes={opcoes} onChange={escolher} editavel={editavel} comBusca mensagemVazia="Nenhuma atividade cadastrada. Cadastre uma nova abaixo." />
       {editavel && podeCadastrarAtividade(base, usuario.id) ? (
         nova === null ? (
-          <Botao pequeno rotulo="Cadastrar nova atividade" variante="secundario" onPress={() => { setNova(''); formulario.setErro(null) }} />
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { setNova(''); formulario.setErro(null) }} style={estilos.link}>
+            <Text style={estilos.linkTexto}>+ Cadastrar nova atividade</Text>
+          </Pressable>
         ) : (
           <View style={{ gap: 8 }}>
-            <Campo rotulo="Nome da nova atividade" valor={nova} onChange={setNova} erro={formulario.erros.nome} />
+            <Campo baixo rotulo="Nome da nova atividade" valor={nova} onChange={setNova} erro={formulario.erros.nome} />
             <Botao pequeno rotulo="Salvar atividade" onPress={() => void cadastrar()} desabilitado={formulario.salvando} />
             <Botao pequeno rotulo="Cancelar" variante="fantasma" onPress={() => setNova(null)} />
           </View>
         )
       ) : null}
-      <Campo rotulo="Detalhe (opcional)" valor={dados.detalhe ?? ''} onChange={(detalhe) => onChange({ detalhe })} dica={editavel ? 'Por exemplo: bloco B ou térreo.' : undefined} editavel={editavel} />
-      <Seletor rotulo="Empreiteiro (opcional)" valor={dados.empreiteiroId} opcoes={naLista.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={(empreiteiroId) => onChange({ empreiteiroId })} permitirVazio editavel={editavel} mensagemVazia={semEmpreiteiro} />
+      <Campo baixo rotulo="Detalhe (opcional)" valor={dados.detalhe ?? ''} onChange={(detalhe) => onChange({ detalhe })} dica={editavel ? 'Por exemplo: bloco B ou térreo.' : undefined} editavel={editavel} />
+      <View style={estilos.linha}>
+        <View style={{ flex: 1.5 }}>
+          <Seletor baixo rotulo="Empreiteiro (opcional)" valor={dados.empreiteiroId} opcoes={naLista.map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))} onChange={(empreiteiroId) => onChange({ empreiteiroId })} permitirVazio editavel={editavel} mensagemVazia={semEmpreiteiro} />
+        </View>
+        <View style={{ flex: 1 }}>{aoLado}</View>
+      </View>
     </View>
   )
 }
+
+const estilos = estilosDoTema(() => ({
+  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  link: { alignSelf: 'flex-start', paddingVertical: 2 },
+  linkTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
+}))

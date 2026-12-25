@@ -229,6 +229,7 @@ export function Campo({
   erroAoSair,
   compacto,
   celula,
+  baixo,
   semRolar,
   aoSair,
   sufixo,
@@ -252,6 +253,8 @@ export function Campo({
   semMaiusculas?: boolean
   /** Uma linha só: rótulo à esquerda e campo estreito à direita. */
   compacto?: boolean
+  /** Título e campo menores, para formulários com vários campos lado a lado. */
+  baixo?: boolean
   /** Célula de tabela: só o campo, baixo, sem título, sufixo, dica nem erro. O título fica no cabeçalho da tabela. */
   celula?: boolean
   /** Ao tocar no campo, a tela fica parada (não rola até ele). */
@@ -302,7 +305,7 @@ export function Campo({
       autoCorrect={!senha && !semMaiusculas}
       placeholderTextColor={tema.apagado}
       selectTextOnFocus={selecionarAoFocar}
-      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}
+      style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, baixo && estilos.inputBaixo, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}
     />
   )
   const comAcessorio = acessorio ? (
@@ -313,16 +316,16 @@ export function Campo({
   ) : campoDeTexto
   if (celula) return <View ref={caixa}>{comAcessorio}</View>
   return (
-    <View ref={caixa} style={compacto ? estilos.campoCompacto : estilos.campo}>
-      <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto]}>{rotulo}</Text>
+    <View ref={caixa} style={compacto ? estilos.campoCompacto : [estilos.campo, baixo && estilos.campoBaixo]}>
+      <Text style={[estilos.rotulo, compacto && estilos.rotuloCompacto, baixo && estilos.rotuloBaixo]}>{rotulo}</Text>
       {sufixo === undefined ? (
         comAcessorio
       ) : (
         <View>
           {campoDeTexto}
           {valor ? (
-            <View pointerEvents="none" style={estilos.sufixoCaixa}>
-              <Text style={estilos.sufixoTexto}>
+            <View pointerEvents="none" style={[estilos.sufixoCaixa, baixo && estilos.sufixoCaixaBaixa]}>
+              <Text style={[estilos.sufixoTexto, baixo && { fontSize: 15 }]}>
                 <Text style={{ opacity: 0 }}>{valor}</Text>
                 {sufixo}
               </Text>
@@ -433,7 +436,10 @@ export function Seletor({
   compacto,
   mensagemVazia,
   comBusca,
+  baixo,
 }: {
+  /** Título e caixa menores, como o `baixo` do Campo. */
+  baixo?: boolean
   rotulo: string
   valor: string | null
   opcoes: { valor: string; rotulo: string }[]
@@ -459,17 +465,17 @@ export function Seletor({
   const visiveis = comBusca ? opcoes.filter((opcao) => palavras.every((palavra) => semAcento(opcao.rotulo).includes(palavra))) : opcoes
   const atual = opcoes.find((opcao) => opcao.valor === valor)?.rotulo ?? rotuloVazio ?? 'Selecionar'
   return (
-    <View style={compacto ? estilos.seletorLinha : estilos.campo}>
-      <Text style={compacto ? estilos.rotuloSeletorCompacto : estilos.rotulo}>{rotulo}</Text>
+    <View style={compacto ? estilos.seletorLinha : [estilos.campo, baixo && estilos.campoBaixo]}>
+      <Text style={compacto ? estilos.rotuloSeletorCompacto : [estilos.rotulo, baixo && estilos.rotuloBaixo]}>{rotulo}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={rotulo}
         testID={testID}
         disabled={!editavel}
         onPress={() => { setBusca(''); setAberto(true) }}
-        style={[estilos.input, estilos.seletor, compacto && estilos.seletorCaixaCompacta, !editavel && estilos.somenteLeitura]}
+        style={[estilos.input, estilos.seletor, compacto && estilos.seletorCaixaCompacta, baixo && estilos.inputBaixo, !editavel && estilos.somenteLeitura]}
       >
-        <Text style={[estilos.seletorTexto, compacto && estilos.seletorTextoCompacto, !valor && estilos.placeholder]}>{atual}</Text>
+        <Text numberOfLines={baixo ? 1 : undefined} style={[estilos.seletorTexto, (compacto || baixo) && estilos.seletorTextoCompacto, !valor && estilos.placeholder]}>{atual}</Text>
       </Pressable>
       {dica && !compacto ? <Text style={estilos.dica}>{dica}</Text> : null}
       {erro && !compacto ? <Text style={estilos.erro}>{erro}</Text> : null}
@@ -675,6 +681,10 @@ const estilos = estilosDoTema(() => ({
   campo: { gap: 6 },
   campoCompacto: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
   rotuloCompacto: { flex: 1 },
+  campoBaixo: { gap: 2 },
+  rotuloBaixo: { fontSize: 12 },
+  sufixoCaixaBaixa: { left: 10, right: 10 },
+  inputBaixo: { minHeight: 38, paddingVertical: 5, paddingHorizontal: 9, fontSize: 15 },
   inputCelula: { width: '100%', minHeight: 36, paddingVertical: 4, paddingHorizontal: 5, fontSize: 14, textAlign: 'right' },
   inputCompacto: { width: 96, minHeight: 40, paddingVertical: 6, textAlign: 'right' },
   erroCompacto: { width: '100%', textAlign: 'right' },

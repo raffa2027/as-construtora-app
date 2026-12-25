@@ -38,7 +38,7 @@ export const TOM_DA_SITUACAO: Record<SituacaoOrcamento | 'sem_orcamento', Tom> =
 
 const TIPOS_DE_CUSTO: { valor: TipoCustoProprio; rotulo: string }[] = [
   { valor: 'material', rotulo: 'Material' },
-  { valor: 'mao_de_obra', rotulo: 'Mão de obra' },
+  { valor: 'mao_de_obra', rotulo: 'Diária' },
   { valor: 'equipamento', rotulo: 'Equipamento' },
   { valor: 'outros', rotulo: 'Outros' },
 ]
@@ -67,7 +67,7 @@ function BarraDeFerramentas({ painel, onEscolher }: { painel: Painel | null; onE
             onPress={() => onEscolher(item.id)}
             style={({ pressed }) => [estilos.ferramenta, item.id !== 'busca' && estilos.ferramentaDivisa, ativo && estilos.ferramentaAtiva, pressed && { opacity: 0.7 }]}
           >
-            <Text style={[estilos.ferramentaTexto, ativo && { color: tema.sobrePrimaria }]}>{item.rotulo}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.ferramentaTexto, ativo && { color: tema.sobrePrimaria }]}>{item.rotulo}</Text>
           </Pressable>
         )
       })}
@@ -76,7 +76,7 @@ function BarraDeFerramentas({ painel, onEscolher }: { painel: Painel | null; onE
 }
 
 function etiquetaDoItem(item: ItemOrcamento): string {
-  if (item.origem === 'proprio') return 'Item próprio'
+  if (item.origem === 'proprio') return item.tipoCusto === 'mao_de_obra' ? 'Item próprio · Diária' : 'Item próprio'
   if (item.origem === 'insumo') return 'Insumo SINAPI'
   return item.modo === 'com_mao_de_obra' ? 'SINAPI · com mão de obra' : 'SINAPI · sem mão de obra'
 }
@@ -203,7 +203,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
     if (!unidade && tipoCusto !== 'mao_de_obra') return setErroProprio('Escolha a unidade na lista.')
     if (!(quantidade > 0)) return setErroProprio('Informe a quantidade.')
     if (!(preco > 0)) return setErroProprio('Informe o preço.')
-    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: tipoCusto === 'mao_de_obra' ? '' : unidade, quantidade, preco, tipoCusto })])
+    trocarItens((itens) => [...itens, itemProprio({ id: relogio.novoId(), descricao: nome, unidade: tipoCusto === 'mao_de_obra' ? 'diária' : unidade, quantidade, preco, tipoCusto })])
     setDescricao('')
     setUnidade('')
     setTipoCusto(null)
@@ -287,10 +287,12 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
 
   const situacao = mostrado?.situacao ?? 'sem_orcamento'
   const rodape = editavel ? (
-    <View style={{ gap: 8 }}>
-      {sujo ? <Text style={estilos.detalhe}>Há alterações não salvas. Elas ficam guardadas aqui como rascunho.</Text> : null}
-      <Botao rotulo={sujo ? 'Salvar etapa' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" />
-      {mostrado ? <Botao rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /> : null}
+    <View style={{ gap: 6 }}>
+      {sujo ? <Text style={estilos.meta}>Há alterações não salvas, guardadas como rascunho.</Text> : null}
+      <View style={estilos.linhaDoForm}>
+        <View style={{ flex: 1 }}><Botao pequeno rotulo={sujo ? 'Salvar etapa' : 'Salvo'} onPress={() => void salvar()} desabilitado={!sujo || formulario.salvando} testID="salvar-orcamento" /></View>
+        {mostrado ? <View style={{ flex: 1 }}><Botao pequeno rotulo="Enviar para aprovação" variante="secundario" onPress={() => void enviar()} desabilitado={sujo || problemas.length > 0 || formulario.salvando} testID="enviar-orcamento" /></View> : null}
+      </View>
     </View>
   ) : undefined
 
@@ -339,13 +341,27 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         {editavel && painel === 'proprio' ? (
           <View style={estilos.painel}>
             <Text style={estilos.nome}>Item próprio (fora da SINAPI)</Text>
-            <Campo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
-            <Seletor rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
-            {tipoCusto === 'mao_de_obra' ? null : <Seletor rotulo="Unidade" valor={unidade || null} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={(valor) => setUnidade(valor ?? '')} />}
-            <CampoQuantidade rotulo="Quantidade" valor={quantidade} onChange={setQuantidade} />
-            <CampoReaisLivre rotulo="Preço unitário (R$)" valor={preco} onChange={setPreco} />
+            <Campo baixo rotulo="Descrição" valor={descricao} onChange={setDescricao} />
+            <View style={estilos.linhaDoForm}>
+              <View style={{ flex: 1.3 }}>
+                <Seletor baixo rotulo="Tipo de custo" valor={tipoCusto} opcoes={TIPOS_DE_CUSTO} onChange={(valor) => setTipoCusto(valor as TipoCustoProprio | null)} />
+              </View>
+              {tipoCusto === 'mao_de_obra' ? null : (
+                <View style={{ flex: 1 }}>
+                  <Seletor baixo rotulo="Unidade" valor={unidade || null} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={(valor) => setUnidade(valor ?? '')} />
+                </View>
+              )}
+            </View>
+            <View style={estilos.linhaDoForm}>
+              <View style={{ flex: 1 }}><CampoQuantidade baixo rotulo={tipoCusto === 'mao_de_obra' ? 'Diárias' : 'Quantidade'} valor={quantidade} onChange={setQuantidade} /></View>
+              <View style={{ flex: 1 }}><CampoReaisLivre baixo rotulo={tipoCusto === 'mao_de_obra' ? 'Diária (R$)' : 'Preço (R$)'} valor={preco} onChange={setPreco} /></View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={estilos.rotuloDoTotal}>Total</Text>
+                <Text style={estilos.totalDoForm} numberOfLines={1} adjustsFontSizeToFit>{formatarMoeda(Math.round(quantidade * preco * 100) / 100)}</Text>
+              </View>
+            </View>
             {erroProprio ? <Text style={estilos.erro}>{erroProprio}</Text> : null}
-            <Botao rotulo="Adicionar item próprio" onPress={adicionarProprio} />
+            <Botao pequeno rotulo="Adicionar item próprio" onPress={adicionarProprio} />
           </View>
         ) : null}
         {editavel && painel === 'empreitada' ? (
@@ -355,10 +371,9 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
               if (parcial.atividade !== undefined) setAtividade(parcial.atividade)
               if (parcial.detalhe !== undefined) setDetalhe(parcial.detalhe)
               if (parcial.empreiteiroId !== undefined) setEmpreiteiroNovo(parcial.empreiteiroId)
-            }} />
-            <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />
+            }} aoLado={<CampoReaisLivre baixo rotulo="Valor (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />} />
             {erroEmpreitada ? <Text style={estilos.erro}>{erroEmpreitada}</Text> : null}
-            <Botao rotulo="Adicionar empreitada" onPress={adicionarEmpreitada} />
+            <Botao pequeno rotulo="Adicionar empreitada" onPress={adicionarEmpreitada} />
           </View>
         ) : null}
 
@@ -394,8 +409,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
                   </Pressable>
                 ) : null}
               </View>
-              <CamposDaEmpreitada editavel={editavel} dados={empreitada} onChange={(parcial) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, ...parcial } : outra)))} />
-              <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />
+              <CamposDaEmpreitada editavel={editavel} dados={empreitada} onChange={(parcial) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, ...parcial } : outra)))}
+                aoLado={<CampoReaisLivre baixo rotulo="Valor (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />} />
             </View>
           ))}
         </View>
@@ -462,7 +477,8 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
 }) {
   const semQuantidade = !(item.quantidade > 0)
   const equipamentoFora = item.origem === 'composicao' && item.modo !== 'com_mao_de_obra' && (item.partes?.equipamento ?? 0) > 0
-  const unidade = item.unidade.toLowerCase()
+  const diaria = item.origem === 'proprio' && item.tipoCusto === 'mao_de_obra'
+  const unidade = diaria ? (item.quantidade === 1 ? 'diária' : 'diárias') : item.unidade.toLowerCase()
 
   const excluir = editavel ? (
     <Pressable accessibilityRole="button" accessibilityLabel={`Excluir o item ${indice + 1}`} onPress={onExcluir} hitSlop={10}>
@@ -488,7 +504,7 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
   )
 
   const quantidade = editavel ? (
-    <CampoQuantidade celula rotulo={unidade ? `Quantidade (${unidade})` : 'Quantidade'} valor={item.quantidade} onChange={onQuantidade} />
+    <CampoQuantidade celula rotulo={diaria ? 'Diárias' : unidade ? `Quantidade (${unidade})` : 'Quantidade'} valor={item.quantidade} onChange={onQuantidade} />
   ) : (
     <Text style={[estilos.numero, largo && estilos.aDireita]}>{`${quantidadeParaTexto(item.quantidade)} ${unidade}`.trim()}</Text>
   )
@@ -519,11 +535,11 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
       {descricao}
       <View style={estilos.blocos}>
         <View style={[estilos.bloco, { flex: 1.1 }]}>
-          <Text style={estilos.rotuloDoBloco}>{editavel && unidade ? `Quantidade (${unidade})` : 'Quantidade'}</Text>
+          <Text style={estilos.rotuloDoBloco}>{diaria ? 'Diárias' : editavel && unidade ? `Quantidade (${unidade})` : 'Quantidade'}</Text>
           {quantidade}
         </View>
         <View style={[estilos.bloco, estilos.divisa]}>
-          <Text style={estilos.rotuloDoBloco}>Preço unitário</Text>
+          <Text style={estilos.rotuloDoBloco}>{diaria ? 'Valor da diária' : 'Preço unitário'}</Text>
           {preco}
         </View>
         <View style={[estilos.bloco, estilos.divisa, estilos.blocoDoTotal]}>
@@ -537,11 +553,11 @@ function LinhaDoItem({ indice, item, editavel, largo, onQuantidade, onPreco, onM
 
 const estilos = estilosDoTema(() => ({
   barra: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
-  ferramenta: { flex: 1, paddingHorizontal: 4, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  ferramenta: { flex: 1, paddingHorizontal: 2, paddingVertical: 7, alignItems: 'center', justifyContent: 'center' },
   ferramentaDivisa: { borderLeftWidth: 1, borderLeftColor: tema.primaria },
   ferramentaAtiva: { backgroundColor: tema.primaria },
-  ferramentaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textAlign: 'center' },
-  painel: { backgroundColor: tema.suave, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 12, gap: 10 },
+  ferramentaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textAlign: 'center' },
+  painel: { backgroundColor: tema.suave, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, padding: 10, gap: 8 },
   quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
   faixa: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
   linhaDoQuadro: { borderTopWidth: 1, borderTopColor: tema.fio, paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
@@ -560,6 +576,9 @@ const estilos = estilosDoTema(() => ({
   opcao: { borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, backgroundColor: tema.branco, paddingHorizontal: 14, paddingVertical: 6 },
   opcaoPrincipal: { backgroundColor: tema.primaria },
   opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  linhaDoForm: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  rotuloDoTotal: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
+  totalDoForm: { ...tipografia.titulo, color: tema.tinta, fontSize: 15, minHeight: 38, lineHeight: 38 },
   topoDoItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   descricaoDoItem: { ...tipografia.texto, color: tema.tinta, fontSize: 13, lineHeight: 18, flex: 1 },
   meta: { ...tipografia.texto, color: tema.apagado, fontSize: 11, lineHeight: 15 },

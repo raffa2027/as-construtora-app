@@ -30,6 +30,7 @@ export function ListaObras() {
   return (
     <Tela
       titulo="Cadastro de obras"
+      tituloMenor subtituloDiscreto compacto={false} filete
       subtitulo={`${todas.length} ${todas.length === 1 ? 'obra' : 'obras'}`}
       fixo={todas.length ? <Filtros opcoes={opcoes} valor={filtro} onChange={setFiltro} /> : undefined}
       rodape={podeCriarObra(usuario, perfil, base) ? <Botao rotulo="+ Nova obra" onPress={() => router.push('/obras/nova')} testID="nova-obra" /> : undefined}

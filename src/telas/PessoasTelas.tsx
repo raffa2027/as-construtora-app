@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { alteracoesNaoVistas, marcarAlteracaoVista } from '@/domain/alteracoesParceiro'
 import { atividadesOrdenadas, chaveDaAtividade } from '@/domain/atividades'
@@ -24,11 +24,12 @@ import {
   type IdCampoPessoa,
   type RascunhoPessoa,
 } from '@/domain/pessoa'
-import { PAPEIS_PESSOA, ROTULO_PAPEL, ROTULO_TIPO_PESSOA, type BaseDados, type Pessoa } from '@/domain/tipos'
+import { PAPEIS_PESSOA, ROTULO_PAPEL, type BaseDados, type PapelPessoa, type Pessoa } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Avatar } from '@/ui/marca'
-import { Botao, Campo, CampoDecimal, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
-import { tema } from '@/ui/tema'
+import { Botao, Campo, CampoDecimal, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
+import { Quadro, Secao } from '@/ui/quadro'
+import { tema, tipografia } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 
 const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
@@ -50,6 +51,15 @@ const ROTULO_CAMPO: Record<IdCampoPessoa, string> = {
   creci: 'CRECI, se tiver',
   comissaoPercentual: 'Comissão combinada (%)',
 }
+
+/** Abas da lista: cada uma junta os tipos de parceiro que se procuram juntos. */
+const ABAS_DE_PARCEIROS: { chave: string; nome: string; papeis: PapelPessoa[] }[] = [
+  { chave: 'todos', nome: 'Todos', papeis: [] },
+  { chave: 'material', nome: 'Material', papeis: ['MATERIAL'] },
+  { chave: 'mao-de-obra', nome: 'Mão de obra', papeis: ['EMPREITEIRO', 'PRESTADOR'] },
+  { chave: 'equipe', nome: 'Equipe técnica', papeis: ['ENGENHEIRO', 'ENCARREGADO'] },
+  { chave: 'vendas', nome: 'Vendas', papeis: ['CORRETOR', 'CORRESPONDENTE'] },
+]
 
 function aplicarMascara(campo: IdCampoPessoa, texto: string): string {
   if (campo === 'cpf') return formatarCpf(texto)
@@ -136,30 +146,48 @@ export function ListaPessoas() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   const [busca, setBusca] = useState('')
+  const [aba, setAba] = useState('todos')
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'ver')) return <SemPermissao />
   const podeLancar = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', 'lancar')
   const atividadesDe = (pessoa: Pessoa) =>
     (pessoa.atividadeIds ?? []).map((id) => base.atividadesEmpreitada.find((item) => item.id === id)?.nome).filter((nome): nome is string => Boolean(nome))
   const executaAtividades = (pessoa: Pessoa) => pessoa.papeis.includes('EMPREITEIRO') || pessoa.papeis.includes('PRESTADOR')
+  const papeisDaAba = ABAS_DE_PARCEIROS.find((item) => item.chave === aba)!.papeis
   const pessoas = base.pessoas
+    .filter((pessoa) => papeisDaAba.length === 0 || pessoa.papeis.some((papel) => papeisDaAba.includes(papel)))
     .filter((pessoa) => parceiroCombinaComBusca(pessoa, atividadesDe(pessoa), busca))
     .sort((a, b) => nomeExibicaoPessoa(a).localeCompare(nomeExibicaoPessoa(b), 'pt-BR'))
   return (
-    <Tela titulo="Cadastro de parceiros" subtitulo="Cadastro único de parceiros.">
-      <Campo rotulo="Buscar por nome, tipo, atividade, CPF/CNPJ…" valor={busca} onChange={setBusca} />
-      {podeLancar ? <Botao rotulo="Novo parceiro" onPress={() => router.push('/cadastros/pessoas/nova')} testID="nova-pessoa" /> : null}
-      {pessoas.length === 0 ? <Vazio titulo="Nenhum parceiro" texto="O mesmo cadastro serve para material, empreiteiro, prestador, engenheiro e encarregado." /> : null}
-      {pessoas.map((pessoa) => (
-        <Cartao
-          key={pessoa.id}
-          titulo={nomeExibicaoPessoa(pessoa) || 'Sem nome'}
-          detalhe={`${pessoa.papeis.map((papel) => ROTULO_PAPEL[papel]).join(', ')} · ${ROTULO_TIPO_PESSOA[pessoa.tipoPessoa]}`}
-          detalhe2={executaAtividades(pessoa) ? (atividadesDe(pessoa).length ? `Atividades: ${atividadesDe(pessoa).join(', ')}` : 'Sem atividades cadastradas') : undefined}
-          extra="Abrir"
-          onPress={() => router.push(`/cadastros/pessoas/${pessoa.id}`)}
-        />
-      ))}
+    <Tela titulo="Cadastro de parceiros" subtitulo="Cadastro único" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
+        {podeLancar ? <Botao rotulo="Novo parceiro" onPress={() => router.push('/cadastros/pessoas/nova')} testID="nova-pessoa" /> : null}
+        <Campo rotulo="Buscar por nome, tipo, atividade, CPF/CNPJ…" valor={busca} onChange={setBusca} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.abas} contentContainerStyle={{ columnGap: 16 }}>
+          {ABAS_DE_PARCEIROS.map((item) => (
+            <Pressable key={item.chave} accessibilityRole="tab" accessibilityState={{ selected: aba === item.chave }} onPress={() => setAba(item.chave)} style={[estilos.aba, aba === item.chave && estilos.abaMarcada]} testID={`aba-parceiros-${item.chave}`}>
+              <Text style={[estilos.abaTexto, aba === item.chave && estilos.abaTextoMarcado]}>{item.nome}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        {pessoas.length === 0 ? <Vazio titulo="Nenhum parceiro" texto="O mesmo cadastro serve para material, empreiteiro, prestador, engenheiro e encarregado." /> : null}
+        {pessoas.length > 0 ? (
+          <View style={estilos.lista}>
+            {pessoas.map((pessoa, indice) => {
+              const complemento = executaAtividades(pessoa) && atividadesDe(pessoa).length ? atividadesDe(pessoa).join(', ') : pessoa.contato
+              return (
+                <Pressable key={pessoa.id} accessibilityRole="button" onPress={() => router.push(`/cadastros/pessoas/${pessoa.id}`)} style={[estilos.linha, indice > 0 && estilos.separador, indice % 2 === 1 && estilos.zebra]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={estilos.nome}>{nomeExibicaoPessoa(pessoa) || 'Sem nome'}</Text>
+                    <Text style={estilos.detalhe} numberOfLines={2}>{[pessoa.papeis.map((papel) => ROTULO_PAPEL[papel]).join(', '), complemento].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <Text style={estilos.abrir}>Abrir</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        ) : null}
+      </View>
     </Tela>
   )
 }
@@ -169,6 +197,8 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   const { base, usuario, perfil } = formulario
   const pessoa = base?.pessoas.find((item) => item.id === pessoaId)
   const [rascunho, setRascunho] = useState<RascunhoPessoa>(() => (pessoa ? pessoaParaRascunho(pessoa) : rascunhoVazio()))
+  // Parceiro novo precisa de tudo: as partes já vêm abertas.
+  const [partes, setPartes] = useState<string[]>(() => (pessoaId ? [] : ['pagamento', 'atividades']))
   const verBanco = useMemo(() => {
     if (!usuario || !perfil || !base) return false
     return pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'dados_bancarios', 'ver')
@@ -190,8 +220,50 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   const vinculado = (pessoa?.usuarioId ? base.usuarios.find((item) => item.id === pessoa.usuarioId) : undefined)
     ?? base.usuarios.find((item) => pessoa && item.fornecedorId === pessoa.id)
   const juridica = rascunho.tipoPessoa !== 'PF'
+  const abrirOuFechar = (parte: string) => setPartes((lista) => (lista.includes(parte) ? lista.filter((item) => item !== parte) : [...lista, parte]))
+  const camposDePagamento = campos.filter((campo) => campo.grupo === 'pagamento')
+  const resumoDoPagamento = rascunho.pix.trim() ? `Pix: ${rascunho.pix.trim()}` : rascunho.banco.trim() || 'Não informado'
+  const resumoDasAtividades = rascunho.atividadeIds.length === 0 ? 'Nenhuma ainda' : `${rascunho.atividadeIds.length} ${rascunho.atividadeIds.length === 1 ? 'atividade' : 'atividades'}`
+  const desenharCampo = (campo: (typeof campos)[number]) => {
+    if (campo.id === 'emiteNf') {
+      return <Interruptor key={campo.id} rotulo={ROTULO_CAMPO.emiteNf} valor={rascunho.emiteNf} onChange={(valor) => definir('emiteNf', valor)} desabilitado={!podeLancar} />
+    }
+    if (campo.id === 'usuarioId') {
+      return (
+        <Seletor
+          key={campo.id}
+          rotulo={ROTULO_CAMPO.usuarioId}
+          valor={rascunho.usuarioId}
+          editavel={podeLancar}
+          opcoes={usuarios.map((item) => ({ valor: item.id, rotulo: `${item.nome} · ${item.email}` }))}
+          onChange={(valor) => definir('usuarioId', valor)}
+          erro={formulario.erros.usuarioId}
+          dica={usuarios.length === 0 ? 'Crie antes um usuário ativo com o perfil correspondente. Um perfil novo, sem código de sistema, também pode ser vinculado.' : 'Engenheiro e encarregado são terceirizados e ficam ligados ao usuário do app.'}
+        />
+      )
+    }
+    if (campo.id === 'comissaoPercentual') {
+      if (!usuario.administradorGeral) return null
+      return <CampoDecimal key={campo.id} rotulo={ROTULO_CAMPO.comissaoPercentual} valor={rascunho.comissaoPercentual} onChange={(texto) => definir('comissaoPercentual', texto)} erro={formulario.erros.comissaoPercentual} editavel={podeLancar} dica="Percentual padrão deste corretor. Em cada venda dá para ajustar e somar um valor extra." testID="campo-comissaoPercentual" />
+    }
+    const valor = rascunho[campo.id]
+    return (
+      <Campo
+        key={campo.id}
+        rotulo={ROTULO_CAMPO[campo.id]}
+        valor={typeof valor === 'string' ? valor : ''}
+        onChange={(texto) => definir(campo.id, aplicarMascara(campo.id, texto))}
+        teclado={campo.id === 'cpf' || campo.id === 'cnpj' ? 'number-pad' : campo.id === 'contato' ? 'phone-pad' : campo.id === 'email' ? 'email-address' : undefined}
+        erro={formulario.erros[campo.id]}
+        editavel={podeLancar}
+        multilinha={campo.id === 'servicosOuMateriais'}
+        dica={campo.id === 'inscricao' ? 'Estadual ou municipal, somente quando houver.' : undefined}
+        testID={`campo-${campo.id}`}
+      />
+    )
+  }
   return (
-    <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica.' : 'Pessoa física ou jurídica. Dá para marcar mais de um parceiro.'}>
+    <Tela titulo={pessoa ? 'Editar parceiro' : 'Novo parceiro'} subtitulo={pessoa ? nomeExibicaoPessoa(pessoa) || 'Pessoa física ou jurídica' : 'Pessoa física ou jurídica'} tituloMenor subtituloDiscreto compacto={false} filete>
       {pessoa ? (
         <Faixa texto={vinculado ? `Acesso ao app: ${vinculado.nome} · ${vinculado.email}.` : 'Sem acesso ao app. O login deste parceiro é opcional.'} />
       ) : null}
@@ -202,88 +274,61 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
         </View>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Text style={{ color: tema.tinta, fontWeight: '700' }}>Parceiro</Text>
-      {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {PAPEIS_PESSOA.filter((papel) => administrador || !PAPEIS_SO_ADMINISTRADOR.includes(papel) || rascunho.papeis.includes(papel)).map((papel) => {
-          const marcado = rascunho.papeis.includes(papel)
-          return (
-            <Pressable
-              key={papel}
-              disabled={!podeLancar}
-              testID={`papel-${papel}`}
-              onPress={() => definir('papeis', alternarPapel(rascunho.papeis, papel))}
-              style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.primaria : tema.branco, borderRadius: 999, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 12 }}
-            >
-              <Text numberOfLines={1} style={{ color: marcado ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={!podeLancar}
-          testID="tipo-PF"
-          onPress={() => definir('tipoPessoa', 'PF')}
-          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: rascunho.tipoPessoa === 'PF' ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
-        >
-          <Text numberOfLines={1} style={{ color: rascunho.tipoPessoa === 'PF' ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa física</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          disabled={!podeLancar}
-          testID="tipo-PJ"
-          onPress={() => definir('tipoPessoa', rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
-          style={{ flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: juridica ? tema.primaria : tema.branco, borderWidth: 1.5, borderColor: tema.primaria }}
-        >
-          <Text numberOfLines={1} style={{ color: juridica ? tema.sobrePrimaria : tema.primaria, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa jurídica</Text>
-        </Pressable>
-      </View>
-      {juridica ? (
-        <Interruptor rotulo="É MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
-      ) : null}
+      <Quadro titulo="Que parceiro é">
+        {formulario.erros.papeis ? <Text style={{ color: tema.perigo }}>{formulario.erros.papeis}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          {PAPEIS_PESSOA.filter((papel) => administrador || !PAPEIS_SO_ADMINISTRADOR.includes(papel) || rascunho.papeis.includes(papel)).map((papel) => {
+            const marcado = rascunho.papeis.includes(papel)
+            return (
+              <Pressable
+                key={papel}
+                disabled={!podeLancar}
+                testID={`papel-${papel}`}
+                onPress={() => definir('papeis', alternarPapel(rascunho.papeis, papel))}
+                style={{ height: 40, justifyContent: 'center', backgroundColor: marcado ? tema.tinta : tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.tinta, paddingHorizontal: 12 }}
+              >
+                <Text numberOfLines={1} style={{ color: marcado ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 14, lineHeight: 18 }}>{ROTULO_PAPEL[papel]}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!podeLancar}
+            testID="tipo-PF"
+            onPress={() => definir('tipoPessoa', 'PF')}
+            style={{ flex: 1, height: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: rascunho.tipoPessoa === 'PF' ? tema.tinta : tema.branco, borderWidth: 1.5, borderColor: tema.tinta }}
+          >
+            <Text numberOfLines={1} style={{ color: rascunho.tipoPessoa === 'PF' ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa física</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!podeLancar}
+            testID="tipo-PJ"
+            onPress={() => definir('tipoPessoa', rascunho.tipoPessoa === 'MEI' ? 'MEI' : 'EMPRESA')}
+            style={{ flex: 1, height: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: juridica ? tema.tinta : tema.branco, borderWidth: 1.5, borderColor: tema.tinta }}
+          >
+            <Text numberOfLines={1} style={{ color: juridica ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>Pessoa jurídica</Text>
+          </Pressable>
+        </View>
+        {juridica ? (
+          <Interruptor rotulo="É MEI" valor={rascunho.tipoPessoa === 'MEI'} onChange={(valor) => definir('tipoPessoa', valor ? 'MEI' : 'EMPRESA')} desabilitado={!podeLancar} testID="tipo-MEI" />
+        ) : null}
+      </Quadro>
+      <Quadro titulo="Dados">
+        {campos.filter((campo) => campo.grupo !== 'pagamento').map(desenharCampo)}
+      </Quadro>
       {!verBanco ? <Faixa texto="Pix e dados bancários estão ocultos para o seu perfil. Uma alteração não apaga o que já foi lançado." /> : null}
-      {campos.map((campo) => {
-        if (campo.id === 'emiteNf') {
-          return <Interruptor key={campo.id} rotulo={ROTULO_CAMPO.emiteNf} valor={rascunho.emiteNf} onChange={(valor) => definir('emiteNf', valor)} desabilitado={!podeLancar} />
-        }
-        if (campo.id === 'usuarioId') {
-          return (
-            <Seletor
-              key={campo.id}
-              rotulo={ROTULO_CAMPO.usuarioId}
-              valor={rascunho.usuarioId}
-              editavel={podeLancar}
-              opcoes={usuarios.map((item) => ({ valor: item.id, rotulo: `${item.nome} · ${item.email}` }))}
-              onChange={(valor) => definir('usuarioId', valor)}
-              erro={formulario.erros.usuarioId}
-              dica={usuarios.length === 0 ? 'Crie antes um usuário ativo com o perfil correspondente. Um perfil novo, sem código de sistema, também pode ser vinculado.' : 'Engenheiro e encarregado são terceirizados e ficam ligados ao usuário do app.'}
-            />
-          )
-        }
-        if (campo.id === 'comissaoPercentual') {
-          if (!usuario.administradorGeral) return null
-          return <CampoDecimal key={campo.id} rotulo={ROTULO_CAMPO.comissaoPercentual} valor={rascunho.comissaoPercentual} onChange={(texto) => definir('comissaoPercentual', texto)} erro={formulario.erros.comissaoPercentual} editavel={podeLancar} dica="Percentual padrão deste corretor. Em cada venda dá para ajustar e somar um valor extra." testID="campo-comissaoPercentual" />
-        }
-        const valor = rascunho[campo.id]
-        return (
-          <Campo
-            key={campo.id}
-            rotulo={ROTULO_CAMPO[campo.id]}
-            valor={typeof valor === 'string' ? valor : ''}
-            onChange={(texto) => definir(campo.id, aplicarMascara(campo.id, texto))}
-            teclado={campo.id === 'cpf' || campo.id === 'cnpj' ? 'number-pad' : campo.id === 'contato' ? 'phone-pad' : campo.id === 'email' ? 'email-address' : undefined}
-            erro={formulario.erros[campo.id]}
-            editavel={podeLancar}
-            multilinha={campo.id === 'servicosOuMateriais'}
-            dica={campo.id === 'inscricao' ? 'Estadual ou municipal, somente quando houver.' : undefined}
-            testID={`campo-${campo.id}`}
-          />
-        )
-      })}
+      {camposDePagamento.length > 0 ? (
+        <Secao embaixo titulo="Pagamento" detalhe={resumoDoPagamento} aberta={partes.includes('pagamento') || camposDePagamento.some((campo) => Boolean(formulario.erros[campo.id]))} onAlternar={() => abrirOuFechar('pagamento')}>
+          {camposDePagamento.map(desenharCampo)}
+        </Secao>
+      ) : null}
       {rascunho.papeis.some((papel) => papel === 'EMPREITEIRO' || papel === 'PRESTADOR') ? (
-        <AtividadesDoParceiro base={base} selecionadas={rascunho.atividadeIds} onChange={(ids) => definir('atividadeIds', ids)} editavel={podeLancar} />
+        <Secao embaixo titulo="Atividades que executa" detalhe={resumoDasAtividades} aberta={partes.includes('atividades') || Boolean(formulario.erros.atividadeIds)} onAlternar={() => abrirOuFechar('atividades')}>
+          <AtividadesDoParceiro base={base} selecionadas={rascunho.atividadeIds} onChange={(ids) => definir('atividadeIds', ids)} editavel={podeLancar} />
+        </Secao>
       ) : null}
       {pessoa && !podeLancar && podeLancarGeral ? <Faixa texto="Parceiro Engenheiro ou Encarregado: só o administrador edita. Aqui você só consulta." /> : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
@@ -309,3 +354,18 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
     </Tela>
   )
 }
+
+const estilos = StyleSheet.create({
+  abas: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.tinta },
+  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
+  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 10, paddingVertical: 7 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.fio },
+  zebra: { backgroundColor: tema.papel },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
+  detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
+  abrir: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
+})

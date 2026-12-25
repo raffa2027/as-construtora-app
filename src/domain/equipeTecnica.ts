@@ -301,6 +301,13 @@ export function anexarAoPagamentoServico(base: BaseDados, autorId: string, contr
 export const contratosServicoSemAnexo = (base: BaseDados, usuarioId: string): ContratoServico[] =>
   podeGerirEquipeTecnica(base, usuarioId) ? base.contratosServico.filter((item) => item.anexos.length === 0).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)) : []
 
+/** O que falta pagar de cada contrato da obra (a gratificação fica fora do valor contratado). */
+export function saldosDosContratosDeServico(base: BaseDados, obraId: string): { contrato: ContratoServico; categoriaId: string; saldo: number }[] {
+  return base.contratosServico.filter((item) => item.obraId === obraId)
+    .map((contrato) => ({ contrato, categoriaId: categoriaDaFuncao(contrato.funcao), saldo: arredondar(contrato.valor - contrato.pagamentos.reduce((total, item) => total + item.valor, 0)) }))
+    .filter((item) => item.saldo > 0)
+}
+
 /** O que a equipe técnica custou, por categoria e mês, para o resumo da obra. Pagamentos pelo mês do pagamento; gratificações pelo mês da data. */
 export function lancamentosDaEquipe(base: BaseDados, obraId: string): { categoriaId: string; valor: number; mes: string; nome?: string }[] {
   const lista: { categoriaId: string; valor: number; mes: string; nome?: string }[] = []

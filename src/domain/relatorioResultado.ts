@@ -175,6 +175,7 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
 <div class="cx"><div>Resultado da obra, ${comTerreno ? 'com' : 'sem'} terreno</div><div class="grande" style="color:${corDe(t.resultado)}">${sinal(t.resultado)}</div>
 <div>${t.margem !== null ? `Margem de ${formatarNumero(t.margem)}% sobre a receita · ` : ''}${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos · com terreno: <b style="color:${corDe(comT.totais.resultado)}">${sinal(comT.totais.resultado)}</b> · sem terreno: <b style="color:${corDe(semT.totais.resultado)}">${sinal(semT.totais.resultado)}</b></div></div>
+${t.aPagar > 0 ? `<div class="cx" style="color:#8C2F2F"><b>Atenção:</b> há ${moeda(t.aPagar)} ainda a pagar, já incluídos no custo da obra. Dê baixa em Contas a pagar.</div>` : ''}
 <h2>Resumo</h2><table>
 ${linha('Receita do valor da Caixa (contratado)', moeda(t.receitaCaixa))}
 ${linha('Valor extra combinado com os clientes (sem imposto)', moeda(t.receitaExtra))}

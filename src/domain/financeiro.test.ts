@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { contratosNoFluxo, totaisDoFluxo } from '@/domain/fluxo'
 import { daObra, linhasDoFinanceiro, resumoDoFinanceiro } from '@/domain/financeiro'
+import { lancamentosDoResumo } from '@/domain/resumoDespesas'
 import type { BaseDados, ContratoEmpreitada } from '@/domain/tipos'
 
 const HOJE = '2026-12-12'
@@ -17,7 +18,7 @@ function cenario() {
   } as ContratoEmpreitada
   const base: BaseDados = {
     ...inicial, obras: [{ ...inicial.obras[0]!, id: 'obra-1' }], contratosEmpreitada: [contrato],
-    pagamentosEmpreitada: [{ id: 'pg1', contratoId: 'c1', parcelaId: 'p1', valor: 250, data: '2026-12-05', observacao: '', anexos: [], criadoEm: '2026-12-05T10:00:00Z' } as unknown as BaseDados['pagamentosEmpreitada'][number]],
+    pagamentosEmpreitada: [{ id: 'pg1', obraId: 'obra-1', contratoId: 'c1', parcelaId: 'p1', valor: 250, data: '2026-12-05', observacao: '', anexos: [], criadoEm: '2026-12-05T10:00:00Z' } as unknown as BaseDados['pagamentosEmpreitada'][number]],
   }
   return { base, admin: admin.id }
 }
@@ -46,5 +47,17 @@ describe('financeiro', () => {
     const linhas = linhasDoFinanceiro(base, admin, HOJE)
     expect(linhas.every((item) => daObra(item, 'obra-1'))).toBe(true)
     expect(linhas.some((item) => daObra(item, 'empresa'))).toBe(false)
+  })
+})
+
+describe('custo da obra com contrato em aberto', () => {
+  it('conta o contratado: o pago como pago e o resto como a pagar, sem somar duas vezes', () => {
+    const { base } = cenario()
+    const lancamentos = lancamentosDoResumo(base, 'obra-1')
+    const somar = (aPagar: boolean) => lancamentos.filter((item) => item.aPagar === aPagar).reduce((total, item) => total + item.valor, 0)
+    expect([somar(false), somar(true)]).toEqual([250, 750])
+
+    const semAprovar = { ...base, contratosEmpreitada: base.contratosEmpreitada.map((item) => ({ ...item, situacao: 'aguardando' as const })) }
+    expect(lancamentosDoResumo(semAprovar, 'obra-1').some((item) => item.aPagar)).toBe(false)
   })
 })

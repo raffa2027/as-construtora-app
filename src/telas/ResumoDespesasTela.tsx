@@ -59,7 +59,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
       <View style={{ gap: 10 }}>
         <AbasDeDespesas ativa="resumo" obraId={obraId} />
         <Text style={estilos.detalhe}>
-          {obraId ? 'Despesas pelo mês de referência, mão de obra pelo mês do pagamento e material pelo mês da entrega.' : 'Despesas da empresa pelo mês de referência.'}
+          {obraId ? 'Despesas pelo mês de referência, mão de obra pelo mês do pagamento (a que falta pagar, pelo mês previsto) e material pelo mês da entrega.' : 'Despesas da empresa pelo mês de referência.'}
         </Text>
         {resumo.meses.length > 0 ? (
           <View style={estilos.navegadorMes}>

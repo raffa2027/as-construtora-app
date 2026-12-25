@@ -1,7 +1,8 @@
 import { gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { contaAPagar, mesDaDespesa, nomeDoMes } from '@/domain/despesas'
-import { lancamentosDaEquipe, SEPARADOR } from '@/domain/equipeTecnica'
+import { parcelasDoContrato } from '@/domain/empreitadas'
+import { lancamentosDaEquipe, parcelasDoContratoServico, saldosDosContratosDeServico, SEPARADOR } from '@/domain/equipeTecnica'
 import { lancamentosDeMaterial } from '@/domain/pagamentosCompra'
 import { gruposDePedidos, itensComDesconto } from '@/domain/pedidos'
 import { documento, escaparHtml } from '@/domain/relatorioOrcamento'
@@ -53,6 +54,14 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
       lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })
     }
     for (const item of lancamentosDaEquipe(base, obraId)) lista.push({ ...item, aPagar: false })
+    // O contratado e ainda não pago também é custo da obra: entra como a pagar até a baixa.
+    for (const contrato of base.contratosEmpreitada.filter((item) => item.obraId === obraId && item.situacao === 'aprovado')) {
+      const pago = base.pagamentosEmpreitada.filter((item) => item.contratoId === contrato.id).reduce((total, item) => total + item.valor, 0)
+      for (const item of dividirSaldo(contrato.valor - pago, parcelasDoContrato(base, contrato, '2000-01-01'), contrato.dataFim || contrato.data)) lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, ...item, aPagar: true })
+    }
+    for (const { contrato, categoriaId, saldo } of saldosDosContratosDeServico(base, obraId)) {
+      for (const item of dividirSaldo(saldo, parcelasDoContratoServico(contrato, '2000-01-01'), contrato.fim)) lista.push({ categoriaId, ...item, aPagar: true })
+    }
     for (const item of lancamentosDeMaterial(base, obraId)) lista.push({ categoriaId: ID_CATEGORIA_MATERIAL, ...item })
     // Sobra vinda de outra obra já é custo de material desta, numa linha própria do mesmo grupo.
     for (const entrada of transferenciasDaObra(base, obraId, '')) {
@@ -60,6 +69,20 @@ export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lan
     }
   }
   return lista.filter((item) => item.valor > 0)
+}
+
+/** O que falta pagar de um contrato, pelo mês de cada parcela em aberto; o que sobrar das parcelas, pelo fim do contrato. */
+function dividirSaldo(saldo: number, parcelas: { parcela: { data: string }; falta: number }[], fim: string): { valor: number; mes: string }[] {
+  const lista: { valor: number; mes: string }[] = []
+  let restante = Math.round(saldo * 100) / 100
+  for (const linha of parcelas) {
+    const valor = Math.min(restante, linha.falta)
+    if (valor <= 0.004) continue
+    restante = Math.round((restante - valor) * 100) / 100
+    lista.push({ valor, mes: (linha.parcela.data || fim).slice(0, 7) })
+  }
+  if (restante > 0.004) lista.push({ valor: restante, mes: fim.slice(0, 7) })
+  return lista
 }
 
 export type LinhaDoResumo = { categoriaId: string; nome: string; pago: number; aPagar: number }
@@ -128,7 +151,7 @@ export function htmlDoResumo(base: BaseDados, obraId: string | null, mes: string
   const corpo = `
     <h1>${escaparHtml(titulo)}</h1>
     <div class="sub">${escaparHtml(periodo)} · emitido em ${hoje.split('-').reverse().join('/')}</div>
-    <div class="aviso">Despesas lançadas pelo mês de referência. Mão de obra pelo mês do pagamento. Material pelo mês da entrega, no valor do pedido com o desconto. ${comAPagar ? 'Contas a pagar aparecem na coluna "A pagar" e não entram no total pago.' : ''}</div>
+    <div class="aviso">Despesas lançadas pelo mês de referência. Mão de obra paga pelo mês do pagamento; a que falta pagar, pelo mês previsto. Material pelo mês da entrega, no valor do pedido com o desconto. ${comAPagar ? 'Contas a pagar aparecem na coluna "A pagar" e não entram no total pago.' : ''}</div>
     ${resumo.grupos.length === 0 ? '<p>Nenhuma despesa neste período.</p>' : blocos}
     ${obraId ? tabelaDeTransferencias(base, obraId, mes) : ''}
     <h2>Total geral</h2>

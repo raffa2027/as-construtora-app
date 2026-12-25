@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -16,7 +17,7 @@ export function Quadro({ titulo, direita, children }: { titulo: string; direita?
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
   faixa: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, flex: 1 },
@@ -27,7 +28,7 @@ const estilos = StyleSheet.create({
   linhaAberta: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   alerta: { ...tipografia.titulo, color: tema.perigo },
-})
+}))
 
 /** Um assunto fechado numa linha, que abre ali mesmo ao tocar. Com `embaixo`, o resumo (mais longo) fica sob o título. */
 export function Secao({ titulo, detalhe, alerta, embaixo, aberta, onAlternar, children }: { titulo: string; detalhe?: string; alerta?: boolean; embaixo?: boolean; aberta: boolean; onAlternar: () => void; children: ReactNode }) {

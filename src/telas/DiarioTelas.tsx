@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, Modal, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { Image, Modal, Pressable, TextInput, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import { useUriDaFoto } from '@/dados/usarFoto'
@@ -471,7 +472,7 @@ export function VisualizadorDeFotos({ fotos, indice, onMudar }: { fotos: FotoDia
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   contagem: { ...tipografia.titulo, color: tema.tinta, fontSize: 24 },
   meta: { color: tema.douradoTexto, textDecorationLine: 'underline' },
   abrir: { color: tema.douradoTexto, fontSize: 20 },
@@ -482,7 +483,7 @@ const estilos = StyleSheet.create({
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
   ponto: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: tema.borda },
-  pontoCheio: { backgroundColor: tema.tinta, borderColor: tema.tinta },
+  pontoCheio: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
   chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
@@ -500,4 +501,4 @@ const estilos = StyleSheet.create({
   passoTexto: { ...tipografia.titulo, color: tema.primaria, fontSize: 20, lineHeight: 22 },
   quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, width: 44, height: 36, textAlign: 'center', borderRadius: 4, borderWidth: 1, borderColor: tema.borda, paddingVertical: 0 },
   removerLinha: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
-})
+}))

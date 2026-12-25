@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { aprovarOrcamentos, avisosDoOrcamento, devolverOrcamento, orcamentosParaAprovar, podeAprovarOrcamento, tituloDoOrcamento, totaisDoOrcamento } from '@/domain/orcamento'
@@ -112,7 +113,7 @@ export function AprovacaoDeOrcamentos() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -123,4 +124,4 @@ const estilos = StyleSheet.create({
   visto: { color: tema.sobrePrimaria, fontSize: 16, lineHeight: 18 },
   todos: { alignSelf: 'flex-start', paddingVertical: 6 },
   todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-})
+}))

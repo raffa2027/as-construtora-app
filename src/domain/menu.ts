@@ -36,7 +36,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'documentos-empresa', titulo: 'Documentos da empresa', curto: 'Doc. empresa', grupo: 'Documentos', rota: '/documentos/empresa', modulo: 'documentos_empresa' },
   { id: 'usuarios', titulo: 'Usuários', curto: 'Usuários', grupo: 'Administração', rota: '/usuarios', modulo: 'usuarios' },
   { id: 'perfis', titulo: 'Perfis', curto: 'Perfis', grupo: 'Administração', rota: '/usuarios/perfis', modulo: 'usuarios' },
-  { id: 'configuracoes', titulo: 'Configurações', curto: 'Ajustes', grupo: 'Administração', rota: '/configuracoes', modulo: 'configuracao_empresa' },
+  { id: 'configuracoes', titulo: 'Configurações de tela', curto: 'Ajustes', grupo: 'Administração', rota: '/configuracoes', modulo: 'configuracao_empresa' },
 ]
 
 export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {

@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { aprovarPedidos, devolverPedido, nomeDaPessoa, pedidosParaAprovar, podeAprovarPedido, resumoDosDestinos, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
@@ -115,7 +116,7 @@ export function AprovacaoDePedidos() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   pagamento: { gap: 2, backgroundColor: tema.fundo, borderRadius: 8, padding: 8 },
@@ -128,4 +129,4 @@ const estilos = StyleSheet.create({
   visto: { color: tema.sobrePrimaria, fontSize: 16, lineHeight: 18 },
   todos: { alignSelf: 'flex-start', paddingVertical: 6 },
   todosTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-})
+}))

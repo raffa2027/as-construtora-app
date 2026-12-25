@@ -251,7 +251,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
               {base.obras.map((obra) => {
                 const marcada = obraIds.includes(obra.id)
                 return (
-                  <Pressable key={obra.id} accessibilityRole="checkbox" accessibilityState={{ checked: marcada }} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ width: '48.5%', minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: marcada ? tema.tinta : tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.tinta, paddingHorizontal: 6, paddingVertical: 6 }}>
+                  <Pressable key={obra.id} accessibilityRole="checkbox" accessibilityState={{ checked: marcada }} disabled={!podeGerir} onPress={() => alternarObra(obra.id)} style={{ width: '48.5%', minHeight: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: marcada ? tema.primaria : tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.primaria, paddingHorizontal: 6, paddingVertical: 6 }}>
                     <Text style={{ color: marcada ? tema.branco : tema.tinta, fontWeight: '700', fontSize: 12, textAlign: 'center' }}>{marcada ? '✓ ' : ''}{semGritar(obra.nome)}</Text>
                   </Pressable>
                 )

@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarMoeda } from '@/domain/datas'
 import { maoDeObraDaObra, podeAprovarContrato, podeProporContrato, podeVerContratos, tituloDoContrato } from '@/domain/empreitadas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -89,12 +90,12 @@ export function MaoDeObra({ obraId }: { obraId: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   valores: { flexDirection: 'row', gap: 8 },
   valor: { flex: 1, gap: 2 },
   legenda: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-  etapa: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8, paddingBottom: 4, borderBottomWidth: 2, borderBottomColor: tema.tinta },
+  etapa: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 8, paddingBottom: 4, borderBottomWidth: 2, borderBottomColor: tema.primaria },
   secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', flex: 1 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-})
+}))

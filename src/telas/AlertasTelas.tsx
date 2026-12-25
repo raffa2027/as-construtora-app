@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { desligarLembrete, lembreteDisponivel, lembreteLigado, ligarLembrete } from '@/dados/lembrete'
 import { alertasDoUsuario, diaDoAlerta } from '@/domain/alertas'
 import { formatarDataIso } from '@/domain/datas'
@@ -161,14 +162,14 @@ function AvisosNesteAparelho() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   abas: { flexDirection: 'row', gap: 22, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   alerta: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
   alto: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, padding: 12, gap: 8 },
   diaEHora: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-})
+}))

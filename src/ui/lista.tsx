@@ -1,7 +1,8 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { semGritar } from '@/domain/nomes'
 import { ritmoDaObra, type RitmoDaObra } from '@/domain/andamento'
 import type { ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import type { StatusEmpreendimento } from '@/domain/tipos'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
@@ -93,12 +94,17 @@ export function Linha({ titulo, detalhe, direita, primeira, onPress, fundo }: {
   )
 }
 
-const COR_DO_RITMO: Record<RitmoDaObra, string> = { concluida: tema.sucesso, em_dia: tema.primaria, atencao: tema.dourado, atrasada: tema.perigo }
+/** Calculada na hora, porque a cor de "em dia" acompanha o tema. O amarelo de atenção é de situação e não muda. */
+function corDoRitmo(ritmo: RitmoDaObra): string {
+  if (ritmo === 'concluida') return tema.sucesso
+  if (ritmo === 'atrasada') return tema.perigo
+  return ritmo === 'atencao' ? '#B9985A' : tema.primaria
+}
 
 export function Barra({ valor, ritmo = 'em_dia' }: { valor: number; ritmo?: RitmoDaObra }) {
   return (
     <View style={estilos.trilho}>
-      <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, valor))}%`, backgroundColor: COR_DO_RITMO[ritmo] }]} />
+      <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, valor))}%`, backgroundColor: corDoRitmo(ritmo) }]} />
     </View>
   )
 }
@@ -152,7 +158,7 @@ export function CartaoObra({ nome, status, local, executado, previsto = null, ro
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   etiqueta: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 0 },
   etiquetaTexto: { ...tipografia.titulo, fontSize: 12 },
   filtros: { gap: 8 },
@@ -175,4 +181,4 @@ const estilos = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-})
+}))

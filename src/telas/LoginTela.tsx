@@ -4,6 +4,7 @@ import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { ACESSO_INICIAL, senhaAindaEhInicial } from '@/dados/seed'
 import { situacaoRemota } from '@/dados/sincronizacao'
+import { nomeDaEmpresa } from '@/domain/aparencia'
 import { useSessao } from '@/estado/sessao'
 import { nuvemLigada } from '@/nuvem/cliente'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
@@ -33,7 +34,7 @@ export function LoginTela() {
   }
 
   return (
-    <Tela titulo="Entrar" subtitulo="Andrade Silva Construtora" voltar={false}>
+    <Tela titulo="Entrar" subtitulo={nomeDaEmpresa(base)} voltar={false}>
       <View style={{ alignItems: 'center' }} testID="logo-login">
         <Marca lugar="login" altura={140} variante={varianteDoFundo(tema.fundo)} />
       </View>

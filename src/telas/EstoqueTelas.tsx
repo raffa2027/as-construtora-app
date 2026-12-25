@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { aprovarEstoqueInicial, cancelarTransferencia, reenviarTransferencia, devolverEstoqueInicial, excluirEstoqueInicial, lancarEstoqueInicial, podePedirEstoqueInicial, ultimoPrecoDoMaterial } from '@/domain/estoqueInicial'
 import { estoqueDaObra, excluirSaida, podeMovimentarEstoque, podeVerEstoque, registrarSaida } from '@/domain/estoque'
@@ -287,15 +288,15 @@ export function EstoqueDaObra({ obraId }: { obraId: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   // As abas e a ficha vão de ponta a ponta, por cima da margem do conteúdo da tela.
   abas: { flexDirection: 'row', gap: 22, marginHorizontal: -16, marginTop: -16, paddingHorizontal: 16, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { paddingTop: 13, paddingBottom: 9, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 14 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   ficha: { marginHorizontal: -16, backgroundColor: tema.papel },
-  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   coluna: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   colunaSaldo: { minWidth: 62, textAlign: 'right' },
   colunaUnidade: { width: 30, textAlign: 'right' },
@@ -308,7 +309,7 @@ const estilos = StyleSheet.create({
   acao: { alignSelf: 'flex-end', paddingTop: 2 },
   acaoTexto: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 14 },
   total: { ...tipografia.texto, color: tema.apagado, fontSize: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  dia: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  dia: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   movimentado: { ...tipografia.titulo, fontSize: 14, fontVariant: ['tabular-nums'] },
   botaoDoPe: { minHeight: 50, borderRadius: 4, backgroundColor: tema.primaria, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 12 },
   botaoDoPeTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 15, textAlign: 'center' },
@@ -317,4 +318,4 @@ const estilos = StyleSheet.create({
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
-})
+}))

@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { contaParaBaixa, registrarBaixa } from '@/domain/baixa'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { contaAPagar, darBaixa, reembolsar, reembolsoPendente } from '@/domain/despesas'
@@ -145,7 +146,7 @@ function BaixaDeContrato({ chave }: { chave: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, padding: 12, gap: 8 },
   lado: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-})
+}))

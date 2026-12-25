@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { atividadesOrdenadas, definirAtividadeAtiva, excluirAtividade, podeCadastrarAtividade, podeCorrigirAtividades, podeVerAtividades, salvarAtividade, usoDaAtividade } from '@/domain/atividades'
 import { relogioReal } from '@/domain/operacoes'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -104,7 +105,7 @@ export function AtividadesTela() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
-})
+}))

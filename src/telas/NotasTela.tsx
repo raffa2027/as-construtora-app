@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type FiltroDeDocumentoDeCompra } from '@/domain/documentosCompra'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -106,14 +107,14 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   // As três abas dividem a largura, com a quantidade embaixo do nome, para nenhuma ficar cortada.
   abas: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { flexShrink: 1, alignItems: 'center', paddingTop: 11, paddingBottom: 7, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   anexo: { alignSelf: 'flex-end', maxWidth: '100%' },
   anexoTexto: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 13 },
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 12, lineHeight: 17, paddingHorizontal: 14, paddingVertical: 10 },
-})
+}))

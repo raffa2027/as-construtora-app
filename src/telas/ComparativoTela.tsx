@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { compartilharTexto, gerarPdf } from '@/dados/pdf'
 import { comparativoDaObra, ROTULO_GASTO, type LinhaDoComparativo, type SituacaoDoGasto } from '@/domain/comparativo'
 import { formatarMoeda } from '@/domain/datas'
@@ -168,7 +169,7 @@ export function ComparativoDaObra({ obraId }: { obraId: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   totais: { flexDirection: 'row', backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
   total: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', gap: 2 },
   totalSeparado: { borderLeftWidth: 1, borderLeftColor: tema.fio },
@@ -181,10 +182,10 @@ const estilos = StyleSheet.create({
   par: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8 },
   de: { flexShrink: 1 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, fontVariant: ['tabular-nums'] },
-  detalhes: { backgroundColor: tema.branco, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  detalhes: { backgroundColor: tema.branco, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   informacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   recuo: { paddingLeft: 26 },
   nome: { flex: 1, fontSize: 13 },
   botoes: { flexDirection: 'row', gap: 8 },
   botao: { flex: 1 },
-})
+}))

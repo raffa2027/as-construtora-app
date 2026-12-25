@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useSyncExternalStore } from 'react'
-import { Alert, Modal, Platform, StyleSheet, View } from 'react-native'
+import { Alert, Modal, Platform, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 import { Botao } from '@/ui/componentes'
@@ -88,10 +89,10 @@ export function PreviaDePdf() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   tela: { flex: 1, backgroundColor: tema.fundo },
   topo: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: tema.borda, backgroundColor: tema.branco },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   visor: { flex: 1, backgroundColor: tema.branco },
   rodape: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: tema.borda, backgroundColor: tema.branco },
-})
+}))

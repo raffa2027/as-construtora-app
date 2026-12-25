@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { alteracoesNaoVistas, marcarAlteracaoVista } from '@/domain/alteracoesParceiro'
 import { atividadesOrdenadas, chaveDaAtividade } from '@/domain/atividades'
@@ -356,18 +357,18 @@ export function FormularioPessoa({ pessoaId }: { pessoaId?: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   grupo: { ...tipografia.texto, color: tema.apagado, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 6 },
   // Duas colunas iguais; um grupo com uma opção só ocupa a primeira.
-  opcao: { width: '49%', height: 40, borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  opcaoMarcada: { backgroundColor: tema.tinta },
+  opcao: { width: '49%', height: 40, borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, backgroundColor: tema.branco, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  opcaoMarcada: { backgroundColor: tema.primaria },
   opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden' },
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden' },
   parte: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   abas: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
@@ -377,4 +378,4 @@ const estilos = StyleSheet.create({
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   abrir: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
-})
+}))

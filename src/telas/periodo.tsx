@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { formatarDataIso, interpretarData } from '@/domain/datas'
 import { CampoData } from '@/ui/componentes'
 import { Filtros } from '@/ui/lista'
@@ -70,4 +71,4 @@ export function FiltroDePeriodo({ periodo }: { periodo: Periodo }) {
   )
 }
 
-const estilos = StyleSheet.create({ linha: { flexDirection: 'row', gap: 8 } })
+const estilos = estilosDoTema(() => ({ linha: { flexDirection: 'row', gap: 8 } }))

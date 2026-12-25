@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import {
   avancoPrevisto,
   avancoTotal,
@@ -434,7 +435,7 @@ function DiaDoAvancoDaObra({ base, obraId, formulario }: { base: BaseDados; obra
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 18, marginTop: 8 },
   navegacao: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   semana: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
@@ -465,4 +466,4 @@ const estilos = StyleSheet.create({
   trilho: { height: 8, borderRadius: 4, backgroundColor: tema.suave },
   preenchido: { height: 8, borderRadius: 4, backgroundColor: tema.primaria },
   marca: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: tema.perigo },
-})
+}))

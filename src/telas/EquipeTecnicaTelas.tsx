@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
 import {
@@ -325,11 +326,11 @@ export function VerAnexoDoServico({ obraId, anexoId }: { obraId: string; anexoId
   return <VisorDeAnexo anexo={anexo} subtitulo={contrato ? `${nomeDoContratadoServico(base, contrato)} · ${tituloDoContratoServico(contrato.numero)}` : ''} permitido={podeGerirEquipeTecnica(base, usuario.id)} />
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   valores: { flexDirection: 'row', gap: 8 },
   excluirContrato: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 8 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   pagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
-})
+}))

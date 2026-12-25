@@ -1,9 +1,10 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { EmpresaDeVendasDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
 import { useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { semGritar } from '@/domain/nomes'
@@ -708,8 +709,8 @@ function SecaoUnidades({
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   par: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   metade: { flex: 1, minWidth: 0 },
-})
+}))
 

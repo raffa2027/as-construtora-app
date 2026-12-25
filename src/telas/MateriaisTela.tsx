@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { relogioReal } from '@/domain/operacoes'
 import { UNIDADES_DO_ITEM_PROPRIO } from '@/domain/orcamento'
 import { definirMaterialAtivo, excluirMaterial, materiaisOrdenados, podeCorrigirMateriais, podeEditarMateriais, podeVerMateriais, salvarMaterial } from '@/domain/pedidos'
@@ -111,9 +112,9 @@ export function MateriaisTela() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   dois: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   metade: { flex: 1, flexBasis: 0 },
   nota: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
-})
+}))

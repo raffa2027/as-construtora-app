@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { categoriasParaLancar } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { definirContaRecorrenteAtiva, excluirContaRecorrente, podeGerirContasRecorrentes, salvarContaRecorrente, vencimentoNoMes } from '@/domain/contasRecorrentes'
@@ -124,7 +125,7 @@ export function ContasRecorrentesTela() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   topo: { flexDirection: 'row', gap: 8 },
   lugar: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
@@ -133,4 +134,4 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
-})
+}))

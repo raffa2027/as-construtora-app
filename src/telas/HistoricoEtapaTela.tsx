@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native'
+import { estilosDoTema } from '@/ui/estilosDoTema'
+import { View } from 'react-native'
 import { prazoDaEtapa, somarDias } from '@/domain/avanco'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { historicoDaEtapa } from '@/domain/historicoEtapa'
@@ -120,7 +121,7 @@ export function HistoricoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   cartao: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
   grande: { ...tipografia.titulo, color: tema.tinta, fontSize: 20 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, marginTop: 6 },
@@ -137,4 +138,4 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   evento: { paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda },
-})
+}))

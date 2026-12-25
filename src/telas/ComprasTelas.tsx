@@ -1,8 +1,9 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { atendimentosDaObra } from '@/domain/posObra'
 import { obraConcluida } from '@/domain/tipos'
 import { useRouter, usePreventRemove } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { completarParcelas, digitadasDepoisDe, dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -561,13 +562,13 @@ function LinhaDeTotal({ rotulo, valor, forte }: { rotulo: string; valor: number;
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   parcelaDoPagamento: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 6 },
   // A lista de pedidos vai de ponta a ponta, por cima da margem do conteúdo da tela.
   ficha: { marginHorizontal: -16, marginTop: -16, backgroundColor: tema.papel },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: tema.douradoFundo, borderBottomWidth: 1, borderBottomColor: tema.fio },
   avisoTexto: { ...tipografia.texto, color: tema.tinta, fontSize: 14, flex: 1 },
-  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  cabecalhoDaFicha: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   coluna: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   pedido: { paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: tema.fio },
   totalDoPedido: { ...tipografia.titulo, color: tema.tinta, fontSize: 17, fontVariant: ['tabular-nums'] },
@@ -577,7 +578,7 @@ const estilos = StyleSheet.create({
   botaoDoPeTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 15, textAlign: 'center' },
   modoDesconto: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modo: { minWidth: 44, alignItems: 'center', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: tema.branco },
-  modoAtivo: { backgroundColor: tema.tinta, borderColor: tema.tinta },
+  modoAtivo: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   modoTexto: { ...tipografia.texto, color: tema.tinta, fontWeight: '700' },
   modoTextoAtivo: { color: tema.branco },
   celulaComNome: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
@@ -590,5 +591,5 @@ const estilos = StyleSheet.create({
   valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-  tracoDoTotal: { borderTopWidth: 1.5, borderTopColor: tema.tinta, marginVertical: 4 },
-})
+  tracoDoTotal: { borderTopWidth: 1.5, borderTopColor: tema.primaria, marginVertical: 4 },
+}))

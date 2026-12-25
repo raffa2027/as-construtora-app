@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { semGritar } from '@/domain/nomes'
@@ -54,7 +55,7 @@ export function ReceberTela({ id }: { id: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
-})
+}))

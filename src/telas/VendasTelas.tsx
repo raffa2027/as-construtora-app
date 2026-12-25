@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -1230,7 +1231,7 @@ export function VerAnexoDeVenda({ obraId, anexoId }: { obraId: string; anexoId: 
   return <VisorDeAnexo anexo={anexo} subtitulo="Vendas" permitido={Boolean(anexo) && podeVerVendas(base, usuario.id, obraId)} />
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   totais: { flexDirection: 'row', backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
   total: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 2, alignItems: 'center', gap: 2 },
   totalSeparado: { borderLeftWidth: 1, borderLeftColor: tema.fio },
@@ -1256,9 +1257,9 @@ const estilos = StyleSheet.create({
   linkAjuda: { ...tipografia.texto, color: tema.apagado, fontSize: 13, textDecorationLine: 'underline' },
   abas: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, backgroundColor: tema.branco, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 42, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaAtiva: { borderBottomColor: tema.tinta },
+  abaAtiva: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoAtivo: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   parcelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etapa: { gap: 2, borderLeftWidth: 3, borderLeftColor: tema.primaria, paddingLeft: 10 },
-})
+}))

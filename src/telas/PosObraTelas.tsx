@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import type { OrigemDaFoto } from '@/dados/fotosComum'
@@ -205,7 +206,7 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
   chipMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
@@ -215,4 +216,4 @@ const estilos = StyleSheet.create({
   erro: { ...tipografia.texto, color: tema.perigo, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.primaria, fontSize: 14 },
   bloco: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, paddingVertical: 8, paddingHorizontal: 12, gap: 4 },
-})
+}))

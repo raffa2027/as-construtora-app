@@ -1,8 +1,9 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
 import { semGritar } from '@/domain/nomes'
 import { createElement, useState } from 'react'
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native'
 import { WebView } from 'react-native-webview'
 import { gerarPdf } from '@/dados/pdf'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
@@ -114,7 +115,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 6, paddingVertical: 4 },
   seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
@@ -135,4 +136,4 @@ const estilos = StyleSheet.create({
   nomeCategoria: { ...tipografia.texto, color: tema.tinta, fontSize: 14 },
   valorCategoria: { ...tipografia.texto, color: tema.tinta, fontSize: 14 },
   colunaAPagar: { minWidth: 86, textAlign: 'right' },
-})
+}))

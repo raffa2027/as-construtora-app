@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
 import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, ritmoDaObra, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
@@ -184,9 +185,9 @@ export function SecaoEmBreve({ obraId, secao }: { obraId: string; secao: string 
   )
 }
 
-const estilos = StyleSheet.create({
-  titulo: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
-  grupo: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.tinta, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
+const estilos = estilosDoTema(() => ({
+  titulo: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
+  grupo: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.primaria, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
   numeros: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   percentual: { ...tipografia.titulo, color: tema.tinta, fontSize: 30, fontVariant: ['tabular-nums'] },
-})
+}))

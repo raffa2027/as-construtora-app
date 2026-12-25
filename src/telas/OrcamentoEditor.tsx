@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { apagarRascunhoOrcamento, carregarRascunhoOrcamento, guardarRascunhoOrcamento } from '@/dados/rascunhos'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
@@ -467,7 +468,7 @@ function LinhaDoItem({ indice, item, editavel, onQuantidade, onPreco, onModo, on
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   barra: { flexDirection: 'row', gap: 8 },
   ferramenta: { flex: 1, borderRadius: 10, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, paddingHorizontal: 8, paddingVertical: 12, alignItems: 'center' },
   ferramentaAtiva: { backgroundColor: tema.primaria, borderColor: tema.primaria },
@@ -486,4 +487,4 @@ const estilos = StyleSheet.create({
   trocar: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 10, paddingVertical: 6 },
   trocarTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
   separador: { borderTopWidth: 1, borderTopColor: tema.borda, marginVertical: 2 },
-})
+}))

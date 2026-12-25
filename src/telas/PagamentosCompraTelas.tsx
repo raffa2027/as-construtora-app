@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { ajustarParcelasDoPedido, aplicarCondicaoAoPedido, completarParcelas, digitadasDepoisDe, parcelasDoPlano, planoDoPedido, removerCombinadoDoPedido, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { ROTULO_SITUACAO_PARCELA } from '@/domain/empreitadas'
@@ -224,7 +225,7 @@ export function VerComprovanteDeCompra({ obraId, anexoId }: { obraId: string; an
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
-})
+}))

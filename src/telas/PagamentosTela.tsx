@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { podeGerirEquipeTecnica } from '@/domain/equipeTecnica'
@@ -100,7 +101,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   item: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
   separado: { borderTopWidth: 1, borderTopColor: tema.borda },
@@ -109,4 +110,4 @@ const estilos = StyleSheet.create({
   valor: { ...tipografia.textoNegrito, color: tema.tinta, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-})
+}))

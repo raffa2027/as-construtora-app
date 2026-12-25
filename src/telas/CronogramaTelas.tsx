@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarNumero, interpretarNumero } from '@/domain/datas'
 import {
   confirmarPesos,
@@ -241,7 +242,7 @@ function BarraDeTotal({ soma, situacao }: { soma: number; situacao: string }) {
         <Text style={[estilos.detalhe, { color: cor }]}>{falta} · {situacao}</Text>
       </View>
       <View style={estilos.trilho}>
-        <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, soma))}%`, backgroundColor: diferenca < 0 ? tema.perigo : tema.tinta }]} />
+        <View style={[estilos.preenchido, { width: `${Math.min(100, Math.max(0, soma))}%`, backgroundColor: diferenca < 0 ? tema.perigo : tema.primaria }]} />
       </View>
     </View>
   )
@@ -403,7 +404,7 @@ export function FormularioEtapa({ obraId, etapaId }: { obraId: string; etapaId: 
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   botoes: { flexDirection: 'row', gap: 8 },
   atraso: { paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#F8EFD9', borderBottomWidth: 1, borderBottomColor: tema.fio },
   etiqueta: { flexDirection: 'row', marginVertical: 4 },
@@ -423,4 +424,4 @@ const estilos = StyleSheet.create({
   total: { ...tipografia.titulo, fontSize: 20 },
   trilho: { height: 6, borderRadius: 3, backgroundColor: tema.suave, overflow: 'hidden' },
   preenchido: { height: 6 },
-})
+}))

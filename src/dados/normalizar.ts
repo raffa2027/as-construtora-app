@@ -5,6 +5,7 @@ import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
 import { estruturaVazia } from '@/domain/estrutura'
 import { completarPermissoes } from '@/domain/permissoes'
+import { aparenciaPadrao } from '@/domain/aparencia'
 import { logoVazia, type BaseDados, type DestinoPedido } from '@/domain/tipos'
 
 /** Completa o que falta em dados antigos ou parciais, como os que chegam da nuvem. */
@@ -111,6 +112,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     })),
     eventosAcesso: lido.eventosAcesso ?? [],
     recuperacoesEmail: lido.recuperacoesEmail ?? [],
+    aparencia: { ...aparenciaPadrao(), ...lido.aparencia },
     configuracao: lido.configuracao ?? { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },
   }
 }

@@ -12,7 +12,7 @@ describe('menu lateral', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'Fluxo de caixa', 'Resultado das obras', 'Despesas administrativas', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
       'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
-      'Documentos da empresa', 'Usuários', 'Perfis', 'Configurações',
+      'Documentos da empresa', 'Usuários', 'Perfis', 'Configurações de tela',
     ])
   })
 

@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { excluirCondicaoPagamento, MAXIMO_DE_PARCELAS, podeGerirCondicoes, resumoDaCondicao, ROTULO_VENCIMENTO, salvarCondicaoPagamento } from '@/domain/condicoesPagamento'
 import { relogioReal } from '@/domain/operacoes'
 import type { VencimentoDaParcelaCompra } from '@/domain/tipos'
@@ -119,7 +120,7 @@ export function CondicoesPagamentoTela() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   parcela: { gap: 6 },
   separada: { borderTopWidth: 1, borderTopColor: tema.fio, paddingTop: 8 },
   item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
@@ -129,4 +130,4 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
-})
+}))

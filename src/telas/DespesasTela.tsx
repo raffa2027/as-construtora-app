@@ -1,8 +1,9 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { atendimentosDaObra } from '@/domain/posObra'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
@@ -500,7 +501,7 @@ export function VerAnexoDaDespesa({ obraId, anexoId }: { obraId: string | null; 
   return <VisorDeAnexo anexo={registro?.anexos.find((item) => item.id === anexoId)} subtitulo={registro?.descricao ?? ''} permitido={podeVerDespesasEm(base, usuario.id, obraId)} />
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
@@ -519,21 +520,21 @@ const estilos = StyleSheet.create({
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },
-  resposta: { minHeight: 42, borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
-  respostaMarcada: { backgroundColor: tema.tinta },
+  resposta: { minHeight: 42, borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+  respostaMarcada: { backgroundColor: tema.primaria },
   respostaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textAlign: 'center' },
   quadroDoMes: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   mesDoQuadro: { flexDirection: 'row', alignItems: 'center', backgroundColor: tema.douradoFundo, paddingHorizontal: 6 },
   linhaDoQuadro: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 4 },
   abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   zebra: { backgroundColor: tema.papel },
   linhaData: { ...tipografia.texto, color: tema.apagado, fontSize: 11, width: 46 },
   semComprovante: { ...tipografia.titulo, color: tema.perigo, fontSize: 12 },
-  rodapeDaLista: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, backgroundColor: tema.tinta, paddingHorizontal: 10, paddingVertical: 7 },
+  rodapeDaLista: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, backgroundColor: tema.primaria, paddingHorizontal: 10, paddingVertical: 7 },
   rodapeTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 13 },
   lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 44 },
@@ -543,4 +544,4 @@ const estilos = StyleSheet.create({
   linhaValor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   selo: { ...tipografia.texto, color: tema.perigo, fontSize: 11, borderWidth: 1, borderColor: tema.perigoBorda, backgroundColor: tema.perigoFundo, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
   erroTexto: { ...tipografia.texto, color: tema.perigo, fontSize: 13, lineHeight: 18 },
-})
+}))

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { estilosDoTema } from '@/ui/estilosDoTema'
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
 import { formatarMoeda } from '@/domain/datas'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
@@ -42,12 +43,12 @@ export function QuadroDeContas({ titulo, vencidos, aVencer, semData, total, rotu
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   quadro: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
-  titulo: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.tinta, fontSize: 13, textAlign: 'center', paddingVertical: 6 },
+  titulo: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.primaria, fontSize: 13, textAlign: 'center', paddingVertical: 6 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, paddingHorizontal: 8, paddingVertical: 4 },
-  total: { borderTopWidth: 2, borderTopColor: tema.tinta },
+  total: { borderTopWidth: 2, borderTopColor: tema.primaria },
   feito: { backgroundColor: tema.douradoFundo },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, flexShrink: 1, textAlign: 'right' },
-})
+}))

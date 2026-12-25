@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native'
+import { estilosDoTema } from '@/ui/estilosDoTema'
+import { View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -22,10 +23,10 @@ export function DadoDaFicha({ titulo, valor }: { titulo: string; valor: string }
   )
 }
 
-export const ficha = StyleSheet.create({
+export const ficha = estilosDoTema(() => ({
   // Vai de ponta a ponta, por cima da margem do conteúdo da tela.
   folha: { marginHorizontal: -16, marginTop: -16, backgroundColor: tema.papel },
-  secao: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 18, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  secao: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 18, paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   coluna: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase' },
   bloco: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: tema.fio },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -34,4 +35,4 @@ export const ficha = StyleSheet.create({
   forte: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12, lineHeight: 17 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 16, fontVariant: ['tabular-nums'] },
-})
+}))

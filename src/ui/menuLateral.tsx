@@ -1,7 +1,8 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { usePathname } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { IconeMenu, ItemMenu } from '@/domain/menu'
@@ -162,7 +163,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           const inicio = item.id === 'inicio'
           // Conversas, solto no alto, também não ganha o fundo preto.
           const marcado = item.id === ativo && !inicio && item.id !== 'conversas'
-          const cor = marcado ? tema.sobrePrimaria : '#3D3D3D'
+          const cor = marcado ? tema.sobrePrimaria : inicio ? tema.primaria : '#3D3D3D'
           const contagem = item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
           return (
             <View key={item.id}>
@@ -197,14 +198,14 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
         onPress={alternar}
         style={[estilos.item, recolhido && estilos.itemRecolhido, estilos.rodape]}
       >
-        <Icone nome={recolhido ? 'abrir' : 'recolher'} cor={tema.tinta} />
+        <Icone nome={recolhido ? 'abrir' : 'recolher'} cor={tema.primaria} />
         <Text style={recolhido ? estilos.curto : estilos.titulo}>{recolhido ? 'Abrir' : 'Recolher menu'}</Text>
       </Pressable>
     </View>
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   menu: { backgroundColor: tema.branco, borderRightWidth: 1, borderRightColor: tema.borda },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8 },
   itemRecolhido: { flexDirection: 'column', justifyContent: 'center', gap: 3, paddingHorizontal: 2, minHeight: 58 },
@@ -220,4 +221,4 @@ const estilos = StyleSheet.create({
   rodape: { borderTopWidth: 1, borderTopColor: tema.borda },
   contagem: { position: 'absolute', top: -6, right: -10, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   contagemTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },
-})
+}))

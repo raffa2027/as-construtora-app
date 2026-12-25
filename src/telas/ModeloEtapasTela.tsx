@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarNumero } from '@/domain/datas'
 import { modeloOrdenado, moverEtapaDoModelo, removerEtapaDoModelo, restaurarModeloPadrao, salvarEtapaDoModelo } from '@/domain/modeloEtapas'
 import { relogioReal } from '@/domain/operacoes'
@@ -147,7 +148,7 @@ export function ModeloDeEtapas() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
@@ -157,4 +158,4 @@ const estilos = StyleSheet.create({
   seta: { paddingHorizontal: 12, paddingVertical: 12 },
   setaTexto: { color: tema.tinta, fontSize: 12 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
-})
+}))

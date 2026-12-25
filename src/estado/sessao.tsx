@@ -12,6 +12,7 @@ import { calcularPendencias, falhaDeRede, juntarPendencias, totalPendencias, typ
 import { baixarLinhas, enviarPendencias, semearFuncoes, semearModeloEtapas, semearNuvem } from '@/nuvem/sincronizacao'
 import { tentarLogin } from '@/domain/acesso'
 import { sha256 } from '@/domain/senha'
+import { aplicarTema } from '@/ui/tema'
 import type { BaseDados, Perfil, Usuario } from '@/domain/tipos'
 
 type Sessao = {
@@ -221,6 +222,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return Boolean(pendencia && (pendencia.novas.includes(id) || pendencia.alteradas.includes(id)))
   }, [])
 
+  // Antes de desenhar as telas, para nenhuma sair com as cores do tema anterior.
+  if (base) aplicarTema(base.aparencia?.tema)
   const usuario = base?.usuarios.find((item) => item.id === usuarioId) ?? null
   const perfil = base?.perfis.find((item) => item.id === usuario?.perfilId) ?? null
 

@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarMoeda } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
@@ -160,11 +161,11 @@ export function OrcamentoDaEtapa({ obraId, etapaId }: { obraId: string; etapaId:
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 26 },
   etiqueta: { flexDirection: 'row' },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, fontVariant: ['tabular-nums'] },
   seta: { color: tema.douradoTexto, fontSize: 20 },
-  ver: { borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 6 },
+  ver: { borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 6 },
   verTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-})
+}))

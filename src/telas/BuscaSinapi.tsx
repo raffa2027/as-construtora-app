@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarMoeda } from '@/domain/datas'
 import type { ModoComposicao } from '@/domain/tipos'
 import { nuvemLigada } from '@/nuvem/cliente'
@@ -134,7 +135,7 @@ export function BuscaSinapi({ onAdicionar }: { onAdicionar: (dados: ResultadoDeB
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   descricao: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   resultado: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 4 },
@@ -142,4 +143,4 @@ const estilos = StyleSheet.create({
   botao: { borderRadius: 10, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: tema.branco },
   botaoDestaque: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   botaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-})
+}))

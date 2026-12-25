@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { hojeLocal } from '@/telas/hoje'
@@ -135,16 +136,16 @@ function Unidade({ item, primeira, aberta, comTerreno, onAlternar }: { item: Res
   )
 }
 
-const estilos = StyleSheet.create({
-  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+const estilos = estilosDoTema(() => ({
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
   opcao: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
-  opcaoMarcada: { backgroundColor: tema.tinta },
+  opcaoMarcada: { backgroundColor: tema.primaria },
   opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   grande: { ...tipografia.titulo, fontSize: 26 },
-  total: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.tinta, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8 },
+  total: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.primaria, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8 },
   totalTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 14 },
   aviso: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 10, paddingVertical: 6 },
   separador: { borderTopWidth: 1, borderTopColor: tema.fio },
@@ -153,4 +154,4 @@ const estilos = StyleSheet.create({
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   seta: { fontSize: 12, color: tema.tinta },
   detalhe: { paddingLeft: 16, paddingRight: 6, paddingVertical: 6, gap: 2 },
-})
+}))

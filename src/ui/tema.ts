@@ -3,6 +3,8 @@
  * Sucesso, erro e aviso só entram onde o estado é semântico.
  * Contraste: branco sobre #1A1A1A e #1A1A1A sobre #F2F2F2 passam AA.
  */
+import { temaPorId } from '@/domain/aparencia'
+
 export type VarianteLogo = 'clara' | 'escura'
 
 function luminancia(cor: string): number | null {
@@ -53,11 +55,29 @@ export const tema = {
   dourado: '#B9985A',
   douradoTexto: '#7D622B',
   douradoFundo: '#F3ECDC',
+  destaqueForte: '#B9985A',
   /** Fundo e fio das listas em forma de ficha (estoque). */
   papel: '#FBFAF7',
   fio: '#E3DED3',
   info: '#1E3A4C',
   infoFundo: '#E7EEF4',
+}
+
+let temaAplicado = 'preto'
+let versao = 0
+
+/** Muda a cada troca de tema; as folhas de estilo se refazem por ele. */
+export function versaoDoTema(): number {
+  return versao
+}
+
+/** Troca as cores da marca. As de pago, atraso e aviso ficam como estão. */
+export function aplicarTema(id: string | undefined): void {
+  const { id: novo, nome: _nome, ...cores } = temaPorId(id)
+  if (novo === temaAplicado) return
+  Object.assign(tema, cores)
+  temaAplicado = novo
+  versao += 1
 }
 
 /** Famílias estáticas da Jost. Cada arquivo é uma família, para o Android não engrossar a Bold. */

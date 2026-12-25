@@ -1,3 +1,4 @@
+import { nomeDaEmpresa } from '@/domain/aparencia'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { LOGO_PDF } from '@/domain/logoPdf'
 import { etapaCompleta, precoDoItem, resumoDaObra, ROTULO_SITUACAO, tituloDoOrcamento, totalDoItem, totaisDoOrcamento } from '@/domain/orcamento'
@@ -79,7 +80,7 @@ export function htmlDaEtapa(base: BaseDados, obra: Obra, etapaId: string, inclui
   const etapa = base.etapas.find((item) => item.id === etapaId)
   const bloco = blocoDaEtapa(base, etapaId, incluirEmAndamento)
   const corpo = `<h1>Orçamento da etapa: ${escaparHtml(etapa?.nome ?? '')}</h1>
-    <div class="sub">${escaparHtml(obra.nome)} · Andrade Silva Construtora · emitido em ${formatarDataIso(emitidoEm)}</div>
+    <div class="sub">${escaparHtml(obra.nome)} · ${escaparHtml(nomeDaEmpresa(base))} · emitido em ${formatarDataIso(emitidoEm)}</div>
     ${bloco.vazio ? '<p>Esta etapa ainda não tem orçamento.</p>' : bloco.html}`
   return documento(`Orçamento - ${etapa?.nome ?? ''}`, corpo)
 }
@@ -93,7 +94,7 @@ export function htmlDaObra(base: BaseDados, obra: Obra, emitidoEm: string): stri
     <td class="n">${item.totalAprovado > 0 ? formatarMoeda(item.totalAprovado) : '—'}</td></tr>`).join('')
   const detalhes = orcadas.map((item) => `<h2>${escaparHtml(item.etapa.nome)}</h2>${blocoDaEtapa(base, item.etapa.id, false).html}`).join('')
   const corpo = `<h1>Orçamento da obra: ${escaparHtml(obra.nome)}</h1>
-    <div class="sub">Andrade Silva Construtora · emitido em ${formatarDataIso(emitidoEm)} · ${resumo.etapasOrcadas} de ${resumo.etapasTotal} etapas orçadas (só orçamento aprovado)</div>
+    <div class="sub">${escaparHtml(nomeDaEmpresa(base))} · emitido em ${formatarDataIso(emitidoEm)} · ${resumo.etapasOrcadas} de ${resumo.etapasTotal} etapas orçadas (só orçamento aprovado)</div>
     <table><thead><tr><th>Etapa</th><th>Situação</th><th class="n">Total aprovado</th></tr></thead>
       <tbody>${linhasResumo}<tr class="total"><td>Total da obra</td><td></td><td class="n">${formatarMoeda(resumo.totalAprovado)}</td></tr></tbody></table>
     ${orcadas.length === 0 ? '<p>Nenhuma etapa desta obra tem orçamento aprovado.</p>' : detalhes}`
@@ -124,13 +125,13 @@ function linhasDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: boo
 export function textoDaEtapa(base: BaseDados, obra: Obra, etapaId: string, incluirEmAndamento: boolean, emitidoEm: string): string {
   const etapa = base.etapas.find((item) => item.id === etapaId)
   const corpo = linhasDaEtapa(base, etapaId, incluirEmAndamento)
-  return [`Orçamento da etapa: ${etapa?.nome ?? ''}`, `${obra.nome} · Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, '', ...(corpo.length ? corpo : ['Esta etapa ainda não tem orçamento.'])].join('\n')
+  return [`Orçamento da etapa: ${etapa?.nome ?? ''}`, `${obra.nome} · ${nomeDaEmpresa(base)} · ${formatarDataIso(emitidoEm)}`, '', ...(corpo.length ? corpo : ['Esta etapa ainda não tem orçamento.'])].join('\n')
 }
 
 export function textoDaObra(base: BaseDados, obra: Obra, emitidoEm: string): string {
   const resumo = resumoDaObra(base, obra.id)
   const orcadas = resumo.etapas.filter((item) => item.grupos.some((grupo) => grupo.vigente))
-  const linhas = [`Orçamento da obra: ${obra.nome}`, `Andrade Silva Construtora · ${formatarDataIso(emitidoEm)}`, `${resumo.etapasOrcadas} de ${resumo.etapasTotal} etapas orçadas (só o aprovado)`, '']
+  const linhas = [`Orçamento da obra: ${obra.nome}`, `${nomeDaEmpresa(base)} · ${formatarDataIso(emitidoEm)}`, `${resumo.etapasOrcadas} de ${resumo.etapasTotal} etapas orçadas (só o aprovado)`, '']
   for (const item of orcadas) linhas.push(`== ${item.etapa.nome} ==`, ...linhasDaEtapa(base, item.etapa.id, false), '')
   linhas.push(`TOTAL DA OBRA: ${formatarMoeda(resumo.totalAprovado)}`)
   return linhas.join('\n')

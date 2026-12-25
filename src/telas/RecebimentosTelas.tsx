@@ -1,7 +1,8 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import * as DocumentPicker from 'expo-document-picker'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native'
 import { arquivoPodeSerAberto, guardarArquivo, visualizarArquivo } from '@/dados/arquivos'
 import type { Visualizacao } from '@/dados/arquivosComum'
 import { escolherFotos } from '@/dados/fotos'
@@ -443,7 +444,7 @@ export function VerAnexoDoRecebimento({ obraId, anexoId }: { obraId: string; ane
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   painel: { backgroundColor: tema.branco, borderRadius: 14, borderWidth: 1, borderColor: tema.borda, padding: 12, gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   secao: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
@@ -453,4 +454,4 @@ const estilos = StyleSheet.create({
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
   rotuloAnexo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-})
+}))

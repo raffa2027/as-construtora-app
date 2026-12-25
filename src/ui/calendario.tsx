@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useEffect, useState } from 'react'
-import { Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { Keyboard, Modal, Pressable, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { MESES, semanasDoMes, somarMeses, textoDaData, type MesDoCalendario } from '@/domain/calendario'
 import { interpretarData } from '@/domain/datas'
@@ -100,10 +101,10 @@ export function Calendario({ titulo, valor, aoEscolher, aoFechar }: {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   veu: { flex: 1, backgroundColor: tema.velatura, justifyContent: 'center', alignItems: 'center', padding: 16 },
   janela: { width: '100%', maxWidth: 360, backgroundColor: tema.papel, borderRadius: 6, borderTopWidth: 4, borderTopColor: tema.dourado, padding: 14, cursor: 'auto' },
-  titulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.tinta },
+  titulo: { ...tipografia.texto, color: tema.apagado, fontSize: 11, letterSpacing: 0.9, textTransform: 'uppercase', paddingBottom: 6, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 },
   seta: { width: 36, alignItems: 'center' },
   setaTexto: { color: tema.douradoTexto, fontSize: 24 },
@@ -112,12 +113,12 @@ const estilos = StyleSheet.create({
   letra: { ...tipografia.texto, flex: 1, textAlign: 'center', color: tema.apagado, fontSize: 11 },
   casa: { flex: 1, height: 40, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   dia: { ...tipografia.texto, color: tema.tinta, fontSize: 15 },
-  hoje: { borderWidth: 1.5, borderColor: tema.dourado },
-  escolhido: { backgroundColor: tema.tinta, borderColor: tema.tinta },
+  hoje: { borderWidth: 1.5, borderColor: tema.destaqueForte },
+  escolhido: { backgroundColor: tema.primaria, borderColor: tema.primaria },
   escolhidoTexto: { ...tipografia.titulo, color: tema.branco },
   meses: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   botaoMes: { width: '30%', flexGrow: 1, paddingVertical: 14, alignItems: 'center', borderRadius: 4, borderWidth: 1, borderColor: tema.fio, backgroundColor: tema.branco },
   pe: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: tema.fio, marginTop: 10, paddingTop: 12 },
   acao: { ...tipografia.texto, color: tema.apagado, fontSize: 14 },
   acaoForte: { ...tipografia.titulo, color: tema.tinta },
-})
+}))

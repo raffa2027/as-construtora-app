@@ -1,7 +1,8 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useIsFocused, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { AudioModule, AudioQuality, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio'
@@ -463,9 +464,9 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   tela: { flex: 1, backgroundColor: FUNDO },
-  cabecalho: { backgroundColor: tema.branco, borderBottomWidth: 2, borderBottomColor: tema.tinta, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cabecalho: { backgroundColor: tema.branco, borderBottomWidth: 2, borderBottomColor: tema.primaria, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   nomeDaConversa: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
   subtitulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   conteudo: { paddingHorizontal: 10, paddingVertical: 10, gap: 4 },
@@ -485,18 +486,18 @@ const estilos = StyleSheet.create({
   miniatura: { width: 220, height: 220, borderRadius: 9, overflow: 'hidden', backgroundColor: tema.suave, alignItems: 'center', justifyContent: 'center' },
   miniaturaImagem: { width: 220, height: 220 },
   audio: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190, paddingVertical: 2 },
-  botaoAudio: { width: 36, height: 36, borderRadius: 18, backgroundColor: tema.tinta, alignItems: 'center', justifyContent: 'center' },
+  botaoAudio: { width: 36, height: 36, borderRadius: 18, backgroundColor: tema.primaria, alignItems: 'center', justifyContent: 'center' },
   trilha: { height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.15)', overflow: 'hidden' },
   trilhaCheia: { height: 4, backgroundColor: tema.apagado },
   tempoAudio: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   barraDeBaixo: { backgroundColor: tema.branco, borderTopWidth: 1, borderTopColor: tema.fio, paddingHorizontal: 8, paddingTop: 8, gap: 6 },
   escrever: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   botaoRedondo: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  botaoEnviar: { backgroundColor: tema.tinta },
+  botaoEnviar: { backgroundColor: tema.primaria },
   campo: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: tema.branco, borderRadius: 21, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, paddingVertical: 8, minHeight: 42 },
   entrada: { flex: 1, ...tipografia.texto, color: tema.tinta, fontSize: 16, maxHeight: 120, padding: 0 },
   gravando: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.branco, borderRadius: 21, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 14, minHeight: 42 },
   ponto: { width: 10, height: 10, borderRadius: 5, backgroundColor: tema.perigo },
   tempoGravando: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
   dicaGravando: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
-})
+}))

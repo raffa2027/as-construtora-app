@@ -1,3 +1,4 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { usePathname, useRouter } from 'expo-router'
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
@@ -11,7 +12,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   View,
   type KeyboardTypeOptions,
@@ -637,7 +637,7 @@ export function SemPermissao({ texto = 'Seu perfil não acessa esta tela.' }: { 
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   fundo: { flex: 1, backgroundColor: tema.fundo },
   centro: { alignItems: 'center', justifyContent: 'center' },
   barra: { backgroundColor: tema.primaria, paddingHorizontal: 20, paddingBottom: 12 },
@@ -746,4 +746,4 @@ const estilos = StyleSheet.create({
   opcao: { paddingVertical: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },
   opcaoAtiva: { backgroundColor: tema.suave },
   opcaoTexto: { ...tipografia.texto, color: tema.tinta, fontSize: 16 },
-})
+}))

@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { agruparPorMes, agruparPorObra, contratosNoFluxo, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
@@ -141,7 +142,7 @@ function Grupo({ grupo, aberto, onAlternar, mostrarObra, onAbrir }: { grupo: Gru
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   linha: { flexDirection: 'row', gap: 8 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   valorGrande: { ...tipografia.titulo, color: tema.tinta, fontSize: 17 },
@@ -153,4 +154,4 @@ const estilos = StyleSheet.create({
   itemTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemTitulo: { ...tipografia.texto, color: tema.tinta, fontSize: 14 },
   itemValor: { ...tipografia.titulo, fontSize: 14 },
-})
+}))

@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { tema, tipografia } from '@/ui/tema'
@@ -32,9 +33,9 @@ export function AbasDeDespesas({ ativa, obraId }: { ativa: AbaDeDespesas; obraId
   )
 }
 
-const estilos = StyleSheet.create({
-  abas: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+const estilos = estilosDoTema(() => ({
+  abas: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
   aba: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
-  marcada: { backgroundColor: tema.tinta },
+  marcada: { backgroundColor: tema.primaria },
   texto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
-})
+}))

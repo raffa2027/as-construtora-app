@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { atividadesOrdenadas, chaveDaAtividade, podeCadastrarAtividade, salvarAtividade } from '@/domain/atividades'
 import { dividirIgualmente } from '@/domain/condicoesPagamento'
@@ -581,7 +582,7 @@ export function VerAnexoDoContrato({ obraId, anexoId }: { obraId: string; anexoI
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   subpainel: { borderWidth: 1, borderColor: tema.fio, borderRadius: 10, padding: 10, gap: 8 },
   lado: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -594,4 +595,4 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-})
+}))

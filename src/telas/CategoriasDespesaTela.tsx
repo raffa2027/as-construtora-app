@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import {
   categoriasDoGrupo, definirCategoriaAtiva, definirGrupoAtivo, excluirCategoria, excluirGrupo, grupoTemCategoriaAutomatica, gruposOrdenados, incluirCategoriasDeVendas, podeGerirCategorias, ROTULO_USO_GRUPO,
   salvarCategoria, salvarGrupo,
@@ -203,10 +204,10 @@ export function CategoriasDespesaTela() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   abas: { flexDirection: 'row', columnGap: 18, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
@@ -226,4 +227,4 @@ const estilos = StyleSheet.create({
   selo: { ...tipografia.texto, color: tema.apagado, fontSize: 10, borderWidth: 1, borderColor: tema.fio, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
   link: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 13 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
-})
+}))

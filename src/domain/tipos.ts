@@ -1230,6 +1230,11 @@ export type EntradaDeEstoque = {
   historico?: PassoDaTransferencia[]
 }
 
+export type IdTema = 'preto' | 'marinho' | 'verde' | 'vinho' | 'grafite' | 'azul'
+
+/** Como o app aparece para a empresa: o tema de cores e o nome. A logo fica à parte. */
+export type Aparencia = { tema: IdTema; nomeEmpresa: string }
+
 export type BaseDados = {
   versao: 1
   usuarios: Usuario[]
@@ -1282,6 +1287,7 @@ export type BaseDados = {
   revogacoesDocumento: RevogacaoDocumento[]
   overridesPermissao: OverridePermissao[]
   logo: LogoEmpresa
+  aparencia?: Aparencia
   eventosAcesso: EventoAcesso[]
   recuperacoesEmail: RecuperacaoEmail[]
   configuracao: ConfiguracaoApp

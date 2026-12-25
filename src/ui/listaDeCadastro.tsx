@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -27,7 +28,7 @@ export function ListaDeCadastro({ linhas }: { linhas: LinhaDeCadastro[] }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 10, paddingVertical: 7 },
   separador: { borderTopWidth: 1, borderTopColor: tema.fio },
@@ -36,4 +37,4 @@ const estilos = StyleSheet.create({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 11 },
   selo: { ...tipografia.texto, color: tema.apagado, fontSize: 10, borderWidth: 1, borderColor: tema.fio, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
   editar: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textDecorationLine: 'underline' },
-})
+}))

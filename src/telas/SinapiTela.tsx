@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import * as DocumentPicker from 'expo-document-picker'
 import { useCallback, useEffect, useState } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { conferirReferencia, type Conferencia } from '@/domain/sinapi/conferencia'
 import { ErroDeFormato, lerArquivoSinapi, type Referencia } from '@/domain/sinapi/importacao'
@@ -263,13 +264,13 @@ function ConferenciaCartao({ conferencia }: { conferencia: Conferencia }) {
   )
 }
 
-const estilos = StyleSheet.create({
-  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.tinta, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+const estilos = estilosDoTema(() => ({
+  chave: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
   parte: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
-  marcada: { backgroundColor: tema.tinta },
+  marcada: { backgroundColor: tema.primaria },
   parteTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   destaque: { ...tipografia.titulo, color: tema.tinta, fontSize: 24 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   preco: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
-})
+}))

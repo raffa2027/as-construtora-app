@@ -1,5 +1,6 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useEffect, useSyncExternalStore } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -42,8 +43,8 @@ export function ConfirmacaoFlutuante() {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   area: { position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 1000 },
   caixa: { backgroundColor: tema.sucesso, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, maxWidth: 520 },
   texto: { ...tipografia.titulo, color: '#FFFFFF', fontSize: 15, textAlign: 'center' },
-})
+}))

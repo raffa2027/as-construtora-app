@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
 import { desfazerPagamento } from '@/domain/baixa'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
@@ -264,11 +265,11 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   )
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   vermelho: { color: tema.perigo },
   abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, borderBottomWidth: 1, borderBottomColor: tema.fio },
   aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.tinta },
+  abaMarcada: { borderBottomColor: tema.primaria },
   abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
   avisoReembolso: { backgroundColor: tema.contaProximaFundo, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, padding: 10 },
@@ -300,6 +301,6 @@ const estilos = StyleSheet.create({
   mesNome: { ...tipografia.texto, color: tema.tinta, fontSize: 13, width: 112 },
   mesFaixa: { flex: 1, height: 10, borderRadius: 3, backgroundColor: tema.suave },
   mesBarra: { height: 10, borderRadius: 3, backgroundColor: tema.info },
-  rodape: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.tinta, paddingHorizontal: 10, paddingVertical: 7 },
+  rodape: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.primaria, paddingHorizontal: 10, paddingVertical: 7 },
   rodapeTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 13 },
-})
+}))

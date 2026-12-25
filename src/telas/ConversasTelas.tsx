@@ -1,6 +1,7 @@
+import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { arquivarObraNasConversas, mensagemParaOLeitor, obraArquivada, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
 import { semGritar } from '@/domain/nomes'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -211,11 +212,11 @@ export function VerAnexoDaConversa({ obraId, anexoId }: { obraId: string; anexoI
   return <VisorDeAnexo anexo={anexo} subtitulo={mensagem ? `Mensagem de ${mensagem.remetenteNome}` : ''} permitido={Boolean(anexo)} />
 }
 
-const estilos = StyleSheet.create({
+const estilos = estilosDoTema(() => ({
   quadro: { backgroundColor: tema.papel, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
   nomeDoQuadro: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 12, paddingVertical: 13 },
   nomeDeConcluida: { backgroundColor: tema.papel, borderLeftColor: tema.fio },
-  grupoDeConcluidas: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.tinta, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
+  grupoDeConcluidas: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.primaria, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
   acao: { alignItems: 'flex-end', paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: tema.fio },
   textoDaAcao: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   botaoArquivadas: { alignItems: 'center', backgroundColor: tema.papel, borderWidth: 1, borderColor: tema.fio, borderRadius: 4, paddingVertical: 12 },
@@ -225,5 +226,5 @@ const estilos = StyleSheet.create({
   conversa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14 },
   texto: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingRight: 14, borderBottomWidth: 1, borderBottomColor: tema.fio },
   horaNova: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 12 },
-  novas: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.dourado, fontSize: 11, minWidth: 20, textAlign: 'center', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
-})
+  novas: { ...tipografia.titulo, color: tema.branco, backgroundColor: tema.destaqueForte, fontSize: 11, minWidth: 20, textAlign: 'center', borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+}))

@@ -4,6 +4,7 @@ import { modeloPadrao } from '@/domain/modeloEtapas'
 import { avisosPadrao } from '@/domain/avisos'
 import { permissoesPadrao } from '@/domain/permissoes'
 import { sha256 } from '@/domain/senha'
+import { aparenciaPadrao } from '@/domain/aparencia'
 import { logoVazia, type BaseDados, type CodigoPerfilSistema, type Perfil } from '@/domain/tipos'
 
 export const ACESSO_INICIAL = {
@@ -97,6 +98,7 @@ export function criarBaseInicial(): BaseDados {
     revogacoesDocumento: [],
     overridesPermissao: [],
     logo: logoVazia(),
+    aparencia: aparenciaPadrao(),
     eventosAcesso: [],
     recuperacoesEmail: [],
     configuracao: { recuperacaoEmailLigada: false, doisFatoresMasterAtivo: false },

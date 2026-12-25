@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { contaParaBaixa, registrarBaixa } from '@/domain/baixa'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
+import { contaAPagar, darBaixa, reembolsar, reembolsoPendente } from '@/domain/despesas'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
@@ -17,8 +18,74 @@ import { Text } from '@/ui/texto'
 
 const relogio = relogioReal()
 
-/** O pagamento de uma conta de contrato ou pedido, sem sair do Contas a pagar. */
+/** Toda baixa do Contas a pagar: despesa, reembolso ao engenheiro, contrato ou pedido. */
 export function BaixaTela({ chave }: { chave: string }) {
+  if (chave.startsWith('despesa-')) return <BaixaDeDespesa despesaId={chave.slice('despesa-'.length)} />
+  if (chave.startsWith('reembolso-')) return <BaixaDeDespesa despesaId={chave.slice('reembolso-'.length)} reembolso />
+  return <BaixaDeContrato chave={chave} />
+}
+
+/** A despesa é quitada com o valor informado (juros, multa ou desconto entram aqui); o combinado fica guardado. */
+function BaixaDeDespesa({ despesaId, reembolso = false }: { despesaId: string; reembolso?: boolean }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  const router = useRouter()
+  const hoje = relogio.agora().slice(0, 10)
+  const [data, setData] = useState(formatarDataIso(hoje))
+  const [digitado, setDigitado] = useState<string | null>(null)
+  const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  if (!base || !usuario) return null
+  if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
+  const despesa = base.despesas.find((item) => item.id === despesaId)
+  const emAberto = despesa && (reembolso ? reembolsoPendente(despesa) : contaAPagar(despesa))
+  if (!despesa || !emAberto) return <Tela titulo="Dar baixa"><Faixa texto="Esta conta não está mais em aberto." /></Tela>
+  const valor = digitado ?? mascararValor(String(Math.round(despesa.valor * 100)))
+  const obra = base.obras.find((item) => item.id === despesa.obraId)
+  const vencimento = despesa.vencimento ?? despesa.data
+
+  async function confirmarPagamento() {
+    const lido = interpretarData(data)
+    const iso = lido && lido !== 'invalida' ? lido : ''
+    const numero = interpretarNumero(valor)
+    const resultado = reembolso
+      ? reembolsar(base!, usuario!.id, despesaId, { data: iso, anexos }, relogio)
+      : darBaixa(base!, usuario!.id, despesaId, { data: iso, valor: typeof numero === 'number' ? numero : 0, anexos }, relogio)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) router.back()
+  }
+
+  return (
+    <Tela titulo={reembolso ? 'Reembolso' : 'Dar baixa'} subtitulo="Contas a pagar" tituloMenor subtituloDiscreto compacto={false} filete>
+      <View style={{ gap: 8 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {reembolso && despesa.anexos.length === 0 ? <Faixa tom="alerta" texto="Sem nota nem recibo: confira com quem recebeu antes de reembolsar." /> : null}
+        <View style={estilos.quadro}>
+          <Text style={ficha.forte}>{despesa.descricao}</Text>
+          <Text style={ficha.detalhe}>{[obra ? semGritar(obra.nome) : 'Empresa', despesa.recebedor].filter(Boolean).join(' · ')}</Text>
+          <Text style={ficha.detalhe}>{reembolso ? `Paga por ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'} em ${formatarDataIso(despesa.data)}` : `${vencimento < hoje ? 'Venceu' : 'Vence'} ${formatarDataIso(vencimento)}`}</Text>
+          <View>
+            <Text style={ficha.detalhe}>{reembolso ? 'A devolver' : 'Valor'}</Text>
+            <Text style={ficha.forte}>{formatarMoeda(despesa.valor)}</Text>
+          </View>
+        </View>
+        <View style={estilos.quadro}>
+          <View style={estilos.lado}>
+            <View style={{ flex: 1 }}><CampoData rotulo={reembolso ? 'Data do reembolso' : 'Data do pagamento'} valor={data} onChange={setData} erro={formulario.erros.data} /></View>
+            {reembolso ? null : <View style={{ flex: 1 }}><CampoValor semRolar rotulo="Valor pago (R$)" valor={valor} onChange={setDigitado} erro={formulario.erros.valor} /></View>}
+          </View>
+          {reembolso ? null : <Text style={ficha.detalhe}>Se pagou juros, multa ou teve desconto, mude o valor. O valor combinado fica guardado.</Text>}
+          <Text style={ficha.forte}>Comprovante (opcional)</Text>
+          {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
+          <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
+        </View>
+        <Botao rotulo={formulario.salvando ? 'Salvando…' : reembolso ? 'Confirmar o reembolso' : 'Confirmar pagamento'} onPress={() => void confirmarPagamento()} desabilitado={formulario.salvando} testID="confirmar-pagamento" />
+      </View>
+    </Tela>
+  )
+}
+
+/** O pagamento de uma conta de contrato ou pedido, inteiro ou em parte. */
+function BaixaDeContrato({ chave }: { chave: string }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const router = useRouter()

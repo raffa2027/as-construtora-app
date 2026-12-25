@@ -313,7 +313,8 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     alertas.push({
       id: `conta-a-pagar-${despesa.id}`, quando: maisRecente(somarDias(despesa.vencimento ?? despesa.data, dias < 0 ? 1 : dias === 0 ? 0 : -DIAS_DE_AVISO_DA_CONTA), despesa.criadoEm), titulo: `Conta ${textoDoVencimento(dias)}: ${despesa.descricao}`,
       detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', formatarMoeda(despesa.valor), `vencimento ${formatarDataIso(despesa.vencimento ?? despesa.data)}`].filter(Boolean).join(' · '),
-      rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}`, grave: dias <= 0, destaque: destaqueDaConta(dias) ?? undefined,
+      // Quem dá baixa vai ao Contas a pagar; o engenheiro, que só consulta, à despesa.
+      rota: usuario.administradorGeral ? '/contas-a-pagar' : `/andamento/${despesa.obraId}/despesas/${despesa.id}`, grave: dias <= 0, destaque: destaqueDaConta(dias) ?? undefined,
     })
   }
   for (const item of parcelasDeServicoEmAtencao(base, usuario.id, hoje)) {
@@ -343,7 +344,7 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
     alertas.push({
       id: `reembolso-${despesa.id}`, quando: despesa.criadoEm, titulo: `Reembolsar ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}: ${despesa.descricao}`,
       detalhe: [despesa.obraId ? nomeDaObra(despesa.obraId) : 'Empresa', formatarMoeda(despesa.valor), `pago em ${formatarDataIso(despesa.data)}`].filter(Boolean).join(' · '),
-      rota: `/andamento/${despesa.obraId}/despesas/${despesa.id}`, grave: false,
+      rota: '/contas-a-pagar', grave: false,
     })
   }
   for (const despesa of despesasSemComprovante(base, usuario.id)) {

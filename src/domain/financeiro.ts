@@ -11,6 +11,8 @@ export type AbaFinanceiro = 'pagar' | 'pagos' | 'receber' | 'recebidos' | 'reemb
 /** O que dá para fazer com a linha: cada origem tem a sua tela e a sua baixa. */
 export type AlvoDaLinha =
   | { tipo: 'despesa'; despesaId: string; rota: string }
+  /** O que a empresa devolve ao engenheiro que pagou do bolso. */
+  | { tipo: 'reembolso'; despesaId: string; rota: string }
   | { tipo: 'contrato'; chave: string; rota: string; material: boolean }
   | { tipo: 'pagamento'; chave: string; rota: string; material: boolean; valor: number }
   | { tipo: 'venda'; vendaId: string; obraId: string; unidadeId: string; parcelaId: string | null }
@@ -47,6 +49,11 @@ export function linhasDoFinanceiro(base: BaseDados, usuarioId: string, hoje: str
     alvo: { tipo: 'despesa', despesaId: despesa.id, rota: despesa.obraId ? `/andamento/${despesa.obraId}/despesas/${despesa.id}` : `/empresa/despesas/${despesa.id}` },
   })
 
+  const doReembolso = (despesa: Despesa, aba: AbaFinanceiro, data: string, mais: string): LinhaFinanceira => {
+    const linha = daDespesa(despesa, aba, data, mais)
+    return { ...linha, chave: `reembolso-${despesa.id}`, detalhe: 'Reembolso', alvo: { tipo: 'reembolso', despesaId: despesa.id, rota: (linha.alvo as { rota: string }).rota } }
+  }
+
   const contratos = [...contasDeContrato(base, usuarioId, hoje).filter((item) => item.situacao !== 'paga'), ...contasNaEntrega(base, usuarioId)]
   return [
     ...contasAPagar(base, usuarioId, hoje).map(({ despesa, dias }) => daDespesa(despesa, 'pagar', despesa.vencimento!, textoDoVencimento(dias), dias < 0)),
@@ -66,7 +73,9 @@ export function linhasDoFinanceiro(base: BaseDados, usuarioId: string, hoje: str
       mais: juntar([item.documento, item.tipo, item.observacao, item.comprovantes === 0 ? 'sem comprovante' : `${item.comprovantes} ${item.comprovantes === 1 ? 'comprovante' : 'comprovantes'}`]),
       alvo: { tipo: 'pagamento', chave: item.chave, rota: item.rota, material: item.tipo === 'material', valor: item.valor },
     })),
-    ...reembolsosPendentes(base, usuarioId).map((despesa) => daDespesa(despesa, 'reembolsar', despesa.data, juntar([despesa.pagoPorEngenheiro?.nome, despesa.anexos.length === 0 ? 'sem comprovante' : '']))),
+    ...reembolsosPendentes(base, usuarioId).map((despesa) => doReembolso(despesa, 'reembolsar', despesa.data, juntar([despesa.pagoPorEngenheiro?.nome, despesa.anexos.length === 0 ? 'sem comprovante' : '']))),
+    ...base.despesas.filter((item) => item.reembolso?.situacao === 'reembolsada' && item.reembolso.data)
+      .map((despesa) => doReembolso(despesa, 'pagos', despesa.reembolso!.data!, juntar([despesa.pagoPorEngenheiro?.nome, `paga pelo engenheiro em ${formatarDataIso(despesa.data)}`]))),
     ...contasAReceber(base, hoje).map((item): LinhaFinanceira => ({
       chave: `receber-${item.id}`, aba: item.situacao === 'recebida' ? 'recebidos' : 'receber', data: (item.situacao === 'recebida' ? item.recebidoEm : item.vencimento) ?? '',
       nome: item.unidade, obraId: item.obraId, obra: nomeDaObra(item.obraId), detalhe: item.descricao, valor: item.valor, vencida: item.situacao === 'atrasada', nota: '',

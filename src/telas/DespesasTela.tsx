@@ -7,7 +7,7 @@ import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespes
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
-  anexarADespesa, contaAPagar, darBaixa, desfazerBaixa, desfazerReembolso, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsar, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
+  anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -409,13 +409,6 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
   const { base, usuario, perfil } = formulario
   const router = useRouter()
   const [editando, setEditando] = useState(false)
-  const [baixando, setBaixando] = useState(false)
-  const [dataBaixa, setDataBaixa] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
-  const [reembolsando, setReembolsando] = useState(false)
-  const [dataReembolso, setDataReembolso] = useState(formatarDataIso(relogio.agora().slice(0, 10)))
-  const [comprovantesReembolso, setComprovantesReembolso] = useState<ArquivoRevisao[]>([])
-  const [valorBaixa, setValorBaixa] = useState('')
-  const [comprovantes, setComprovantes] = useState<ArquivoRevisao[]>([])
   if (!base || !usuario || !perfil) return null
   if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
   const encontrada = base.despesas.find((item) => item.id === despesaId && item.obraId === obraId)
@@ -437,31 +430,6 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
   async function remover(anexoId: string) {
     const sim = await confirmar('Remover este arquivo?', 'O arquivo deixa de ficar guardado nesta despesa.', 'Remover', 'Cancelar')
     if (sim) await formulario.executar(removerAnexoDaDespesa(base!, usuario!.id, despesaId, anexoId), 'ficar')
-  }
-  function abrirBaixa() {
-    setValorBaixa(valorParaCampo(despesa!.valor))
-    setBaixando(true)
-  }
-  async function confirmarBaixa() {
-    const dia = interpretarData(dataBaixa)
-    const numero = interpretarNumero(valorBaixa)
-    const resultado = darBaixa(base!, usuario!.id, despesaId, { data: dia && dia !== 'invalida' ? dia : '', valor: typeof numero === 'number' ? numero : 0, anexos: comprovantes }, relogio)
-    const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou) { setBaixando(false); setComprovantes([]) }
-  }
-  async function confirmarReembolso() {
-    const dia = interpretarData(dataReembolso)
-    const resultado = reembolsar(base!, usuario!.id, despesaId, { data: dia && dia !== 'invalida' ? dia : '', anexos: comprovantesReembolso }, relogio)
-    const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou) { setReembolsando(false); setComprovantesReembolso([]) }
-  }
-  async function desfazerAPagar() {
-    const sim = await confirmar('Desfazer a baixa?', `A conta volta a ficar a pagar, vencendo em ${formatarDataIso(despesa!.vencimento ?? despesa!.data)}${despesa!.valorOriginal ? `, com o valor combinado de ${formatarMoeda(despesa!.valorOriginal)}` : ''}. Os arquivos anexados ficam.`, 'Desfazer a baixa', 'Cancelar')
-    if (sim) await formulario.executar(desfazerBaixa(base!, usuario!.id, despesaId), 'ficar')
-  }
-  async function desfazerODoReembolso() {
-    const sim = await confirmar('Desfazer a baixa do reembolso?', `A empresa volta a dever ${formatarMoeda(despesa!.valor)} a ${despesa!.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.`, 'Desfazer a baixa', 'Cancelar')
-    if (sim) await formulario.executar(desfazerReembolso(base!, usuario!.id, despesaId), 'ficar')
   }
   async function dispensar(valor: boolean) {
     await formulario.executar(dispensarComprovante(base!, usuario!.id, despesaId, valor, relogio), 'ficar')
@@ -502,35 +470,9 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
             {admin ? <Botao pequeno rotulo="Corrigir" variante="secundario" onPress={() => setEditando(true)} /> : null}
           </Quadro>
         )}
-        {aberta && admin && !editando ? (
-          baixando ? (
-            <Quadro titulo="Dar baixa">
-                <CampoData semRolar rotulo="Data do pagamento" valor={dataBaixa} onChange={setDataBaixa} erro={formulario.erros.data} />
-                <CampoValor semRolar rotulo="Valor pago (R$)" valor={valorBaixa} onChange={setValorBaixa} erro={formulario.erros.valor} />
-                <Text style={estilos.detalhe}>Se pagou juros, multa ou teve desconto, mude o valor. O valor combinado fica guardado.</Text>
-                {comprovantes.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setComprovantes((atual) => atual.filter((_, i) => i !== indice))} />)}
-                <EscolherAnexo aoEscolher={(arquivos) => setComprovantes((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
-                <Botao rotulo="Confirmar a baixa" onPress={() => void confirmarBaixa()} desabilitado={formulario.salvando} testID="confirmar-baixa" />
-                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setBaixando(false)} />
-            </Quadro>
-          ) : <Botao rotulo="Dar baixa (marcar como paga)" onPress={abrirBaixa} testID="dar-baixa" />
+        {admin && !editando && (aberta || reembolsoPendente(despesa)) ? (
+          <Text style={estilos.detalhe}>{aberta ? 'O pagamento é registrado em Contas a pagar.' : `A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}. O reembolso é registrado em Contas a pagar, em A reembolsar.`}</Text>
         ) : null}
-        {reembolsoPendente(despesa) && admin && !editando ? (
-          <Quadro titulo="Reembolso">
-            <Faixa tom="alerta" texto={`A empresa deve ${formatarMoeda(despesa.valor)} a ${despesa.pagoPorEngenheiro?.nome ?? 'o engenheiro'}.${despesa.anexos.length === 0 ? ' Sem nota nem recibo: confira com quem recebeu antes de reembolsar.' : ''}`} />
-            {reembolsando ? (
-              <>
-                <CampoData semRolar rotulo="Data do reembolso" valor={dataReembolso} onChange={setDataReembolso} erro={formulario.erros.data} />
-                {comprovantesReembolso.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setComprovantesReembolso((atual) => atual.filter((_, i) => i !== indice))} />)}
-                <EscolherAnexo aoEscolher={(arquivos) => setComprovantesReembolso((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
-                <Botao rotulo="Confirmar o reembolso" onPress={() => void confirmarReembolso()} desabilitado={formulario.salvando} testID="confirmar-reembolso" />
-                <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setReembolsando(false)} />
-              </>
-            ) : <Botao rotulo="Dar baixa no reembolso" onPress={() => setReembolsando(true)} testID="dar-baixa-reembolso" />}
-          </Quadro>
-        ) : null}
-        {admin && !editando && !aberta && despesa.vencimento ? <Botao rotulo="Desfazer a baixa (voltar a ficar a pagar)" variante="suave" onPress={() => void desfazerAPagar()} desabilitado={formulario.salvando} testID="desfazer-baixa" /> : null}
-        {admin && !editando && despesa.reembolso?.situacao === 'reembolsada' ? <Botao rotulo="Desfazer a baixa do reembolso" variante="suave" onPress={() => void desfazerODoReembolso()} desabilitado={formulario.salvando} testID="desfazer-reembolso" /> : null}
         <Quadro titulo="Notas, boletos e comprovantes">
           {despesa.anexos.length === 0 && !aberta ? (
             despesa.dispensaComprovanteEm

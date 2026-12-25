@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { desfazerPagamento } from '@/domain/baixa'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
-import { desfazerBaixa as desfazerBaixaDaDespesa, nomeDoMes } from '@/domain/despesas'
+import { desfazerBaixa as desfazerBaixaDaDespesa, desfazerReembolso, nomeDoMes } from '@/domain/despesas'
 import { daObra, linhasDoFinanceiro, resumoDoFinanceiro, type AbaFinanceiro, type LinhaFinanceira } from '@/domain/financeiro'
 import { relogioReal } from '@/domain/operacoes'
 import { receberParcelaDoExtra } from '@/domain/vendas'
@@ -79,6 +79,9 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
       if (!despesa) return
       const sim = await confirmar('Desfazer a baixa?', `${despesa.descricao} volta a ficar a pagar, vencendo em ${formatarDataIso(despesa.vencimento ?? despesa.data)}${despesa.valorOriginal ? `, com o valor combinado de ${formatarMoeda(despesa.valorOriginal)}` : ''}. Os arquivos anexados ficam.`, 'Desfazer a baixa', 'Cancelar')
       if (sim) await executar(desfazerBaixaDaDespesa(base!, usuario!.id, despesa.id), 'ficar')
+    } else if (alvo.tipo === 'reembolso') {
+      const sim = await confirmar('Desfazer a baixa do reembolso?', `A empresa volta a dever ${formatarMoeda(item.valor)} a quem pagou.`, 'Desfazer a baixa', 'Cancelar')
+      if (sim) await executar(desfazerReembolso(base!, usuario!.id, alvo.despesaId), 'ficar')
     } else if (alvo.tipo === 'venda' && alvo.parcelaId) {
       const sim = await confirmar('Desfazer a baixa?', `${item.nome} · ${item.detalhe}: a parcela volta a ficar em aberto.`, 'Desfazer a baixa', 'Cancelar')
       if (sim) await executar(receberParcelaDoExtra(base!, usuario!.id, alvo.vendaId, alvo.parcelaId, null), 'ficar')
@@ -95,11 +98,12 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
       { rotulo: alvo.material ? 'Ver pedido' : 'Ver contrato', aoTocar: () => router.push(alvo.rota) },
       { rotulo: 'Desfazer baixa', principal: true, aoTocar: () => void desfazer(item) },
     ]
-    if (alvo.tipo === 'despesa') {
-      if (item.aba === 'pagar') return [{ rotulo: 'Abrir e dar baixa', principal: true, aoTocar: () => router.push(alvo.rota) }]
-      const abrir = { rotulo: 'Abrir', aoTocar: () => router.push(alvo.rota) }
-      return item.aba === 'pagos' ? [abrir, { rotulo: 'Desfazer baixa', principal: true, aoTocar: () => void desfazer(item) }] : [abrir]
-    }
+    if (alvo.tipo === 'despesa' || alvo.tipo === 'reembolso') return [
+      { rotulo: 'Ver despesa', aoTocar: () => router.push(alvo.rota) },
+      item.aba === 'pagos'
+        ? { rotulo: 'Desfazer baixa', principal: true, aoTocar: () => void desfazer(item) }
+        : { rotulo: 'Dar baixa', principal: true, aoTocar: () => router.push({ pathname: '/baixa', params: { chave: `${alvo.tipo}-${alvo.despesaId}` } }) },
+    ]
     const abrirVenda = () => { abrirUnidadeNaVenda(); router.push(`/andamento/${alvo.obraId}/vendas/${alvo.unidadeId}`) }
     if (!alvo.parcelaId) return [{ rotulo: item.aba === 'receber' ? 'Abrir a venda e receber' : 'Abrir venda', principal: true, aoTocar: abrirVenda }]
     return [

@@ -43,6 +43,17 @@ describe('financeiro', () => {
     expect(totais.pagar).toEqual({ aReceber: 750, atrasado: 350, quitado: 250, previsto: 0 })
   })
 
+  it('leva o reembolso ao engenheiro para A reembolsar e, depois da baixa, para Pagos', () => {
+    const { base, admin } = cenario()
+    const despesa = { id: 'd1', obraId: 'obra-1', descricao: 'Tinta', valor: 80, data: '2026-12-03', categoriaId: 'x', recebedor: '', anexos: [], criadoEm: '2026-12-03T10:00:00Z', pagoPorEngenheiro: { id: 'eng', nome: 'Yuri' }, reembolso: { situacao: 'a_reembolsar' } } as unknown as BaseDados['despesas'][number]
+    const aberta = linhasDoFinanceiro({ ...base, despesas: [despesa] }, admin, HOJE).filter((item) => item.chave === 'reembolso-d1')
+    expect(aberta.map((item) => [item.aba, item.valor, item.alvo.tipo])).toEqual([['reembolsar', 80, 'reembolso']])
+
+    const devolvida = { ...despesa, reembolso: { situacao: 'reembolsada' as const, data: '2026-12-09' } }
+    const paga = linhasDoFinanceiro({ ...base, despesas: [devolvida] }, admin, HOJE).filter((item) => item.chave === 'reembolso-d1')
+    expect(paga.map((item) => [item.aba, item.data, item.detalhe])).toEqual([['pagos', '2026-12-09', 'Reembolso']])
+  })
+
   it('filtra por obra ou pela empresa', () => {
     const { base, admin } = cenario()
     const linhas = linhasDoFinanceiro(base, admin, HOJE)

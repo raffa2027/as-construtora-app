@@ -14,6 +14,7 @@ import { conteudoIgual, conteudoVazio, rascunhoValeOferecer, type ConteudoOrcame
 import type { EmpreitadaOrcamento, ItemOrcamento, ModoComposicao, SituacaoOrcamento, TipoCustoProprio } from '@/domain/tipos'
 import type { ResultadoDeBusca } from '@/nuvem/sinapi'
 import { BuscaSinapi } from '@/telas/BuscaSinapi'
+import { CamposDaEmpreitada } from '@/telas/CamposDaEmpreitada'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoQuantidade, CampoReaisLivre, Carregando, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -128,6 +129,7 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const [motivo, setMotivo] = useState('')
   const [recente, setRecente] = useState<string | null>(null)
   const [atividade, setAtividade] = useState('')
+  const [detalhe, setDetalhe] = useState('')
   const [valorEmpreitada, setValorEmpreitada] = useState(0)
   const [empreiteiroNovo, setEmpreiteiroNovo] = useState<string | null>(null)
   const [erroEmpreitada, setErroEmpreitada] = useState<string | null>(null)
@@ -171,7 +173,6 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   const etapa = base.etapas.find((item) => item.id === etapaId)
   const obra = base.obras.find((item) => item.id === obraId)
   if (!etapa) return null
-  const empreiteiros = base.pessoas.filter((pessoa) => pessoa.papeis.includes('EMPREITEIRO')).map((pessoa) => ({ valor: pessoa.id, rotulo: pessoa.nome || pessoa.razaoSocial || pessoa.nomeFantasia }))
   const itemRecente = recente ? atual.itens.find((item) => item.id === recente) : undefined
   const totais = totaisDoOrcamento(atual)
   const avisos = avisosDoOrcamento(atual)
@@ -217,10 +218,11 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
   }
 
   function adicionarEmpreitada() {
-    if (!atividade.trim()) return setErroEmpreitada('Informe a atividade, por exemplo "alvenaria do térreo".')
+    if (!atividade.trim()) return setErroEmpreitada('Escolha a atividade na lista.')
     if (!(valorEmpreitada > 0)) return setErroEmpreitada('Informe o valor da empreitada.')
-    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), valor: valorEmpreitada, empreiteiroId: empreiteiroNovo }])
+    trocarEmpreitadas((lista) => [...lista, { id: relogio.novoId(), atividade: atividade.trim(), ...(detalhe.trim() ? { detalhe: detalhe.trim() } : {}), valor: valorEmpreitada, empreiteiroId: empreiteiroNovo }])
     setAtividade('')
+    setDetalhe('')
     setValorEmpreitada(0)
     setEmpreiteiroNovo(null)
     setErroEmpreitada(null)
@@ -345,9 +347,12 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
         {editavel && painel === 'empreitada' ? (
           <View style={estilos.painel}>
             <Text style={estilos.nome}>Empreitada de mão de obra</Text>
-            <Campo rotulo="Atividade" valor={atividade} onChange={setAtividade} dica="O que o empreiteiro vai fazer nesta etapa." />
+            <CamposDaEmpreitada editavel dados={{ atividade, detalhe, empreiteiroId: empreiteiroNovo }} onChange={(parcial) => {
+              if (parcial.atividade !== undefined) setAtividade(parcial.atividade)
+              if (parcial.detalhe !== undefined) setDetalhe(parcial.detalhe)
+              if (parcial.empreiteiroId !== undefined) setEmpreiteiroNovo(parcial.empreiteiroId)
+            }} />
             <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={valorEmpreitada} onChange={setValorEmpreitada} />
-            <Seletor rotulo="Empreiteiro (opcional)" valor={empreiteiroNovo} opcoes={empreiteiros} permitirVazio onChange={setEmpreiteiroNovo} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
             {erroEmpreitada ? <Text style={estilos.erro}>{erroEmpreitada}</Text> : null}
             <Botao rotulo="Adicionar empreitada" onPress={adicionarEmpreitada} />
           </View>
@@ -385,9 +390,8 @@ function EditorInterno({ obraId, etapaId, numero: numeroDoOrcamento, rascunho }:
                   </Pressable>
                 ) : null}
               </View>
-              <Campo rotulo="Atividade" valor={empreitada.atividade} editavel={editavel} onChange={(texto) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, atividade: texto } : outra)))} />
+              <CamposDaEmpreitada editavel={editavel} dados={empreitada} onChange={(parcial) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, ...parcial } : outra)))} />
               <CampoReaisLivre rotulo="Valor da empreitada (R$)" valor={empreitada.valor} editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, valor } : outra)))} />
-              <Seletor rotulo="Empreiteiro (opcional)" valor={empreitada.empreiteiroId} opcoes={empreiteiros} permitirVazio editavel={editavel} onChange={(valor) => trocarEmpreitadas((lista) => lista.map((outra) => (outra.id === empreitada.id ? { ...outra, empreiteiroId: valor } : outra)))} dica={empreiteiros.length === 0 ? 'Cadastre empreiteiros em Cadastro de parceiros.' : undefined} />
             </View>
           ))}
         </View>

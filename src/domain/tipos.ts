@@ -726,7 +726,10 @@ export type ItemOrcamento = {
 /** Empreitada de mão de obra dentro de um orçamento: uma atividade combinada com um empreiteiro. */
 export type EmpreitadaOrcamento = {
   id: string
+  /** Nome da atividade no cadastro de atividades. Orçamentos antigos podem ter um texto livre. */
   atividade: string
+  /** Complemento opcional, como "bloco B". */
+  detalhe?: string
   valor: number
   /** Empreiteiro do Cadastro de parceiros. Opcional. */
   empreiteiroId: string | null

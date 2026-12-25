@@ -63,7 +63,7 @@ function blocoDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: bool
     </tr>`).join('')
     const empreitadas = orcamento.empreitadas.map((empreitada) => `<tr>
       <td></td>
-      <td>Empreitada: ${escaparHtml(empreitada.atividade)}<div class="fino">${escaparHtml(base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)?.nome ?? 'Empreiteiro não informado')}</div></td>
+      <td>Empreitada: ${escaparHtml([empreitada.atividade, empreitada.detalhe].filter(Boolean).join(' · '))}<div class="fino">${escaparHtml(base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)?.nome ?? 'Empreiteiro não informado')}</div></td>
       <td class="n">1</td><td class="n">${formatarMoeda(empreitada.valor)}</td><td class="n">${formatarMoeda(empreitada.valor)}</td>
     </tr>`).join('')
     const situacao = orcamento.situacao === 'aprovado' ? '' : ` · ${escaparHtml(ROTULO_SITUACAO[orcamento.situacao])} (não vale ainda)`
@@ -114,7 +114,7 @@ function linhasDaEtapa(base: BaseDados, etapaId: string, incluirEmAndamento: boo
     })
     for (const empreitada of orcamento.empreitadas) {
       const nome = base.pessoas.find((pessoa) => pessoa.id === empreitada.empreiteiroId)?.nome
-      linhas.push(`Empreitada: ${empreitada.atividade}${nome ? ` (${nome})` : ''} — ${formatarMoeda(empreitada.valor)}`)
+      linhas.push(`Empreitada: ${[empreitada.atividade, empreitada.detalhe].filter(Boolean).join(' · ')}${nome ? ` (${nome})` : ''} — ${formatarMoeda(empreitada.valor)}`)
     }
     linhas.push(`Subtotal: ${formatarMoeda(totaisDoOrcamento(orcamento).total)}`, '')
   }

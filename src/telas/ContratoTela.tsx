@@ -113,7 +113,9 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
     setOrcadaId(id)
     const escolhida = orcadas.find((item) => item.empreitadaId === id)
     if (!escolhida) return
-    if (!detalhe.trim()) setDetalhe(escolhida.atividade)
+    // Atividade que está no cadastro leva só o detalhe; texto livre antigo vira o detalhe.
+    const doCadastro = base.atividadesEmpreitada.some((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(escolhida.atividade))
+    if (!detalhe.trim()) setDetalhe(escolhida.detalhe || (doCadastro ? '' : escolhida.atividade))
     let alvo = atividadeId
     if (!alvo) {
       const igual = base.atividadesEmpreitada.find((item) => !item.inativo && chaveDaAtividade(item.nome) === chaveDaAtividade(escolhida.atividade))
@@ -372,7 +374,7 @@ function Formulario({ base, obraId, contrato }: { base: BaseDados; obraId: strin
           {editavel && etapaId && orcadas.length > 0 ? (
             <Seletor
               rotulo="Empreitada do orçamento (referência, opcional)" valor={orcadaId} permitirVazio rotuloVazio="Nenhuma"
-              opcoes={orcadas.map((item) => ({ valor: item.empreitadaId, rotulo: `${item.atividade} · ${formatarMoeda(item.valor)}` }))}
+              opcoes={orcadas.map((item) => ({ valor: item.empreitadaId, rotulo: [item.atividade, item.detalhe, formatarMoeda(item.valor)].filter(Boolean).join(' · ') }))}
               onChange={escolherOrcada} dica="Só para comparar com o orçado. O valor do contrato é o que foi combinado com o empreiteiro."
             />
           ) : null}

@@ -37,7 +37,7 @@ function ator(base: BaseDados, usuarioId: string) {
 
 // ---------------------------------------------------------------- leitura
 
-export type EmpreitadaOrcada = { etapa: Etapa; empreitadaId: string; atividade: string; valor: number; empreiteiroId: string | null }
+export type EmpreitadaOrcada = { etapa: Etapa; empreitadaId: string; atividade: string; detalhe?: string; valor: number; empreiteiroId: string | null }
 
 /** As empreitadas dos orçamentos aprovados: só a previsão, usada como referência do orçado. */
 export function empreitadasOrcadas(base: BaseDados, obraId: string): EmpreitadaOrcada[] {
@@ -45,7 +45,7 @@ export function empreitadasOrcadas(base: BaseDados, obraId: string): EmpreitadaO
   for (const resumo of resumoDaObra(base, obraId).etapas) {
     for (const grupo of resumo.grupos) {
       for (const empreitada of grupo.vigente?.empreitadas ?? []) {
-        linhas.push({ etapa: resumo.etapa, empreitadaId: empreitada.id, atividade: empreitada.atividade, valor: arredondar(Math.max(0, empreitada.valor)), empreiteiroId: empreitada.empreiteiroId })
+        linhas.push({ etapa: resumo.etapa, empreitadaId: empreitada.id, atividade: empreitada.atividade, ...(empreitada.detalhe ? { detalhe: empreitada.detalhe } : {}), valor: arredondar(Math.max(0, empreitada.valor)), empreiteiroId: empreitada.empreiteiroId })
       }
     }
   }

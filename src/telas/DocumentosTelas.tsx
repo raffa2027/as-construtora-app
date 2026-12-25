@@ -456,7 +456,7 @@ export function RevogacoesDocumento() {
     ? base.perfis.filter((item) => !item.acessoTotal).map((item) => ({ valor: item.id, rotulo: item.nome }))
     : base.usuarios.filter((item) => !item.administradorGeral).map((item) => ({ valor: item.id, rotulo: item.nome }))
   return (
-    <Tela titulo="Restrições de documentos" subtitulo="No geral ou por obra, tira de um perfil ou de uma pessoa o direito de ver e/ou incluir documentos de obras.">
+    <Tela titulo="Restrições de documentos" subtitulo="Por perfil ou pessoa" tituloMenor subtituloDiscreto compacto={false} filete>
       <Faixa texto="A restrição só tira acesso. Vale no geral ou por obra. Se houver mais de uma, todas se somam. O administrador geral não é afetado. Excluir documento continua só com quem tem essa permissão." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       <Seletor rotulo="Restringir de" valor={entrada.alvoTipo} opcoes={[{ valor: 'perfil', rotulo: 'Um perfil' }, { valor: 'usuario', rotulo: 'Uma pessoa' }]} onChange={(valor) => setEntrada((atual) => ({ ...atual, alvoTipo: (valor ?? 'perfil') as 'perfil' | 'usuario', alvoId: '' }))} />

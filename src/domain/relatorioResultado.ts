@@ -1,7 +1,7 @@
 import { comparativoDaObra } from '@/domain/comparativo'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
 import { LOGO_PDF } from '@/domain/logoPdf'
-import { fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
+import { contratosNoFluxo, fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
@@ -159,7 +159,9 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
     return `<tr><td>${tituloDoPedido(grupo.numero)}</td><td>${fornecedor ? escaparHtml(nomeDaPessoa(fornecedor)) : '—'}</td><td>${atendimento ? escaparHtml(atendimento.local) : '—'}</td><td class="d">${moeda(valor)}</td></tr>`
   }).join('')}<tr class="sub"><td colspan="3">Total do material de pós-obra</td><td class="d">${moeda(pedidosPosObra.reduce((soma, item) => soma + item.valor, 0))}</td></tr></table>`
   const gastosPosObra = atendimentosHtml + materialPosObra + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Já estão no custo da obra e reduzem o resultado.</div>`)
-  const fluxo = totaisDoFluxo(fluxoFinanceiro(base, hoje).filter((item) => item.obraId === obraId))
+  // O relatório é do administrador, que vê todos os contratos e pedidos.
+  const admin = base.usuarios.find((item) => item.administradorGeral)?.id ?? ''
+  const fluxo = totaisDoFluxo([...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, admin, hoje)].filter((item) => item.obraId === obraId))
   const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
     + graficoDaReceita(t, comTerreno)
     + graficoDosGrupos(resumo.grupos.map((g) => ({ nome: g.nome, v: g.pago + g.aPagar })), resumo.pago + resumo.aPagar)
@@ -195,6 +197,6 @@ ${tabelaDeTransferencias(base, obraId, '')}
 <div class="nota">Despesas ligadas a cada etapa. O terreno e as taxas de venda não pertencem a uma etapa da obra.</div>
 ${gastosPosObra}<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}
-${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão)', moeda(fluxo.pagar.previsto))}
+${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão e material na entrega)', moeda(fluxo.pagar.previsto))}
 </table>${graficos}</body></html>`
 }

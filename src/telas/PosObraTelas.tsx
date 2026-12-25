@@ -228,7 +228,7 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
                   </View>
                 </View>
               ) : <Text style={estilos.detalhe}>Nenhum gasto ligado a este atendimento ainda.</Text>}
-              <Text style={estilos.detalhe}>Para lançar um gasto deste atendimento, abra e escolha este atendimento em:</Text>
+              <Text style={estilos.detalhe}>Para lançar um gasto, escolha este atendimento no lançamento:</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
                 <Pressable accessibilityRole="button" hitSlop={8} testID="ir-pedidos-compra" onPress={() => router.push(`/andamento/${obraId}/compras`)}><Text style={estilos.link}>Pedidos de compra</Text></Pressable>
                 <Pressable accessibilityRole="button" hitSlop={8} testID="ir-despesas-obra" onPress={() => router.push(`/andamento/${obraId}/despesas`)}><Text style={estilos.link}>Despesas da obra</Text></Pressable>

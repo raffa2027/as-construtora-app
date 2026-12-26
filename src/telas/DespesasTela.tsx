@@ -200,20 +200,11 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       ) : null}
       </Quadro>
       <Quadro titulo="Valor e data">
-      {(() => {
-        const campoValor = <CampoValor baixo semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
-        if (varias) return campoValor
-        return (
-          <View style={estilos.parcelaLinha}>
-            <View style={{ flex: 1 }}>{campoValor}</View>
-            <View style={{ flex: 1.2 }}>
-              {aPagar
-                ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
-                : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
-            </View>
-          </View>
-        )
-      })()}
+      {/* Um embaixo do outro: lado a lado o rótulo da data quebrava e desalinhava os campos. */}
+      <CampoValor baixo semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      {varias ? null : aPagar
+        ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
+        : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
       {aPagar && !despesa ? (
         <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}

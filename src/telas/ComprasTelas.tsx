@@ -347,8 +347,8 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
       filete
       rodape={editavel ? (
         <View style={estilos.linha}>
-          <View style={{ flex: 1 }}><Botao rotulo={sujo ? 'Salvar' : 'Salvo'} variante="secundario" onPress={() => void salvar()} desabilitado={formulario.salvando || !sujo} testID="salvar-pedido" /></View>
-          <View style={{ flex: 1 }}><Botao rotulo="Enviar para aprovação" onPress={() => void enviar()} desabilitado={formulario.salvando} testID="enviar-pedido" /></View>
+          <View style={{ flex: 1 }}><Botao ladoALado rotulo={sujo ? 'Salvar' : 'Salvo'} variante="secundario" onPress={() => void salvar()} desabilitado={formulario.salvando || !sujo} testID="salvar-pedido" /></View>
+          <View style={{ flex: 1 }}><Botao ladoALado rotulo="Enviar para aprovação" onPress={() => void enviar()} desabilitado={formulario.salvando} testID="enviar-pedido" /></View>
         </View>
       ) : undefined}
     >

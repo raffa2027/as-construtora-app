@@ -168,7 +168,10 @@ export function Botao({
   testID,
   pequeno,
   umaLinha,
+  ladoALado,
 }: {
+  /** Para dois botões iguais dividindo o rodapé: mesma altura, letra um pouco menor e o rótulo em uma linha. */
+  ladoALado?: boolean
   /** Não quebra o rótulo: encolhe a letra se faltar largura. */
   umaLinha?: boolean
   rotulo: string
@@ -190,6 +193,7 @@ export function Botao({
       style={({ pressed }) => [
         estilos.botao,
         pequeno && estilos.botaoPequeno,
+        ladoALado && estilos.botaoLadoALado,
         variante === 'primario' && estilos.botaoPrimario,
         variante === 'secundario' && estilos.botaoSecundario,
         variante === 'perigo' && estilos.botaoPerigo,
@@ -200,11 +204,11 @@ export function Botao({
       ]}
     >
       <Text
-        numberOfLines={umaLinha ? 1 : undefined}
-        adjustsFontSizeToFit={umaLinha}
+        numberOfLines={umaLinha || ladoALado ? 1 : undefined}
+        adjustsFontSizeToFit={umaLinha || ladoALado}
         style={[
           estilos.botaoTexto,
-          pequeno && estilos.botaoTextoPequeno,
+          (pequeno || ladoALado) && estilos.botaoTextoPequeno,
           variante === 'primario' && estilos.botaoTextoClaro,
           variante === 'suave' && estilos.botaoTextoSuave,
           variante === 'secundario' && estilos.botaoTextoPrimario,
@@ -669,6 +673,7 @@ const estilos = estilosDoTema(() => ({
   botao: { minHeight: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   botaoPequeno: { minHeight: 36, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
   botaoTextoPequeno: { fontSize: 14 },
+  botaoLadoALado: { paddingHorizontal: 6 },
   botaoPrimario: { backgroundColor: tema.primaria },
   botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
   botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: tema.perigoBorda },

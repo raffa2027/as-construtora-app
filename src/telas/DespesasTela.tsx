@@ -31,11 +31,12 @@ const relogio = relogioReal()
 const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
 
 /** Formulário de despesa: serve para lançar (com anexos) e para o administrador corrigir. */
-function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string | null; despesa?: Despesa; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
+function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string | null; despesa?: Despesa; /** Lançamento aberto a partir de um atendimento de pós-obra: vem sugerido como mão de obra, e tudo pode ser trocado. */ doAtendimento?: string | null; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
   const formulario = useFormulario()
   const usuario = formulario.usuario
-  const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
-  const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? null)
+  const sugerida = doAtendimento ? base.categoriasDespesa.find((item) => item.id === ID_CATEGORIA_DIARIAS) : undefined
+  const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? sugerida?.id ?? null)
+  const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? sugerida?.grupoId ?? null)
   const [comDetalhe, setComDetalhe] = useState(Boolean(despesa?.detalhe ?? despesa?.descricao))
   const [comObservacao, setComObservacao] = useState(Boolean(despesa?.observacao))
   const [descricao, setDescricao] = useState(despesa ? (despesa.detalhe ?? despesa.descricao) : '')
@@ -53,7 +54,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
   const [etapaId, setEtapaId] = useState<string | null>(despesa?.etapaId ?? null)
-  const [atendimentoId, setAtendimentoId] = useState<string | null>(despesa?.atendimentoId ?? null)
+  const [atendimentoId, setAtendimentoId] = useState<string | null>(despesa?.atendimentoId ?? doAtendimento ?? null)
   const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   if (!usuario) return null
@@ -266,11 +267,11 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
 }
 
 /** Lista das despesas da obra, com busca, filtros e total. */
-export function DespesasDaObra({ obraId }: { obraId: string | null }) {
+export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | null; atendimentoId?: string | null }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const router = useRouter()
-  const [novo, setNovo] = useState(false)
+  const [novo, setNovo] = useState(Boolean(atendimentoId))
   const [comprovante, setComprovante] = useState<FiltroDeDespesas['comprovante']>('todos')
   const [busca, setBusca] = useState('')
   const [grupoId, setGrupoId] = useState('')
@@ -289,6 +290,8 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
   const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
   if (obraId && !obra) return <Tela titulo="Despesas da obra"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerDespesasEm(base, usuario.id, obraId)) return <SemPermissao />
+  // Quem veio de um atendimento volta para ele ao salvar ou cancelar, e vê o custo atualizado.
+  const fecharNovo = () => (atendimentoId ? router.back() : setNovo(false))
   const admin = podeCorrigirDespesaEm(base, usuario.id, obraId)
   const hoje = relogio.agora().slice(0, 10)
   const todas = despesasDaObra(base, obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
@@ -328,7 +331,7 @@ export function DespesasDaObra({ obraId }: { obraId: string | null }) {
       <View style={{ gap: 8 }}>
         {!novo ? <AbasDeDespesas ativa="lancamentos" obraId={obraId} /> : null}
         {novo ? (
-          <FormularioDespesa base={base} obraId={obraId} aoConcluir={() => setNovo(false)} aoCancelar={() => setNovo(false)} />
+          <FormularioDespesa base={base} obraId={obraId} doAtendimento={atendimentoId} aoConcluir={fecharNovo} aoCancelar={fecharNovo} />
         ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
         {!novo ? (
           <View style={estilos.quadroDoMes}>

@@ -120,7 +120,7 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
 }
 
 /** Abre o pedido (ou um novo, quando o id é "novo"). */
-export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId: string }) {
+export function PedidoDeCompra({ obraId, pedidoId, atendimentoId }: { obraId: string; pedidoId: string; /** Pedido novo aberto a partir de um atendimento de pós-obra. */ atendimentoId?: string | null }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
@@ -131,7 +131,7 @@ export function PedidoDeCompra({ obraId, pedidoId }: { obraId: string; pedidoId:
   if (!podeVerPedido(base, usuario.id, obraId) && (novo || pedido?.situacao !== 'aprovado')) return <SemPermissao />
   if (!novo && !pedido) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Pedido não encontrado." /></Tela>
   if (novo && !podeEditarPedido(base, usuario.id, obraId)) return <SemPermissao />
-  return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} />
+  return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} atendimentoId={novo ? atendimentoId : null} />
 }
 
 /** Parcela do pagamento no formulário. Valor nulo = automático: acompanha a divisão igual do total do pedido. */
@@ -160,7 +160,7 @@ function destinoDaChave(chave: string): DestinoPedido | null {
   return null
 }
 
-function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: PedidoCompra | null }) {
+function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string; pedido: PedidoCompra | null; atendimentoId?: string | null }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const router = useRouter()
@@ -169,7 +169,7 @@ function FormularioDoPedido({ obraId, pedido }: { obraId: string; pedido: Pedido
     itens: pedido?.itens ?? [],
     desconto: pedido?.desconto ?? 0,
     observacao: pedido?.observacao ?? '',
-    atendimentoId: pedido?.atendimentoId ?? null,
+    atendimentoId: pedido?.atendimentoId ?? atendimentoId ?? null,
     pagamento: pagamentoParaOFormulario(base, pedido?.pagamento),
   }
   const [conteudo, setConteudo] = useState<Conteudo>(inicial)

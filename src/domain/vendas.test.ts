@@ -832,14 +832,23 @@ describe('contrato de confissão de dívida', () => {
     // obra em execução: sem resultado
     const antes = resultadoDaObra(base, 'o1', true)
     expect(antes.pronto).toBe(false)
-    const concluida: BaseDados = { ...base, obras: base.obras.map((o) => ({ ...o, status: 'OBRA CONCLUÍDA' as const })) }
+    const assinada: BaseDados = { ...base, obras: base.obras.map((o) => ({ ...o, status: 'OBRA CONCLUÍDA' as const })) }
+    // contrato assinado e a Caixa ainda não pagou: a venda fica fora do resultado, à parte
+    const espera = resultadoDaObra(assinada, 'o1', true)
+    if (!espera.pronto) throw new Error('x')
+    expect(espera.unidades.find((u) => u.unidadeId === 'u1')).toMatchObject({ situacao: 'aguardando', receitaCaixa: 0, imposto: 0, custosDaVenda: 0, resultado: -15000, aConfirmar: 149700 })
+    expect(espera.totais).toMatchObject({ parcial: true, unidadesVendidas: 0, unidadesAguardando: 1, resultado: -30000, resultadoQuandoPagar: 119700 })
+    expect(resultadoEmHtml(assinada, 'o1', '2027-01-10')).toContain('Aguardando o pagamento da Caixa (1)')
+    // a Caixa pagou a unidade 101
+    const concluida: BaseDados = { ...assinada, vendasUnidade: assinada.vendasUnidade.map((v) => (v.unidadeId === 'u1' ? { ...v, recebidoEm: '2026-12-01' } : v)) }
     const r = resultadoDaObra(concluida, 'o1', true)
     if (!r.pronto) throw new Error(r.motivos.join(' | '))
     const u1 = r.unidades.find((u) => u.unidadeId === 'u1')!
     const u2 = r.unidades.find((u) => u.unidadeId === 'u2')!
-    expect(u1).toMatchObject({ receitaCaixa: 150000, receitaExtra: 14400, imposto: 9000, custoDaObra: 5000, terreno: 10000, custosDaVenda: 5700, resultado: 134700, vendida: true })
+    expect(u1).toMatchObject({ receitaCaixa: 150000, receitaExtra: 14400, imposto: 9000, custoDaObra: 5000, terreno: 10000, custosDaVenda: 5700, resultado: 134700, situacao: 'concretizada' })
     expect(u1.rotuloDoImposto).toBe('Imposto 6%')
-    expect(u2).toMatchObject({ receitaCaixa: 0, imposto: 0, custoDaObra: 5000, terreno: 10000, resultado: -15000, vendida: false })
+    expect(u2).toMatchObject({ receitaCaixa: 0, imposto: 0, custoDaObra: 5000, terreno: 10000, resultado: -15000, situacao: 'a_venda' })
+    expect(r.totais).toMatchObject({ parcial: true, lucroDasConcretizadas: 134700, resultadoDasDemais: -15000, margemDasConcretizadas: 81.9, resultadoQuandoPagar: 119700 })
     expect(r.totais.resultado).toBe(119700)
     const sem = resultadoDaObra(concluida, 'o1', false)
     if (!sem.pronto) throw new Error('x')
@@ -850,9 +859,17 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('Resultado da obra')
     expect(html).toContain('R$ 119.700,00')
     expect(html).toContain('R$ 139.700,00')
+    expect(html).toContain('RESULTADO PARCIAL')
+    expect(html).toContain('Ganho e a recuperar')
     expect(html).toContain('Total geral da obra')
     expect(html).toContain('Total sem o terreno')
     expect(html).toContain('Resultado de venda com e sem terreno')
+    // com todas as unidades pagas, o resultado é o final, no formato de sempre
+    const todas: BaseDados = { ...concluida, unidades: concluida.unidades.filter((u) => u.id === 'u1') }
+    const htmlFinal = resultadoEmHtml(todas, 'o1', '2027-01-10')!
+    expect(htmlFinal).toContain('RESULTADO FINAL')
+    expect(htmlFinal).toContain('Resultado de venda por apartamento')
+    expect(htmlFinal).not.toContain('Ganho e a recuperar')
     const completo = resultadoCompleto(concluida, 'o1')
     if (!completo.pronto) throw new Error('x')
     expect(completo.cenarioCom).toMatchObject({ venda: 164400, custo: 44700, resultado: 119700 })
@@ -893,8 +910,11 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
     expect(html).toContain('data:image/png;base64')
-    expect(html).toContain('1. Para onde foi a receita da obra')
-    expect(html).toContain('3. Resultado por apartamento')
+    // no parcial não há a rosca da receita; no final, há
+    expect(html).not.toContain('Para onde foi a receita da obra')
+    expect(html).toContain('2. Resultado por apartamento')
+    expect(htmlFinal).toContain('1. Para onde foi a receita da obra')
+    expect(htmlFinal).toContain('3. Resultado por apartamento')
     expect(html).toContain('Orçado × realizado')
     expect(html).toContain('Total das etapas')
     expect(resultadoEmHtml(concluida, 'o1', '2027-01-10')).toContain('R$ 139.700,00')

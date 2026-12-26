@@ -63,7 +63,7 @@ export function graficoDosGrupos(grupos: { nome: string; v: number }[], total: n
   return titulo(nomeDoGrafico) + `<table>${linhas}</table><div class="nota">Total: ${moeda(total)} (${nota}).</div>`
 }
 
-function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[]): string {
+function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[], nomeDoGrafico = '3. Resultado por apartamento'): string {
   const maior = Math.max(0, ...unidades.map((u) => Math.abs(u.resultado)))
   if (!(maior > 0)) return ''
   const linhas = unidades.map((u) => {
@@ -74,7 +74,7 @@ function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[
       + `<td style="width:36%"><div style="background:${VERDE};height:13pt;width:${lucro ? largura : 0}%"></div></td>`
       + `<td class="d" style="color:${lucro ? VERDE : VERMELHO};font-weight:700">${sinal(u.resultado)}</td></tr>`
   }).join('')
-  return titulo('3. Resultado por apartamento') + `<table>${linhas}</table><div class="nota">Verde: lucro. Vermelho: prejuízo. A linha preta é o zero.</div>`
+  return titulo(nomeDoGrafico) + `<table>${linhas}</table><div class="nota">Verde: lucro. Vermelho: prejuízo. A linha preta é o zero.</div>`
 }
 
 /** Orçado × realizado por etapa, com a mesma conta da tela de orçado × realizado (material, empreitadas e diárias). */
@@ -138,20 +138,52 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, hoje: string): 
 
   const quadro = (titulo: string, c: CenarioDoResultado) => `<td class="bx"><h4>${titulo}</h4><table><tr><td><small>Venda</small>${moeda(c.venda)}</td><td><small>Custo</small>${moeda(c.custo)}</td><td style="color:${corDe(c.resultado)}"><small>Resultado</small>${sinal(c.resultado)}</td><td class="d"><small>Margem</small>${margem(c.margem)}</td></tr></table></td>`
   const quadroM2 = (titulo: string, m2: { area: number; custo: number } | null, legenda: string) => `<td class="bx"><h4>${titulo}</h4>${m2 ? `<span class="m2">${moeda(m2.custo)}</span> <small>${formatarNumero(m2.area)} m² ${legenda}</small>` : '<small>Preencha a área total no cadastro da obra.</small>'}</td>`
-  const quadros = `<table class="quadros"><tr>${temTerreno ? quadro('Sem terreno', completo.cenarioSem) + quadro('Com terreno', completo.cenarioCom) : quadro('Resultado (nenhum terreno lançado)', completo.cenarioSem)}</tr></table>`
+  const quadros = (com.totais.parcial ? '' : `<table class="quadros"><tr>${temTerreno ? quadro('Sem terreno', completo.cenarioSem) + quadro('Com terreno', completo.cenarioCom) : quadro('Resultado (nenhum terreno lançado)', completo.cenarioSem)}</tr></table>`)
     + `<table class="quadros"><tr>${quadroM2('Custo por m² construído', completo.m2Construido, 'de área total')}${quadroM2('Custo por m² privativo', completo.m2Privativo, 'de apartamentos')}</tr></table>`
 
   const situacaoDe = (unidadeId: string) => {
     const venda = base.vendasUnidade.find((v) => v.unidadeId === unidadeId && !v.desistiuEm)
     return venda ? NOME_DA_SITUACAO[situacaoDaVenda(venda)] : 'Sem venda'
   }
+
+  // Parcial: algum apartamento ainda sem o pagamento da Caixa.
+  const parcial = t.parcial
+  const faixa = `<div style="margin-top:6pt;padding:6pt 10pt;background:${parcial ? '#8A5A12' : '#1B5E20'};color:#fff;font-weight:700;font-size:12pt;border-radius:4px">${parcial ? 'RESULTADO PARCIAL' : 'RESULTADO FINAL'}<span style="font-weight:400;font-size:9pt"> · ${t.unidadesVendidas} de ${t.unidades} apartamentos concretizados</span></div>`
+  // Cada linha com o valor sem e com terreno. Sem terreno lançado, sai só uma coluna.
+  const cor = (valor: number) => (valor < 0 ? '#8C2F2F' : '#1A1A1A')
+  const celula = (valor: number) => `<td class="d" style="color:${cor(valor)}">${sinal(valor)}</td>`
+  const duas = (rotulo: string, semTerrenoValor: number, comTerrenoValor: number, forte = false) =>
+    `<tr${forte ? ' class="total"' : ''}><td>${rotulo}</td>${celula(semTerrenoValor)}${temTerreno ? celula(comTerrenoValor) : ''}</tr>`
+  const cabecalho = `<tr><th></th>${temTerreno ? '<th class="d">Sem terreno</th><th class="d">Com terreno</th>' : '<th class="d">Valor</th>'}</tr>`
+  const s = sem.totais
+  const resumoParcial = `<h2>Resumo</h2><table>${cabecalho}
+${duas(`Vendas concretizadas (${t.unidadesVendidas})`, completo.cenarioSem.venda, completo.cenarioCom.venda)}
+${duas('Imposto e custos dessas vendas', -(s.imposto + s.custosDaVenda), -(t.imposto + t.custosDaVenda))}
+${duas('Custo da obra', -s.custoDaObra, -t.custoDaObra)}
+${temTerreno ? `<tr><td>Terreno</td><td class="d">—</td>${celula(-t.terreno)}</tr>` : ''}
+${duas('Resultado parcial', s.resultado, t.resultado, true)}
+${t.unidadesAguardando > 0 ? duas(`Aguardando o pagamento da Caixa (${t.unidadesAguardando})`, s.resultadoQuandoPagar - s.resultado, t.resultadoQuandoPagar - t.resultado) + duas('Resultado quando a Caixa pagar', s.resultadoQuandoPagar, t.resultadoQuandoPagar, true) : ''}
+${t.posObra > 0 ? duas('Gastos de pós-obra', -s.posObra, -t.posObra) + duas('Parcial depois do pós-obra', s.resultadoDepoisDoPosObra, t.resultadoDepoisDoPosObra, true) : ''}
+</table>
+<h2>Ganho e a recuperar</h2><table>${cabecalho}
+${duas(`Lucro dos apartamentos concretizados (${t.unidadesVendidas})`, s.lucroDasConcretizadas, t.lucroDasConcretizadas)}
+${duas(`Custo dos ainda não recebidos (${t.unidades - t.unidadesVendidas})`, s.resultadoDasDemais, t.resultadoDasDemais)}
+${duas('Resultado parcial', s.resultado, t.resultado, true)}
+<tr><td>Margem dos concretizados</td><td class="d">${margem(s.margemDasConcretizadas)}</td>${temTerreno ? `<td class="d">${margem(t.margemDasConcretizadas)}</td>` : ''}</tr>
+</table>
+<div class="nota">A venda só entra no resultado depois do pagamento da Caixa. Já recebido das vendas concretizadas: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas: ${moeda(t.aPagar)}.</div>`
+  const NOME_NO_RESULTADO = { concretizada: 'Concretizada', aguardando: 'Aguardando a Caixa', reservada: 'Reservada', a_venda: 'À venda' } as const
+  const unidadesParcial = `<h2>Por apartamento${temTerreno ? ' (com terreno)' : ''}</h2><table><tr><th>Apto</th><th>Situação</th><th class="d">Venda</th><th class="d">Imposto e custos</th><th class="d">${temTerreno ? 'Obra e terreno' : 'Obra'}</th><th class="d">Resultado hoje</th></tr>${com.unidades.map((u) => {
+    const concretizada = u.situacao === 'concretizada'
+    return `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td>${NOME_NO_RESULTADO[u.situacao]}</td><td class="d">${concretizada ? moeda(u.receitaCaixa + u.receitaExtra) : '—'}</td><td class="d">${u.imposto + u.custosDaVenda > 0 ? sinal(-(u.imposto + u.custosDaVenda)) : '—'}</td><td class="d">${sinal(-(u.custoDaObra + u.terreno))}</td><td class="d" style="color:${corDe(u.resultado)};font-weight:700">${sinal(u.resultado)}</td></tr>`
+  }).join('')}</table>`
   const unidades = sem.unidades.map((u) => `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td style="white-space:nowrap">${formatarNumero(u.area)} m²</td><td>${situacaoDe(u.unidadeId)}</td><td class="d">${moeda(u.receitaCaixa + u.receitaExtra)}</td>`
     + `<td class="d">${moeda(u.imposto)}<br/><small>${escaparHtml(u.rotuloDoImposto)}</small></td><td class="d">${moeda(u.custoDaObra)}</td><td class="d">${moeda(u.custosDaVenda)}</td>`
     + `<td class="d" style="color:${corDe(u.resultado)};font-weight:700">${sinal(u.resultado)}</td></tr>`).join('')
   const comparacao = temTerreno ? `<h2>Resultado de venda com e sem terreno</h2><table><tr><th>Apto</th><th class="d">Sem terreno</th><th class="d">Margem</th><th class="d">Terreno</th><th class="d">Com terreno</th><th class="d">Margem</th></tr>${sem.unidades.map((u, indice) => {
     const c = com.unidades[indice]!
     return `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td class="d">${sinal(u.resultado)}</td><td class="d">${margem(u.margem)}</td><td class="d">− ${moeda(c.terreno)}</td><td class="d" style="color:${corDe(c.resultado)};font-weight:700">${sinal(c.resultado)}</td><td class="d">${margem(c.margem)}</td></tr>`
-  }).join('')}<tr class="total"><td>Total</td><td class="d">${sinal(sem.totais.resultado)}</td><td class="d">${margem(sem.totais.margem)}</td><td class="d">− ${moeda(t.terreno)}</td><td class="d">${sinal(t.resultado)}</td><td class="d">${margem(t.margem)}</td></tr></table>` : ''
+  }).join('')}<tr class="total"><td>Total</td><td class="d">${sinal(sem.totais.resultado)}</td><td class="d">${margem(completo.cenarioSem.margem)}</td><td class="d">− ${moeda(t.terreno)}</td><td class="d">${sinal(t.resultado)}</td><td class="d">${margem(completo.cenarioCom.margem)}</td></tr></table>` : ''
 
   const vendas = base.vendasUnidade.filter((v) => v.obraId === obraId && !v.desistiuEm).map((v) => {
     const unidade = base.unidades.find((item) => item.id === v.unidadeId)
@@ -180,21 +212,24 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, hoje: string): 
   // O relatório é do administrador, que vê todos os contratos e pedidos.
   const admin = base.usuarios.find((item) => item.administradorGeral)?.id ?? ''
   const fluxo = totaisDoFluxo([...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, admin, hoje)].filter((item) => item.obraId === obraId))
+  // No parcial, a rosca da receita sai: ela mostraria "prejuízo" onde só há custo a recuperar.
+  const grafico = (numero: number, nome: string) => `${parcial ? numero - 1 : numero}. ${nome}`
   const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
-    + graficoDaReceita(t)
-    + graficoDosGrupos(resumo.grupos.map((g) => ({ nome: g.nome, v: g.pago + g.aPagar })), resumo.pago + resumo.aPagar)
-    + graficoDosApartamentos(com.unidades)
-    + graficoOrcadoRealizado(base, obraId)
+    + (parcial ? '' : graficoDaReceita(t))
+    + graficoDosGrupos(resumo.grupos.map((g) => ({ nome: g.nome, v: g.pago + g.aPagar })), resumo.pago + resumo.aPagar, grafico(2, 'Custos da obra por grupo'))
+    + graficoDosApartamentos(com.unidades, grafico(3, 'Resultado por apartamento'))
+    + graficoOrcadoRealizado(base, obraId, grafico(4, 'Por etapa da obra'))
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>${ESTILO}</style></head><body>
 <table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%"><img src="${LOGO_PDF}" alt="A&amp;S Construtora" style="height:46pt;display:block"/></td>
 <td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Resultado da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
+${faixa}
+${parcial ? resumoParcial : ''}
 ${quadros}
-<div style="margin-top:4pt">${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos.</div>
 ${t.aPagar > 0 ? `<div class="cx" style="color:#8C2F2F"><b>Atenção:</b> há ${moeda(t.aPagar)} ainda a pagar, já contados neste resultado. Dê baixa em Contas a pagar.</div>` : ''}
-<h2>Resumo</h2><table>
+${parcial ? unidadesParcial : `<h2>Resumo</h2><table>
 ${linha('Receita do valor da Caixa (contratado)', moeda(t.receitaCaixa))}
 ${linha('Valor extra combinado com os clientes (sem imposto)', moeda(t.receitaExtra))}
 ${t.perdaComInadimplencia > 0 ? linha('Baixado sem pagamento (não entra na receita)', moeda(t.perdaComInadimplencia), '#8C2F2F') : ''}
@@ -207,7 +242,7 @@ ${t.posObra > 0 ? linha('Gastos de pós-obra (retrabalho e garantia)', `− ${mo
 </table>
 <div class="nota">Já recebido da receita: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas: ${moeda(t.aPagar)}. O custo por m² considera só o custo da obra, sem terreno, imposto, vendas e pós-obra.</div>
 <h2>Resultado de venda por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Custos venda</th><th class="d">${temTerreno ? 'Sem terreno' : 'Resultado'}</th></tr>${unidades}</table>
-<div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
+<div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>`}
 ${comparacao}
 <div style="page-break-inside:avoid"><h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table></div>
 <h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr>${centavosDoTerreno > 0 ? `<tr class="total"><td>Total sem o terreno</td><td class="d">${moeda(totalSemTerreno)}</td></tr>` : ''}</table>

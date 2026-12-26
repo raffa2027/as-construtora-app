@@ -5,7 +5,7 @@ import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { hojeLocal } from '@/telas/hoje'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
-import { resultadoCompleto, type CenarioDoResultado, type ResultadoDaUnidade } from '@/domain/resultado'
+import { resultadoCompleto, type CenarioDoResultado, type ResultadoCompleto, type ResultadoDaUnidade } from '@/domain/resultado'
 import { obraConcluida } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -51,7 +51,11 @@ export function ResultadoTela() {
             ) : null}
             {completo?.pronto ? (
               <>
-                {completo.temTerreno ? (
+                <View style={[estilos.situacao, { backgroundColor: completo.com.totais.parcial ? '#8A5A12' : tema.sucesso }]}>
+                  <Text style={estilos.situacaoTexto}>{completo.com.totais.parcial ? 'RESULTADO PARCIAL' : 'RESULTADO FINAL'}</Text>
+                  <Text style={estilos.situacaoDetalhe}>{`${completo.com.totais.unidadesVendidas} de ${completo.com.totais.unidades} apartamentos concretizados`}</Text>
+                </View>
+                {completo.com.totais.parcial ? <Parcial completo={completo} /> : completo.temTerreno ? (
                   <View style={estilos.lado}>
                     <Cenario titulo="Sem terreno" cenario={completo.cenarioSem} />
                     <Cenario titulo="Com terreno" cenario={completo.cenarioCom} />
@@ -66,7 +70,7 @@ export function ResultadoTela() {
                   <MetroQuadrado titulo="Custo por m² construído" m2={completo.m2Construido} legenda="de área total" />
                   <MetroQuadrado titulo="Custo por m² privativo" m2={completo.m2Privativo} legenda="de apartamentos" />
                 </View>
-                <Text style={[estilos.rotulo, { textAlign: 'center' }]}>{`${completo.com.totais.unidadesVendidas} de ${completo.com.totais.unidades} unidades vendidas`}</Text>
+                {completo.com.totais.parcial ? null : (
                 <Quadro titulo="Resumo">
                   <Linha rotulo="Receita da Caixa" valor={numero(completo.com.totais.receitaCaixa)} />
                   <Linha rotulo="Valor extra dos clientes (sem imposto)" valor={numero(completo.com.totais.receitaExtra)} />
@@ -89,6 +93,7 @@ export function ResultadoTela() {
                     </>
                   ) : null}
                 </Quadro>
+                )}
                 {completo.com.totais.aPagar > 0 ? (
                   <View style={estilos.aviso}>
                     <Linha rotulo="A pagar, já contado" valor={numero(completo.com.totais.aPagar)} cor={tema.perigo} />
@@ -100,13 +105,67 @@ export function ResultadoTela() {
                     {completo.com.unidades.map((item, indice) => <Unidade key={item.unidadeId} item={item} semTerreno={completo.temTerreno ? completo.sem.unidades[indice]!.resultado : null} primeira={indice === 0} aberta={abertas.includes(item.unidadeId)} onAlternar={() => alternar(item.unidadeId)} />)}
                   </View>
                 </Quadro>
-                <Text style={estilos.rotulo}>O custo da obra e o terreno são divididos pela área privativa de cada unidade. O imposto incide só sobre o valor da Caixa. Despesas da empresa que não são de nenhuma obra ficam de fora. A comissão do corretor ainda sem conta entra como custo previsto.</Text>
+                <Text style={estilos.rotulo}>O custo da obra e o terreno são divididos pela área privativa de cada unidade. O imposto incide só sobre o valor da Caixa. Despesas da empresa que não são de nenhuma obra ficam de fora. A comissão do corretor ainda sem conta entra como custo previsto. A venda só entra no resultado depois do pagamento da Caixa.</Text>
               </>
             ) : null}
           </>
         )}
       </View>
     </Tela>
+  )
+}
+
+const NOME_NO_RESULTADO = { concretizada: '', aguardando: ' · aguardando a Caixa', reservada: ' · reservada', a_venda: ' · à venda' } as const
+
+/** Enquanto falta a Caixa pagar alguma unidade: o que já está no resultado, o que está a caminho e o que falta recuperar. */
+function Parcial({ completo }: { completo: Extract<ResultadoCompleto, { pronto: true }> }) {
+  const { temTerreno } = completo
+  const s = completo.sem.totais
+  const t = completo.com.totais
+  const linha = (rotulo: string, semValor: string, comValor: string, forte = false) => (
+    <View style={[estilos.colunas, forte && estilos.forte]}>
+      <Text style={[estilos.rotulo, estilos.colunaNome, forte && estilos.titulo]}>{rotulo}</Text>
+      <Text style={estilos.celula} numberOfLines={1} adjustsFontSizeToFit>{semValor}</Text>
+      {temTerreno ? <Text style={estilos.celula} numberOfLines={1} adjustsFontSizeToFit>{comValor}</Text> : null}
+    </View>
+  )
+  const valores = (rotulo: string, semValor: number, comValor: number, forte = false) => linha(rotulo, numero(semValor), numero(comValor), forte)
+  const cabecalho = temTerreno ? linha('', 'Sem terreno', 'Com terreno') : null
+  const percentual = (valor: number | null) => (valor !== null ? `${formatarNumero(valor)}%` : '—')
+  return (
+    <>
+      <Quadro titulo="Resumo">
+        <View>
+          {cabecalho}
+          {valores(`Vendas concretizadas (${t.unidadesVendidas})`, completo.cenarioSem.venda, completo.cenarioCom.venda)}
+          {valores('Imposto e custos dessas vendas', -(s.imposto + s.custosDaVenda), -(t.imposto + t.custosDaVenda))}
+          {valores('Custo da obra', -s.custoDaObra, -t.custoDaObra)}
+          {temTerreno ? linha('Terreno', '—', numero(-t.terreno)) : null}
+          {valores('Resultado parcial', s.resultado, t.resultado, true)}
+          {t.unidadesAguardando > 0 ? (
+            <>
+              {valores(`Aguardando o pagamento da Caixa (${t.unidadesAguardando})`, s.resultadoQuandoPagar - s.resultado, t.resultadoQuandoPagar - t.resultado)}
+              {valores('Resultado quando a Caixa pagar', s.resultadoQuandoPagar, t.resultadoQuandoPagar, true)}
+            </>
+          ) : null}
+          {t.posObra > 0 ? (
+            <>
+              {valores('Gastos de pós-obra', -s.posObra, -t.posObra)}
+              {valores('Parcial depois do pós-obra', s.resultadoDepoisDoPosObra, t.resultadoDepoisDoPosObra, true)}
+            </>
+          ) : null}
+        </View>
+      </Quadro>
+      <Quadro titulo="Ganho e a recuperar">
+        <View>
+          {cabecalho}
+          {valores(`Lucro dos concretizados (${t.unidadesVendidas})`, s.lucroDasConcretizadas, t.lucroDasConcretizadas)}
+          {valores(`Custo dos ainda não recebidos (${t.unidades - t.unidadesVendidas})`, s.resultadoDasDemais, t.resultadoDasDemais)}
+          {valores('Resultado parcial', s.resultado, t.resultado, true)}
+          {linha('Margem dos concretizados', percentual(s.margemDasConcretizadas), percentual(t.margemDasConcretizadas))}
+        </View>
+      </Quadro>
+    </>
   )
 }
 
@@ -160,7 +219,7 @@ function Unidade({ item, semTerreno, primeira, aberta, onAlternar }: { item: Res
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={onAlternar} style={[estilos.topo, aberta && estilos.topoAberto]}>
         <View style={{ flex: 1 }}>
           <Text style={estilos.titulo}>{item.titulo}</Text>
-          <Text style={estilos.rotulo}>{`${formatarNumero(item.area)} m²${item.vendida ? '' : ' · sem venda'}${item.margem !== null ? ` · margem ${formatarNumero(item.margem)}%` : ''}`}</Text>
+          <Text style={estilos.rotulo}>{`${formatarNumero(item.area)} m²${NOME_NO_RESULTADO[item.situacao]}${item.margem !== null ? ` · margem ${formatarNumero(item.margem)}%` : ''}`}</Text>
           {semTerreno !== null ? <Text style={estilos.rotulo}>{`sem terreno ${numero(semTerreno)}`}</Text> : null}
         </View>
         <Text style={[estilos.valor, { color: cor(item.resultado) }]}>{numero(item.resultado)}</Text>
@@ -175,6 +234,7 @@ function Unidade({ item, semTerreno, primeira, aberta, onAlternar }: { item: Res
           <Linha rotulo={`Custo da obra (${formatarNumero(item.participacao * 100)}% da área)`} valor={menos(item.custoDaObra)} />
           {semTerreno !== null ? <Linha rotulo="Terreno e taxas" valor={menos(item.terreno)} /> : null}
           <Linha rotulo="Custos da venda" valor={menos(item.custosDaVenda)} />
+          {item.situacao === 'aguardando' ? <Linha rotulo="A somar quando a Caixa pagar" valor={numero(item.aConfirmar)} /> : null}
           <Linha rotulo="Já recebido" valor={numero(item.recebido)} />
         </View>
       ) : null}
@@ -184,6 +244,13 @@ function Unidade({ item, semTerreno, primeira, aberta, onAlternar }: { item: Res
 
 const estilos = estilosDoTema(() => ({
   lado: { flexDirection: 'row', gap: 8 },
+  situacao: { borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8 },
+  situacaoTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 13 },
+  situacaoDetalhe: { ...tipografia.texto, color: tema.branco, fontSize: 12 },
+  colunas: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: tema.fio },
+  forte: { backgroundColor: tema.fio, borderRadius: 4 },
+  colunaNome: { flex: 1.6 },
+  celula: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, flex: 1, textAlign: 'right' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 },
   rotulo: { ...tipografia.texto, color: tema.apagado, fontSize: 12 },
   valor: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },

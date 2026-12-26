@@ -43,7 +43,6 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
   if (concluida) {
     return (
       <View style={{ gap: 8 }}>
-        <Faixa tom="alerta" texto={`Obra concluída${obra.dataRealTermino ? ` em ${formatarDataIso(obra.dataRealTermino)}` : ''}.`} />
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {modo === 'reabrir' ? (
           <View style={{ gap: 8 }}>
@@ -58,7 +57,7 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
             <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
           </View>
         ) : (
-          <Botao rotulo="Reabrir obra" variante="secundario" testID="reabrir-obra" onPress={() => setModo('reabrir')} />
+          <Botao pequeno rotulo="Reabrir obra" variante="secundario" testID="reabrir-obra" onPress={() => setModo('reabrir')} />
         )}
       </View>
     )
@@ -107,7 +106,7 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
           <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
         </View>
       ) : (
-        <Botao rotulo="Concluir obra" variante="secundario" testID="concluir-obra" onPress={tentarConcluir} />
+        <Botao pequeno rotulo="Concluir obra" variante="secundario" testID="concluir-obra" onPress={tentarConcluir} />
       )}
     </View>
   )

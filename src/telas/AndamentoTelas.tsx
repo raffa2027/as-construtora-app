@@ -4,20 +4,22 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { avancoPrevisto, avancoTotal, inicioDaSemana, lancamentosDaObra, ROTULO_SITUACAO_SEMANA, situacaoDaSemana } from '@/domain/avanco'
-import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, ritmoDaObra, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
+import { alertasDeDocumentos, obrasConcluidas, ordenarEmAndamento, SECOES_EM_BREVE, textoAlertas } from '@/domain/andamento'
 import { formatarDataIso, formatarNumero } from '@/domain/datas'
 import { diasComVisita, metaDeVisitas } from '@/domain/diario'
 import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
+import { obraConcluida } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
 import { Faixa, Tela } from '@/ui/componentes'
-import { ficha, SecaoDaFicha } from '@/ui/ficha'
-import { Barra, CartaoObra, Etiqueta, STATUS_DA_OBRA, type Tom } from '@/ui/lista'
+import { ficha } from '@/ui/ficha'
+import { Etiqueta, STATUS_DA_OBRA, type Tom } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
+import { Anel, QuadroDoPainel } from '@/ui/painelDaObra'
 import { tema, tipografia } from '@/ui/tema'
 
 /** Lista das obras em andamento. Usada na tela inicial. */
@@ -59,18 +61,19 @@ export function ObrasEmAndamento() {
           avisos.unshift({ texto: `${feitas} de ${meta} visitas`, tom: feitas >= meta ? 'bom' : 'info' })
         }
         return (
-          <CartaoObra
-            key={obra.id}
-            nome={obra.nome}
-            status={obra.status}
-            local={[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · ')}
-            executado={ultimo ? avancoTotal(etapas, ultimo.percentuais) : null}
-            previsto={avancoPrevisto(etapas, hoje)}
-            rodape={obra.previsaoTermino ? `Término ${formatarDataIso(obra.previsaoTermino)}` : undefined}
-            avisos={avisos}
-            onPress={() => router.push(`/andamento/${obra.id}`)}
-            testID={`obra-andamento-${obra.id}`}
-          />
+          <QuadroDoPainel key={obra.id} rotulo={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} onPress={() => router.push(`/andamento/${obra.id}`)} testID={`obra-andamento-${obra.id}`} style={estilos.cartao}>
+            {verAvanco ? <Anel valor={ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0} cor={tema.dourado} tamanho={56} /> : null}
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
+              <Text style={ficha.detalhe}>{[[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · '), obra.previsaoTermino ? `término ${formatarDataIso(obra.previsaoTermino)}` : ''].filter(Boolean).join(' · ')}</Text>
+              {avisos.length || obra.status !== 'EM EXECUÇÃO' ? (
+                <View style={estilos.avisos}>
+                  {obra.status !== 'EM EXECUÇÃO' ? <Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /> : null}
+                  {avisos.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
+                </View>
+              ) : null}
+            </View>
+          </QuadroDoPainel>
         )
       })}
     </View>
@@ -91,20 +94,19 @@ export function ObrasConcluidas() {
         <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>{`Obras concluídas (${obras.length})`}</Text>
         <Text style={{ color: tema.douradoTexto, fontSize: 14 }}>{aberta ? '▾' : '▸'}</Text>
       </Pressable>
-      {aberta ? obras.map((obra) => (
-        <CartaoObra
-          key={obra.id}
-          nome={obra.nome}
-          status={obra.status}
-          local={[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · ')}
-          executado={null}
-          rodape={obra.dataRealTermino ? `Concluída em ${formatarDataIso(obra.dataRealTermino)}` : undefined}
-          avisos={[]}
-          concluida
-          onPress={() => router.push(`/andamento/${obra.id}`)}
-          testID={`obra-concluida-${obra.id}`}
-        />
-      )) : <Text style={{ color: tema.apagado }}>Toque para ver. Dá para lançar gastos de pós-obra, acompanhar vendas e contas.</Text>}
+      {aberta ? (
+        <View style={estilos.lista}>
+          {obras.map((obra, indice) => (
+            <Pressable key={obra.id} accessibilityRole="button" accessibilityLabel={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} testID={`obra-concluida-${obra.id}`} onPress={() => router.push(`/andamento/${obra.id}`)} style={({ pressed }) => [estilos.linha, indice > 0 && estilos.separador, pressed && { opacity: 0.6 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
+                <Text style={ficha.detalhe}>{[[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · '), obra.dataRealTermino ? `concluída em ${formatarDataIso(obra.dataRealTermino)}` : STATUS_DA_OBRA[obra.status].nome].filter(Boolean).join(' · ')}</Text>
+              </View>
+              <Text style={estilos.seta}>›</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : <Text style={{ color: tema.apagado }}>Toque para ver. Dá para lançar gastos de pós-obra, acompanhar vendas e contas.</Text>}
     </View>
   )
 }
@@ -124,9 +126,14 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
   const ultimo = lancamentosDaObra(base, obra.id)[0]
   const executado = ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0
   const previsto = avancoPrevisto(etapas, hoje)
+  const concluida = obraConcluida(obra)
   const semana = situacaoDaSemana(base, obra, hoje)
   const verDiario = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'diario', 'ver')
-  const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas nesta semana`
+  const visitas = `${diasComVisita(base, obra.id, inicioDaSemana(hoje)).length} de ${metaDeVisitas(obra)} visitas`
+  const situacao = concluida ? `Obra ${STATUS_DA_OBRA[obra.status].nome.toLowerCase()}` : obra.status === 'EM EXECUÇÃO' ? 'Em andamento' : STATUS_DA_OBRA[obra.status].nome
+  const detalheDaSituacao = concluida
+    ? (obra.dataRealTermino ? `em ${formatarDataIso(obra.dataRealTermino)}` : '')
+    : verAvanco ? [`executado ${formatarNumero(executado)}%`, previsto === null ? '' : `previsto ${formatarNumero(previsto)}%`].filter(Boolean).join(' · ') : ''
   return (
     <Tela
       titulo={semGritar(obra.nome)}
@@ -137,40 +144,36 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
       subtitulo={[obra.cidade, obra.uf].filter(Boolean).join(' · ') || 'Obra em andamento'}
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obra.id)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <View style={ficha.folha}>
-        <View style={ficha.bloco}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
-        {alertas ? <View style={ficha.aviso}><Text style={ficha.texto}>{alertas}</Text></View> : null}
-        {atrasadas ? <View style={ficha.aviso}><Text style={ficha.texto}>{`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`}</Text></View> : null}
-        {verAvanco ? (
-          <>
-            <SecaoDaFicha titulo="Avanço" />
-            <View style={ficha.bloco}>
-              <View style={estilos.numeros}>
-                <Text style={estilos.percentual}>{`${formatarNumero(executado)}%`}</Text>
-                <Text style={[ficha.detalhe, { flex: 1 }]}>{previsto === null ? 'executado' : `executado · previsto ${formatarNumero(previsto)}%`}</Text>
-              </View>
-              <Barra valor={executado} ritmo={ritmoDaObra(executado, previsto)} />
-            </View>
-            <LinhaDaObra titulo="Avanço semanal" detalhe={semana ? ROTULO_SITUACAO_SEMANA[semana] : 'Lançar e ver o que já foi lançado'} onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco" />
-          </>
+      <View style={{ gap: 8 }}>
+        <QuadroDoPainel style={estilos.cartao}>
+          {verAvanco ? <Anel valor={executado} cor={concluida ? tema.sucesso : tema.dourado} tamanho={76} /> : null}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={estilos.situacao}>{situacao}</Text>
+            {detalheDaSituacao ? <Text style={ficha.detalhe}>{detalheDaSituacao}</Text> : null}
+          </View>
+        </QuadroDoPainel>
+        {alertas ? <View style={estilos.aviso}><Text style={ficha.texto}>{alertas}</Text></View> : null}
+        {atrasadas ? <View style={estilos.aviso}><Text style={ficha.texto}>{`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`}</Text></View> : null}
+        {verAvanco || verDiario ? (
+          <View style={estilos.atalhos}>
+            {verAvanco ? (
+              <QuadroDoPainel style={{ flex: 1 }} onPress={() => router.push(`/andamento/${obra.id}/avanco`)} testID="abrir-avanco">
+                <Text style={ficha.forte}>Avanço semanal</Text>
+                <Text style={ficha.detalhe}>{semana ? ROTULO_SITUACAO_SEMANA[semana] : 'Ver lançamentos'}</Text>
+              </QuadroDoPainel>
+            ) : null}
+            {verDiario ? (
+              <QuadroDoPainel style={{ flex: 1 }} onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario">
+                <Text style={ficha.forte}>Diário de obra</Text>
+                <Text style={ficha.detalhe}>{visitas}</Text>
+              </QuadroDoPainel>
+            ) : null}
+          </View>
         ) : null}
-        {verDiario ? <LinhaDaObra titulo="Diário de obra" detalhe={visitas} onPress={() => router.push(`/andamento/${obra.id}/diario`)} testID="abrir-diario" /> : null}
       </View>
       {/* Fica no conteúdo, e não no rodapé: a reabertura pede um motivo, e o rodapé some com o teclado aberto. */}
       <EncerramentoDaObra obraId={obra.id} />
     </Tela>
-  )
-}
-
-function LinhaDaObra({ titulo, detalhe, onPress, testID }: { titulo: string; detalhe: string; onPress: () => void; testID: string }) {
-  return (
-    <Pressable accessibilityRole="button" testID={testID} onPress={onPress} style={({ pressed }) => [ficha.bloco, ficha.linha, pressed && { opacity: 0.6 }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={ficha.forte}>{titulo}</Text>
-        <Text style={ficha.detalhe}>{detalhe}</Text>
-      </View>
-      <Text style={{ color: tema.douradoTexto, fontSize: 20 }}>›</Text>
-    </Pressable>
   )
 }
 
@@ -188,6 +191,14 @@ export function SecaoEmBreve({ obraId, secao }: { obraId: string; secao: string 
 const estilos = estilosDoTema(() => ({
   titulo: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
   grupo: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.primaria, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
-  numeros: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  percentual: { ...tipografia.titulo, color: tema.tinta, fontSize: 30, fontVariant: ['tabular-nums'] },
+  cartao: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
+  situacao: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },
+  avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  lista: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, overflow: 'hidden' },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9 },
+  separador: { borderTopWidth: 1, borderTopColor: tema.fio },
+  seta: { color: tema.douradoTexto, fontSize: 20 },
+  aviso: { backgroundColor: tema.alertaFundo, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  atalhos: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
 }))

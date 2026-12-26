@@ -1,7 +1,7 @@
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
-import { molduraParaImpressaoWeb, molduraParaPreviaWeb } from '@/ui/molduraWeb'
+import { molduraParaImpressaoWeb, mostrarPreviaNaPagina } from '@/ui/molduraWeb'
 import { abrirPrevia } from '@/ui/previaPdf'
 
 /**
@@ -19,18 +19,17 @@ type OpcoesDoPdf = {
 export async function entregarPdf(html: string, titulo: string, opcoes: OpcoesDoPdf = {}): Promise<void> {
   const margemMm = opcoes.margemMm ?? 20
   if (Platform.OS === 'web') {
+    if (opcoes.verAntes) {
+      mostrarPreviaNaPagina(html, titulo, margemMm)
+      return
+    }
     const janela = window.open('', '_blank')
     if (!janela) throw new Error('O navegador bloqueou a janela do documento. Libere os pop-ups deste site e tente de novo.')
-    janela.document.write((opcoes.verAntes ? molduraParaPreviaWeb : molduraParaImpressaoWeb)(html, margemMm))
+    janela.document.write(molduraParaImpressaoWeb(html, margemMm))
     janela.document.title = titulo
     janela.document.close()
     janela.focus()
-    if (!opcoes.verAntes) {
-      janela.print()
-      return
-    }
-    janela.document.getElementById('imprimir')?.addEventListener('click', () => janela.print())
-    janela.document.getElementById('fechar')?.addEventListener('click', () => janela.close())
+    janela.print()
     return
   }
   const ponto = opcoes.larguraA4Real ? 3.7795 : 2.835

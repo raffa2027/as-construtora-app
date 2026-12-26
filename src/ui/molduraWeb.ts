@@ -21,3 +21,32 @@ export function molduraParaPreviaWeb(html: string, margemMm = 20): string {
     .replace('</style>', `${estilo}</style>`)
     .replace('<body>', `<body>${barra}`)
 }
+
+/**
+ * Mostra a prévia por cima da própria página, num quadro que ocupa a janela inteira. Em outra aba o navegador nem sempre
+ * passa para ela, e a pessoa tinha que procurar e clicar. Só o quadro é impresso.
+ */
+export function mostrarPreviaNaPagina(html: string, titulo: string, margemMm = 20): void {
+  const quadro = document.createElement('iframe')
+  quadro.title = titulo
+  quadro.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#fff;z-index:2147483647'
+  document.body.appendChild(quadro)
+  const janela = quadro.contentWindow
+  const documento = quadro.contentDocument
+  if (!janela || !documento) {
+    quadro.remove()
+    throw new Error('Não foi possível mostrar o documento.')
+  }
+  documento.open()
+  documento.write(molduraParaPreviaWeb(html, margemMm))
+  documento.close()
+  documento.getElementById('fechar')?.addEventListener('click', () => quadro.remove())
+  documento.getElementById('imprimir')?.addEventListener('click', () => {
+    // O nome sugerido para o arquivo PDF vem do título da página.
+    const anterior = document.title
+    document.title = titulo
+    janela.focus()
+    janela.print()
+    document.title = anterior
+  })
+}

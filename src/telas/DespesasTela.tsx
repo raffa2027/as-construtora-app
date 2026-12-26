@@ -369,14 +369,18 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
         ) : null}
         {!novo ? (
           <>
-        <View style={estilos.abas}>
-          {([['todos', 'Todas', todas.length], ...(abertas > 0 ? [['a_pagar', 'A pagar', abertas] as const] : []), ['sem', 'Sem comprovante', sem], ['com', 'Com', todas.length - sem - abertas]] as const).map(([valor, nome, quantidade]) => (
-            <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: comprovante === valor }} onPress={() => setComprovante(valor)} style={[estilos.aba, comprovante === valor && estilos.abaMarcada]}>
-              <Text style={[estilos.abaTexto, comprovante === valor && estilos.abaTextoMarcado]}>{`${nome} (${quantidade})`}</Text>
-            </Pressable>
-          ))}
+        <View style={estilos.quadros}>
+          {([['todos', 'Todas as despesas', todas.length], ['a_pagar', 'A pagar', abertas], ['com', 'Com comprovante', todas.length - sem - abertas], ['sem', 'Sem comprovante', sem]] as const).map(([valor, nome, quantidade]) => {
+            const marcado = comprovante === valor
+            return (
+              <Pressable key={valor} accessibilityRole="tab" accessibilityState={{ selected: marcado }} accessibilityLabel={`${nome}, ${quantidade}`} onPress={() => setComprovante(valor)} style={[estilos.opcao, marcado && estilos.opcaoMarcada]} testID={`filtro-${valor}`}>
+                <Text style={[estilos.quantidade, marcado && estilos.claro]}>{quantidade}</Text>
+                <Text numberOfLines={2} style={[estilos.opcaoNome, marcado && estilos.claro]}>{nome}</Text>
+              </Pressable>
+            )
+          })}
         </View>
-        <Campo rotulo="Buscar por descrição, categoria, quem recebeu…" valor={busca} onChange={setBusca} />
+        <Campo baixo semRolar rotulo="Buscar" exemplo="Descrição, categoria, quem recebeu…" valor={busca} onChange={setBusca} />
         <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-despesas">
           <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
         </Pressable>
@@ -563,11 +567,12 @@ const estilos = estilosDoTema(() => ({
   quadroDoMes: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
   mesDoQuadro: { flexDirection: 'row', alignItems: 'center', backgroundColor: tema.douradoFundo, paddingHorizontal: 6 },
   linhaDoQuadro: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 4 },
-  abas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, borderBottomWidth: 1, borderBottomColor: tema.fio },
-  aba: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  abaMarcada: { borderBottomColor: tema.primaria },
-  abaTexto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
-  abaTextoMarcado: { ...tipografia.titulo, color: tema.tinta },
+  quadros: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  opcao: { flexGrow: 1, flexBasis: '45%', alignItems: 'center', backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.borda, borderRadius: 6, paddingVertical: 7, paddingHorizontal: 4 },
+  opcaoMarcada: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 19 },
+  opcaoNome: { ...tipografia.texto, color: tema.tinta, fontSize: 12, lineHeight: 15, textAlign: 'center' },
+  claro: { color: tema.sobrePrimaria },
   zebra: { backgroundColor: tema.papel },
   linhaData: { ...tipografia.texto, color: tema.apagado, fontSize: 11, width: 46 },
   semComprovante: { ...tipografia.titulo, color: tema.perigo, fontSize: 12 },

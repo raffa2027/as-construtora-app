@@ -59,6 +59,9 @@ export const tema = {
   /** Fundo e fio das listas em forma de ficha (estoque). */
   papel: '#FBFAF7',
   fio: '#E3DED3',
+  /** Cores de andamento da obra. São de situação: o tema escolhido pela empresa não as muda (verde e vermelho são `sucesso` e `perigo`). */
+  andamentoEmDia: '#1F6FB2',
+  andamentoAtencao: '#E0A100',
   info: '#1E3A4C',
   infoFundo: '#E7EEF4',
 }

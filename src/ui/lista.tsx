@@ -19,11 +19,11 @@ const TONS: Record<Tom, { texto: string; fundo: string }> = {
 }
 
 export const STATUS_DA_OBRA: Record<StatusEmpreendimento, { nome: string; tom: Tom }> = {
-  'EM PLANEJAMENTO': { nome: 'Planejamento', tom: 'info' },
-  'EM EXECUÇÃO': { nome: 'Execução', tom: 'bom' },
+  'EM PLANEJAMENTO': { nome: 'Planejamento', tom: 'neutro' },
+  'EM EXECUÇÃO': { nome: 'Execução', tom: 'info' },
   PARALISADA: { nome: 'Paralisada', tom: 'ruim' },
-  'OBRA CONCLUÍDA': { nome: 'Concluída', tom: 'atencao' },
-  'EMPREENDIMENTO FINALIZADO': { nome: 'Finalizada', tom: 'neutro' },
+  'OBRA CONCLUÍDA': { nome: 'Concluída', tom: 'bom' },
+  'EMPREENDIMENTO FINALIZADO': { nome: 'Finalizada', tom: 'bom' },
 }
 
 export function Etiqueta({ texto, tom = 'neutro' }: { texto: string; tom?: Tom }) {
@@ -94,11 +94,11 @@ export function Linha({ titulo, detalhe, direita, primeira, onPress, fundo }: {
   )
 }
 
-/** Calculada na hora, porque a cor de "em dia" acompanha o tema. O amarelo de atenção é de situação e não muda. */
+/** As mesmas cores do anel de avanço, iguais em qualquer tema. */
 function corDoRitmo(ritmo: RitmoDaObra): string {
   if (ritmo === 'concluida') return tema.sucesso
   if (ritmo === 'atrasada') return tema.perigo
-  return ritmo === 'atencao' ? '#B9985A' : tema.primaria
+  return ritmo === 'atencao' ? tema.andamentoAtencao : tema.andamentoEmDia
 }
 
 export function Barra({ valor, ritmo = 'em_dia' }: { valor: number; ritmo?: RitmoDaObra }) {

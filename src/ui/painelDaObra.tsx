@@ -6,14 +6,12 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
-const LARANJA = '#E07B24'
-
-/** Cor do anel pelo ritmo: verde em 100%, dourado em dia, laranja até a tolerância e vermelho além dela. Sem previsto, vale como em dia. */
+/** Cor do anel pelo ritmo: verde em 100%, azul em dia, amarelo até a tolerância e vermelho além dela. Sem previsto, vale como em dia. */
 export function corDoAnel(valor: number, previsto: number | null): string {
   const ritmo = ritmoDaObra(valor, previsto)
   if (ritmo === 'concluida') return tema.sucesso
   if (ritmo === 'atrasada') return tema.perigo
-  return ritmo === 'atencao' ? LARANJA : tema.dourado
+  return ritmo === 'atencao' ? tema.andamentoAtencao : tema.andamentoEmDia
 }
 
 /** Anel do avanço, com o percentual no meio. Arredonda para baixo: 99,6% não vira 100%. */

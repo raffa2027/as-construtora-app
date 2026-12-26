@@ -479,5 +479,5 @@ const estilos = estilosDoTema(() => ({
   entrada: { width: 54, height: 34, borderRadius: 4, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco, textAlign: 'center', fontSize: 15, color: tema.tinta },
   subetapa: { marginLeft: 8, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: tema.fio, paddingVertical: 4, gap: 4 },
   trilho: { height: 6, borderRadius: 3, backgroundColor: tema.fio },
-  preenchido: { height: 6, borderRadius: 3, backgroundColor: tema.dourado },
+  preenchido: { height: 6, borderRadius: 3, backgroundColor: tema.andamentoEmDia },
 }))

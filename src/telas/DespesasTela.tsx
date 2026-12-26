@@ -9,10 +9,9 @@ import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mas
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
   anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
-  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, type FiltroDeDespesas,
+  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
-import { nomeDaPessoa } from '@/domain/pedidos'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -52,7 +51,6 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
   const [diaria, setDiaria] = useState(Boolean(despesa?.diaria))
-  const [parceiroId, setParceiroId] = useState<string | null>(despesa?.parceiroId ?? null)
   const [etapaId, setEtapaId] = useState<string | null>(despesa?.etapaId ?? null)
   const [atendimentoId, setAtendimentoId] = useState<string | null>(despesa?.atendimentoId ?? null)
   const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
@@ -60,8 +58,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   if (!usuario) return null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const atendimentosPosObra = obraId ? atendimentosDaObra(base, obraId) : []
-  // Quem recebe diária: empreiteiros e prestadores (e quem já estava na despesa).
-  const parceiros = base.pessoas.filter((item) => item.id === parceiroId || item.papeis.includes('EMPREITEIRO') || item.papeis.includes('PRESTADOR')).map((item) => ({ valor: item.id, rotulo: nomeDaPessoa(item) }))
+  const jaReceberam = diaria && obraId ? nomesDeDiaria(base, obraId) : []
   const grupos = gruposOrdenados(base)
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
   const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
@@ -118,7 +115,6 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     setDescricao(anterior.detalhe ?? '')
     setEtapaId(anterior.etapaId)
     setDiaria(Boolean(anterior.diaria))
-    setParceiroId(anterior.parceiroId ?? null)
     setMesEscolhido(somarMeses(mesDaDespesa(anterior), 1))
   }
 
@@ -142,7 +138,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
-      aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, diaria, parceiroId, etapaId, atendimentoId, observacao, anexos,
+      aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, diaria, etapaId, atendimentoId, observacao, anexos,
     }, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok && resultado.id) aoConcluir(resultado.id)
@@ -177,9 +173,16 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
       {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
       {obraId ? <Interruptor rotulo="É pagamento de diária" valor={diaria} onChange={setDiaria} testID="despesa-diaria" /> : null}
-      {diaria ? (
-        <Seletor rotulo="Parceiro que recebeu" valor={parceiroId} opcoes={parceiros} comBusca onChange={setParceiroId} erro={formulario.erros.parceiroId} mensagemVazia="Nenhum empreiteiro ou prestador cadastrado. Cadastre em Parceiros." />
-      ) : <Campo semRolar rotulo={pagoPeloEngenheiro && !despesa ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />}
+      <Campo semRolar rotulo={diaria || (pagoPeloEngenheiro && !despesa) ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
+      {jaReceberam.length > 0 ? (
+        <View style={estilos.nomes}>
+          {jaReceberam.map((nome) => (
+            <Pressable key={nome} accessibilityRole="button" accessibilityLabel={`Preencher com ${nome}`} onPress={() => setRecebedor(nome)} style={[estilos.nomeUsado, recebedor === nome && estilos.nomeMarcado]}>
+              <Text style={[estilos.nomeUsadoTexto, recebedor === nome && { color: tema.sobrePrimaria }]}>{nome}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
       {obraId ? <Seletor rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
@@ -528,6 +531,10 @@ const estilos = estilosDoTema(() => ({
   somaErro: { color: tema.perigo },
   parcelaLinha: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   parcela: { gap: 6, borderTopWidth: 1, borderTopColor: tema.borda, paddingTop: 8 },
+  nomes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  nomeUsado: { borderWidth: 1, borderColor: tema.borda, borderRadius: 14, backgroundColor: tema.branco, paddingHorizontal: 10, paddingVertical: 5 },
+  nomeMarcado: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  nomeUsadoTexto: { ...tipografia.texto, color: tema.tinta, fontSize: 12 },
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },

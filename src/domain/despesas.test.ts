@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
-import {
+import { nomesDeDiaria,
   anexarADespesa, definirLimiteMensal, limiteMensalDoEngenheiro, reembolsar, reembolsosPendentes, usadoNoMes, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, desfazerBaixa, desfazerReembolso, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import { resumoDeDespesas } from '@/domain/resumoDespesas'
@@ -45,16 +45,16 @@ describe('despesas da obra', () => {
     expect(resumo.pago).toBe(2300)
   })
 
-  it('a diária pede etapa e parceiro, e grava o nome dele em quem recebeu', () => {
+  it('a diária pede etapa e o nome de quem recebeu, sem precisar de cadastro', () => {
     const { base, admin } = cenario()
-    const pedreiro = { id: 'ped', nome: 'João Pedreiro', razaoSocial: '', nomeFantasia: '', papeis: ['PRESTADOR'] } as unknown as BaseDados['pessoas'][number]
-    const comPessoa: BaseDados = { ...base, pessoas: [pedreiro], etapas: [{ id: 'e1', obraId: 'obra-1', nome: 'Fundação' } as unknown as BaseDados['etapas'][number]] }
-    const diaria = { ...entrada, categoriaId: 'c1', diaria: true }
-    const semNada = salvarDespesa(comPessoa, admin, 'obra-1', null, diaria, relogio)
-    expect(semNada.ok ? {} : semNada.erros).toMatchObject({ parceiroId: expect.any(String), etapaId: expect.any(String) })
-    const certa = salvarDespesa(comPessoa, admin, 'obra-1', null, { ...diaria, parceiroId: 'ped', etapaId: 'e1' }, relogio)
+    const comEtapa: BaseDados = { ...base, pessoas: [], etapas: [{ id: 'e1', obraId: 'obra-1', nome: 'Fundação' } as unknown as BaseDados['etapas'][number]] }
+    const diaria = { ...entrada, categoriaId: 'c1', diaria: true, recebedor: '' }
+    const semNada = salvarDespesa(comEtapa, admin, 'obra-1', null, diaria, relogio)
+    expect(semNada.ok ? {} : semNada.erros).toMatchObject({ recebedor: expect.any(String), etapaId: expect.any(String) })
+    const certa = salvarDespesa(comEtapa, admin, 'obra-1', null, { ...diaria, recebedor: ' João  servente ', etapaId: 'e1' }, relogio)
     if (!certa.ok) throw new Error(certa.erro)
-    expect(certa.base.despesas.at(-1)).toMatchObject({ diaria: true, parceiroId: 'ped', recebedor: 'João Pedreiro', etapaId: 'e1' })
+    expect(certa.base.despesas.at(-1)).toMatchObject({ diaria: true, recebedor: 'João servente', etapaId: 'e1' })
+    expect(nomesDeDiaria(certa.base, 'obra-1')).toEqual(['João servente'])
     const corrigida = salvarDespesa(certa.base, admin, 'obra-1', certa.id!, { ...entrada, categoriaId: 'c1' }, relogio)
     if (!corrigida.ok) throw new Error(corrigida.erro)
     expect(corrigida.base.despesas.at(-1)!.diaria).toBeUndefined()

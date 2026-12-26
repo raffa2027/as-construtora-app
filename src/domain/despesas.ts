@@ -2,7 +2,7 @@ import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDe
 import { formatarMoeda } from '@/domain/datas'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
-import { nomeDaPessoa, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
+import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
@@ -51,9 +51,8 @@ export type EntradaDespesa = {
   valor: number
   data: string
   recebedor: string
-  /** Pagamento de diária (só na obra): pede a etapa e o parceiro, e o nome dele vira o `recebedor`. */
+  /** Pagamento de diária (só na obra): pede a etapa e o nome de quem recebeu. */
   diaria?: boolean
-  parceiroId?: string | null
   etapaId: string | null
   /** Atendimento de pós-obra a que o gasto pertence (opcional). */
   atendimentoId?: string | null
@@ -111,6 +110,16 @@ export function definirVisaoDasContas(base: BaseDados, autorId: string, obraId: 
   return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, contasAPagarDoEngenheiro: visao } : item)) } }
 }
 
+/** Nomes que já receberam diária nesta obra, do mais recente para o mais antigo, para preencher com um toque. */
+export function nomesDeDiaria(base: Pick<BaseDados, 'despesas'>, obraId: string, limite = 6): string[] {
+  const nomes: string[] = []
+  for (const despesa of [...base.despesas].reverse()) {
+    if (despesa.obraId !== obraId || !despesa.diaria || !despesa.recebedor) continue
+    if (!nomes.some((nome) => nome.toLocaleLowerCase('pt-BR') === despesa.recebedor.toLocaleLowerCase('pt-BR'))) nomes.push(despesa.recebedor)
+  }
+  return nomes.slice(0, limite)
+}
+
 export const contaAPagar = (despesa: Pick<Despesa, 'situacao'>) => despesa.situacao === 'a_pagar'
 
 export function salvarDespesa(base: BaseDados, autorId: string, obraId: string | null, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
@@ -148,9 +157,8 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   // Conta a pagar pede o arquivo da conta. Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
   if (!atual && !corrige && aPagar && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
   const diaria = !empresa && Boolean(entrada.diaria)
-  const parceiro = diaria ? base.pessoas.find((item) => item.id === entrada.parceiroId) ?? null : null
-  const recebedor = parceiro ? nomeDaPessoa(parceiro) : entrada.recebedor.trim()
-  if (diaria && !parceiro) erros.parceiroId = 'Escolha o parceiro que recebeu a diária.'
+  const recebedor = entrada.recebedor.trim().replace(/\s+/g, ' ')
+  if (diaria && !recebedor) erros.recebedor = 'Diga quem recebeu a diária.'
   if (diaria && !entrada.etapaId) erros.etapaId = 'Escolha a etapa da diária.'
   if (!atual && pagador && !diaria && !recebedor) erros.recebedor = 'Diga quem recebeu o pagamento.'
   if (pagador && !corrige && obraId && dataValida(dataBase) && Number.isFinite(entrada.valor) && entrada.valor > 0 && !erros.tipo) {
@@ -185,7 +193,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
   const comum = {
     categoriaId: entrada.categoriaId, recebedor,
-    ...(parceiro ? { diaria: true as const, parceiroId: parceiro.id } : {}),
+    ...(diaria ? { diaria: true as const } : {}),
     etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
     ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
     ...(!empresa && entrada.atendimentoId ? { atendimentoId: entrada.atendimentoId } : {}),
@@ -208,7 +216,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     return { ok: true, id: novas[0].id, base: { ...base, despesas: [...base.despesas, ...novas] } }
   }
   const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
-  const { atendimentoId: _anterior, diaria: _diaria, parceiroId: _parceiro, ...semAtendimento } = atual
+  const { atendimentoId: _anterior, diaria: _diaria, ...semAtendimento } = atual
   const novo: Despesa = {
     ...semAtendimento, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
     data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,

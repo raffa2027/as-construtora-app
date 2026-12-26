@@ -42,7 +42,7 @@ function Faixinha<T extends string>({ opcoes, valor, onEscolher, desabilitada }:
         return (
           <Pressable key={opcao.valor} accessibilityRole="button" accessibilityLabel={opcao.rotulo} accessibilityState={{ selected: marcada, disabled: desabilitada }} disabled={desabilitada} onPress={() => onEscolher(opcao.valor)}
             style={[estilos.opcao, indice > 0 && estilos.divisa, marcada && estilos.opcaoMarcada]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.opcaoTexto, marcada && { color: tema.sobrePrimaria }]}>{opcao.rotulo}</Text>
+            <Text numberOfLines={1} style={[estilos.opcaoTexto, marcada && { color: tema.sobrePrimaria }]}>{opcao.rotulo}</Text>
           </Pressable>
         )
       })}
@@ -71,7 +71,7 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
       subtituloDiscreto
       compacto={false}
       filete
-      rodape={lancar && concluida ? <Botao rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
+      rodape={lancar && concluida ? <Botao pequeno rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
     >
       <View style={{ gap: 8 }}>
         {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : null}
@@ -253,7 +253,7 @@ function LinhaDeCusto({ nome, valor }: { nome: string; valor: number }) {
 
 const estilos = estilosDoTema(() => ({
   faixa: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
-  opcao: { flex: 1, paddingHorizontal: 3, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
+  opcao: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 3, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
   divisa: { borderLeftWidth: 1, borderLeftColor: tema.primaria },
   opcaoMarcada: { backgroundColor: tema.primaria },
   opcaoTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12, textAlign: 'center' },

@@ -5,7 +5,7 @@ import { contratosNoFluxo, fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo
 import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
 import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO } from '@/domain/posObra'
-import { resultadoDaObra } from '@/domain/resultado'
+import { resultadoCompleto, type CenarioDoResultado } from '@/domain/resultado'
 import { resumoDeDespesas, tabelaDeTransferencias } from '@/domain/resumoDespesas'
 import { situacaoDaVenda } from '@/domain/vendas'
 import type { BaseDados } from '@/domain/tipos'
@@ -26,10 +26,10 @@ const titulo = (texto: string, margem = 16) => `<h3 style="font-size:10.5pt;marg
 const quadrado = (cor: string) => `<span style="display:inline-block;width:10pt;height:10pt;background:${cor};vertical-align:middle"></span>`
 
 /** Rosca com o destino da receita. Com prejuízo, a rosca mostra só os custos e o centro avisa. */
-function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custoDaObra: number; terreno: number; imposto: number; custosDaVenda: number; resultado: number; posObra: number; resultadoDepoisDoPosObra: number }, comTerreno: boolean): string {
+function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custoDaObra: number; terreno: number; imposto: number; custosDaVenda: number; resultado: number; posObra: number; resultadoDepoisDoPosObra: number }): string {
   const partes = [
     { nome: 'Custo da obra', v: t.custoDaObra, cor: AZUL },
-    ...(comTerreno ? [{ nome: 'Terreno e taxas', v: t.terreno, cor: TERRA }] : []),
+    { nome: 'Terreno e taxas', v: t.terreno, cor: TERRA },
     { nome: 'Imposto', v: t.imposto, cor: AMBAR },
     { nome: 'Custos das vendas', v: t.custosDaVenda, cor: ROXO },
     { nome: 'Gastos de pós-obra', v: t.posObra, cor: '#6B7280' },
@@ -106,28 +106,36 @@ h1 { font-size: 17pt; margin: 0 0 2pt; } h2 { font-size: 12pt; margin: 14pt 0 5p
 table { width: 100%; border-collapse: collapse; } td, th { padding: 3.5pt 5pt; border-bottom: 1px solid #D0D0D0; vertical-align: top; text-align: left; }
 th { background: #F2F2F2; font-size: 8.5pt; } .d { text-align: right; white-space: nowrap; } .i { padding-left: 16pt; } tr.g td { font-weight: 700; background: #F7F7F7; } tr.sub td { font-weight: 700; border-top: 1px solid #1A1A1A; } tr.total td { font-weight: 700; font-size: 11pt; background: #E8E8E8; border-top: 2px solid #1A1A1A; }
 small { color: #4A4A4A; font-size: 7.5pt; } .grande { font-size: 24pt; font-weight: 700; } .cx { border: 1px solid #D0D0D0; border-radius: 6pt; padding: 8pt 10pt; margin: 6pt 0; } .nota { margin-top: 5pt; color: #4A4A4A; }
+table.quadros { border-collapse: separate; border-spacing: 6pt 0; margin: 8pt -6pt 0; width: calc(100% + 12pt); } table.quadros td.bx { width: 50%; border: 1px solid #D0D0D0; border-top: 3pt solid #B8942F; padding: 6pt 8pt; } .bx h4 { margin: 0 0 4pt; font-size: 10pt; color: #14325C; } .bx table td { border: 0; padding: 0 3pt 0 0; font-size: 8.5pt; font-weight: 700; } .bx table td small { display: block; font-weight: 400; } .bx .m2 { font-size: 14pt; font-weight: 700; }
 tr { page-break-inside: avoid; } table.moldura > tbody > tr, table.moldura > thead > tr, table.moldura > tfoot > tr { page-break-inside: auto; }`
 
 /** O relatório de resultado da obra em HTML, para virar PDF. Nulo quando o resultado ainda não está pronto. */
-export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boolean, hoje: string): string | null {
+export function resultadoEmHtml(base: BaseDados, obraId: string, hoje: string): string | null {
   const obra = base.obras.find((item) => item.id === obraId)
-  const resultado = resultadoDaObra(base, obraId, comTerreno)
-  const outro = resultadoDaObra(base, obraId, !comTerreno)
-  if (!obra || !resultado.pronto || !outro.pronto) return null
-  const t = resultado.totais
-  const comT = comTerreno ? resultado : outro
-  const semT = comTerreno ? outro : resultado
+  const completo = resultadoCompleto(base, obraId)
+  if (!obra || !completo.pronto) return null
+  const { com, sem, temTerreno } = completo
+  const t = com.totais
   const linha = (rotulo: string, valor: string, cor = '#000', forte = false) =>
-    `<tr><td>${rotulo}</td><td class="d" style="color:${cor};${forte ? 'font-weight:700;font-size:13pt' : ''}">${valor}</td></tr>`
+    `<tr${forte ? ' class="total"' : ''}><td>${rotulo}</td><td class="d" style="color:${cor}">${valor}</td></tr>`
+  const margem = (numero: number | null) => (numero !== null ? `${formatarNumero(numero)}%` : '—')
 
-  const unidades = resultado.unidades.map((u) => {
-    const venda = base.vendasUnidade.find((v) => v.unidadeId === u.unidadeId && !v.desistiuEm)
-    const situacao = venda ? NOME_DA_SITUACAO[situacaoDaVenda(venda)] : 'Sem venda'
-    return `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td style="white-space:nowrap">${formatarNumero(u.area)} m²</td><td>${situacao}</td><td class="d">${moeda(u.receitaCaixa + u.receitaExtra)}</td>`
-      + `<td class="d">${moeda(u.imposto)}<br/><small>${escaparHtml(u.rotuloDoImposto)}</small></td><td class="d">${moeda(u.custoDaObra)}</td>`
-      + `<td class="d">${comTerreno ? moeda(u.terreno) : '—'}</td><td class="d">${moeda(u.custosDaVenda)}</td>`
-      + `<td class="d" style="color:${corDe(u.resultado)};font-weight:700">${sinal(u.resultado)}<br/><small>${u.margem !== null ? `${formatarNumero(u.margem)}%` : '—'}</small></td></tr>`
-  }).join('')
+  const quadro = (titulo: string, c: CenarioDoResultado) => `<td class="bx"><h4>${titulo}</h4><table><tr><td><small>Venda</small>${moeda(c.venda)}</td><td><small>Custo</small>${moeda(c.custo)}</td><td style="color:${corDe(c.resultado)}"><small>Resultado</small>${sinal(c.resultado)}</td><td class="d"><small>Margem</small>${margem(c.margem)}</td></tr></table></td>`
+  const quadroM2 = (titulo: string, m2: { area: number; custo: number } | null, legenda: string) => `<td class="bx"><h4>${titulo}</h4>${m2 ? `<span class="m2">${moeda(m2.custo)}</span> <small>${formatarNumero(m2.area)} m² ${legenda}</small>` : '<small>Preencha a área total no cadastro da obra.</small>'}</td>`
+  const quadros = `<table class="quadros"><tr>${temTerreno ? quadro('Sem terreno', completo.cenarioSem) + quadro('Com terreno', completo.cenarioCom) : quadro('Resultado (nenhum terreno lançado)', completo.cenarioSem)}</tr></table>`
+    + `<table class="quadros"><tr>${quadroM2('Custo por m² construído', completo.m2Construido, 'de área total')}${quadroM2('Custo por m² privativo', completo.m2Privativo, 'de apartamentos')}</tr></table>`
+
+  const situacaoDe = (unidadeId: string) => {
+    const venda = base.vendasUnidade.find((v) => v.unidadeId === unidadeId && !v.desistiuEm)
+    return venda ? NOME_DA_SITUACAO[situacaoDaVenda(venda)] : 'Sem venda'
+  }
+  const unidades = sem.unidades.map((u) => `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td style="white-space:nowrap">${formatarNumero(u.area)} m²</td><td>${situacaoDe(u.unidadeId)}</td><td class="d">${moeda(u.receitaCaixa + u.receitaExtra)}</td>`
+    + `<td class="d">${moeda(u.imposto)}<br/><small>${escaparHtml(u.rotuloDoImposto)}</small></td><td class="d">${moeda(u.custoDaObra)}</td><td class="d">${moeda(u.custosDaVenda)}</td>`
+    + `<td class="d" style="color:${corDe(u.resultado)};font-weight:700">${sinal(u.resultado)}</td></tr>`).join('')
+  const comparacao = temTerreno ? `<h2>Resultado de venda com e sem terreno</h2><table><tr><th>Apto</th><th class="d">Sem terreno</th><th class="d">Margem</th><th class="d">Terreno</th><th class="d">Com terreno</th><th class="d">Margem</th></tr>${sem.unidades.map((u, indice) => {
+    const c = com.unidades[indice]!
+    return `<tr><td style="white-space:nowrap">${escaparHtml(u.titulo)}</td><td class="d">${sinal(u.resultado)}</td><td class="d">${margem(u.margem)}</td><td class="d">− ${moeda(c.terreno)}</td><td class="d" style="color:${corDe(c.resultado)};font-weight:700">${sinal(c.resultado)}</td><td class="d">${margem(c.margem)}</td></tr>`
+  }).join('')}<tr class="total"><td>Total</td><td class="d">${sinal(sem.totais.resultado)}</td><td class="d">${margem(sem.totais.margem)}</td><td class="d">− ${moeda(t.terreno)}</td><td class="d">${sinal(t.resultado)}</td><td class="d">${margem(t.margem)}</td></tr></table>` : ''
 
   const vendas = base.vendasUnidade.filter((v) => v.obraId === obraId && !v.desistiuEm).map((v) => {
     const unidade = base.unidades.find((item) => item.id === v.unidadeId)
@@ -136,12 +144,15 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
     const recebidas = extra ? extra.parcelas.filter((p) => p.recebidaEm).length : 0
     const caixa = v.recebidoEm ? `Recebida em ${formatarDataIso(v.recebidoEm)}` : v.valorCaixa ? 'Prevista' : '—'
     return `<tr><td>Apto ${escaparHtml(unidade?.numero ?? '')}</td><td>${escaparHtml(v.cliente?.nome ?? v.interessado ?? '—')}</td><td class="d">${v.valorCaixa ? moeda(v.valorCaixa) : '—'}</td><td>${caixa}</td>`
-      + `<td class="d">${extra ? `${moeda(extra.valor)}<br/><small>${recebidas} recebidas${baixadas ? `, ${baixadas} baixada${baixadas > 1 ? 's' : ''}` : ''}</small>` : '—'}</td></tr>`
+      + `<td class="d">${extra ? `${moeda(extra.valor)}<br/><small>${recebidas} ${recebidas === 1 ? 'recebida' : 'recebidas'}${baixadas ? `, ${baixadas} baixada${baixadas > 1 ? 's' : ''}` : ''}</small>` : '—'}</td></tr>`
   }).join('')
 
   const resumo = resumoDeDespesas(base, obraId, '')
   const grupos = resumo.grupos.map((g) => `<tr class="g"><td colspan="2">${escaparHtml(g.nome)}</td></tr>`
     + g.categorias.map((c) => `<tr><td class="i">${escaparHtml(c.nome)}</td><td class="d">${moeda(c.pago + c.aPagar)}${c.aPagar > 0 ? ` <small>(a pagar ${moeda(c.aPagar)})</small>` : ''}</td></tr>`).join('') + `<tr class="sub"><td>Subtotal · ${escaparHtml(g.nome)}</td><td class="d">${moeda(g.pago + g.aPagar)}</td></tr>`).join('')
+
+  const centavosDoTerreno = resumo.grupos.filter((g) => g.nome.trim().toLowerCase() === 'terreno').reduce((soma, g) => soma + Math.round((g.pago + g.aPagar) * 100), 0)
+  const totalSemTerreno = (Math.round((resumo.pago + resumo.aPagar) * 100) - centavosDoTerreno) / 100
 
   const etapas = custosPorEtapa(base, obraId)
   const valor = (numero: number) => (numero > 0 ? moeda(numero) : '—')
@@ -165,9 +176,9 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
   const admin = base.usuarios.find((item) => item.administradorGeral)?.id ?? ''
   const fluxo = totaisDoFluxo([...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, admin, hoje)].filter((item) => item.obraId === obraId))
   const graficos = '<div style="page-break-before:always"></div><h2>Gráficos</h2>'
-    + graficoDaReceita(t, comTerreno)
+    + graficoDaReceita(t)
     + graficoDosGrupos(resumo.grupos.map((g) => ({ nome: g.nome, v: g.pago + g.aPagar })), resumo.pago + resumo.aPagar)
-    + graficoDosApartamentos(resultado.unidades)
+    + graficoDosApartamentos(com.unidades)
     + graficoOrcadoRealizado(base, obraId)
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
 
@@ -175,31 +186,32 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
 <table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%"><img src="${LOGO_PDF}" alt="A&amp;S Construtora" style="height:46pt;display:block"/></td>
 <td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Resultado da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
-<div class="cx"><div>Resultado da obra, ${comTerreno ? 'com' : 'sem'} terreno</div><div class="grande" style="color:${corDe(t.resultado)}">${sinal(t.resultado)}</div>
-<div>${t.margem !== null ? `Margem de ${formatarNumero(t.margem)}% sobre a receita · ` : ''}${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos · com terreno: <b style="color:${corDe(comT.totais.resultado)}">${sinal(comT.totais.resultado)}</b> · sem terreno: <b style="color:${corDe(semT.totais.resultado)}">${sinal(semT.totais.resultado)}</b></div>${t.posObra > 0 ? `<div style="margin-top:4pt">Gastos de pós-obra: <b>${moeda(t.posObra)}</b> · resultado depois do pós-obra: <b style="color:${corDe(t.resultadoDepoisDoPosObra)}">${sinal(t.resultadoDepoisDoPosObra)}</b></div>` : ''}</div>
+${quadros}
+<div style="margin-top:4pt">${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos.</div>
 ${t.aPagar > 0 ? `<div class="cx" style="color:#8C2F2F"><b>Atenção:</b> há ${moeda(t.aPagar)} ainda a pagar, já contados neste resultado. Dê baixa em Contas a pagar.</div>` : ''}
 <h2>Resumo</h2><table>
 ${linha('Receita do valor da Caixa (contratado)', moeda(t.receitaCaixa))}
 ${linha('Valor extra combinado com os clientes (sem imposto)', moeda(t.receitaExtra))}
 ${t.perdaComInadimplencia > 0 ? linha('Baixado sem pagamento (não entra na receita)', moeda(t.perdaComInadimplencia), '#8C2F2F') : ''}
 ${linha('Imposto sobre o valor da Caixa', `− ${moeda(t.imposto)}`)}
-${linha('Custo da obra (dividido pela área privativa)', `− ${moeda(t.custoDaObra)}`)}
-${comTerreno ? linha('Terreno e taxas da compra', `− ${moeda(t.terreno)}`) : ''}
+${linha('<b>Custo da obra</b> (dividido pela área privativa)', `<b>− ${moeda(t.custoDaObra)}</b>`)}
 ${linha('Custos das vendas (ITBI, cartório, Caixa, comissões)', `− ${moeda(t.custosDaVenda)}`)}
-${linha('Resultado da obra', sinal(t.resultado), corDe(t.resultado), true)}
-${t.posObra > 0 ? linha('Gastos de pós-obra (retrabalho e garantia)', `− ${moeda(t.posObra)}`, '#8A5A12') + linha('Resultado depois do pós-obra', sinal(t.resultadoDepoisDoPosObra), corDe(t.resultadoDepoisDoPosObra), true) : ''}
+${temTerreno ? linha('Resultado sem terreno', sinal(sem.totais.resultado), corDe(sem.totais.resultado), true) + linha('Terreno e taxas da compra', `− ${moeda(t.terreno)}`) : ''}
+${linha(temTerreno ? 'Resultado com terreno' : 'Resultado da obra', sinal(t.resultado), corDe(t.resultado), true)}
+${t.posObra > 0 ? linha('Gastos de pós-obra (retrabalho e garantia)', `− ${moeda(t.posObra)}`, '#8A5A12') + linha(temTerreno ? 'Com terreno, depois do pós-obra' : 'Resultado depois do pós-obra', sinal(t.resultadoDepoisDoPosObra), corDe(t.resultadoDepoisDoPosObra), true) : ''}
 </table>
-<div class="nota">Já recebido da receita: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas: ${moeda(t.aPagar)}.</div>
-<h2>Resultado por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Terreno</th><th class="d">Custos venda</th><th class="d">Resultado</th></tr>${unidades}</table>
+<div class="nota">Já recebido da receita: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas: ${moeda(t.aPagar)}. O custo por m² considera só o custo da obra, sem terreno, imposto, vendas e pós-obra.</div>
+<h2>Resultado de venda por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Custos venda</th><th class="d">${temTerreno ? 'Sem terreno' : 'Resultado'}</th></tr>${unidades}</table>
 <div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
-<h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table>
-<h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
+${comparacao}
+<div style="page-break-inside:avoid"><h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table></div>
+<h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr>${centavosDoTerreno > 0 ? `<tr class="total"><td>Total sem o terreno</td><td class="d">${moeda(totalSemTerreno)}</td></tr>` : ''}</table>
 ${tabelaDeTransferencias(base, obraId, '')}
-<div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno, os custos das vendas e os gastos de pós-obra.</div>
+<div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. O total geral inclui o terreno, os custos das vendas e os gastos de pós-obra.${centavosDoTerreno > 0 ? ' O total sem o terreno tira o grupo Terreno (valor, impostos e taxas da compra).' : ''}</div>
 <h2>Custos da obra por etapa</h2><table><tr><th>Etapa</th><th class="d">Despesas</th><th class="d">Material</th><th class="d">Empreitada</th><th class="d">Total</th></tr>${porEtapa}<tr class="sub"><td>Total das etapas</td>${colunas(somaDasEtapas('despesas'), somaDasEtapas('material'), somaDasEtapas('empreitada'), somaDasEtapas('total'))}</tr></table>
 <div class="nota">Empreitadas pelo valor contratado, pagas ou não. Material pelo que foi recebido direto na etapa ou usado do estoque. Engenheiro e encarregado, material ainda no estoque ou não recebido, terreno, taxas de venda e despesas sem etapa não aparecem aqui: por isso este total pode ser menor que o custo da obra.</div>
-${gastosPosObra}<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
+${gastosPosObra}<div style="page-break-inside:avoid"><h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>
 ${linha('A receber (parcelas em aberto)', moeda(fluxo.receber.aReceber))}${linha('A receber, previsto sem data (Caixa)', moeda(fluxo.receber.previsto))}
 ${linha('A pagar (contas em aberto)', moeda(fluxo.pagar.aReceber))}${linha('A pagar, previsto sem data (comissão e material na entrega)', moeda(fluxo.pagar.previsto))}
-</table>${graficos}</body></html>`
+</table></div>${graficos}</body></html>`
 }

@@ -116,3 +116,39 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
     },
   }
 }
+
+/** Venda, custo (tudo o que sai dela), resultado e margem de um dos dois cenários. */
+export type CenarioDoResultado = { venda: number; custo: number; resultado: number; margem: number | null }
+
+export type ResultadoCompleto =
+  | { pronto: false; motivos: string[] }
+  | {
+    pronto: true
+    com: Extract<ResultadoDaObra, { pronto: true }>
+    sem: Extract<ResultadoDaObra, { pronto: true }>
+    cenarioCom: CenarioDoResultado
+    cenarioSem: CenarioDoResultado
+    temTerreno: boolean
+    /** Custo da obra por m², sem terreno, imposto, vendas e pós-obra. Construído usa a área total da obra, com as áreas comuns. */
+    m2Construido: { area: number; custo: number } | null
+    m2Privativo: { area: number; custo: number }
+  }
+
+/** O resultado com e sem o terreno, lado a lado, e o custo da obra por m². */
+export function resultadoCompleto(base: BaseDados, obraId: string): ResultadoCompleto {
+  const com = resultadoDaObra(base, obraId, true)
+  const sem = resultadoDaObra(base, obraId, false)
+  if (!com.pronto) return com
+  if (!sem.pronto) return sem
+  const cenario = ({ totais }: Extract<ResultadoDaObra, { pronto: true }>): CenarioDoResultado => {
+    const venda = reais(centavos(totais.receitaCaixa) + centavos(totais.receitaExtra))
+    return { venda, custo: reais(centavos(venda) - centavos(totais.resultado)), resultado: totais.resultado, margem: totais.margem }
+  }
+  const porArea = (area: number) => ({ area, custo: reais(Math.round(centavos(com.totais.custoDaObra) / area)) })
+  const areaTotal = base.obras.find((item) => item.id === obraId)?.areaTotal ?? 0
+  return {
+    pronto: true, com, sem, cenarioCom: cenario(com), cenarioSem: cenario(sem), temTerreno: com.totais.terreno > 0,
+    m2Construido: areaTotal > 0 ? porArea(areaTotal) : null,
+    m2Privativo: porArea(com.unidades.reduce((total, item) => total + item.area, 0)),
+  }
+}

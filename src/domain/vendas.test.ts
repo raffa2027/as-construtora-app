@@ -5,7 +5,7 @@ import { darBaixa } from '@/domain/despesas'
 import { incluirCategoriasDeVendas } from '@/domain/categoriasDespesa'
 import { etapasAtivas, salvarConfiguracaoDeVendas } from '@/domain/empresas'
 import { carneEmHtml, montarCarne } from '@/domain/carne'
-import { resultadoDaObra } from '@/domain/resultado'
+import { resultadoCompleto, resultadoDaObra } from '@/domain/resultado'
 import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, totaisDoFluxo } from '@/domain/fluxo'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
@@ -839,26 +839,37 @@ describe('contrato de confissão de dívida', () => {
     if (!sem.pronto) throw new Error('x')
     expect(sem.totais.resultado).toBe(139700)
     // relatório em HTML (PDF): nulo sem resultado, e com os totais quando pronto
-    expect(resultadoEmHtml(base, 'o1', true, '2027-01-10')).toBeNull()
-    const html = resultadoEmHtml(concluida, 'o1', true, '2027-01-10')!
+    expect(resultadoEmHtml(base, 'o1', '2027-01-10')).toBeNull()
+    const html = resultadoEmHtml(concluida, 'o1', '2027-01-10')!
     expect(html).toContain('Resultado da obra')
     expect(html).toContain('R$ 119.700,00')
     expect(html).toContain('R$ 139.700,00')
     expect(html).toContain('Total geral da obra')
+    expect(html).toContain('Total sem o terreno')
+    expect(html).toContain('Resultado de venda com e sem terreno')
+    const completo = resultadoCompleto(concluida, 'o1')
+    if (!completo.pronto) throw new Error('x')
+    expect(completo.cenarioCom).toMatchObject({ venda: 164400, custo: 44700, resultado: 119700 })
+    expect(completo.cenarioSem).toMatchObject({ venda: 164400, custo: 24700, resultado: 139700 })
+    expect(completo.m2Privativo).toEqual({ area: 96, custo: 104.17 })
+    expect(completo.m2Construido).toBeNull()
+    const comArea = resultadoCompleto({ ...concluida, obras: concluida.obras.map((o) => ({ ...o, areaTotal: 125 })) }, 'o1')
+    if (!comArea.pronto) throw new Error('x')
+    expect(comArea.m2Construido).toEqual({ area: 125, custo: 80 })
     expect(html).not.toContain('Gastos pós-obra')
     const comPos: BaseDados = { ...concluida, despesas: [...concluida.despesas, { ...despesa('dpos', outra, 300), posObra: true }] }
-    expect(resultadoEmHtml(comPos, 'o1', true, '2027-01-10')).toContain('Gastos pós-obra')
+    expect(resultadoEmHtml(comPos, 'o1', '2027-01-10')).toContain('Gastos pós-obra')
     const rPos = resultadoDaObra(comPos, 'o1', true)
     if (!rPos.pronto) throw new Error('x')
     expect(rPos.totais).toMatchObject({ posObra: 300, custoDaObra: r.totais.custoDaObra, resultado: 119700, resultadoDepoisDoPosObra: 119400 })
-    expect(resultadoEmHtml(comPos, 'o1', true, '2027-01-10')).not.toContain('Atendimentos de pós-obra')
+    expect(resultadoEmHtml(comPos, 'o1', '2027-01-10')).not.toContain('Atendimentos de pós-obra')
     const comAtendimento: BaseDados = { ...comPos, atendimentosPosObra: [{ id: 'at1', obraId: 'o1', data: '2027-01-05', local: 'Apto 101', pedido: 'Infiltração', feito: 'Refeito o reboco', quemFez: 'João', situacao: 'resolvido', fotos: [], autorId: 'x', autorNome: 'X', criadoEm: '2027-01-05T10:00:00.000Z' }] }
-    const htmlAt = resultadoEmHtml(comAtendimento, 'o1', true, '2027-01-10')
+    const htmlAt = resultadoEmHtml(comAtendimento, 'o1', '2027-01-10')
     expect(htmlAt).toContain('Atendimentos de pós-obra')
     expect(htmlAt).toContain('Refeito o reboco')
     expect(htmlAt).not.toContain('Material de pós-obra')
     const pedido = { id: 'p1', obraId: 'o1', numero: 1, revisao: 1, situacao: 'aprovado', criadoEm: '2027-01-02T10:00:00.000Z', atualizadoEm: '2027-01-02T10:00:00.000Z', decididoEm: '2027-01-03T10:00:00.000Z', fornecedorId: null, desconto: 0, observacao: '', atendimentoId: 'at1', itens: [{ id: 'i1', materialId: 'm', nome: 'Tinta', unidade: 'LT', quantidade: 2, precoUnitario: 150, destino: { tipo: 'pos_obra' } }] } as never
-    const htmlMat = resultadoEmHtml({ ...comAtendimento, pedidos: [...comAtendimento.pedidos, pedido] }, 'o1', true, '2027-01-10')
+    const htmlMat = resultadoEmHtml({ ...comAtendimento, pedidos: [...comAtendimento.pedidos, pedido] }, 'o1', '2027-01-10')
     expect(htmlMat).toContain('Material de pós-obra')
     expect(htmlMat).toContain('Pedido 1')
     expect(htmlMat).toContain('Apto 101')
@@ -869,7 +880,7 @@ describe('contrato de confissão de dívida', () => {
     expect(html).toContain('3. Resultado por apartamento')
     expect(html).toContain('Orçado × realizado')
     expect(html).toContain('Total das etapas')
-    expect(resultadoEmHtml(concluida, 'o1', false, '2027-01-10')).toContain('R$ 139.700,00')
+    expect(resultadoEmHtml(concluida, 'o1', '2027-01-10')).toContain('R$ 139.700,00')
     // parcela baixada sem pagamento sai da receita e aparece como perda
     const venda = concluida.vendasUnidade.find((v) => v.id === vendaId)!
     const bx = baixarParcelaDoExtra(concluida, admin, vendaId, venda.extraDoCliente!.parcelas[0]!.id, { data: '10/03/2027', motivo: 'sem condições' })

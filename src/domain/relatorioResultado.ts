@@ -55,12 +55,12 @@ function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custo
     + `<div class="nota">Receita total (Caixa mais valor extra): ${moeda(receita)}. ${perdeu ? 'Com prejuízo, os percentuais são sobre o total dos custos.' : 'As partes somam 100%.'}</div>`
 }
 
-function graficoDosGrupos(grupos: { nome: string; v: number }[], total: number): string {
+export function graficoDosGrupos(grupos: { nome: string; v: number }[], total: number, nomeDoGrafico = '2. Custos da obra por grupo', nota = 'percentual sobre o total geral da obra'): string {
   const lista = grupos.filter((item) => item.v > 0).sort((a, b) => b.v - a.v)
   if (!lista.length || !(total > 0)) return ''
   const maior = lista[0]!.v
   const linhas = lista.map((g) => `<tr><td style="width:34%">${escaparHtml(g.nome)}</td><td><div style="background:${AZUL};height:13pt;width:${(g.v / maior) * 100}%"></div></td><td class="d" style="width:92pt">${moeda(g.v)} <small>${formatarNumero((g.v / total) * 100)}%</small></td></tr>`).join('')
-  return titulo('2. Custos da obra por grupo') + `<table>${linhas}</table><div class="nota">Total: ${moeda(total)} (percentual sobre o total geral da obra).</div>`
+  return titulo(nomeDoGrafico) + `<table>${linhas}</table><div class="nota">Total: ${moeda(total)} (${nota}).</div>`
 }
 
 function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[]): string {
@@ -78,7 +78,7 @@ function graficoDosApartamentos(unidades: { titulo: string; resultado: number }[
 }
 
 /** Orçado × realizado por etapa, com a mesma conta da tela de orçado × realizado (material, empreitadas e diárias). */
-function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
+export function graficoOrcadoRealizado(base: BaseDados, obraId: string, nomeDoGrafico = '4. Por etapa da obra'): string {
   const comparativo = comparativoDaObra(base, obraId)
   const linhas = comparativo.linhas.filter((linha) => linha.orcado > 0 || linha.realizado > 0)
   if (!linhas.length) return `<h2>Orçado × realizado</h2><div class="nota">A obra não tem orçamento aprovado nem gasto de material, empreitada ou diária ligado às etapas.</div>`
@@ -93,13 +93,13 @@ function graficoOrcadoRealizado(base: BaseDados, obraId: string): string {
   const barras = linhas.map((l) => `<tr><td style="width:24%">${escaparHtml(l.etapa.nome)}</td><td><div style="background:${AZUL_CLARO};height:8pt;width:${(l.orcado / maior) * 100}%"></div><div style="background:${AZUL};height:8pt;margin-top:1.5pt;width:${(l.realizado / maior) * 100}%"></div></td><td class="d" style="width:112pt">${valores(l.orcado, l.realizado)}</td><td class="d" style="width:40pt">${diferenca(l.orcado, l.realizado)}</td></tr>`).join('')
   const orcado = linhas.reduce((soma, l) => soma + l.orcado, 0)
   const realizado = linhas.reduce((soma, l) => soma + l.realizado, 0)
-  return cabecalho + titulo('4. Por etapa da obra', 10)
+  return cabecalho + titulo(nomeDoGrafico, 10)
     + `<div class="nota" style="margin:0 0 4pt">${quadrado(AZUL_CLARO)} Orçado &nbsp;&nbsp; ${quadrado(AZUL)} Realizado</div>`
     + `<table>${barras}<tr class="total"><td>Total das etapas</td><td></td><td class="d">${valores(orcado, realizado)}</td><td class="d">${diferenca(orcado, realizado)}</td></tr></table>`
     + '<div class="nota">Vermelho: gasto acima do orçado. Verde: dentro do orçado. O orçado e o realizado são os da tela de orçado × realizado: material, empreitadas de mão de obra e diárias.</div>'
 }
 
-const ESTILO = `* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+export const ESTILO = `* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @page { size: A4; margin: 14mm; }
 body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #1A1A1A; }
 h1 { font-size: 17pt; margin: 0 0 2pt; } h2 { font-size: 12pt; margin: 14pt 0 5pt; border-bottom: 1px solid #1A1A1A; padding-bottom: 2pt; }
@@ -108,6 +108,22 @@ th { background: #F2F2F2; font-size: 8.5pt; } .d { text-align: right; white-spac
 small { color: #4A4A4A; font-size: 7.5pt; } .grande { font-size: 24pt; font-weight: 700; } .cx { border: 1px solid #D0D0D0; border-radius: 6pt; padding: 8pt 10pt; margin: 6pt 0; } .nota { margin-top: 5pt; color: #4A4A4A; }
 table.quadros { border-collapse: separate; border-spacing: 6pt 0; margin: 8pt -6pt 0; width: calc(100% + 12pt); } table.quadros td.bx { width: 50%; border: 1px solid #D0D0D0; border-top: 3pt solid #B8942F; padding: 6pt 8pt; } .bx h4 { margin: 0 0 4pt; font-size: 10pt; color: #14325C; } .bx table td { border: 0; padding: 0 3pt 0 0; font-size: 8.5pt; font-weight: 700; } .bx table td small { display: block; font-weight: 400; } .bx .m2 { font-size: 14pt; font-weight: 700; }
 tr { page-break-inside: avoid; } table.moldura > tbody > tr, table.moldura > thead > tr, table.moldura > tfoot > tr { page-break-inside: auto; }`
+
+/** Atendimentos, material e gastos de pós-obra. `destino` diz onde os gastos entram no relatório. */
+export function secoesDePosObra(base: BaseDados, obraId: string, destino: string): string {
+  const posObraLista = base.despesas.filter((d) => d.obraId === obraId && d.posObra && !d.unidadeId).sort((a, b) => a.data.localeCompare(b.data))
+  const atendimentos = atendimentosDaObra(base, obraId).reverse()
+  const atendimentosHtml = atendimentos.length === 0 ? '' : `<h2>Atendimentos de pós-obra</h2><table><tr><th>Data</th><th>Local</th><th>Pedido e o que foi feito</th><th>Situação</th><th class="d">Custo</th></tr>${atendimentos.map((a) => `<tr><td style="white-space:nowrap">${formatarDataIso(a.data)}</td><td>${escaparHtml(a.local)}</td><td>${escaparHtml(a.pedido)}${a.feito ? `<br/><small>Feito: ${escaparHtml(a.feito)}${a.quemFez ? ` (${escaparHtml(a.quemFez)})` : ''}</small>` : ''}${a.fotos.length ? `<br/><small>${a.fotos.length} ${a.fotos.length === 1 ? 'foto' : 'fotos'} no aplicativo</small>` : ''}</td><td>${ROTULO_SITUACAO_ATENDIMENTO[a.situacao]}</td><td class="d">${custoDoAtendimento(base, obraId, a.id).total > 0 ? moeda(custoDoAtendimento(base, obraId, a.id).total) : '—'}</td></tr>`).join('')}</table>`
+  const pedidosPosObra = gruposDePedidos(base, obraId)
+    .map((grupo) => ({ grupo, valor: grupo.vigente ? itensComDesconto(grupo.vigente).filter((linha) => linha.item.destino?.tipo === 'pos_obra').reduce((soma, linha) => soma + linha.liquido, 0) : 0 }))
+    .filter((item) => item.valor > 0)
+  const materialPosObra = pedidosPosObra.length === 0 ? '' : `<h2>Material de pós-obra</h2><table><tr><th>Pedido</th><th>Fornecedor</th><th>Atendimento</th><th class="d">Valor</th></tr>${pedidosPosObra.map(({ grupo, valor }) => {
+    const fornecedor = base.pessoas.find((pessoa) => pessoa.id === grupo.vigente!.fornecedorId)
+    const atendimento = base.atendimentosPosObra.find((item) => item.id === grupo.vigente!.atendimentoId)
+    return `<tr><td>${tituloDoPedido(grupo.numero)}</td><td>${fornecedor ? escaparHtml(nomeDaPessoa(fornecedor)) : '—'}</td><td>${atendimento ? escaparHtml(atendimento.local) : '—'}</td><td class="d">${moeda(valor)}</td></tr>`
+  }).join('')}<tr class="sub"><td colspan="3">Total do material de pós-obra</td><td class="d">${moeda(pedidosPosObra.reduce((soma, item) => soma + item.valor, 0))}</td></tr></table>`
+  return atendimentosHtml + materialPosObra + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. ${destino}</div>`)
+}
 
 /** O relatório de resultado da obra em HTML, para virar PDF. Nulo quando o resultado ainda não está pronto. */
 export function resultadoEmHtml(base: BaseDados, obraId: string, hoje: string): string | null {
@@ -160,18 +176,7 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, hoje: string): 
   const somaDasEtapas = (campo: 'despesas' | 'material' | 'empreitada' | 'total') => etapas.reduce((soma, item) => soma + item[campo], 0)
   const porEtapa = etapas.map((item) => `<tr><td>${escaparHtml(item.nome)}</td>${colunas(item.despesas, item.material, item.empreitada, item.total)}</tr>`).join('')
 
-  const posObraLista = base.despesas.filter((d) => d.obraId === obraId && d.posObra && !d.unidadeId).sort((a, b) => a.data.localeCompare(b.data))
-  const atendimentos = atendimentosDaObra(base, obraId).reverse()
-  const atendimentosHtml = atendimentos.length === 0 ? '' : `<h2>Atendimentos de pós-obra</h2><table><tr><th>Data</th><th>Local</th><th>Pedido e o que foi feito</th><th>Situação</th><th class="d">Custo</th></tr>${atendimentos.map((a) => `<tr><td style="white-space:nowrap">${formatarDataIso(a.data)}</td><td>${escaparHtml(a.local)}</td><td>${escaparHtml(a.pedido)}${a.feito ? `<br/><small>Feito: ${escaparHtml(a.feito)}${a.quemFez ? ` (${escaparHtml(a.quemFez)})` : ''}</small>` : ''}${a.fotos.length ? `<br/><small>${a.fotos.length} ${a.fotos.length === 1 ? 'foto' : 'fotos'} no aplicativo</small>` : ''}</td><td>${ROTULO_SITUACAO_ATENDIMENTO[a.situacao]}</td><td class="d">${custoDoAtendimento(base, obraId, a.id).total > 0 ? moeda(custoDoAtendimento(base, obraId, a.id).total) : '—'}</td></tr>`).join('')}</table>`
-  const pedidosPosObra = gruposDePedidos(base, obraId)
-    .map((grupo) => ({ grupo, valor: grupo.vigente ? itensComDesconto(grupo.vigente).filter((linha) => linha.item.destino?.tipo === 'pos_obra').reduce((soma, linha) => soma + linha.liquido, 0) : 0 }))
-    .filter((item) => item.valor > 0)
-  const materialPosObra = pedidosPosObra.length === 0 ? '' : `<h2>Material de pós-obra</h2><table><tr><th>Pedido</th><th>Fornecedor</th><th>Atendimento</th><th class="d">Valor</th></tr>${pedidosPosObra.map(({ grupo, valor }) => {
-    const fornecedor = base.pessoas.find((pessoa) => pessoa.id === grupo.vigente!.fornecedorId)
-    const atendimento = base.atendimentosPosObra.find((item) => item.id === grupo.vigente!.atendimentoId)
-    return `<tr><td>${tituloDoPedido(grupo.numero)}</td><td>${fornecedor ? escaparHtml(nomeDaPessoa(fornecedor)) : '—'}</td><td>${atendimento ? escaparHtml(atendimento.local) : '—'}</td><td class="d">${moeda(valor)}</td></tr>`
-  }).join('')}<tr class="sub"><td colspan="3">Total do material de pós-obra</td><td class="d">${moeda(pedidosPosObra.reduce((soma, item) => soma + item.valor, 0))}</td></tr></table>`
-  const gastosPosObra = atendimentosHtml + materialPosObra + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Ficam fora do custo da obra e são descontados em “Resultado depois do pós-obra”.</div>`)
+  const gastosPosObra = secoesDePosObra(base, obraId, 'Ficam fora do custo da obra e são descontados em “Resultado depois do pós-obra”.')
   // O relatório é do administrador, que vê todos os contratos e pedidos.
   const admin = base.usuarios.find((item) => item.administradorGeral)?.id ?? ''
   const fluxo = totaisDoFluxo([...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, admin, hoje)].filter((item) => item.obraId === obraId))

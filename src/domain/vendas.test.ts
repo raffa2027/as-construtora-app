@@ -8,6 +8,8 @@ import { carneEmHtml, montarCarne } from '@/domain/carne'
 import { resultadoCompleto, resultadoDaObra } from '@/domain/resultado'
 import { agruparPorMes, agruparPorObra, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, totaisDoFluxo } from '@/domain/fluxo'
 import { montarPromissorias, promissoriasEmHtml, MODELO_PADRAO_DA_PROMISSORIA } from '@/domain/promissorias'
+import { custoDaObra } from '@/domain/custoDaObra'
+import { custoEmHtml } from '@/domain/relatorioCusto'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
 import { contratoEmHtml, inteiroPorExtenso, MODELO_PADRAO_DO_CONTRATO, montarContrato, valorPorExtenso } from '@/domain/contratoDivida'
 import {
@@ -822,8 +824,11 @@ describe('contrato de confissão de dívida', () => {
       id, obraId: 'o1', categoriaId, descricao: id, valor, data: '2026-11-10', recebedor: '', etapaId: null, observacao: '', anexos: [], criadoEm: '2026-11-10T10:00:00Z', criadoPorId: admin, criadoPorNome: 'A',
       ...(unidadeId ? { unidadeId } : {}),
     })
-    const outra = comCat.base.categoriasDespesa.find((c) => c.nome !== 'Valor do terreno' && !c.automatica && c.grupoId !== comCat.base.gruposDespesa.find((g) => g.nome === 'Terreno')!.id)!.id
-    const base: BaseDados = { ...comCat.base, despesas: [...comCat.base.despesas, despesa('d1', outra, 10000), despesa('d2', catDe('Valor do terreno'), 20000), despesa('d3', catDe('ITBI da venda'), 1200, 'u1')] }
+    // Uma categoria de construção, fora dos grupos Terreno e Vendas.
+    const outra = 'cat-cimento'
+    const grupoDeMaterial = { ...comCat.base.gruposDespesa[0]!, id: 'g-material', nome: 'Material' }
+    const categoriaDeMaterial = { ...comCat.base.categoriasDespesa[0]!, id: outra, grupoId: 'g-material', nome: 'Cimento' }
+    const base: BaseDados = { ...comCat.base, gruposDespesa: [...comCat.base.gruposDespesa, grupoDeMaterial], categoriasDespesa: [...comCat.base.categoriasDespesa, categoriaDeMaterial], despesas: [...comCat.base.despesas, despesa('d1', outra, 10000), despesa('d2', catDe('Valor do terreno'), 20000), despesa('d3', catDe('ITBI da venda'), 1200, 'u1')] }
     // obra em execução: sem resultado
     const antes = resultadoDaObra(base, 'o1', true)
     expect(antes.pronto).toBe(false)
@@ -858,8 +863,19 @@ describe('contrato de confissão de dívida', () => {
     if (!comArea.pronto) throw new Error('x')
     expect(comArea.m2Construido).toEqual({ area: 125, custo: 80 })
     expect(html).not.toContain('Gastos pós-obra')
+    // custo da obra: sem a despesa de venda (ITBI na unidade), com e sem terreno
+    expect(custoDaObra(base, 'o1')).toMatchObject({ concluida: false, semTerreno: 10000, terreno: 20000, comTerreno: 30000, posObra: 0 })
+    expect(custoEmHtml(base, 'o1', '2027-01-10')).toContain('OBRA AINDA EM ANDAMENTO')
+    const semUnidade: BaseDados = { ...base, despesas: [...base.despesas, despesa('dv', catDe('ITBI da venda'), 999)] }
+    expect(custoDaObra(semUnidade, 'o1')!.comTerreno).toBe(30000)
+    expect(custoDaObra(concluida, 'o1')!.m2Privativo).toEqual({ area: 96, sem: 104.17, com: 312.5 })
+    const htmlCusto = custoEmHtml(concluida, 'o1', '2027-01-10')!
+    expect(htmlCusto).toContain('OBRA CONCLUÍDA')
+    expect(htmlCusto).toContain('Divisão de custos')
+    expect(htmlCusto).not.toContain('ITBI da venda')
     const comPos: BaseDados = { ...concluida, despesas: [...concluida.despesas, { ...despesa('dpos', outra, 300), posObra: true }] }
     expect(resultadoEmHtml(comPos, 'o1', '2027-01-10')).toContain('Gastos pós-obra')
+    expect(custoDaObra(comPos, 'o1')).toMatchObject({ comTerreno: 30000, posObra: 300, totalComPosObra: 30300 })
     const rPos = resultadoDaObra(comPos, 'o1', true)
     if (!rPos.pronto) throw new Error('x')
     expect(rPos.totais).toMatchObject({ posObra: 300, custoDaObra: r.totais.custoDaObra, resultado: 119700, resultadoDepoisDoPosObra: 119400 })

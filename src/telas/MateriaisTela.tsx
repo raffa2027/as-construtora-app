@@ -30,6 +30,7 @@ export function MateriaisTela() {
   const [conferindo, setConferindo] = useState<Record<string, string> | null>(null)
   const [nome, setNome] = useState('')
   const [unidade, setUnidade] = useState<string | null>(null)
+  // O código da SINAPI não aparece no formulário, mas o que já foi gravado continua.
   const [codigo, setCodigo] = useState('')
   const [busca, setBusca] = useState('')
   if (!base || !usuario) return null
@@ -112,10 +113,7 @@ export function MateriaisTela() {
           <>
             <Quadro titulo={editando === 'novo' ? 'Novo material' : 'Editar material'}>
               <Campo rotulo="Nome do material" valor={nome} onChange={setNome} erro={formulario.erros.nome} />
-              <View style={estilos.dois}>
-                <View style={estilos.metade}><Seletor rotulo="Unidade" valor={unidade} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={setUnidade} erro={formulario.erros.unidade} /></View>
-                <View style={estilos.metade}><Campo rotulo="SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números." /></View>
-              </View>
+              <Seletor rotulo="Unidade" valor={unidade} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={setUnidade} erro={formulario.erros.unidade} />
               <Seletor rotulo="Tipo" valor={tipoId} opcoes={opcoesDeTipo} onChange={setTipoId} erro={formulario.erros.tipoId} testID="tipo-do-material" />
               {novoTipo === null ? (
                 <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setNovoTipo('')}><Text style={estilos.link}>+ Criar novo tipo</Text></Pressable>
@@ -175,8 +173,6 @@ export function MateriaisTela() {
 }
 
 const estilos = estilosDoTema(() => ({
-  dois: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  metade: { flex: 1, flexBasis: 0 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 13 },
   aviso: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.douradoFundo, borderRadius: 8, borderWidth: 1, borderColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 9 },

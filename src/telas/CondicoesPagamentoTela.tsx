@@ -7,6 +7,7 @@ import type { VencimentoDaParcelaCompra } from '@/domain/tipos'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
+import { ListaDeCadastro } from '@/ui/listaDeCadastro'
 import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
@@ -69,7 +70,10 @@ export function CondicoesPagamentoTela() {
 
   async function excluir(id: string, titulo: string) {
     const sim = await confirmar(`Excluir "${titulo}"?`, 'Os pedidos que já usaram esta condição continuam com as parcelas que têm.', 'Excluir', 'Cancelar')
-    if (sim) await formulario.executar(excluirCondicaoPagamento(base!, usuario!.id, id), 'ficar')
+    if (!sim) return
+    const resultado = excluirCondicaoPagamento(base!, usuario!.id, id)
+    const salvou = await formulario.executar(resultado, 'ficar')
+    if (salvou && resultado.ok) setEdicao(null)
   }
 
   const total = Number(quantidade)
@@ -99,22 +103,27 @@ export function CondicoesPagamentoTela() {
             </Quadro>
             <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar condição'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-condicao" />
             <Botao rotulo="Cancelar" variante="secundario" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
+            {edicao !== 'novo' ? (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void excluir(edicao, base.condicoesPagamento.find((item) => item.id === edicao)?.nome ?? nome)} disabled={formulario.salvando} testID="excluir-condicao">
+                <Text style={estilos.remover}>Excluir condição</Text>
+              </Pressable>
+            ) : null}
           </>
         )}
         {edicao === null && base.condicoesPagamento.length === 0 ? <Faixa texto="Nenhuma condição cadastrada ainda." /> : null}
-        <View style={{ gap: 8 }}>
-          {(edicao === null ? base.condicoesPagamento : []).map((condicao) => (
-            <View key={condicao.id} style={estilos.item}>
-              <Text style={estilos.nome}>{condicao.nome}</Text>
-              <Text style={estilos.resumo}>{resumoDaCondicao(condicao)}</Text>
-              <Text style={estilos.detalhe}>{`${condicao.parcelas.length} ${condicao.parcelas.length === 1 ? 'parcela' : 'parcelas'}`}</Text>
-                <View style={estilos.linha}>
-                  <Pressable accessibilityRole="button" onPress={() => abrir(condicao.id)}><Text style={estilos.link}>Editar</Text></Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => excluir(condicao.id, condicao.nome)}><Text style={estilos.remover}>Excluir</Text></Pressable>
-                </View>
-            </View>
-          ))}
-        </View>
+        {edicao === null && base.condicoesPagamento.length > 0 ? (
+          <ListaDeCadastro
+            linhas={base.condicoesPagamento.map((condicao) => {
+              const resumo = resumoDaCondicao(condicao)
+              const parcelas = `${condicao.parcelas.length} ${condicao.parcelas.length === 1 ? 'parcela' : 'parcelas'}`
+              return {
+                chave: condicao.id, nome: condicao.nome, testID: `condicao-${condicao.id}`, aoEditar: () => abrir(condicao.id),
+                // Sem repetir o nome ("À vista").
+                detalhe: resumo === condicao.nome ? parcelas : `${resumo} · ${parcelas}`,
+              }
+            })}
+          />
+        ) : null}
       </View>
     </Tela>
   )
@@ -123,11 +132,7 @@ export function CondicoesPagamentoTela() {
 const estilos = estilosDoTema(() => ({
   parcela: { gap: 6 },
   separada: { borderTopWidth: 1, borderTopColor: tema.fio, paddingTop: 8 },
-  item: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
-  linha: { flexDirection: 'row', gap: 18, marginTop: 4 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
-  resumo: { ...tipografia.titulo, color: tema.douradoTexto, fontSize: 17 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
-  remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+  remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
 }))

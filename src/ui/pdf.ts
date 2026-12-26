@@ -1,35 +1,23 @@
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform } from 'react-native'
-import { molduraParaImpressaoWeb, mostrarPreviaNaPagina } from '@/ui/molduraWeb'
+import { mostrarPreviaNaPagina } from '@/ui/molduraWeb'
 import { abrirPrevia } from '@/ui/previaPdf'
 
 /**
  * Entrega um documento em PDF. No celular, gera o arquivo, mostra a prévia e, ao tocar em Enviar, abre a folha de compartilhar (salvar, WhatsApp, imprimir).
- * Na web, abre a janela de impressão do navegador, de onde se salva como PDF (com `verAntes`, mostra o documento primeiro).
+ * Na web, mostra o documento na própria página, com o botão de imprimir ou salvar em PDF.
  */
 type OpcoesDoPdf = {
   margemMm?: number
   /** Pede a página no tamanho A4 em pixels de tela (794 x 1123). Sem isso, o celular usa 595 x 842, e medidas em mm saem maiores do que o previsto. */
   larguraA4Real?: boolean
-  /** Na web, mostra o documento com um botão de imprimir, em vez de abrir a impressão direto. */
-  verAntes?: boolean
 }
 
 export async function entregarPdf(html: string, titulo: string, opcoes: OpcoesDoPdf = {}): Promise<void> {
   const margemMm = opcoes.margemMm ?? 20
   if (Platform.OS === 'web') {
-    if (opcoes.verAntes) {
-      mostrarPreviaNaPagina(html, titulo, margemMm)
-      return
-    }
-    const janela = window.open('', '_blank')
-    if (!janela) throw new Error('O navegador bloqueou a janela do documento. Libere os pop-ups deste site e tente de novo.')
-    janela.document.write(molduraParaImpressaoWeb(html, margemMm))
-    janela.document.title = titulo
-    janela.document.close()
-    janela.focus()
-    janela.print()
+    mostrarPreviaNaPagina(html, titulo, margemMm)
     return
   }
   const ponto = opcoes.larguraA4Real ? 3.7795 : 2.835

@@ -35,7 +35,7 @@ export function ResultadoTela() {
   const gerarPdf = async () => {
     const html = escolhida ? resultadoEmHtml(base, escolhida.id, hojeLocal()) : null
     if (!html) return
-    try { await entregarPdf(html, `Resultado - ${escolhida?.nome ?? 'obra'}`, { verAntes: true }) } catch (e) { formulario.setErro(e instanceof Error ? e.message : 'Não foi possível gerar o PDF.') }
+    try { await entregarPdf(html, `Resultado - ${escolhida?.nome ?? 'obra'}`) } catch (e) { formulario.setErro(e instanceof Error ? e.message : 'Não foi possível gerar o PDF.') }
   }
   const alternar = (id: string) => setAbertas((lista) => (lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id]))
 

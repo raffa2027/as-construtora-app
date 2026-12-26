@@ -16,7 +16,7 @@ export function corDoAnel(valor: number, previsto: number | null): string {
 
 /** Anel do avanço, com o percentual no meio. Arredonda para baixo: 99,6% não vira 100%. */
 export function Anel({ valor, previsto, tamanho }: { valor: number; previsto: number | null; tamanho: number }) {
-  const traco = Math.round(tamanho / 10)
+  const traco = Math.round(tamanho / 11)
   const raio = (tamanho - traco) / 2
   const volta = 2 * Math.PI * raio
   const parte = Math.max(0, Math.min(100, valor)) / 100
@@ -26,7 +26,7 @@ export function Anel({ valor, previsto, tamanho }: { valor: number; previsto: nu
         <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={tema.fio} strokeWidth={traco} fill="none" />
         {parte > 0 ? <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={corDoAnel(valor, previsto)} strokeWidth={traco} fill="none" strokeDasharray={[volta * parte, volta]} transform={`rotate(-90 ${tamanho / 2} ${tamanho / 2})`} /> : null}
       </Svg>
-      <Text style={[estilos.percentual, { fontSize: Math.round(tamanho / 4.6) }]}>{`${Math.floor(valor)}%`}</Text>
+      <Text style={[estilos.percentual, { fontSize: Math.round(tamanho / 5.2) }]}>{`${Math.floor(valor)}%`}</Text>
     </View>
   )
 }

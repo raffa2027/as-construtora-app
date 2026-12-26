@@ -62,7 +62,7 @@ export function ObrasEmAndamento() {
         }
         return (
           <QuadroDoPainel key={obra.id} rotulo={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} onPress={() => router.push(`/andamento/${obra.id}`)} testID={`obra-andamento-${obra.id}`} style={estilos.cartao}>
-            {verAvanco ? <Anel valor={ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0} previsto={avancoPrevisto(etapas, hoje)} tamanho={56} /> : null}
+            {verAvanco ? <Anel valor={ultimo ? avancoTotal(etapas, ultimo.percentuais) : 0} previsto={avancoPrevisto(etapas, hoje)} tamanho={66} /> : null}
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
               <Text style={ficha.detalhe}>{[[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · '), obra.previsaoTermino ? `término ${formatarDataIso(obra.previsaoTermino)}` : ''].filter(Boolean).join(' · ')}</Text>
@@ -146,7 +146,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
     >
       <View style={{ gap: 8 }}>
         <QuadroDoPainel style={estilos.cartao}>
-          {verAvanco ? <Anel valor={executado} previsto={concluida ? null : previsto} tamanho={76} /> : null}
+          {verAvanco ? <Anel valor={executado} previsto={concluida ? null : previsto} tamanho={88} /> : null}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={estilos.situacao}>{situacao}</Text>
             {detalheDaSituacao ? <Text style={ficha.detalhe}>{detalheDaSituacao}</Text> : null}

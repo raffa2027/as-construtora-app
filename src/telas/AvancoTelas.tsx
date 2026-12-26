@@ -262,7 +262,7 @@ function Resumo({ total, previsto }: { total: number; previsto: number | null })
   return (
     <View accessibilityLiveRegion="polite">
       <QuadroDoPainel style={estilos.resumo}>
-        <Anel valor={total} previsto={previsto} tamanho={58} />
+        <Anel valor={total} previsto={previsto} tamanho={68} />
         <View style={{ flex: 1 }}>
           <Text style={estilos.total}>Obra {formatarNumero(total)}% executada</Text>
           <Text style={[estilos.detalhe, diferenca < 0 && { color: tema.perigo }]}>{comparacao}</Text>

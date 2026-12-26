@@ -1,8 +1,8 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { atendimentosDaObra } from '@/domain/posObra'
 import { obraConcluida } from '@/domain/tipos'
-import { useRouter, usePreventRemove } from 'expo-router'
-import { useState } from 'react'
+import { useFocusEffect, useRouter, usePreventRemove } from 'expo-router'
+import { useCallback, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { completarParcelas, digitadasDepoisDe, dividirIgualmente, esqueletoDaCondicao, resumoDaCondicao } from '@/domain/condicoesPagamento'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
@@ -16,7 +16,7 @@ import {
   resumoDosDestinos, rotuloDoDestino, salvarPedido, subtotalDoItem, tituloDoPedido, totaisDoPedido,
 } from '@/domain/pedidos'
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
-import { obrasVisiveis } from '@/domain/permissoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
 import { hojeLocal } from '@/telas/hoje'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
@@ -195,7 +195,20 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
     })
   })
 
+  // Fornecedores que já existiam quando se abriu o cadastro: na volta, o que for novo entra no pedido.
+  const antesDoCadastro = useRef<string[] | null>(null)
+  useFocusEffect(useCallback(() => {
+    const antes = antesDoCadastro.current
+    if (!antes || !base) return
+    antesDoCadastro.current = null
+    const novo = fornecedoresDeMaterial(base).find((pessoa) => !antes.includes(pessoa.id))
+    if (novo) setConteudo((atual) => ({ ...atual, fornecedorId: novo.id }))
+  }, [base]))
+
   if (!base || !usuario) return null
+  const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
+  const permiteParceiro = (acao: 'ver' | 'lancar') => Boolean(perfil) && pode(usuario, perfil!, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', acao)
+  const podeCadastrarFornecedor = permiteParceiro('ver') && permiteParceiro('lancar')
   const podeEditar = podeEditarPedido(base, usuario.id, obraId)
   const podeAprovar = podeAprovarPedido(base, usuario.id, obraId)
   const situacao = pedido?.situacao ?? 'em_elaboracao'
@@ -360,8 +373,14 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
               opcoes={fornecedoresDeMaterial(base).map((pessoa) => ({ valor: pessoa.id, rotulo: nomeDaPessoa(pessoa) }))}
               onChange={(valor) => mudar({ fornecedorId: valor })}
               editavel={editavel}
-              dica={fornecedoresDeMaterial(base).length === 0 ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
+              dica={fornecedoresDeMaterial(base).length === 0 && !podeCadastrarFornecedor ? 'Cadastre o fornecedor em Cadastro de parceiros, com o papel Material.' : undefined}
             />
+            {podeCadastrarFornecedor ? (
+              <Pressable accessibilityRole="button" hitSlop={8} testID="novo-fornecedor" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+                onPress={() => { antesDoCadastro.current = fornecedoresDeMaterial(base).map((pessoa) => pessoa.id); router.push('/cadastros/pessoas/nova?fornecedor=1') }}>
+                <Text style={[ficha.forte, { textDecorationLine: 'underline' }]}>+ Cadastrar novo fornecedor</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <View style={[ficha.bloco, { gap: 2 }]}>

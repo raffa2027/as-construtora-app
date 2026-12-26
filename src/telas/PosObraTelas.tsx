@@ -71,7 +71,7 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
       subtituloDiscreto
       compacto={false}
       filete
-      rodape={lancar && concluida ? <Botao pequeno rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
+      rodape={lancar && concluida ? <Botao rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
     >
       <View style={{ gap: 8 }}>
         {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : null}

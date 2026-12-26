@@ -35,6 +35,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const formulario = useFormulario()
   const usuario = formulario.usuario
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
+  const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? null)
   const [comDetalhe, setComDetalhe] = useState(Boolean(despesa?.detalhe ?? despesa?.descricao))
   const [comObservacao, setComObservacao] = useState(Boolean(despesa?.observacao))
   const [descricao, setDescricao] = useState(despesa ? (despesa.detalhe ?? despesa.descricao) : '')
@@ -61,10 +62,11 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const diaria = Boolean(obraId) && categoriaId === ID_CATEGORIA_DIARIAS
   const jaReceberam = diaria && obraId ? nomesDeDiaria(base, obraId) : []
   const diariaSemEtapa = Boolean(diaria && obraId && diariaDePosObra(base, obraId, atendimentoId, despesa))
-  // Grupo e categoria num campo só: a busca acha pelo nome de qualquer um dos dois.
+  const grupos = gruposOrdenados(base)
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
-  const opcoesCategoria = gruposOrdenados(base).flatMap((grupo) => lancaveis.filter((item) => item.grupo.id === grupo.id).map(({ categoria }) => ({ valor: categoria.id, rotulo: `${grupo.nome} · ${categoria.nome}` })))
-  if (despesa && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
+  const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
+  const opcoesCategoria = lancaveis.filter((item) => item.grupo.id === grupoEscolhido).map(({ categoria }) => ({ valor: categoria.id, rotulo: categoria.nome }))
+  if (despesa && grupoEscolhido === base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.grupoId && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
     const atual = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
     if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: atual.nome })
   }
@@ -166,7 +168,10 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
       {precisaEscolher ? null : (
       <>
       <Quadro titulo="O que é">
-      <Seletor baixo rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
+      <Seletor baixo rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
+      {grupoEscolhido ? (
+        <Seletor baixo rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
+      ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
       {anterior ? (
         <Pressable accessibilityRole="button" hitSlop={8} onPress={repetirAnterior} testID="repetir-despesa">
           <Text style={estilos.link}>{`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`}</Text>

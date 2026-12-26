@@ -15,6 +15,7 @@ import { obraConcluida } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
+import { QuadroDeVendas } from '@/telas/QuadroDeVendas'
 import { Faixa, Tela } from '@/ui/componentes'
 import { ficha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA, type Tom } from '@/ui/lista'
@@ -152,6 +153,7 @@ export function AndamentoObra({ obraId }: { obraId: string }) {
             {detalheDaSituacao ? <Text style={ficha.detalhe}>{detalheDaSituacao}</Text> : null}
           </View>
         </QuadroDoPainel>
+        <QuadroDeVendas key={obra.id} obraId={obra.id} />
         {alertas ? <View style={estilos.aviso}><Text style={ficha.texto}>{alertas}</Text></View> : null}
         {atrasadas ? <View style={estilos.aviso}><Text style={ficha.texto}>{`${atrasadas} ${atrasadas === 1 ? 'etapa atrasada' : 'etapas atrasadas'} no cronograma.`}</Text></View> : null}
         {verAvanco || verDiario ? (

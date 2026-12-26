@@ -1,7 +1,7 @@
 import { dadosFiscaisDaObra, impostoDaVenda } from '@/domain/regimeObra'
 import { lancamentosDoResumo } from '@/domain/resumoDespesas'
 import { comissaoDaVenda, situacaoDaVenda, tituloDaUnidade } from '@/domain/vendas'
-import type { BaseDados, VendaUnidade } from '@/domain/tipos'
+import { obraConcluida, type BaseDados, type VendaUnidade } from '@/domain/tipos'
 
 const centavos = (valor: number) => Math.round(valor * 100)
 const reais = (cent: number) => cent / 100
@@ -42,8 +42,6 @@ const ehTerreno = (base: BaseDados, categoriaId: string) => {
   const grupoId = base.categoriasDespesa.find((item) => item.id === categoriaId)?.grupoId
   return base.gruposDespesa.find((item) => item.id === grupoId)?.nome.trim().toLowerCase() === 'terreno'
 }
-
-export const obraConcluida = (obra: { status: string }) => obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'
 
 /**
  * Resultado da obra e de cada apartamento. Só com a obra concluída e todas as unidades com área privativa.

@@ -1,0 +1,114 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
+import { pode } from '@/domain/permissoes'
+import { obraConcluida } from '@/domain/tipos'
+import { linhasDeVendas, resumoDeVendas, type LinhaDeVenda } from '@/domain/vendas'
+import { useSessao } from '@/estado/sessao'
+import { hojeLocal } from '@/telas/hoje'
+import { Botao } from '@/ui/componentes'
+import { estilosDoTema } from '@/ui/estilosDoTema'
+import { ficha } from '@/ui/ficha'
+import { QuadroDoPainel } from '@/ui/painelDaObra'
+import { Text } from '@/ui/texto'
+import { tema, tipografia } from '@/ui/tema'
+
+const POR_LINHA = 4
+/** Acima disso os quadradinhos ocupariam a tela: fica só a barra. */
+const MAXIMO_NA_GRADE = 24
+
+/**
+ * Situação das vendas no resumo da obra, sem valores. Minimizado enquanto a obra está em andamento
+ * e aberto depois de concluída, quando vender passa a ser o que importa.
+ */
+export function QuadroDeVendas({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  const [escolha, setEscolha] = useState<boolean | null>(null)
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'vendas', 'ver', { obraId })) return null
+  const obra = base.obras.find((item) => item.id === obraId)
+  const linhas = linhasDeVendas(base, obraId, hojeLocal())
+  if (!obra || linhas.length === 0) return null
+
+  const aberto = escolha ?? obraConcluida(obra)
+  const resumo = resumoDeVendas(linhas)
+  const vendidas = resumo.em_andamento + resumo.concluida
+  const todas = vendidas === linhas.length
+  const reservadas = resumo.reservada > 0 ? `${resumo.reservada} ${resumo.reservada === 1 ? 'reservada' : 'reservadas'}` : ''
+  const variosBlocos = new Set(linhas.map((item) => item.unidade.bloco)).size > 1
+  const fileiras = Array.from({ length: Math.ceil(linhas.length / POR_LINHA) }, (_, indice) => linhas.slice(indice * POR_LINHA, (indice + 1) * POR_LINHA))
+
+  return (
+    <QuadroDoPainel>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} onPress={() => setEscolha(!aberto)} style={estilos.topo} testID="vendas-da-obra">
+        <Text style={[estilos.titulo, { flex: 1 }]}>{aberto ? 'Vendas' : [`Vendas: ${vendidas} de ${linhas.length}`, reservadas].filter(Boolean).join(' · ')}</Text>
+        <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
+      </Pressable>
+      {aberto ? (
+        <View style={{ gap: 8, marginTop: 4 }}>
+          <Text style={[estilos.numero, todas && { color: tema.sucesso }]}>{`${vendidas} de ${linhas.length} vendidas`}</Text>
+          {linhas.length <= MAXIMO_NA_GRADE ? (
+            <View style={{ gap: 4 }}>
+              {fileiras.map((fileira, indice) => (
+                <View key={indice} style={estilos.fileira}>
+                  {fileira.map((linha) => <Quadradinho key={linha.unidade.id} linha={linha} comBloco={variosBlocos} />)}
+                  {Array.from({ length: POR_LINHA - fileira.length }, (_, vago) => <View key={vago} style={{ flex: 1 }} />)}
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={estilos.barra}>
+              <View style={{ flex: vendidas, backgroundColor: tema.sucesso }} />
+              <View style={{ flex: resumo.reservada, backgroundColor: tema.andamentoAtencao }} />
+              <View style={{ flex: resumo.livre }} />
+            </View>
+          )}
+          <View style={estilos.legenda}>
+            <Legenda estilo={estilos.vendida} texto={`${vendidas} ${vendidas === 1 ? 'vendida' : 'vendidas'}`} />
+            {reservadas ? <Legenda estilo={estilos.reservada} texto={reservadas} /> : null}
+            <Legenda estilo={null} texto={`${resumo.livre} à venda`} />
+          </View>
+          <Botao pequeno rotulo="Ver vendas" variante="secundario" testID="ver-vendas" onPress={() => router.push(`/andamento/${obraId}/vendas`)} />
+        </View>
+      ) : null}
+    </QuadroDoPainel>
+  )
+}
+
+function Quadradinho({ linha, comBloco }: { linha: LinhaDeVenda; comBloco: boolean }) {
+  const { situacaoVenda, unidade } = linha
+  const vendida = situacaoVenda === 'em_andamento' || situacaoVenda === 'concluida'
+  const nome = comBloco && unidade.bloco ? `${unidade.bloco}-${unidade.numero}` : unidade.numero
+  const situacao = vendida ? 'vendida' : situacaoVenda === 'reservada' ? 'reservada' : 'à venda'
+  return (
+    <View accessible accessibilityLabel={`Apartamento ${nome}, ${situacao}`} style={[estilos.unidade, vendida && estilos.vendida, situacaoVenda === 'reservada' && estilos.reservada]}>
+      <Text style={[estilos.unidadeTexto, vendida && { color: tema.branco }]} numberOfLines={1} adjustsFontSizeToFit>{nome}</Text>
+    </View>
+  )
+}
+
+function Legenda({ estilo, texto }: { estilo: object | null; texto: string }) {
+  return (
+    <View style={estilos.item}>
+      <View style={[estilos.marca, estilo]} />
+      <Text style={ficha.detalhe}>{texto}</Text>
+    </View>
+  )
+}
+
+const estilos = estilosDoTema(() => ({
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titulo: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  seta: { fontSize: 14, color: tema.tinta },
+  numero: { ...tipografia.titulo, color: tema.tinta, fontSize: 18 },
+  fileira: { flexDirection: 'row', gap: 4 },
+  unidade: { flex: 1, minHeight: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: tema.borda, borderRadius: 4, backgroundColor: tema.branco, paddingHorizontal: 2 },
+  unidadeTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
+  vendida: { backgroundColor: tema.sucesso, borderColor: tema.sucesso },
+  reservada: { backgroundColor: tema.andamentoAtencao, borderColor: tema.andamentoAtencao },
+  barra: { flexDirection: 'row', height: 10, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: tema.borda },
+  legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  marca: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },
+}))

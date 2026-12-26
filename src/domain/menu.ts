@@ -4,7 +4,7 @@ import { hojeLocal } from '@/telas/hoje'
 import { pode } from '@/domain/permissoes'
 import type { Acao, BaseDados, Modulo, Perfil, Usuario } from '@/domain/tipos'
 
-export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'custo' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
+export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | 'usuarios' | 'perfis' | 'obras' | 'documentos-empresa' | 'documentos-obras' | 'parceiros' | 'equipes' | 'modelo-etapas' | 'sinapi' | 'aprovacoes' | 'aprovacoes-pedidos' | 'materiais' | 'tipos-material' | 'materiais-por-tipo' | 'estoque' | 'comparativo' | 'notas' | 'maodeobra' | 'pagamentos' | 'atividades' | 'categorias-despesa' | 'condicoes-pagamento' | 'contas-recorrentes' | 'despesas-empresa' | 'contas-a-pagar' | 'contas-a-receber' | 'fluxo' | 'resultado' | 'custo' | 'vendas' | 'empresas' | 'config-vendas' | 'documentos-vendas'
   | 'dados-obra' | 'documentos-obra' | 'cronograma' | 'diario' | 'orcamento' | 'compras' | 'empreitadas' | 'valores' | 'equipe-tecnica' | 'pos-obra'
 
 /** `grupo` é o título da seção em que o item aparece. Sem grupo, o item fica solto, sempre visível. */
@@ -30,6 +30,7 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'parceiros', titulo: 'Cadastro de parceiros', curto: 'Parceiros', grupo: 'Cadastros', rota: '/cadastros/pessoas', modulo: 'fornecedores' },
   { id: 'equipes', titulo: 'Equipes e profissionais', curto: 'Equipes', grupo: 'Cadastros', rota: '/cadastros/equipes', modulo: 'equipes' },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', grupo: 'Cadastros', rota: '/cadastros/materiais', modulo: 'pedidos' },
+  { id: 'tipos-material', titulo: 'Tipos de material', curto: 'Tipos', grupo: 'Cadastros', rota: '/cadastros/tipos-material', modulo: 'pedidos', acao: 'aprovar' },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', grupo: 'Cadastros', rota: '/cadastros/atividades', modulo: 'pedidos' },
   { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', grupo: 'Cadastros', rota: '/cadastros/modelo-etapas', soAdministrador: true },
   { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', grupo: 'Cadastros', rota: '/cadastros/sinapi', soAdministrador: true },
@@ -60,12 +61,14 @@ const ITENS_DA_OBRA: (Omit<ItemMenu, 'rota'> & { caminho: (obraId: string) => st
   { id: 'compras', titulo: 'Pedidos de compra', curto: 'Pedidos', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/compras`, modulos: ['cotacoes', 'pedidos', 'nf_compra', 'recebimento', 'estoque'] },
   { id: 'notas', titulo: 'Notas e pedidos recebidos', curto: 'Notas', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/notas`, modulos: ['pedidos', 'recebimento'] },
   { id: 'estoque', titulo: 'Estoque da obra', curto: 'Estoque', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/estoque`, modulos: ['pedidos', 'estoque'] },
+  { id: 'materiais-por-tipo', titulo: 'Materiais por tipo', curto: 'Por tipo', grupo: 'Compras e estoque', caminho: (id) => `/andamento/${id}/materiais-por-tipo`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'maodeobra', titulo: 'Empreitadas', curto: 'Empreitadas', grupo: 'Mão de obra', caminho: (id) => `/andamento/${id}/mao-de-obra`, modulos: ['pedidos'] },
   { id: 'equipe-tecnica', titulo: 'Equipe técnica', curto: 'Equipe', grupo: 'Mão de obra', caminho: (id) => `/andamento/${id}/equipe`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'valores', titulo: 'Despesas da obra', curto: 'Despesas', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/despesas`, modulos: ['pedidos'] },
   { id: 'pagamentos', titulo: 'Pagamentos e comprovantes', curto: 'Pagamentos', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/pagamentos`, modulos: ['pedidos'] },
   { id: 'custo', titulo: 'Custo da obra', curto: 'Custo', grupo: 'Financeiro', caminho: (id) => `/andamento/${id}/custo`, modulos: ['pedidos'], soAdministrador: true },
   { id: 'materiais', titulo: 'Lista de materiais', curto: 'Materiais', grupo: 'Cadastros', caminho: () => '/cadastros/materiais', modulos: ['pedidos'] },
+  { id: 'tipos-material', titulo: 'Tipos de material', curto: 'Tipos', grupo: 'Cadastros', caminho: () => '/cadastros/tipos-material', modulos: ['pedidos'], acao: 'aprovar' },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', grupo: 'Cadastros', caminho: () => '/cadastros/atividades', modulos: ['pedidos'] },
   { id: 'categorias-despesa', titulo: 'Categorias de despesa', curto: 'Categorias', grupo: 'Cadastros', caminho: () => '/cadastros/categorias-despesa', modulos: ['pedidos'], soAdministrador: true },
   { id: 'condicoes-pagamento', titulo: 'Condições de pagamento', curto: 'Condições', grupo: 'Cadastros', caminho: () => '/cadastros/condicoes-pagamento', modulos: ['pedidos'], soAdministrador: true },

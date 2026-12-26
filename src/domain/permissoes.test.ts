@@ -54,6 +54,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
     modeloEtapas: [],
     orcamentos: [],
     materiais: [],
+    tiposMaterial: [],
     recebimentos: [],
     alteracoesParceiro: [],
     gruposDespesa: [],

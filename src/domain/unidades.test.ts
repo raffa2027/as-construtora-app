@@ -46,6 +46,7 @@ function base(): BaseDados {
     modeloEtapas: [],
     orcamentos: [],
     materiais: [],
+    tiposMaterial: [],
     recebimentos: [],
     alteracoesParceiro: [],
     gruposDespesa: [],

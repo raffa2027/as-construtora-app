@@ -987,12 +987,16 @@ export type OrcamentoEtapa = {
 }
 
 /** Material da lista de compras da empresa. O engenheiro cadastra no uso; o código SINAPI é opcional. */
+export type TipoMaterial = { id: string; nome: string }
+
 export type Material = {
   id: string
   nome: string
   /** Código da unidade (SC, KG, M3…), o mesmo do item próprio do orçamento. */
   unidade: string
   codigoSinapi: string | null
+  /** Tipo do material (cimento, areia…), do cadastro de tipos. */
+  tipoId?: string | null
   /** Material que saiu de linha (ou foi cadastrado por erro): não entra em pedido que ainda vai seguir. */
   inativo?: boolean
 }
@@ -1262,6 +1266,7 @@ export type BaseDados = {
   orcamentos: OrcamentoEtapa[]
   /** Lista de materiais para compra, da empresa toda. */
   materiais: Material[]
+  tiposMaterial: TipoMaterial[]
   recebimentos: RecebimentoCompra[]
   saidasEstoque: SaidaEstoque[]
   alteracoesParceiro: AlteracaoParceiro[]

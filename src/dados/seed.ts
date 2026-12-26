@@ -69,6 +69,7 @@ export function criarBaseInicial(): BaseDados {
     modeloEtapas: modeloPadrao(),
     orcamentos: [],
     materiais: [],
+    tiposMaterial: [],
     recebimentos: [],
     saidasEstoque: [],
     alteracoesParceiro: [],

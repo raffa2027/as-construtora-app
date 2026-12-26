@@ -59,6 +59,7 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
     modeloEtapas: lido.modeloEtapas ?? modeloPadrao(),
     orcamentos: lido.orcamentos ?? [],
     materiais: lido.materiais ?? [],
+    tiposMaterial: lido.tiposMaterial ?? [],
     recebimentos: (lido.recebimentos ?? []).map((registro) => ({ ...registro, anexos: registro.anexos ?? [] })),
     saidasEstoque: lido.saidasEstoque ?? [],
     alteracoesParceiro: lido.alteracoesParceiro ?? [],

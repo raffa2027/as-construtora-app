@@ -11,7 +11,7 @@ describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
     expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'Fluxo de caixa', 'Resultado das obras', 'Despesas administrativas', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
-      'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
+      'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Tipos de material', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
       'Documentos da empresa', 'Usuários', 'Perfis', 'Configurações de tela',
     ])
   })
@@ -37,8 +37,8 @@ describe('menu lateral', () => {
 
   it('a tela da obra tem o menu na ordem pedida', () => {
     expect(itensDoMenuDaObra(base, admin, perfil('admin'), 'obra-1').map((item) => item.titulo)).toEqual([
-      'Início', 'Alertas', 'Conversas da obra', 'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Orçado × realizado', 'Vendas da obra', 'Documentos de vendas', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra',
-      'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Custo da obra', 'Lista de materiais', 'Atividades de empreitada', 'Categorias de despesa', 'Condições de pagamento',
+      'Início', 'Alertas', 'Conversas da obra', 'Dados da obra', 'Documentos da obra', 'Cronograma e etapas', 'Diário de obra', 'Orçamentos', 'Orçado × realizado', 'Vendas da obra', 'Documentos de vendas', 'Pedidos de compra', 'Notas e pedidos recebidos', 'Estoque da obra', 'Materiais por tipo',
+      'Empreitadas', 'Equipe técnica', 'Despesas da obra', 'Pagamentos e comprovantes', 'Custo da obra', 'Lista de materiais', 'Tipos de material', 'Atividades de empreitada', 'Categorias de despesa', 'Condições de pagamento',
     ])
   })
 

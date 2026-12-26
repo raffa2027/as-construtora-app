@@ -449,12 +449,12 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
           {materiais.length === 0 ? (
             <>
               <Faixa texto="A lista de materiais está vazia. Cadastre o primeiro material para montar o pedido." />
-              <Botao rotulo="Cadastrar material" variante="secundario" onPress={() => router.push('/cadastros/materiais')} />
+              <Botao rotulo="Cadastrar material" variante="secundario" onPress={() => router.push('/cadastros/materiais?novo=1')} />
             </>
           ) : (
             <>
               <Seletor rotulo="Adicionar material" valor={null} opcoes={materiais.map((material) => ({ valor: material.id, rotulo: `${material.nome} (${material.unidade.toLowerCase()})` }))} onChange={adicionarMaterial} testID="adicionar-material" />
-              <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/materiais')}><Text style={estilos.link}>O material não está na lista? Cadastre aqui.</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/cadastros/materiais?novo=1')}><Text style={estilos.link}>O material não está na lista? Cadastre aqui.</Text></Pressable>
             </>
           )}
           </View>

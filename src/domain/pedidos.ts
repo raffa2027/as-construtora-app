@@ -77,7 +77,7 @@ export function podeCorrigirMateriais(base: BaseDados, usuarioId: string): boole
   return Boolean(atual && pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'pedidos', 'aprovar'))
 }
 
-export type EntradaMaterial = { id?: string | null; nome: string; unidade: string; codigoSinapi: string }
+export type EntradaMaterial = { id?: string | null; nome: string; unidade: string; codigoSinapi: string; tipoId?: string | null }
 
 /** Nome sem acento, em minúsculas e sem espaços sobrando, para achar o material repetido. */
 export function chaveDoMaterial(nome: string): string {
@@ -94,10 +94,13 @@ export function salvarMaterial(base: BaseDados, autorId: string, entrada: Entrad
   if (!UNIDADES_DO_ITEM_PROPRIO.some((item) => item.valor === entrada.unidade)) erros.unidade = 'Escolha a unidade na lista.'
   const codigo = entrada.codigoSinapi.trim()
   if (codigo && !/^\d{1,10}$/.test(codigo)) erros.codigoSinapi = 'O código da SINAPI tem só números.'
-  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
   const existente = entrada.id ? base.materiais.find((item) => item.id === entrada.id) : null
+  const tipoId = entrada.tipoId === undefined ? existente?.tipoId : entrada.tipoId
+  // Com tipos cadastrados, todo material leva um.
+  if (base.tiposMaterial.length > 0 && !base.tiposMaterial.some((item) => item.id === tipoId)) erros.tipoId = 'Escolha o tipo do material.'
+  if (Object.keys(erros).length) return { ok: false, erro: Object.values(erros)[0]!, erros }
   if (entrada.id && !existente) return { ok: false, erro: 'Material não encontrado.' }
-  const material: Material = { id: existente?.id ?? relogio.novoId(), nome, unidade: entrada.unidade, codigoSinapi: codigo || null, ...(existente?.inativo ? { inativo: true } : {}) }
+  const material: Material = { id: existente?.id ?? relogio.novoId(), nome, unidade: entrada.unidade, codigoSinapi: codigo || null, ...(tipoId ? { tipoId } : {}), ...(existente?.inativo ? { inativo: true } : {}) }
   const materiais = existente ? base.materiais.map((item) => (item.id === material.id ? material : item)) : [...base.materiais, material]
   // O nome do material nos pedidos ainda não enviados acompanha a correção.
   const pedidos = existente

@@ -125,7 +125,7 @@ export function ComparativoDaObra({ obraId }: { obraId: string }) {
         <View style={{ gap: 8 }}>
           {aviso ? <Faixa tom={aviso.tom} texto={aviso.texto} /> : null}
           <View style={estilos.botoes}>
-            <View style={estilos.botao}><Botao rotulo={gerando ? 'Gerando…' : 'Enviar PDF'} onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf-comparativo" /></View>
+            <View style={estilos.botao}><Botao rotulo={gerando ? 'Gerando…' : 'Visualizar PDF'} onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf-comparativo" /></View>
             <View style={estilos.botao}><Botao rotulo="Enviar texto" variante="secundario" onPress={() => void enviarTexto()} /></View>
           </View>
         </View>

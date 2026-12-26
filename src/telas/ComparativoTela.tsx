@@ -104,7 +104,7 @@ export function ComparativoDaObra({ obraId }: { obraId: string }) {
     setAviso(null)
     setGerando(true)
     try {
-      await gerarPdf(htmlDoComparativo(base!, obra!, hoje), 'Comparativo orçado e realizado')
+      await gerarPdf(htmlDoComparativo(base!, obra!, hoje), 'Comparativo orçado e realizado', { verAntes: true })
     } catch {
       setAviso({ tom: 'erro', texto: 'Não foi possível gerar o PDF neste aparelho.' })
     } finally {

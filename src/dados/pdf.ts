@@ -1,6 +1,7 @@
 import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import { Platform, Share } from 'react-native'
+import { mostrarPreviaNaPagina } from '@/ui/molduraWeb'
 import { abrirPrevia } from '@/ui/previaPdf'
 
 /**
@@ -30,10 +31,14 @@ async function imprimirNoNavegador(html: string): Promise<void> {
 
 /**
  * Gera o PDF do HTML, mostra a prévia e, ao tocar em Enviar, abre a folha de compartilhar do celular (salvar, enviar por WhatsApp, imprimir).
- * No navegador abre a janela de impressão, de onde se salva como PDF.
+ * No navegador abre a janela de impressão, de onde se salva como PDF (com `verAntes`, mostra o documento primeiro).
  */
-export async function gerarPdf(html: string, titulo = 'Documento'): Promise<void> {
+export async function gerarPdf(html: string, titulo = 'Documento', opcoes: { verAntes?: boolean } = {}): Promise<void> {
   if (Platform.OS === 'web') {
+    if (opcoes.verAntes) {
+      mostrarPreviaNaPagina(html, titulo, 14)
+      return
+    }
     await imprimirNoNavegador(html)
     return
   }

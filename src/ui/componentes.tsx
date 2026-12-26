@@ -673,7 +673,8 @@ const estilos = estilosDoTema(() => ({
   botao: { minHeight: 48, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12 },
   botaoPequeno: { minHeight: 36, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 6 },
   botaoTextoPequeno: { fontSize: 14 },
-  botaoLadoALado: { paddingHorizontal: 6 },
+  // Altura fixa: com o rótulo encolhendo para caber, a altura mínima sozinha deixava um botão mais alto que o outro.
+  botaoLadoALado: { height: 48, paddingHorizontal: 6, paddingVertical: 0 },
   botaoPrimario: { backgroundColor: tema.primaria },
   botaoSecundario: { backgroundColor: tema.branco, borderWidth: 1.5, borderColor: tema.primaria },
   botaoPerigo: { backgroundColor: tema.perigoFundo, borderWidth: 1, borderColor: tema.perigoBorda },

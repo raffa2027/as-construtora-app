@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { semGritar } from '@/domain/nomes'
 import { podeGerirEquipeTecnica } from '@/domain/equipeTecnica'
 import { filtrarPagamentos, pagamentosDaObra, ROTULO_TIPO_DE_PAGAMENTO, type FiltroDePagamentos, type TipoDePagamento } from '@/domain/pagamentosObra'
 import { podeVerContratos } from '@/domain/empreitadas'
@@ -11,8 +12,9 @@ import { obrasVisiveis } from '@/domain/permissoes'
 import { LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Campo, CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
-import { Etiqueta, Filtros } from '@/ui/lista'
+import { Etiqueta } from '@/ui/lista'
 import { MenuLateral } from '@/ui/menuLateral'
+import { Quadro } from '@/ui/quadro'
 import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
@@ -46,21 +48,35 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
   return (
     <Tela
       titulo="Pagamentos e comprovantes"
-      subtitulo={obra.nome}
+      tituloMenor
+      subtitulo={semGritar(obra.nome)}
+      subtituloDiscreto
+      compacto={false}
+      filete
       lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}
     >
-      <View style={{ gap: 10 }}>
-        <Text style={estilos.detalhe}>Pagamentos de empreitadas, de material e (para o administrador) da equipe técnica, com os comprovantes. Toque num pagamento para abrir o contrato ou o pedido; o administrador anexa o comprovante lá.</Text>
-        <Filtros
-          valor={comprovante}
-          onChange={(valor) => setComprovante(valor as FiltroDePagamentos['comprovante'])}
-          opcoes={[
-            { valor: 'todos', nome: 'Todos', quantidade: todos.length },
-            { valor: 'com', nome: 'Com comprovante', quantidade: todos.length - semComprovante },
-            { valor: 'sem', nome: 'Sem comprovante', quantidade: semComprovante },
-          ]}
-        />
-        <Campo compacto rotulo="Buscar por nome, atividade, parcela…" valor={busca} onChange={setBusca} />
+      <View style={{ gap: 8 }}>
+        <Quadro titulo="Consultar">
+        <View style={estilos.quadros}>
+          {([
+            { valor: 'todos', nome: 'Todos os\npagamentos', quantidade: todos.length },
+            { valor: 'com', nome: 'Com\ncomprovante', quantidade: todos.length - semComprovante },
+            { valor: 'sem', nome: 'Sem\ncomprovante', quantidade: semComprovante },
+          ] as const).map((opcao) => {
+            const marcado = comprovante === opcao.valor
+            return (
+              <Pressable
+                key={opcao.valor} accessibilityRole="button" accessibilityState={{ selected: marcado }} accessibilityLabel={`${opcao.nome.replace('\n', ' ')}, ${opcao.quantidade}`}
+                onPress={() => setComprovante(opcao.valor)} style={[estilos.opcao, marcado && estilos.opcaoMarcada]} testID={`comprovante-${opcao.valor}`}
+              >
+                <Text style={[estilos.quantidade, marcado && estilos.claro]}>{opcao.quantidade}</Text>
+                {/* Uma palavra por linha: com o menu aberto a letra encolhe em vez de quebrar no meio. */}
+                {opcao.nome.split('\n').map((palavra) => <Text key={palavra} numberOfLines={1} adjustsFontSizeToFit style={[estilos.opcaoNome, marcado && estilos.claro]}>{palavra}</Text>)}
+              </Pressable>
+            )
+          })}
+        </View>
+        <Campo compacto rotulo="Buscar" dica="Nome, atividade ou parcela." valor={busca} onChange={setBusca} />
         <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-pagamentos">
           <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
         </Pressable>
@@ -74,9 +90,13 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
             </View>
           </View>
         ) : null}
+        </Quadro>
         {lista.length === 0 ? <Faixa texto={todos.length === 0 ? 'Esta obra ainda não tem pagamentos.' : 'Nada encontrado com esse filtro.'} /> : (
           <>
-            <Text style={estilos.detalhe}>{lista.length} {lista.length === 1 ? 'pagamento' : 'pagamentos'} · {formatarMoeda(total)}</Text>
+            <View style={estilos.total}>
+              <Text style={estilos.nome}>{lista.length} {lista.length === 1 ? 'pagamento' : 'pagamentos'}</Text>
+              <Text style={estilos.nome}>{formatarMoeda(total)}</Text>
+            </View>
             <View style={estilos.lista}>
               {lista.map((item, indice) => (
                 <View key={item.id} style={[estilos.item, indice > 0 && estilos.separado]}>
@@ -102,7 +122,14 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
 }
 
 const estilos = estilosDoTema(() => ({
-  lista: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, overflow: 'hidden' },
+  lista: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
+  quadros: { flexDirection: 'row', gap: 6 },
+  opcao: { flex: 1, flexBasis: 0, alignItems: 'center', borderWidth: 1, borderColor: tema.borda, borderRadius: 6, paddingVertical: 7, paddingHorizontal: 2 },
+  opcaoMarcada: { backgroundColor: tema.primaria, borderColor: tema.primaria },
+  quantidade: { ...tipografia.titulo, color: tema.tinta, fontSize: 20 },
+  opcaoNome: { ...tipografia.texto, color: tema.tinta, fontSize: 11, lineHeight: 14, textAlign: 'center' },
+  claro: { color: tema.sobrePrimaria },
+  total: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: tema.fio, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 9 },
   item: { paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
   separado: { borderTopWidth: 1, borderTopColor: tema.borda },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },

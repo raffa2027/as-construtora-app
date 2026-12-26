@@ -5,7 +5,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
-/** Anel do avanço, com o percentual no meio. Arredonda para baixo: 99,6% não vira 100%. */
+/** Anel do avanço, com o percentual no meio. Verde ao chegar a 100%. Arredonda para baixo: 99,6% não vira 100%. */
 export function Anel({ valor, cor, tamanho }: { valor: number; cor: string; tamanho: number }) {
   const traco = Math.round(tamanho / 10)
   const raio = (tamanho - traco) / 2
@@ -15,7 +15,7 @@ export function Anel({ valor, cor, tamanho }: { valor: number; cor: string; tama
     <View style={{ width: tamanho, height: tamanho, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={tamanho} height={tamanho} style={{ position: 'absolute' }}>
         <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={tema.fio} strokeWidth={traco} fill="none" />
-        {parte > 0 ? <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={cor} strokeWidth={traco} fill="none" strokeDasharray={[volta * parte, volta]} transform={`rotate(-90 ${tamanho / 2} ${tamanho / 2})`} /> : null}
+        {parte > 0 ? <Circle cx={tamanho / 2} cy={tamanho / 2} r={raio} stroke={valor >= 100 ? tema.sucesso : cor} strokeWidth={traco} fill="none" strokeDasharray={[volta * parte, volta]} transform={`rotate(-90 ${tamanho / 2} ${tamanho / 2})`} /> : null}
       </Svg>
       <Text style={[estilos.percentual, { fontSize: Math.round(tamanho / 4.6) }]}>{`${Math.floor(valor)}%`}</Text>
     </View>

@@ -714,6 +714,7 @@ describe('contrato de confissão de dívida', () => {
     const texto = JSON.stringify(r.carne).replace(/\u00a0/g, ' ')
     expect(r.carne.pagamento).toContain('PIX (chave): financeiro@tabata.com.br')
     expect(r.carne.pagamento).toContain('Favorecido: SPE Tabata Ltda')
+    expect(r.carne.pagamento).toContain('agência 1234, conta corrente 5678-9')
     expect(r.carne.atraso).toContain('multa de 10% e juros de 3% ao mês')
     expect(r.carne.linhas.map((l) => l.situacao)).toEqual(['Paga em 10/07/2027', 'A pagar'])
     expect(texto).toContain('R$ 7.200,00')

@@ -44,10 +44,16 @@ export type EntradaConta = { id?: string; apelido: string; banco: string; codigo
 export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
 
 /** Endereço da sede em uma linha, para o contrato. */
+/** "conta corrente", "conta poupança", "conta de pagamento": alguns rótulos já começam com "Conta", a poupança não. */
+const tipoPorExtenso = (tipo: ContaDaEmpresa['tipoConta']) => {
+  const rotulo = ROTULO_TIPO_DE_CONTA[tipo].toLowerCase()
+  return rotulo.startsWith('conta') ? rotulo : `conta ${rotulo}`
+}
+
 /** Para o cliente pagar: titular, banco, agência, conta e PIX. Vazio se a conta não foi escolhida. */
 export function dadosParaPagamento(empresa: Pick<Empresa, 'razaoSocial' | 'cnpj'>, conta: Pick<ContaDaEmpresa, 'banco' | 'codigoBanco' | 'agencia' | 'conta' | 'tipoConta' | 'pix'> | undefined): string {
   if (!conta) return ''
-  const banco = [descricaoDoBanco(conta) ? `Banco ${descricaoDoBanco(conta)}` : '', conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `conta ${ROTULO_TIPO_DE_CONTA[conta.tipoConta].toLowerCase()} ${conta.conta}` : ''].filter(Boolean).join(', ')
+  const banco = [descricaoDoBanco(conta) ? `Banco ${descricaoDoBanco(conta)}` : '', conta.agencia ? `agência ${conta.agencia}` : '', conta.conta ? `${tipoPorExtenso(conta.tipoConta)} ${conta.conta}` : ''].filter(Boolean).join(', ')
   const pix = conta.pix ? `PIX (chave): ${conta.pix}` : ''
   return [`Favorecido: ${empresa.razaoSocial}, CNPJ ${formatarCnpj(empresa.cnpj)}`, banco, pix].filter(Boolean).join('. ')
 }

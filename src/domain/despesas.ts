@@ -51,8 +51,6 @@ export type EntradaDespesa = {
   valor: number
   data: string
   recebedor: string
-  /** Pagamento de diária (só na obra): pede a etapa e o nome de quem recebeu. */
-  diaria?: boolean
   etapaId: string | null
   /** Atendimento de pós-obra a que o gasto pertence (opcional). */
   atendimentoId?: string | null
@@ -110,11 +108,18 @@ export function definirVisaoDasContas(base: BaseDados, autorId: string, obraId: 
   return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, contasAPagarDoEngenheiro: visao } : item)) } }
 }
 
+/** Categoria do cadastro cujo pagamento conta como diária: pede quem recebeu e, com a obra em execução, a etapa. */
+export const ID_CATEGORIA_DIARIAS = 'cat-diaristas-e-servicos-avulsos'
+
+export function ehDiaria(despesa: Pick<Despesa, 'diaria' | 'categoriaId'>): boolean {
+  return Boolean(despesa.diaria) || despesa.categoriaId === ID_CATEGORIA_DIARIAS
+}
+
 /** Nomes que já receberam diária nesta obra, do mais recente para o mais antigo, para preencher com um toque. */
 export function nomesDeDiaria(base: Pick<BaseDados, 'despesas'>, obraId: string, limite = 6): string[] {
   const nomes: string[] = []
   for (const despesa of [...base.despesas].reverse()) {
-    if (despesa.obraId !== obraId || !despesa.diaria || !despesa.recebedor) continue
+    if (despesa.obraId !== obraId || !ehDiaria(despesa) || !despesa.recebedor) continue
     if (!nomes.some((nome) => nome.toLocaleLowerCase('pt-BR') === despesa.recebedor.toLocaleLowerCase('pt-BR'))) nomes.push(despesa.recebedor)
   }
   return nomes.slice(0, limite)
@@ -164,7 +169,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
   // Conta a pagar pede o arquivo da conta. Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
   if (!atual && !corrige && aPagar && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
-  const diaria = !empresa && Boolean(entrada.diaria)
+  const diaria = !empresa && entrada.categoriaId === ID_CATEGORIA_DIARIAS
   const recebedor = entrada.recebedor.trim().replace(/\s+/g, ' ')
   if (diaria && !recebedor) erros.recebedor = 'Diga quem recebeu a diária.'
   // Diária de pós-obra não tem etapa: não se compara com o orçamento da obra.

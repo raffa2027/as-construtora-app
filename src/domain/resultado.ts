@@ -32,7 +32,7 @@ export type ResultadoDaUnidade = {
   margem: number | null
 }
 
-export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'vendida' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; aPagar: number; /** Do custo da obra, o que foi lançado depois da conclusão (retrabalho, garantia). */ posObra: number }
+export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'vendida' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; aPagar: number; /** Gasto depois da conclusão (retrabalho, garantia). Fica fora do custo da obra. */ posObra: number; resultadoDepoisDoPosObra: number }
 
 export type ResultadoDaObra =
   | { pronto: false; motivos: string[] }
@@ -47,6 +47,7 @@ const ehTerreno = (base: BaseDados, categoriaId: string) => {
  * Resultado da obra e de cada apartamento. Só com a obra concluída e todas as unidades com área privativa.
  * Receita: valor da Caixa + valor extra (sem imposto). Imposto: só sobre o valor da Caixa (RET 1% ou 4% por venda; outras obras, percentual da obra).
  * Custo da obra (material, mão de obra, despesas da obra): dividido pela área privativa. Terreno e suas taxas: idem, só se `comTerreno`.
+ * Pós-obra não entra no custo da obra nem no resultado por apartamento: aparece só nos totais, descontado em `resultadoDepoisDoPosObra`.
  * Custos de venda lançados na unidade vão só para ela. A comissão ainda sem conta entra como custo previsto.
  */
 export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boolean): ResultadoDaObra {
@@ -65,12 +66,12 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
 
   // Custos da obra: tudo o que o resumo da obra soma, menos o que já é custo direto de uma unidade.
   const lancamentos = lancamentosDoResumo(base, obraId)
-  const diretas = base.despesas.filter((item) => item.obraId === obraId && item.unidadeId)
+  const diretas = base.despesas.filter((item) => item.obraId === obraId && item.unidadeId && !item.posObra)
   const centavosDeTerreno = lancamentos.filter((item) => ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDeTodos = lancamentos.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDiretos = diretas.reduce((total, item) => total + centavos(item.valor), 0)
-  const centavosDaObra = centavosDeTodos - centavosDeTerreno - centavosDiretos
   const centavosPosObra = lancamentos.filter((item) => item.posObra && !ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0)
+  const centavosDaObra = centavosDeTodos - centavosDeTerreno - centavosDiretos - centavosPosObra
   const aPagarCentavos = lancamentos.filter((item) => item.aPagar).reduce((total, item) => total + centavos(item.valor), 0)
 
   const lista: ResultadoDaUnidade[] = unidades.map((unidade): ResultadoDaUnidade => {
@@ -111,7 +112,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
       receitaCaixa: soma('receitaCaixa'), receitaExtra: soma('receitaExtra'), perdaComInadimplencia: soma('perdaComInadimplencia'), recebido: soma('recebido'),
       imposto: soma('imposto'), custoDaObra: soma('custoDaObra'), terreno: soma('terreno'), custosDaVenda: soma('custosDaVenda'), resultado,
       margem: receitaTotal > 0 ? Math.round((resultado / receitaTotal) * 1000) / 10 : null,
-      unidadesVendidas: lista.filter((item) => item.vendida).length, unidades: lista.length, aPagar: reais(aPagarCentavos), posObra: reais(centavosPosObra),
+      unidadesVendidas: lista.filter((item) => item.vendida).length, unidades: lista.length, aPagar: reais(aPagarCentavos), posObra: reais(centavosPosObra), resultadoDepoisDoPosObra: reais(centavos(resultado) - centavosPosObra),
     },
   }
 }

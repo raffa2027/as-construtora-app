@@ -75,13 +75,22 @@ export function ResultadoTela() {
                   {resultado.comTerreno ? <Linha rotulo="Terreno e taxas da compra" valor={menos(resultado.totais.terreno)} /> : null}
                   <Linha rotulo="Custos das vendas" valor={menos(resultado.totais.custosDaVenda)} />
                   <View style={estilos.total}>
-                    <Text style={estilos.totalTexto}>Resultado</Text>
+                    <Text style={estilos.totalTexto}>Resultado da obra</Text>
                     <Text style={estilos.totalTexto}>{numero(resultado.totais.resultado)}</Text>
                   </View>
+                  {resultado.totais.posObra > 0 ? (
+                    <>
+                      <Linha rotulo="Gastos de pós-obra" valor={menos(resultado.totais.posObra)} />
+                      <View style={estilos.total}>
+                        <Text style={estilos.totalTexto}>Depois do pós-obra</Text>
+                        <Text style={[estilos.totalTexto, { color: cor(resultado.totais.resultadoDepoisDoPosObra) }]}>{numero(resultado.totais.resultadoDepoisDoPosObra)}</Text>
+                      </View>
+                    </>
+                  ) : null}
                 </Quadro>
                 {resultado.totais.aPagar > 0 ? (
                   <View style={estilos.aviso}>
-                    <Linha rotulo="A pagar, já contado nos custos" valor={numero(resultado.totais.aPagar)} cor={tema.perigo} />
+                    <Linha rotulo="A pagar, já contado" valor={numero(resultado.totais.aPagar)} cor={tema.perigo} />
                   </View>
                 ) : null}
                 <Botao rotulo="Gerar PDF do resultado" variante="secundario" testID="gerar-pdf-resultado" onPress={() => void gerarPdf()} />

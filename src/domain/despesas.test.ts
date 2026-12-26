@@ -3,7 +3,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { avisosDeOrcamento } from '@/domain/avisosOrcamento'
 import { excluirCategoria, salvarGrupo } from '@/domain/categoriasDespesa'
-import { nomesDeDiaria,
+import { ID_CATEGORIA_DIARIAS, nomesDeDiaria,
   anexarADespesa, definirLimiteMensal, limiteMensalDoEngenheiro, reembolsar, reembolsosPendentes, usadoNoMes, definirVisaoDasContas, podeVerContaAPagar, visaoDasContas, despesasDaObra, despesasSemComprovante, dispensarComprovante, excluirDespesa, filtrarDespesas, destaqueDaConta, contasAPagar, contasEmAtencao, darBaixa, desfazerBaixa, desfazerReembolso, mesesComDespesa, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria,
 } from '@/domain/despesas'
 import { resumoDeDespesas } from '@/domain/resumoDespesas'
@@ -12,6 +12,12 @@ import type { ArquivoRevisao, BaseDados, Relogio } from '@/domain/tipos'
 let n = 0
 const relogio: Relogio = { agora: () => '2026-12-12T10:00:00.000Z', novoId: () => `id-${++n}` } as Relogio
 const arquivo: ArquivoRevisao = { nomeArquivo: 'nota.pdf', mime: 'application/pdf', tamanho: 10, uri: 'file:///nota.pdf' } as ArquivoRevisao
+
+/** A categoria de diárias vem do cadastro da nuvem; no teste, entra uma cópia com o mesmo id. */
+function comCategoriaDeDiarias(base: BaseDados): BaseDados {
+  const modelo = base.categoriasDespesa.find((item) => item.id === 'c1')!
+  return { ...base, categoriasDespesa: [...base.categoriasDespesa, { ...modelo, id: ID_CATEGORIA_DIARIAS, nome: 'Diaristas e serviços avulsos' }] }
+}
 
 function cenario() {
   const inicial = criarBaseInicial()
@@ -47,8 +53,9 @@ describe('despesas da obra', () => {
 
   it('a diária pede etapa e o nome de quem recebeu, sem precisar de cadastro', () => {
     const { base, admin } = cenario()
-    const comEtapa: BaseDados = { ...base, pessoas: [], etapas: [{ id: 'e1', obraId: 'obra-1', nome: 'Fundação' } as unknown as BaseDados['etapas'][number]] }
-    const diaria = { ...entrada, categoriaId: 'c1', diaria: true, recebedor: '' }
+    const comDiarias = comCategoriaDeDiarias(base)
+    const comEtapa: BaseDados = { ...comDiarias, pessoas: [], etapas: [{ id: 'e1', obraId: 'obra-1', nome: 'Fundação' } as unknown as BaseDados['etapas'][number]] }
+    const diaria = { ...entrada, categoriaId: ID_CATEGORIA_DIARIAS, recebedor: '' }
     const semNada = salvarDespesa(comEtapa, admin, 'obra-1', null, diaria, relogio)
     expect(semNada.ok ? {} : semNada.erros).toMatchObject({ recebedor: expect.any(String), etapaId: expect.any(String) })
     const certa = salvarDespesa(comEtapa, admin, 'obra-1', null, { ...diaria, recebedor: ' João  servente ', etapaId: 'e1' }, relogio)
@@ -62,8 +69,8 @@ describe('despesas da obra', () => {
 
   it('a diária de pós-obra não pede etapa nem guarda a que vier', () => {
     const { base, admin } = cenario()
-    const concluida: BaseDados = { ...base, obras: base.obras.map((o) => (o.id === 'obra-1' ? { ...o, status: 'OBRA CONCLUÍDA' as const } : o)) }
-    const r = salvarDespesa(concluida, admin, 'obra-1', null, { ...entrada, categoriaId: 'c1', diaria: true, recebedor: 'Zé', etapaId: null }, relogio)
+    const concluida: BaseDados = { ...comCategoriaDeDiarias(base), obras: base.obras.map((o) => (o.id === 'obra-1' ? { ...o, status: 'OBRA CONCLUÍDA' as const } : o)) }
+    const r = salvarDespesa(concluida, admin, 'obra-1', null, { ...entrada, categoriaId: ID_CATEGORIA_DIARIAS, recebedor: 'Zé', etapaId: null }, relogio)
     if (!r.ok) throw new Error(r.erro)
     expect(r.base.despesas.at(-1)).toMatchObject({ diaria: true, posObra: true, etapaId: null })
   })

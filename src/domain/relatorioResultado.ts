@@ -26,13 +26,14 @@ const titulo = (texto: string, margem = 16) => `<h3 style="font-size:10.5pt;marg
 const quadrado = (cor: string) => `<span style="display:inline-block;width:10pt;height:10pt;background:${cor};vertical-align:middle"></span>`
 
 /** Rosca com o destino da receita. Com prejuízo, a rosca mostra só os custos e o centro avisa. */
-function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custoDaObra: number; terreno: number; imposto: number; custosDaVenda: number; resultado: number }, comTerreno: boolean): string {
+function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custoDaObra: number; terreno: number; imposto: number; custosDaVenda: number; resultado: number; posObra: number; resultadoDepoisDoPosObra: number }, comTerreno: boolean): string {
   const partes = [
     { nome: 'Custo da obra', v: t.custoDaObra, cor: AZUL },
     ...(comTerreno ? [{ nome: 'Terreno e taxas', v: t.terreno, cor: TERRA }] : []),
     { nome: 'Imposto', v: t.imposto, cor: AMBAR },
     { nome: 'Custos das vendas', v: t.custosDaVenda, cor: ROXO },
-    { nome: 'Resultado', v: Math.max(t.resultado, 0), cor: VERDE },
+    { nome: 'Gastos de pós-obra', v: t.posObra, cor: '#6B7280' },
+    { nome: t.posObra > 0 ? 'Resultado depois do pós-obra' : 'Resultado', v: Math.max(t.resultadoDepoisDoPosObra, 0), cor: VERDE },
   ]
   const base = partes.reduce((soma, item) => soma + item.v, 0)
   if (!(base > 0)) return ''
@@ -43,9 +44,10 @@ function graficoDaReceita(t: { receitaCaixa: number; receitaExtra: number; custo
     acumulado += parte
     return desenho
   }).join('')
-  const perdeu = t.resultado < 0
+  const sobra = t.resultadoDepoisDoPosObra
+  const perdeu = sobra < 0
   const centro = `<text x="21" y="20" text-anchor="middle" font-size="3.2" fill="#4A4A4A" font-family="Helvetica">${perdeu ? 'Prejuízo' : 'Resultado'}</text>`
-    + `<text x="21" y="25" text-anchor="middle" font-size="${perdeu ? 3.6 : 4.6}" font-weight="bold" fill="${perdeu ? VERMELHO : VERDE}" font-family="Helvetica">${perdeu ? sinal(t.resultado) : `${formatarNumero((t.resultado / base) * 100)}%`}</text>`
+    + `<text x="21" y="25" text-anchor="middle" font-size="${perdeu ? 3.6 : 4.6}" font-weight="bold" fill="${perdeu ? VERMELHO : VERDE}" font-family="Helvetica">${perdeu ? sinal(sobra) : `${formatarNumero((sobra / base) * 100)}%`}</text>`
   const legenda = partes.map((item) => `<tr><td style="width:14pt">${quadrado(item.cor)}</td><td>${item.nome}</td><td class="d">${moeda(item.v)}</td><td class="d" style="width:50pt">${formatarNumero((item.v / base) * 100)}%</td></tr>`).join('')
   const receita = t.receitaCaixa + t.receitaExtra
   return titulo('1. Para onde foi a receita da obra', 10)
@@ -158,7 +160,7 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
     const atendimento = base.atendimentosPosObra.find((item) => item.id === grupo.vigente!.atendimentoId)
     return `<tr><td>${tituloDoPedido(grupo.numero)}</td><td>${fornecedor ? escaparHtml(nomeDaPessoa(fornecedor)) : '—'}</td><td>${atendimento ? escaparHtml(atendimento.local) : '—'}</td><td class="d">${moeda(valor)}</td></tr>`
   }).join('')}<tr class="sub"><td colspan="3">Total do material de pós-obra</td><td class="d">${moeda(pedidosPosObra.reduce((soma, item) => soma + item.valor, 0))}</td></tr></table>`
-  const gastosPosObra = atendimentosHtml + materialPosObra + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Já estão no custo da obra e reduzem o resultado.</div>`)
+  const gastosPosObra = atendimentosHtml + materialPosObra + (posObraLista.length === 0 ? '' : `<h2>Gastos pós-obra</h2><table><tr><th>Data</th><th>Descrição</th><th class="d">Valor</th></tr>${posObraLista.map((d) => `<tr><td style="white-space:nowrap">${formatarDataIso(d.data)}</td><td>${escaparHtml(d.descricao)}${d.situacao === 'a_pagar' ? ' <small>(a pagar)</small>' : ''}</td><td class="d">${moeda(d.valor)}</td></tr>`).join('')}<tr class="sub"><td colspan="2">Total dos gastos pós-obra</td><td class="d">${moeda(posObraLista.reduce((soma, d) => soma + d.valor, 0))}</td></tr></table><div class="nota">Despesas lançadas depois da conclusão da obra. Ficam fora do custo da obra e são descontados em “Resultado depois do pós-obra”.</div>`)
   // O relatório é do administrador, que vê todos os contratos e pedidos.
   const admin = base.usuarios.find((item) => item.administradorGeral)?.id ?? ''
   const fluxo = totaisDoFluxo([...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, admin, hoje)].filter((item) => item.obraId === obraId))
@@ -174,26 +176,26 @@ export function resultadoEmHtml(base: BaseDados, obraId: string, comTerreno: boo
 <td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Resultado da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
 <div class="cx"><div>Resultado da obra, ${comTerreno ? 'com' : 'sem'} terreno</div><div class="grande" style="color:${corDe(t.resultado)}">${sinal(t.resultado)}</div>
-<div>${t.margem !== null ? `Margem de ${formatarNumero(t.margem)}% sobre a receita · ` : ''}${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos · com terreno: <b style="color:${corDe(comT.totais.resultado)}">${sinal(comT.totais.resultado)}</b> · sem terreno: <b style="color:${corDe(semT.totais.resultado)}">${sinal(semT.totais.resultado)}</b></div></div>
-${t.aPagar > 0 ? `<div class="cx" style="color:#8C2F2F"><b>Atenção:</b> há ${moeda(t.aPagar)} ainda a pagar, já incluídos no custo da obra. Dê baixa em Contas a pagar.</div>` : ''}
+<div>${t.margem !== null ? `Margem de ${formatarNumero(t.margem)}% sobre a receita · ` : ''}${t.unidadesVendidas} de ${t.unidades} apartamentos vendidos · com terreno: <b style="color:${corDe(comT.totais.resultado)}">${sinal(comT.totais.resultado)}</b> · sem terreno: <b style="color:${corDe(semT.totais.resultado)}">${sinal(semT.totais.resultado)}</b></div>${t.posObra > 0 ? `<div style="margin-top:4pt">Gastos de pós-obra: <b>${moeda(t.posObra)}</b> · resultado depois do pós-obra: <b style="color:${corDe(t.resultadoDepoisDoPosObra)}">${sinal(t.resultadoDepoisDoPosObra)}</b></div>` : ''}</div>
+${t.aPagar > 0 ? `<div class="cx" style="color:#8C2F2F"><b>Atenção:</b> há ${moeda(t.aPagar)} ainda a pagar, já contados neste resultado. Dê baixa em Contas a pagar.</div>` : ''}
 <h2>Resumo</h2><table>
 ${linha('Receita do valor da Caixa (contratado)', moeda(t.receitaCaixa))}
 ${linha('Valor extra combinado com os clientes (sem imposto)', moeda(t.receitaExtra))}
 ${t.perdaComInadimplencia > 0 ? linha('Baixado sem pagamento (não entra na receita)', moeda(t.perdaComInadimplencia), '#8C2F2F') : ''}
 ${linha('Imposto sobre o valor da Caixa', `− ${moeda(t.imposto)}`)}
 ${linha('Custo da obra (dividido pela área privativa)', `− ${moeda(t.custoDaObra)}`)}
-${t.posObra > 0 ? linha('&nbsp;&nbsp;&nbsp;dos quais, gastos pós-obra (retrabalho e garantia)', `− ${moeda(t.posObra)}`, '#8A5A12') : ''}
 ${comTerreno ? linha('Terreno e taxas da compra', `− ${moeda(t.terreno)}`) : ''}
 ${linha('Custos das vendas (ITBI, cartório, Caixa, comissões)', `− ${moeda(t.custosDaVenda)}`)}
-${linha('Resultado', sinal(t.resultado), corDe(t.resultado), true)}
+${linha('Resultado da obra', sinal(t.resultado), corDe(t.resultado), true)}
+${t.posObra > 0 ? linha('Gastos de pós-obra (retrabalho e garantia)', `− ${moeda(t.posObra)}`, '#8A5A12') + linha('Resultado depois do pós-obra', sinal(t.resultadoDepoisDoPosObra), corDe(t.resultadoDepoisDoPosObra), true) : ''}
 </table>
-<div class="nota">Já recebido da receita: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas nos custos: ${moeda(t.aPagar)}.</div>
+<div class="nota">Já recebido da receita: ${moeda(t.recebido)}. Contas da obra ainda a pagar, já contadas: ${moeda(t.aPagar)}.</div>
 <h2>Resultado por apartamento</h2><table><tr><th>Apto</th><th>Área</th><th>Venda</th><th class="d">Receita</th><th class="d">Imposto</th><th class="d">Obra</th><th class="d">Terreno</th><th class="d">Custos venda</th><th class="d">Resultado</th></tr>${unidades}</table>
 <div class="nota">Os apartamentos sem receita recebem a parte do custo da obra pela área, por isso podem aparecer negativos.</div>
 <h2>Vendas</h2><table><tr><th>Apto</th><th>Comprador</th><th class="d">Caixa</th><th>Situação da Caixa</th><th class="d">Valor extra</th></tr>${vendas}</table>
 <h2>Custos da obra por categoria</h2><table>${grupos}<tr class="total"><td>Total geral da obra</td><td class="d">${moeda(resumo.pago + resumo.aPagar)}</td></tr></table>
 ${tabelaDeTransferencias(base, obraId, '')}
-<div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno e os custos das vendas.</div>
+<div class="nota">Pago: ${moeda(resumo.pago)} · a pagar: ${moeda(resumo.aPagar)}. Inclui o terreno, os custos das vendas e os gastos de pós-obra.</div>
 <h2>Custos da obra por etapa</h2><table><tr><th>Etapa</th><th class="d">Despesas</th><th class="d">Material</th><th class="d">Empreitada</th><th class="d">Total</th></tr>${porEtapa}<tr class="sub"><td>Total das etapas</td>${colunas(somaDasEtapas('despesas'), somaDasEtapas('material'), somaDasEtapas('empreitada'), somaDasEtapas('total'))}</tr></table>
 <div class="nota">Empreitadas pelo valor contratado, pagas ou não. Material pelo que foi recebido direto na etapa ou usado do estoque. Engenheiro e encarregado, material ainda no estoque ou não recebido, terreno, taxas de venda e despesas sem etapa não aparecem aqui: por isso este total pode ser menor que o custo da obra.</div>
 ${gastosPosObra}<h2>A pagar e a receber em ${formatarDataIso(hoje)}</h2><table>

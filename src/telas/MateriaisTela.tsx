@@ -114,7 +114,7 @@ export function MateriaisTela() {
               <Campo rotulo="Nome do material" valor={nome} onChange={setNome} erro={formulario.erros.nome} />
               <View style={estilos.dois}>
                 <View style={estilos.metade}><Seletor rotulo="Unidade" valor={unidade} opcoes={UNIDADES_DO_ITEM_PROPRIO} onChange={setUnidade} erro={formulario.erros.unidade} /></View>
-                <View style={estilos.metade}><Campo rotulo="Código SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números." /></View>
+                <View style={estilos.metade}><Campo rotulo="SINAPI (opcional)" valor={codigo} onChange={(texto) => setCodigo(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.codigoSinapi} dica="Só números." /></View>
               </View>
               <Seletor rotulo="Tipo" valor={tipoId} opcoes={opcoesDeTipo} onChange={setTipoId} erro={formulario.erros.tipoId} testID="tipo-do-material" />
               {novoTipo === null ? (

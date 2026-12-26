@@ -244,7 +244,10 @@ export function Campo({
   sufixo,
   selecionarAoFocar,
   acessorio,
+  exemplo,
 }: {
+  /** Texto cinza dentro do campo vazio. */
+  exemplo?: string
   rotulo: string
   valor: string
   onChange: (valor: string) => void
@@ -312,6 +315,7 @@ export function Campo({
       keyboardType={teclado}
       autoCapitalize={senha || semMaiusculas ? 'none' : 'sentences'}
       autoCorrect={!senha && !semMaiusculas}
+      placeholder={exemplo}
       placeholderTextColor={tema.apagado}
       selectTextOnFocus={selecionarAoFocar}
       style={[estilos.input, multilinha && estilos.multilinha, !editavel && estilos.somenteLeitura, compacto && estilos.inputCompacto, celula && estilos.inputCelula, baixo && estilos.inputBaixo, baixo && multilinha && estilos.multilinhaBaixa, sufixo !== undefined && compacto && { textAlign: 'left' }, Boolean(acessorio) && (celula ? estilos.inputComIconeNaCelula : estilos.inputComIcone), Boolean(acessorio) && compacto && estilos.inputCompactoComIcone]}

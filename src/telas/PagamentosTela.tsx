@@ -76,7 +76,7 @@ export function PagamentosDaObra({ obraId }: { obraId: string }) {
             )
           })}
         </View>
-        <Campo compacto rotulo="Buscar" dica="Nome, atividade ou parcela." valor={busca} onChange={setBusca} />
+        <Campo baixo semRolar rotulo="Buscar" exemplo="Nome, atividade, parcela…" valor={busca} onChange={setBusca} />
         <Pressable accessibilityRole="button" onPress={() => setFiltrosAbertos((atual) => !atual)} hitSlop={8} testID="filtros-pagamentos">
           <Text style={estilos.link}>{filtrosAbertos ? 'Fechar filtros' : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ''}`}</Text>
         </Pressable>

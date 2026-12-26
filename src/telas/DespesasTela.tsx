@@ -9,7 +9,7 @@ import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mas
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
   anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
-  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, diariaDePosObra, ehDiaria, ID_CATEGORIA_DIARIAS, type FiltroDeDespesas,
+  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, diariaDePosObra, ehDiaria, ID_CATEGORIA_DIARIAS, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
@@ -35,7 +35,8 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const formulario = useFormulario()
   const usuario = formulario.usuario
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? null)
-  const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? null)
+  const [comDetalhe, setComDetalhe] = useState(Boolean(despesa?.detalhe ?? despesa?.descricao))
+  const [comObservacao, setComObservacao] = useState(Boolean(despesa?.observacao))
   const [descricao, setDescricao] = useState(despesa ? (despesa.detalhe ?? despesa.descricao) : '')
   // Sem escolha do mês, ele acompanha a data da despesa.
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(despesa ? mesDaDespesa(despesa) : null)
@@ -60,11 +61,10 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const diaria = Boolean(obraId) && categoriaId === ID_CATEGORIA_DIARIAS
   const jaReceberam = diaria && obraId ? nomesDeDiaria(base, obraId) : []
   const diariaSemEtapa = Boolean(diaria && obraId && diariaDePosObra(base, obraId, atendimentoId, despesa))
-  const grupos = gruposOrdenados(base)
+  // Grupo e categoria num campo só: a busca acha pelo nome de qualquer um dos dois.
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
-  const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
-  const opcoesCategoria = lancaveis.filter((item) => item.grupo.id === grupoEscolhido).map(({ categoria }) => ({ valor: categoria.id, rotulo: categoria.nome }))
-  if (despesa && grupoEscolhido === base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.grupoId && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
+  const opcoesCategoria = gruposOrdenados(base).flatMap((grupo) => lancaveis.filter((item) => item.grupo.id === grupo.id).map(({ categoria }) => ({ valor: categoria.id, rotulo: `${grupo.nome} · ${categoria.nome}` })))
+  if (despesa && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
     const atual = base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)
     if (atual) opcoesCategoria.push({ valor: atual.id, rotulo: atual.nome })
   }
@@ -105,7 +105,6 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const diaDigitado = interpretarData(aPagar ? vencimento : data)
   const mesDaData = diaDigitado && diaDigitado !== 'invalida' ? diaDigitado.slice(0, 7) : relogio.agora().slice(0, 7)
   const mes = mesEscolhido ?? mesDaData
-  const categoriaNome = base.categoriasDespesa.find((item) => item.id === categoriaId)?.nome
   const anterior = !despesa && categoriaId ? ultimaDaCategoria(base, obraId, categoriaId) : null
 
   function repetirAnterior() {
@@ -114,15 +113,17 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     setRecebedor(anterior.recebedor)
     setObservacao(anterior.observacao)
     setDescricao(anterior.detalhe ?? '')
+    if (anterior.detalhe) setComDetalhe(true)
+    if (anterior.observacao) setComObservacao(true)
     setEtapaId(anterior.etapaId)
     setMesEscolhido(somarMeses(mesDaDespesa(anterior), 1))
   }
 
   const resposta = situacaoEscolhida ? (aPagar ? 'a_pagar' : pagoPeloEngenheiro ? 'engenheiro' : 'paga') : ''
   const respostas = [
-    ...(ehAdmin ? [{ valor: 'paga', nome: obraId ? 'Já foi paga pela empresa' : 'Já foi paga', explica: 'Entra como paga, na data que você informar.' }] : []),
-    { valor: 'a_pagar', nome: 'A pagar', explica: 'Vai para Contas a pagar. Depois de pagar, dê baixa.' },
-    ...(obraId ? [{ valor: 'engenheiro', nome: ehAdmin ? 'O engenheiro pagou (reembolsar)' : 'Eu paguei (receber de volta)', explica: 'A empresa fica devendo o valor a quem pagou.' }] : []),
+    ...(ehAdmin ? [{ valor: 'paga', nome: 'Já foi paga' }] : []),
+    { valor: 'a_pagar', nome: 'A pagar' },
+    ...(obraId ? [{ valor: 'engenheiro', nome: ehAdmin ? 'Engenheiro pagou' : 'Eu paguei' }] : []),
   ]
 
   async function salvar() {
@@ -148,31 +149,30 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
     <View style={{ gap: 8 }}>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {!despesa && podeContaAPagar ? (
-        <Quadro titulo="Essa despesa já foi paga?">
-          <View style={{ gap: 6 }}>
-            {respostas.map((item) => (
-              <Pressable key={item.valor} accessibilityRole="radio" accessibilityState={{ selected: resposta === item.valor }} onPress={() => { setAPagar(item.valor === 'a_pagar'); setPagoPeloEngenheiro(item.valor === 'engenheiro'); setSituacaoEscolhida(true) }} style={[estilos.resposta, resposta === item.valor && estilos.respostaMarcada]} testID={`situacao-${item.valor}`}>
-                <Text style={[estilos.respostaTexto, resposta === item.valor && { color: tema.branco }]}>{item.nome}</Text>
+        <View style={{ gap: 4 }}>
+          {precisaEscolher ? <Text style={estilos.rotuloMes}>Essa despesa já foi paga?</Text> : null}
+          <View style={estilos.faixaPagamento}>
+            {respostas.map((item, indice) => (
+              <Pressable key={item.valor} accessibilityRole="radio" accessibilityState={{ selected: resposta === item.valor }} onPress={() => { setAPagar(item.valor === 'a_pagar'); setPagoPeloEngenheiro(item.valor === 'engenheiro'); setSituacaoEscolhida(true) }} style={[estilos.resposta, indice > 0 && estilos.divisa, resposta === item.valor && estilos.respostaMarcada]} testID={`situacao-${item.valor}`}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[estilos.respostaTexto, resposta === item.valor && { color: tema.sobrePrimaria }]}>{item.nome}</Text>
               </Pressable>
             ))}
           </View>
-          {respostas.find((item) => item.valor === resposta) ? <Text style={estilos.detalhe}>{respostas.find((item) => item.valor === resposta)!.explica}</Text> : null}
           {situacaoEscolhida && pagoPeloEngenheiro ? (
-            ehAdmin ? <Seletor rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Pagamento seu, do seu bolso. Anexe a nota ou o recibo, se houver, e diga quem recebeu. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)} que você pode pagar. O administrador devolve o valor depois.`}</Text>
+            ehAdmin ? <Seletor baixo rotulo="Engenheiro que pagou" valor={pagadorId} opcoes={engenheirosDaObra} onChange={setPagadorId} erro={formulario.erros.pagadorId} mensagemVazia="Nenhum engenheiro está nesta obra." /> : <Text style={estilos.detalhe}>{`Do seu bolso. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)}. O administrador devolve depois.`}</Text>
           ) : null}
-        </Quadro>
+        </View>
       ) : despesa && aPagar ? <Text style={estilos.detalhe}>Conta a pagar. A situação muda ao dar baixa.</Text> : null}
-      {precisaEscolher ? <Text style={estilos.detalhe}>Responda acima. O resto do formulário aparece em seguida.</Text> : (
+      {precisaEscolher ? null : (
       <>
       <Quadro titulo="O que é">
-      <Seletor rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
-      {grupoEscolhido ? (
-        <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
-      ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
-      {anterior ? <Botao rotulo={`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`} variante="secundario" onPress={repetirAnterior} testID="repetir-despesa" /> : null}
-      <Campo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} />
-      {categoriaNome ? <Text style={estilos.detalhe}>A despesa fica assim: {tituloDaDespesa(categoriaNome, mes, descricao.trim().replace(/\s+/g, ' '))}</Text> : null}
-      <Campo semRolar rotulo={diaria || (pagoPeloEngenheiro && !despesa) ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
+      <Seletor baixo rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
+      {anterior ? (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={repetirAnterior} testID="repetir-despesa">
+          <Text style={estilos.link}>{`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`}</Text>
+        </Pressable>
+      ) : null}
+      <Campo baixo semRolar rotulo={diaria || (pagoPeloEngenheiro && !despesa) ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
       {jaReceberam.length > 0 ? (
         <View style={estilos.nomes}>
           {jaReceberam.map((nome) => (
@@ -182,14 +182,34 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
           ))}
         </View>
       ) : null}
-      {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
-      {obraId && !diariaSemEtapa ? <Seletor rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
-      <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
+      {obraId && atendimentosPosObra.length > 0 ? <Seletor baixo rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
+      {obraId && !diariaSemEtapa ? <Seletor baixo rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
+      {comDetalhe || formulario.erros.descricao ? <Campo baixo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} /> : null}
+      {comObservacao ? <Campo baixo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha /> : null}
+      {!comDetalhe || !comObservacao ? (
+        <View style={{ flexDirection: 'row', gap: 18 }}>
+          {!comDetalhe ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setComDetalhe(true)} testID="abrir-detalhe"><Text style={estilos.link}>+ Detalhe</Text></Pressable> : null}
+          {!comObservacao ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setComObservacao(true)} testID="abrir-observacao"><Text style={estilos.link}>+ Observação</Text></Pressable> : null}
+        </View>
+      ) : null}
       </Quadro>
       <Quadro titulo="Valor e data">
-      <CampoValor semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      {(() => {
+        const campoValor = <CampoValor baixo semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+        if (varias) return campoValor
+        return (
+          <View style={estilos.parcelaLinha}>
+            <View style={{ flex: 1 }}>{campoValor}</View>
+            <View style={{ flex: 1.2 }}>
+              {aPagar
+                ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
+                : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
+            </View>
+          </View>
+        )
+      })()}
       {aPagar && !despesa ? (
-        <Campo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
+        <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}
       {varias ? (
         <>
@@ -198,45 +218,44 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
               <Text style={estilos.titulo}>Parcela {i + 1} de {linhasDeParcela.length}</Text>
               <View style={estilos.parcelaLinha}>
                 <View style={{ flex: 1 }}>
-                  <CampoData semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
+                  <CampoData baixo semRolar rotulo="Vencimento" valor={linha.vencimento} onChange={(texto) => mudarLinha(i, 'vencimento', texto)} erro={formulario.erros[`parcela${i}vencimento`]} dica="" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <CampoValor semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
+                  <CampoValor baixo semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarLinha(i, 'valor', texto)} erro={formulario.erros[`parcela${i}valor`]} />
                 </View>
               </View>
             </View>
           ))}
           <Text style={[estilos.soma, conferencia.bate ? estilos.somaOk : estilos.somaErro]}>{conferencia.texto}</Text>
+          <Text style={estilos.detalhe}>O mês de referência de cada parcela é o mês do vencimento dela.</Text>
         </>
-      ) : aPagar ? (
-        <CampoData semRolar rotulo="Data de vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} />
       ) : (
-        <CampoData semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} />
-      )}
-      {varias ? <Text style={estilos.detalhe}>O mês de referência de cada parcela é o mês do vencimento dela.</Text> : <View style={{ gap: 6 }}>
-        <Text style={estilos.rotuloMes}>Mês de referência</Text>
-        <View style={estilos.navegadorMes}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => setMesEscolhido(somarMeses(mes, -1))} hitSlop={8} style={estilos.seta} testID="referencia-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
-          <Text style={[estilos.nomeMes, { flex: 1 }]}>{`Ref.: ${nomeDoMes(mes)}`}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => setMesEscolhido(somarMeses(mes, 1))} hitSlop={8} style={estilos.seta} testID="referencia-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
+        <View style={{ gap: 2 }}>
+          <Text style={estilos.rotuloMes}>Mês de referência</Text>
+          <View style={estilos.navegadorMes}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => setMesEscolhido(somarMeses(mes, -1))} hitSlop={8} style={estilos.seta} testID="referencia-anterior"><Text style={estilos.setaTexto}>‹</Text></Pressable>
+            <Text style={[estilos.nomeMes, { flex: 1 }]}>{nomeDoMes(mes)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => setMesEscolhido(somarMeses(mes, 1))} hitSlop={8} style={estilos.seta} testID="referencia-seguinte"><Text style={estilos.setaTexto}>›</Text></Pressable>
+          </View>
+          {formulario.erros.mesReferencia ? <Text style={estilos.erroTexto}>{formulario.erros.mesReferencia}</Text> : null}
         </View>
-        <Text style={estilos.detalhe}>O mês a que a despesa se refere, mesmo que o pagamento seja em outro. Sem mexer, acompanha a data.</Text>
-        {formulario.erros.mesReferencia ? <Text style={estilos.erroTexto}>{formulario.erros.mesReferencia}</Text> : null}
-      </View>}
+      )}
       </Quadro>
       {!despesa ? (
         <Quadro titulo={exigeAnexo ? 'Conta (obrigatório)' : pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}>
           {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
-          <Text style={estilos.detalhe}>{aPagar ? 'Foto ou PDF do boleto ou da nota. O comprovante do pagamento entra na baixa, feita pelo administrador.' : 'Foto ou PDF. Se o documento ainda não chegou, pode salvar assim e anexar depois: o administrador recebe um alerta até haver um arquivo.'}</Text>
+          <Text style={estilos.detalhe}>{exigeAnexo ? 'Foto ou PDF do boleto ou da nota.' : 'Pode anexar depois.'}</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
         </Quadro>
       ) : null}
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      <Botao rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" />
       </>
       )}
-      <Botao rotulo="Cancelar" variante="fantasma" onPress={aoCancelar} />
+      <View style={estilos.parcelaLinha}>
+        <View style={{ flex: 1 }}><Botao pequeno umaLinha rotulo="Cancelar" variante="secundario" onPress={aoCancelar} /></View>
+        {precisaEscolher ? null : <View style={{ flex: 1.6 }}><Botao pequeno umaLinha rotulo="Salvar despesa" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-despesa" /></View>}
+      </View>
     </View>
   )
 }
@@ -519,7 +538,7 @@ const estilos = estilosDoTema(() => ({
   total: { ...tipografia.titulo, color: tema.tinta, fontSize: 22 },
   excluir: { ...tipografia.titulo, color: tema.perigo, fontSize: 14, textAlign: 'center', paddingVertical: 10 },
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
-  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
+  navegadorMes: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: tema.branco, borderRadius: 4, borderWidth: 1, borderColor: tema.borda, paddingHorizontal: 6, paddingVertical: 4 },
   seta: { width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   setaOff: { opacity: 0.25 },
   setaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 26, lineHeight: 28 },
@@ -537,7 +556,9 @@ const estilos = estilosDoTema(() => ({
   rotuloMes: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   filtros: { backgroundColor: tema.branco, borderRadius: 12, borderWidth: 1, borderColor: tema.borda, padding: 8, gap: 4 },
-  resposta: { minHeight: 42, borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+  faixaPagamento: { flexDirection: 'row', borderWidth: 1, borderColor: tema.primaria, borderRadius: 4, overflow: 'hidden', backgroundColor: tema.branco },
+  resposta: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  divisa: { borderLeftWidth: 1, borderLeftColor: tema.primaria },
   respostaMarcada: { backgroundColor: tema.primaria },
   respostaTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textAlign: 'center' },
   quadroDoMes: { backgroundColor: tema.branco, borderRadius: 8, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },

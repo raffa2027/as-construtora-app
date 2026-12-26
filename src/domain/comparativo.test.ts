@@ -11,7 +11,7 @@ import { estruturaVazia } from '@/domain/estrutura'
 import { aprovarOrcamentos, enviarParaAprovacao, itemProprio, orcamentoAberto, salvarOrcamento } from '@/domain/orcamento'
 import { aprovarPedidos, enviarPedido, salvarMaterial, salvarPedido } from '@/domain/pedidos'
 import { registrarRecebimento } from '@/domain/recebimentos'
-import { htmlDoComparativo, textoDoComparativo } from '@/domain/relatorioComparativo'
+import { htmlDoComparativo } from '@/domain/relatorioComparativo'
 import type { ArquivoRevisao, BaseDados, Etapa, ItemPedido, Pessoa, Relogio } from '@/domain/tipos'
 
 const ATIVIDADES = [{ id: 'at-1', nome: 'Alvenaria' }, { id: 'at-2', nome: 'Reboco' }]
@@ -115,13 +115,12 @@ describe('orçado × realizado', () => {
     expect(situacaoDoGasto(1000, 0)).toBe('sem_gasto')
   })
 
-  it('gera o documento e o texto com a nota do que está de fora', () => {
+  it('gera o documento com a nota do que está de fora', () => {
     const { base } = comRecebimento()
     const obra = base.obras[0]!
     const html = htmlDoComparativo(base, obra, '2026-12-10')
     expect(html).toContain('Fundação')
     expect(html).toContain('Empreitadas')
-    expect(textoDoComparativo(base, obra, '2026-12-10')).toContain('TOTAL: orçado')
   })
 
   it('mão de obra por contrato: o engenheiro propõe, o administrador aprova e paga, e o comparativo mostra orçado, contratado e pago', () => {

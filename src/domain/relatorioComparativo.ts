@@ -26,15 +26,3 @@ export function htmlDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string
     <p class="fino">Em estoque, ainda não usado em etapa: ${formatarMoeda(c.emEstoque)}. Orçamento total aprovado da obra, com mão de obra e empreitadas: ${formatarMoeda(c.orcamentoTotal)}.</p>`
   return documento(`Orçado x realizado - ${obra.nome}`, corpo)
 }
-
-export function textoDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string): string {
-  const c = comparativoDaObra(base, obra.id)
-  const linhas = c.linhas.map((linha) => `${linha.etapa.nome}: orçado ${formatarMoeda(linha.orcado)} · realizado ${formatarMoeda(linha.realizado)} · diferença ${diferenca(linha.diferenca)} (${percentual(linha.percentual)}) — material ${formatarMoeda(linha.materialRealizado)}/${formatarMoeda(linha.materialOrcado)}, empreitadas: orçado ${formatarMoeda(linha.empreitadaOrcada)}, contratado ${formatarMoeda(linha.empreitadaContratada)}, pago ${formatarMoeda(linha.empreitadaPaga)}, diárias ${formatarMoeda(linha.diariaPaga)}/${formatarMoeda(linha.diariaOrcada)}`)
-  return [
-    `Orçado × realizado: ${obra.nome}`, `${nomeDaEmpresa(base)} · ${formatarDataIso(emitidoEm)}`, '', NOTA_DO_COMPARATIVO, '', ...linhas, '',
-    `TOTAL: orçado ${formatarMoeda(c.orcado)} · realizado ${formatarMoeda(c.realizado)} · diferença ${diferenca(c.diferenca)} (${percentual(c.percentual)})`,
-    `Material comprado: ${formatarMoeda(c.compras.total)} · pago ${formatarMoeda(c.compras.pago)} · falta pagar ${formatarMoeda(c.compras.aPagar)}`,
-    ...(c.posObra > 0 ? [`Material de pós-obra (fora das etapas): ${formatarMoeda(c.posObra)}`] : []),
-    `Em estoque, ainda não usado: ${formatarMoeda(c.emEstoque)}`,
-  ].join('\n')
-}

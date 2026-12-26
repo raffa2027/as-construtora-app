@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { compartilharTexto, gerarPdf } from '@/dados/pdf'
+import { gerarPdf } from '@/dados/pdf'
 import { comparativoDaObra, ROTULO_GASTO, type LinhaDoComparativo, type SituacaoDoGasto } from '@/domain/comparativo'
 import { formatarMoeda } from '@/domain/datas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -10,7 +10,7 @@ import { semGritar } from '@/domain/nomes'
 import { podeVerOrcamento } from '@/domain/orcamento'
 import { podeVerPedido } from '@/domain/pedidos'
 import { obrasVisiveis } from '@/domain/permissoes'
-import { htmlDoComparativo, NOTA_DO_COMPARATIVO, textoDoComparativo } from '@/domain/relatorioComparativo'
+import { htmlDoComparativo, NOTA_DO_COMPARATIVO } from '@/domain/relatorioComparativo'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Tela } from '@/ui/componentes'
@@ -77,28 +77,19 @@ function Etapa({ linha }: { linha: LinhaDoComparativo }) {
   )
 }
 
-/** Orçado × realizado da obra na tela, com as formas de enviar o documento (PDF ou texto). */
+/** Orçado × realizado da obra na tela, com o documento em PDF. */
 export function ComparativoDaObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = useFormulario()
   const router = useRouter()
   const [explicando, setExplicando] = useState(false)
   const [gerando, setGerando] = useState(false)
-  const [aviso, setAviso] = useState<{ tom: 'info' | 'erro'; texto: string } | null>(null)
+  const [aviso, setAviso] = useState<{ tom: 'erro'; texto: string } | null>(null)
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Orçado × realizado"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   if (!podeVerOrcamento(base, usuario.id, obraId) || !podeVerPedido(base, usuario.id, obraId)) return <SemPermissao />
   const hoje = hojeLocal()
   const c = comparativoDaObra(base, obra.id)
-
-  async function enviarTexto() {
-    setAviso(null)
-    try {
-      if ((await compartilharTexto(textoDoComparativo(base!, obra!, hoje))) === 'copiado') setAviso({ tom: 'info', texto: 'Texto copiado. Cole no WhatsApp ou onde quiser.' })
-    } catch {
-      setAviso({ tom: 'erro', texto: 'Não foi possível compartilhar.' })
-    }
-  }
 
   async function enviarPdf() {
     setAviso(null)
@@ -124,10 +115,7 @@ export function ComparativoDaObra({ obraId }: { obraId: string }) {
       rodape={(
         <View style={{ gap: 8 }}>
           {aviso ? <Faixa tom={aviso.tom} texto={aviso.texto} /> : null}
-          <View style={estilos.botoes}>
-            <View style={estilos.botao}><Botao rotulo={gerando ? 'Gerando…' : 'Visualizar PDF'} onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf-comparativo" /></View>
-            <View style={estilos.botao}><Botao rotulo="Enviar texto" variante="secundario" onPress={() => void enviarTexto()} /></View>
-          </View>
+          <Botao rotulo={gerando ? 'Gerando…' : 'Visualizar PDF'} onPress={() => void enviarPdf()} desabilitado={gerando} testID="enviar-pdf-comparativo" />
         </View>
       )}
     >
@@ -188,6 +176,4 @@ const estilos = estilosDoTema(() => ({
   informacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   recuo: { paddingLeft: 26 },
   nome: { flex: 1, fontSize: 13 },
-  botoes: { flexDirection: 'row', gap: 8 },
-  botao: { flex: 1 },
 }))

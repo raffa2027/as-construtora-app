@@ -1,6 +1,5 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
-import { semGritar } from '@/domain/nomes'
-import { ritmoDaObra, type RitmoDaObra } from '@/domain/andamento'
+import type { RitmoDaObra } from '@/domain/andamento'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import type { StatusEmpreendimento } from '@/domain/tipos'
@@ -109,54 +108,6 @@ export function Barra({ valor, ritmo = 'em_dia' }: { valor: number; ritmo?: Ritm
   )
 }
 
-export function CartaoObra({ nome, status, local, executado, previsto = null, rodape, avisos, concluida, onPress, testID }: {
-  nome: string
-  status: StatusEmpreendimento
-  local: string
-  /** Percentual executado. Nulo quando não há lançamento. */
-  executado: number | null
-  /** O que o cronograma previa até hoje; decide a cor da barra. */
-  previsto?: number | null
-  rodape?: string
-  avisos?: { texto: string; tom: Tom }[]
-  /** Filete cinza, para diferenciar das obras em andamento. */
-  concluida?: boolean
-  onPress: () => void
-  testID?: string
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${nome}, ${STATUS_DA_OBRA[status].nome}`}
-      testID={testID}
-      onPress={onPress}
-      style={({ pressed }) => [estilos.cartao, pressed && { opacity: 0.7 }]}
-    >
-      {/* O nome tem a faixa só para ele: aparece inteiro e separa uma obra da outra. */}
-      <View style={[estilos.faixaDoNome, concluida && estilos.faixaDeConcluida]}>
-        <Text style={estilos.nome}>{semGritar(nome)}</Text>
-      </View>
-      <View style={estilos.corpo}>
-        <View style={estilos.linhaDoCartao}>
-          <Etiqueta texto={STATUS_DA_OBRA[status].nome} tom={STATUS_DA_OBRA[status].tom} />
-          {local ? <Text style={estilos.detalhe}>{local}</Text> : null}
-        </View>
-        {executado === null ? null : (
-          <View style={estilos.cabeca}>
-            <View style={{ flex: 1 }}><Barra valor={executado} ritmo={ritmoDaObra(executado, previsto)} /></View>
-            <Text style={estilos.linhaTitulo}>{executado.toFixed(2).replace('.', ',')}%</Text>
-          </View>
-        )}
-        {rodape || avisos?.length ? (
-          <View style={estilos.linhaDoCartao}>
-            {rodape ? <Text style={estilos.detalhe}>{rodape}</Text> : null}
-            {avisos?.map((aviso) => <Etiqueta key={aviso.texto} texto={aviso.texto} tom={aviso.tom} />)}
-          </View>
-        ) : null}
-      </View>
-    </Pressable>
-  )
-}
 
 const estilos = estilosDoTema(() => ({
   etiqueta: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 0 },

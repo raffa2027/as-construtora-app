@@ -1,7 +1,7 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { usePathname } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useFocusEffect, usePathname } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
@@ -118,6 +118,13 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
   }, [])
   // Sem escolha da pessoa, o celular começa recolhido para sobrar espaço para as obras.
   const recolhido = escolha ?? !largo
+
+  // No celular, quem volta para a tela encontra o menu aberto. Não grava: a tela aberta por um item continua recolhida.
+  const jaEsteveNaTela = useRef(false)
+  useFocusEffect(useCallback(() => {
+    if (jaEsteveNaTela.current && !largo) setEscolha(false)
+    jaEsteveNaTela.current = true
+  }, [largo]))
 
   // Grupos: o da tela em que a pessoa está começa aberto; o que ela abrir ou fechar fica lembrado. O menu da obra e o inicial lembram à parte.
   const caminho = usePathname()

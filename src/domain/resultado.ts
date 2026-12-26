@@ -43,6 +43,8 @@ const ehTerreno = (base: BaseDados, categoriaId: string) => {
   return base.gruposDespesa.find((item) => item.id === grupoId)?.nome.trim().toLowerCase() === 'terreno'
 }
 
+export const obraConcluida = (obra: { status: string }) => obra.status === 'OBRA CONCLUÍDA' || obra.status === 'EMPREENDIMENTO FINALIZADO'
+
 /**
  * Resultado da obra e de cada apartamento. Só com a obra concluída e todas as unidades com área privativa.
  * Receita: valor da Caixa + valor extra (sem imposto). Imposto: só sobre o valor da Caixa (RET 1% ou 4% por venda; outras obras, percentual da obra).
@@ -54,7 +56,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
   const obra = base.obras.find((item) => item.id === obraId)
   if (!obra) return { pronto: false, motivos: ['Obra não encontrada.'] }
   const motivos: string[] = []
-  if (obra.status !== 'OBRA CONCLUÍDA' && obra.status !== 'EMPREENDIMENTO FINALIZADO') motivos.push('A obra ainda não foi concluída. O resultado só aparece depois que ela for concluída.')
+  if (!obraConcluida(obra)) motivos.push('A obra ainda não foi concluída. O resultado só aparece depois que ela for concluída.')
   const unidades = base.unidades.filter((item) => item.obraId === obraId)
   if (unidades.length === 0) motivos.push('A obra não tem unidades cadastradas.')
   const semArea = unidades.filter((item) => !(typeof item.area === 'number' && item.area > 0))

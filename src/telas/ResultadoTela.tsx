@@ -5,7 +5,7 @@ import { formatarMoeda, formatarNumero } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { hojeLocal } from '@/telas/hoje'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
-import { resultadoCompleto, type CenarioDoResultado, type ResultadoDaUnidade } from '@/domain/resultado'
+import { obraConcluida, resultadoCompleto, type CenarioDoResultado, type ResultadoDaUnidade } from '@/domain/resultado'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { QuadroDoPainel } from '@/ui/painelDaObra'
@@ -28,7 +28,7 @@ export function ResultadoTela() {
   const [abertas, setAbertas] = useState<string[]>([])
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
-  const obras = base.obras.filter((obra) => base.unidades.some((item) => item.obraId === obra.id))
+  const obras = base.obras.filter(obraConcluida)
   const escolhida = obras.find((item) => item.id === obraId) ?? obras[0]
   const completo = escolhida ? resultadoCompleto(base, escolhida.id) : null
   const gerarPdf = async () => {
@@ -42,9 +42,9 @@ export function ResultadoTela() {
     <Tela titulo="Resultado das obras" subtitulo="Obras concluídas" tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="alerta" texto={formulario.erro} /> : null}
-        {obras.length === 0 ? <Faixa texto="Nenhuma obra com unidades cadastradas." /> : (
+        {obras.length === 0 ? <Faixa texto="Nenhuma obra concluída." /> : (
           <>
-            {obras.length > 1 ? <Seletor rotulo="Obra" valor={escolhida?.id ?? null} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} /> : null}
+            <Seletor rotulo="Obra" valor={escolhida?.id ?? null} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={(valor) => setObraId(valor ?? '')} />
             {completo && !completo.pronto ? (
               <View style={{ gap: 6 }}>{completo.motivos.map((motivo) => <Faixa key={motivo} tom="alerta" texto={motivo} />)}</View>
             ) : null}

@@ -60,6 +60,14 @@ describe('despesas da obra', () => {
     expect(corrigida.base.despesas.at(-1)!.diaria).toBeUndefined()
   })
 
+  it('a diária de pós-obra não pede etapa nem guarda a que vier', () => {
+    const { base, admin } = cenario()
+    const concluida: BaseDados = { ...base, obras: base.obras.map((o) => (o.id === 'obra-1' ? { ...o, status: 'OBRA CONCLUÍDA' as const } : o)) }
+    const r = salvarDespesa(concluida, admin, 'obra-1', null, { ...entrada, categoriaId: 'c1', diaria: true, recebedor: 'Zé', etapaId: null }, relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.despesas.at(-1)).toMatchObject({ diaria: true, posObra: true, etapaId: null })
+  })
+
   it('o engenheiro lança com categoria; categoria de empresa ou inexistente é recusada; valor e data obrigatórios', () => {
     const { base, eng } = cenario()
     expect(salvarDespesa(base, eng, 'obra-1', null, { ...entrada, ...pago }, relogio).ok).toBe(true)

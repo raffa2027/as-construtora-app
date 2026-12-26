@@ -107,7 +107,7 @@ export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoD
     const empreitadaPaga = daEtapa?.pago ?? 0
     const diariaOrcada = arredondar(item.grupos.reduce((soma, grupo) => soma + (grupo.vigente ? diariasDoOrcamento(grupo.vigente) : 0), 0))
     // Conta a pagar ainda não é gasto; o que o engenheiro pagou do bolso já é.
-    const diariaPaga = arredondar(base.despesas.filter((despesa) => despesa.obraId === obraId && despesa.etapaId === item.etapa.id && despesa.diaria && despesa.situacao !== 'a_pagar').reduce((soma, despesa) => soma + despesa.valor, 0))
+    const diariaPaga = arredondar(base.despesas.filter((despesa) => despesa.obraId === obraId && despesa.etapaId === item.etapa.id && despesa.diaria && !despesa.posObra && !despesa.atendimentoId && despesa.situacao !== 'a_pagar').reduce((soma, despesa) => soma + despesa.valor, 0))
     const orcado = arredondar(materialOrcado + empreitadaOrcada + diariaOrcada)
     const realizado = arredondar(gasto.total + empreitadaPaga + diariaPaga)
     return {

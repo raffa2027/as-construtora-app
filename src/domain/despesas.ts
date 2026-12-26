@@ -120,6 +120,14 @@ export function nomesDeDiaria(base: Pick<BaseDados, 'despesas'>, obraId: string,
   return nomes.slice(0, limite)
 }
 
+/** A diária é de pós-obra quando a obra já foi concluída, quando pertence a um atendimento ou quando a despesa já nasceu pós-obra. */
+export function diariaDePosObra(base: Pick<BaseDados, 'obras'>, obraId: string, atendimentoId: string | null | undefined, despesa?: Pick<Despesa, 'posObra'> | null): boolean {
+  if (atendimentoId) return true
+  if (despesa) return Boolean(despesa.posObra)
+  const obra = base.obras.find((item) => item.id === obraId)
+  return obra?.status === 'OBRA CONCLUÍDA' || obra?.status === 'EMPREENDIMENTO FINALIZADO'
+}
+
 export const contaAPagar = (despesa: Pick<Despesa, 'situacao'>) => despesa.situacao === 'a_pagar'
 
 export function salvarDespesa(base: BaseDados, autorId: string, obraId: string | null, despesaId: string | null, entrada: EntradaDespesa, relogio: Relogio): Resultado {
@@ -159,7 +167,9 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const diaria = !empresa && Boolean(entrada.diaria)
   const recebedor = entrada.recebedor.trim().replace(/\s+/g, ' ')
   if (diaria && !recebedor) erros.recebedor = 'Diga quem recebeu a diária.'
-  if (diaria && !entrada.etapaId) erros.etapaId = 'Escolha a etapa da diária.'
+  // Diária de pós-obra não tem etapa: não se compara com o orçamento da obra.
+  const semEtapa = diaria && diariaDePosObra(base, obraId!, entrada.atendimentoId, atual)
+  if (diaria && !semEtapa && !entrada.etapaId) erros.etapaId = 'Escolha a etapa da diária.'
   if (!atual && pagador && !diaria && !recebedor) erros.recebedor = 'Diga quem recebeu o pagamento.'
   if (pagador && !corrige && obraId && dataValida(dataBase) && Number.isFinite(entrada.valor) && entrada.valor > 0 && !erros.tipo) {
     const limite = limiteMensalDoEngenheiro(base, obraId)
@@ -194,7 +204,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const comum = {
     categoriaId: entrada.categoriaId, recebedor,
     ...(diaria ? { diaria: true as const } : {}),
-    etapaId: empresa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
+    etapaId: empresa || semEtapa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
     ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
     ...(!empresa && entrada.atendimentoId ? { atendimentoId: entrada.atendimentoId } : {}),
   }

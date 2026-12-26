@@ -9,7 +9,7 @@ import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mas
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
   anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
-  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, type FiltroDeDespesas,
+  mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, tituloDaDespesa, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, diariaDePosObra, type FiltroDeDespesas,
 } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
@@ -59,6 +59,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const atendimentosPosObra = obraId ? atendimentosDaObra(base, obraId) : []
   const jaReceberam = diaria && obraId ? nomesDeDiaria(base, obraId) : []
+  const diariaSemEtapa = Boolean(diaria && obraId && diariaDePosObra(base, obraId, atendimentoId, despesa))
   const grupos = gruposOrdenados(base)
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
   const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
@@ -184,7 +185,7 @@ function FormularioDespesa({ base, obraId, despesa, aoConcluir, aoCancelar }: { 
         </View>
       ) : null}
       {obraId && atendimentosPosObra.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
-      {obraId ? <Seletor rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
+      {obraId && !diariaSemEtapa ? <Seletor rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
       <Campo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
       </Quadro>
       <Quadro titulo="Valor e data">
@@ -478,7 +479,7 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
               {despesa.diaria ? <Text style={estilos.detalhe}>Pagamento de diária</Text> : null}
               {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
               {despesa.pagoPorEngenheiro ? <Text style={estilos.detalhe}>Paga por {despesa.pagoPorEngenheiro.nome}, do bolso. {despesa.reembolso?.situacao === 'reembolsada' ? `Reembolsada em ${formatarDataIso(despesa.reembolso.data ?? '')}${despesa.reembolso.porNome ? ` por ${despesa.reembolso.porNome}` : ''}.` : 'Reembolso pendente.'}</Text> : null}
-              {obraId ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
+              {obraId && !(despesa.diaria && despesa.posObra) ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
               {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
               <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
             </View>

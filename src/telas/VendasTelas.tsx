@@ -1,6 +1,6 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
-import { useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
@@ -8,7 +8,7 @@ import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pessoa'
-import { obrasVisiveis } from '@/domain/permissoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
   anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, definirAliquotaDoRet, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
@@ -626,8 +626,33 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
   const [motivoDesistencia, setMotivoDesistencia] = useState('')
   const [tipoDoc, setTipoDoc] = useState<string>(TIPOS_DE_DOCUMENTO_DA_VENDA[0])
+  // Corretores que já existiam quando se abriu o cadastro: na volta, o que for novo é escolhido.
+  const antesDoCadastro = useRef<{ ids: string[]; vendaId: string | null } | null>(null)
+  useFocusEffect(useCallback(() => {
+    const antes = antesDoCadastro.current
+    if (!antes || !usuario) return
+    antesDoCadastro.current = null
+    const novo = base.pessoas.find((item) => item.papeis.includes('CORRETOR') && !antes.ids.includes(item.id))
+    if (!novo) return
+    if (antes.vendaId) escolherCorretor(antes.vendaId, novo.id)
+    else setCorretorId(novo.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base]))
   if (!usuario) return null
   const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
+  function escolherCorretor(vendaId: string, escolhido: string) {
+    // O percentual do cadastro do corretor vem junto, também no campo da comissão.
+    const percentual = base.pessoas.find((item) => item.id === escolhido)?.comissaoPercentual
+    void formulario.executar(definirCorretorDaVenda(base, usuario!.id, vendaId, escolhido), 'ficar').then((ok) => { if (ok) setComissao((a) => ({ ...a, percentual: percentual != null ? formatarNumero(percentual) : '' })) })
+  }
+  const perfil = base.perfis.find((item) => item.id === usuario.perfilId)
+  const permiteParceiro = (acao: 'ver' | 'lancar') => Boolean(perfil) && pode(usuario, perfil!, base.overridesPermissao, base.revogacoesDocumento, 'fornecedores', acao)
+  const botaoDeCorretor = (vendaId: string | null) => (permiteParceiro('ver') && permiteParceiro('lancar') ? (
+    <Pressable accessibilityRole="button" hitSlop={8} testID="incluir-corretor" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+      onPress={() => { antesDoCadastro.current = { ids: corretores.map((item) => item.id), vendaId }; router.push('/cadastros/pessoas/nova?corretor=1') }}>
+      <Text style={[ficha.forte, { textDecorationLine: 'underline' }]}>+ Incluir corretor</Text>
+    </Pressable>
+  ) : null)
 
   if (!venda) {
     if (parte === 'documentos') return <View style={ficha.bloco}><Text style={estilos.detalhe}>Os documentos da venda ficam disponíveis depois que a venda for iniciada. A matrícula e o laudo estão na aba Imóvel.</Text></View>
@@ -636,9 +661,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         <Text style={estilos.detalhe}>A reserva é só uma informação e é opcional. Dá para registrar uma pré-reserva ou começar a venda direto, quando ela acontecer.</Text>
         {!podeLancar ? <Faixa texto="Seu perfil só consulta as vendas." /> : (
           <View style={{ gap: 10 }}>
-            {corretores.length === 0 ? <Faixa texto="Ainda não há corretor cadastrado. Cadastre em Cadastros > Parceiros, tipo Corretor." /> : null}
-            {corretores.length === 0 ? <Botao pequeno rotulo="Cadastrar corretor" variante="secundario" onPress={() => router.push('/cadastros/pessoas/nova')} /> : null}
             <Seletor rotulo="Corretor (pode ficar para depois)" valor={corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={setCorretorId} erro={formulario.erros.corretorId} />
+            {botaoDeCorretor(null)}
             <Campo rotulo="Nome do interessado ou comprador" valor={interessado} onChange={setInteressado} erro={formulario.erros.interessado} />
             <Campo rotulo="Observação" valor={observacao} onChange={setObservacao} multilinha />
             <Botao rotulo="Iniciar a venda" desabilitado={formulario.salvando} testID="iniciar-venda" onPress={() => void formulario.executar(iniciarVenda(base, usuario.id, unidade.id, { corretorId, interessado, observacao }, relogio), 'ficar')} />
@@ -828,12 +852,8 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
         {(aberta ? podeLancar : admin) && !contaDaComissao ? (
           <View style={{ gap: 8 }}>
-            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => {
-              if (!valor) return
-              // O percentual do cadastro do corretor vem junto, também no campo da comissão.
-              const percentual = corretores.find((item) => item.id === valor)?.comissaoPercentual
-              void formulario.executar(definirCorretorDaVenda(base, usuario.id, venda.id, valor), 'ficar').then((ok) => { if (ok) setComissao((a) => ({ ...a, percentual: percentual != null ? formatarNumero(percentual) : '' })) })
-            }} erro={formulario.erros.corretorId} />
+            <Seletor rotulo="Corretor da venda" valor={venda.corretorId} permitirVazio rotuloVazio="Definir depois" opcoes={corretores.map((item) => ({ valor: item.id, rotulo: nomeExibicaoPessoa(item) }))} onChange={(valor) => { if (valor) escolherCorretor(venda.id, valor) }} erro={formulario.erros.corretorId} />
+            {botaoDeCorretor(venda.id)}
             {!venda.corretorId ? <Text style={estilos.detalhe}>Sem corretor ainda. Defina antes de gerar a conta da comissão.</Text> : null}
           </View>
         ) : null}

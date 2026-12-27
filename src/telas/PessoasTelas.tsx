@@ -198,11 +198,11 @@ export function ListaPessoas() {
   )
 }
 
-export function FormularioPessoa({ pessoaId, fornecedorDePedido }: { pessoaId?: string; /** Aberto de dentro de um pedido: começa como fornecedor de material e volta para ele ao salvar. */ fornecedorDePedido?: boolean }) {
+export function FormularioPessoa({ pessoaId, fornecedorDePedido, corretorDaVenda }: { pessoaId?: string; /** Aberto de dentro de um pedido: começa como fornecedor de material e volta para ele ao salvar. */ fornecedorDePedido?: boolean; /** Aberto de dentro de uma venda: começa como corretor e volta para ela ao salvar. */ corretorDaVenda?: boolean }) {
   const formulario = useFormulario()
   const { base, usuario, perfil } = formulario
   const pessoa = base?.pessoas.find((item) => item.id === pessoaId)
-  const [rascunho, setRascunho] = useState<RascunhoPessoa>(() => (pessoa ? pessoaParaRascunho(pessoa) : fornecedorDePedido ? { ...rascunhoVazio(), papeis: ['MATERIAL'], tipoPessoa: 'EMPRESA' } : rascunhoVazio()))
+  const [rascunho, setRascunho] = useState<RascunhoPessoa>(() => (pessoa ? pessoaParaRascunho(pessoa) : fornecedorDePedido ? { ...rascunhoVazio(), papeis: ['MATERIAL'], tipoPessoa: 'EMPRESA' } : corretorDaVenda ? { ...rascunhoVazio(), papeis: ['CORRETOR'] } : rascunhoVazio()))
   // Parceiro novo precisa de tudo: as partes já vêm abertas.
   const [partes, setPartes] = useState<string[]>(() => (pessoaId ? [] : ['pagamento', 'atividades']))
   const verBanco = useMemo(() => {
@@ -341,7 +341,7 @@ export function FormularioPessoa({ pessoaId, fornecedorDePedido }: { pessoaId?: 
           testID="salvar-pessoa"
           onPress={() => {
             const resultado = salvarPessoa(base, usuario.id, pessoa?.id ?? null, rascunho, verBanco, relogioReal())
-            void formulario.executar(resultado, pessoa || fornecedorDePedido ? undefined : '/cadastros/pessoas')
+            void formulario.executar(resultado, pessoa || fornecedorDePedido || corretorDaVenda ? undefined : '/cadastros/pessoas')
           }}
         />
       ) : null}

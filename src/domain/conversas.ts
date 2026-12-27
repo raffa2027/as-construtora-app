@@ -76,14 +76,22 @@ export function mensagensDaConversa(base: BaseDados, conversaId: string): Mensag
   return base.mensagens.filter((item) => item.conversaId === conversaId).sort((a, b) => a.criadaEm.localeCompare(b.criadaEm) || a.id.localeCompare(b.id))
 }
 
-export type MensagemNaTela = { mensagem: MensagemConversa; texto: string; anexos: AnexoRecebimento[]; apagadaPor: string | null; conteudoMantido: boolean }
+export type MensagemNaTela = { mensagem: MensagemConversa; texto: string; anexos: AnexoRecebimento[]; apagadaPor: string | null; conteudoMantido: boolean; /** Apagada só na tela de quem lê: o outro continua vendo. */ ocultaParaMim: boolean }
+
+/** A marca de "apaguei só para mim" fica junto das leituras, que são de cada pessoa. */
+const marcaDeOculta = (mensagemId: string) => `${mensagemId}:oculta`
+export const ocultaPara = (base: Pick<BaseDados, 'leiturasConversa'>, usuarioId: string, mensagemId: string): boolean =>
+  base.leiturasConversa.some((item) => item.id === `${usuarioId}:${marcaDeOculta(mensagemId)}`)
 
 /** O que a pessoa vê: a mensagem apagada vira "apagada" para todos, menos para o administrador, que continua vendo o original. */
 export function mensagemParaOLeitor(base: BaseDados, usuarioId: string, mensagem: MensagemConversa): MensagemNaTela {
-  if (!mensagem.apagada) return { mensagem, texto: mensagem.texto, anexos: mensagem.anexos, apagadaPor: null, conteudoMantido: false }
+  if (!mensagem.apagada) {
+    const oculta = ocultaPara(base, usuarioId, mensagem.id)
+    return { mensagem, texto: mensagem.texto, anexos: mensagem.anexos, apagadaPor: null, conteudoMantido: oculta, ocultaParaMim: oculta }
+  }
   const administrador = base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral ?? false
   const original = administrador ? base.mensagensApagadas.find((item) => item.id === mensagem.id) : undefined
-  return { mensagem, texto: original?.texto ?? '', anexos: original?.anexos ?? [], apagadaPor: mensagem.apagada.porNome, conteudoMantido: Boolean(original) }
+  return { mensagem, texto: original?.texto ?? '', anexos: original?.anexos ?? [], apagadaPor: mensagem.apagada.porNome, conteudoMantido: Boolean(original), ocultaParaMim: false }
 }
 
 export function resumosDasConversas(base: BaseDados, usuarioId: string, obraId: string): ResumoDaConversa[] {
@@ -211,7 +219,10 @@ export function arquivarObraNasConversas(base: BaseDados, usuarioId: string, obr
   return { ...base, leiturasConversa: existe ? base.leiturasConversa.map((item) => (item.id === id ? nova : item)) : [...base.leiturasConversa, nova] }
 }
 
-/** Quem escreveu, ou o administrador, apaga. O texto e os anexos somem para todos; o original fica guardado para o administrador. */
+/**
+ * Quem escreveu, ou o administrador, apaga. O texto e os anexos somem para todos; o original fica guardado para o administrador.
+ * Na conversa direta, o que o administrador recebeu é apagado só para ele: quem escreveu continua vendo.
+ */
 export function apagarMensagem(base: BaseDados, autorId: string, mensagemId: string, relogio: Relogio): Resultado {
   const autor = base.usuarios.find((item) => item.id === autorId)
   const mensagem = base.mensagens.find((item) => item.id === mensagemId)
@@ -219,6 +230,12 @@ export function apagarMensagem(base: BaseDados, autorId: string, mensagemId: str
   if (mensagem.apagada) return { ok: false, erro: 'Esta mensagem já foi apagada.' }
   if (mensagem.remetenteId !== autorId && !autor.administradorGeral) return { ok: false, erro: 'Só quem escreveu ou o administrador apaga a mensagem.' }
   if (!conversaDaChave(base, autorId, mensagem.obraId, mensagem.tipo === 'grupo' ? 'grupo' : mensagem.participantes.find((id) => id !== autorId) ?? '')) return { ok: false, erro: SEM_ACESSO_CONVERSA }
+  if (mensagem.tipo === 'direta' && mensagem.remetenteId !== autorId) {
+    if (ocultaPara(base, autorId, mensagem.id)) return { ok: false, erro: 'Esta mensagem já foi apagada.' }
+    const conversaId = marcaDeOculta(mensagem.id)
+    const marca = { id: `${autorId}:${conversaId}`, conversaId, obraId: mensagem.obraId, usuarioId: autorId, ate: relogio.agora() }
+    return { ok: true, id: mensagem.id, base: { ...base, leiturasConversa: [...base.leiturasConversa, marca] } }
+  }
   const apagada = { ...mensagem, texto: '', anexos: [], apagada: { em: relogio.agora(), porId: autor.id, porNome: autor.nome } }
   return {
     ok: true, id: mensagem.id,

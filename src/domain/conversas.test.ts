@@ -129,4 +129,21 @@ describe('conversas da obra', () => {
     expect(alerta?.detalhe).toContain('Obra o1')
     expect(mensagensDaConversa(a.base, 'o1:grupo')).toHaveLength(1)
   })
+
+  it('na direta, o que o administrador recebeu some só para ele; no grupo, some para todos', () => {
+    const { base, admin } = cenario()
+    const direta = enviarMensagem(base, 'yuri', 'o1', admin, { texto: 'para você' }, relogio)
+    if (!direta.ok) throw new Error(direta.erro)
+    const apagou = apagarMensagem(direta.base, admin, direta.id!, relogio)
+    if (!apagou.ok) throw new Error(apagou.erro)
+    const mensagem = apagou.base.mensagens.find((item) => item.id === direta.id)!
+    expect([mensagemParaOLeitor(apagou.base, admin, mensagem).ocultaParaMim, mensagemParaOLeitor(apagou.base, 'yuri', mensagem)]).toMatchObject([true, { texto: 'para você', ocultaParaMim: false }])
+    expect(apagarMensagem(apagou.base, admin, direta.id!, relogio).ok).toBe(false)
+
+    const grupo = enviarMensagem(base, 'yuri', 'o1', 'grupo', { texto: 'no grupo' }, relogio)
+    if (!grupo.ok) throw new Error(grupo.erro)
+    const noGrupo = apagarMensagem(grupo.base, admin, grupo.id!, relogio)
+    if (!noGrupo.ok) throw new Error(noGrupo.erro)
+    expect(mensagemParaOLeitor(noGrupo.base, 'enc', noGrupo.base.mensagens.find((item) => item.id === grupo.id)!)).toMatchObject({ texto: '', apagadaPor: expect.any(String) })
+  })
 })

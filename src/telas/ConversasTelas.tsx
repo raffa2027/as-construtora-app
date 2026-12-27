@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { arquivarObraNasConversas, mensagemParaOLeitor, obraArquivada, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa } from '@/domain/conversas'
+import { arquivarObraNasConversas, mensagemParaOLeitor, obraArquivada, naoLidasDaObra, resumosDasConversas, totalDeNaoLidas, type ResumoDaConversa, ocultaPara } from '@/domain/conversas'
 import { semGritar } from '@/domain/nomes'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis } from '@/domain/permissoes'
@@ -38,7 +38,7 @@ function ListaDeConversas({ obraId, porObra, concluida, arquivada }: { obraId: s
 
   function linha(resumo: ResumoDaConversa) {
     const ultima = resumo.ultima
-    const previa = ultima ? (ultima.apagada ? 'Mensagem apagada' : ultima.texto || (ultima.anexos.length ? 'Anexo' : '')) : 'Nenhuma mensagem ainda'
+    const previa = ultima ? (ultima.apagada || ocultaPara(base!, usuario!.id, ultima.id) ? 'Mensagem apagada' : ultima.texto || (ultima.anexos.length ? 'Anexo' : '')) : 'Nenhuma mensagem ainda'
     const quem = ultima && resumo.tipo === 'grupo' && ultima.remetenteId !== usuario!.id ? `${ultima.remetenteNome}: ` : ultima?.remetenteId === usuario!.id ? 'Você: ' : ''
     const grupo = resumo.tipo === 'grupo'
     const titulo = grupo ? (porObra ? 'Grupo da obra' : nomeDaObra) : resumo.titulo

@@ -9,7 +9,7 @@ import { AudioModule, AudioQuality, RecordingPresets, setAudioModeAsync, useAudi
 import { guardarGravacao, uriParaTocar } from '@/dados/audio'
 import { escolherFotos } from '@/dados/fotos'
 import { useUriDaFoto } from '@/dados/usarFoto'
-import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, participantesDaObra, type MensagemNaTela } from '@/domain/conversas'
+import { apagarMensagem, ocultaPara, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, participantesDaObra, type MensagemNaTela } from '@/domain/conversas'
 import { relogioReal } from '@/domain/operacoes'
 import { semGritar } from '@/domain/nomes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ImagemGuardada, MensagemConversa } from '@/domain/tipos'
@@ -184,15 +184,16 @@ function Balao({ vista, leitorId, minha, cor, mostrarNome, autor, obraId, podeAp
 }) {
   const router = useRouter()
   const { mensagem } = vista
-  // O original só volta para o administrador, e só no que outra pessoa apagou.
-  const podeRever = vista.conteudoMantido && mensagem.apagada?.porId !== leitorId
+  // O original só volta para o administrador, e só no que outra pessoa apagou ou no que ele tirou apenas da própria tela.
+  const apagada = Boolean(mensagem.apagada) || vista.ocultaParaMim
+  const podeRever = vista.conteudoMantido && (vista.ocultaParaMim || mensagem.apagada?.porId !== leitorId)
   const [revendo, setRevendo] = useState(false)
   return (
     <View style={[estilos.linhaDoBalao, minha ? { justifyContent: 'flex-end' } : null]}>
       {autor ? <Avatar nome={autor.nome} foto={autor.foto} tamanho={28} /> : null}
       <View style={[estilos.balao, minha ? estilos.meu : estilos.deOutro]}>
         {mostrarNome ? <Text style={[estilos.remetente, { color: cor.nome }]}>{mensagem.remetenteNome}</Text> : null}
-        {mensagem.apagada ? (
+        {apagada ? (
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <Text style={estilos.apagada}>{podeRever ? 'Mensagem apagada ·' : 'Mensagem apagada'}</Text>
             {podeRever ? (
@@ -202,7 +203,7 @@ function Balao({ vista, leitorId, minha, cor, mostrarNome, autor, obraId, podeAp
             ) : null}
           </View>
         ) : null}
-        {mensagem.apagada && !(podeRever && revendo) ? null : (
+        {apagada && !(podeRever && revendo) ? null : (
           <View style={{ gap: 4 }}>
             {vista.anexos.map((anexo) => (
               anexo.mime.startsWith('image/')
@@ -465,7 +466,7 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
               mostrarNome={!minha && conversa.tipo === 'grupo'}
               autor={!minha && conversa.tipo === 'grupo' ? { nome: mensagem.remetenteNome, foto: base.usuarios.find((item) => item.id === mensagem.remetenteId)?.foto ?? null } : null}
               obraId={obraId}
-              podeApagar={gravada && !mensagem.apagada && (minha || usuario.administradorGeral)}
+              podeApagar={gravada && !mensagem.apagada && !ocultaPara(base, usuario.id, mensagem.id) && (minha || usuario.administradorGeral)}
               aoApagar={() => void apagar(mensagem.id)}
             />
           )

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, formatarNumero, mascararValor } from '@/domain/datas'
+import { ehCustoDeVenda, ehCategoriaDeVenda, semCustosDeVenda } from '@/domain/custosDeVenda'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
   anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
@@ -76,7 +77,8 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const jaReceberam = diaria && obraId ? nomesDeDiaria(base, obraId) : []
   const diariaSemEtapa = Boolean(diaria && obraId && diariaDePosObra(base, obraId, atendimentoId, despesa))
   const grupos = gruposOrdenados(base)
-  const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
+  // Custo de venda se lança em Vendas. Só quem corrige um já lançado continua vendo o grupo.
+  const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa').filter((item) => !obraId || (despesa && ehCustoDeVenda(base, despesa)) || !ehCategoriaDeVenda(base, item.categoria.id))
   const opcoesGrupo = grupos.filter((grupo) => lancaveis.some((item) => item.grupo.id === grupo.id) || grupo.id === grupoEscolhido).map((grupo) => ({ valor: grupo.id, rotulo: grupo.nome }))
   const opcoesCategoria = lancaveis.filter((item) => item.grupo.id === grupoEscolhido).map(({ categoria }) => ({ valor: categoria.id, rotulo: categoria.nome }))
   if (despesa && grupoEscolhido === base.categoriasDespesa.find((item) => item.id === despesa.categoriaId)?.grupoId && !opcoesCategoria.some((item) => item.valor === despesa.categoriaId)) {
@@ -332,7 +334,7 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
   // O engenheiro só lança enquanto tiver saldo do limite no mês.
   const saldoDoMes = { limite: obraId ? limiteMensalDoEngenheiro(base, obraId) : 0, usado: obraId ? usadoNoMes(base, obraId, usuario.id, hoje.slice(0, 7)) : 0 }
   const semSaldo = Boolean(obraId) && !admin && podeLancarDespesaEm(base, usuario.id, obraId) && saldoDoMes.limite - saldoDoMes.usado <= 0.004
-  const todas = despesasDaObra(base, obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
+  const todas = despesasDaObra(semCustosDeVenda(base, obraId), obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
   const visao = obraId ? visaoDasContas(base, obraId) : 'todas'
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)

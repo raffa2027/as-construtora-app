@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { gerarPdf } from '@/dados/pdf'
 import { podeGerirCategorias } from '@/domain/categoriasDespesa'
+import { semCustosDeVenda } from '@/domain/custosDeVenda'
 import { formatarNumero } from '@/domain/datas'
 import { nomeDoMes } from '@/domain/despesas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -29,7 +30,9 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
   if (obraId && !obra) return <Tela titulo="Resumo de despesas"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  const resumo = resumoDeDespesas(base, obraId, mes)
+  // Os custos de venda são vistos em Vendas.
+  const daObra = semCustosDeVenda(base, obraId)
+  const resumo = resumoDeDespesas(daObra, obraId, mes)
   const posicao = resumo.meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? resumo.meses[posicao - 1]! : posicao === -1 ? (resumo.meses.at(-1) ?? '') : mes)
   const proximo = () => setMes(posicao >= 0 && posicao < resumo.meses.length - 1 ? resumo.meses[posicao + 1]! : posicao === -1 ? (resumo.meses[0] ?? '') : mes)
@@ -39,7 +42,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
     setErro(null)
     setGerando(true)
     try {
-      await gerarPdf(htmlDoResumo(base!, obraId, mes, hojeLocal()), obraId ? 'Resumo de despesas' : 'Despesas administrativas')
+      await gerarPdf(htmlDoResumo(daObra, obraId, mes, hojeLocal()), obraId ? 'Resumo de despesas' : 'Despesas administrativas')
     } catch {
       setErro('Não foi possível gerar o PDF neste aparelho.')
     } finally {

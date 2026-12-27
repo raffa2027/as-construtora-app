@@ -1,4 +1,5 @@
 import { categoriasParaLancar, podeGerirCategorias } from '@/domain/categoriasDespesa'
+import { ehCategoriaDeVenda } from '@/domain/custosDeVenda'
 import { formatarMoeda } from '@/domain/datas'
 import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
@@ -204,7 +205,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   }
   const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
   // Despesa nova de uma obra já concluída é pós-obra (retrabalho, garantia). Os custos de venda de uma unidade não entram.
-  const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
+  const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && !ehCategoriaDeVenda(base, entrada.categoriaId) && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
   // Material avulso: cada material com quantidade, valor e destino. Despesas antigas, lançadas sem isso, continuam podendo ser corrigidas.
   const pedeMateriais = !empresa && !(atual?.unidadeId ?? entrada.unidadeId) && entrada.categoriaId === ID_CATEGORIA_MATERIAL_AVULSO && (!atual || Boolean(atual.materiais) || (entrada.materiais?.length ?? 0) > 0)
   const materiais: MaterialAvulso[] = []

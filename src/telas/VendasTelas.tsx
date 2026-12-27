@@ -15,6 +15,7 @@ import {
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
+import { custosGeraisDeVenda } from '@/domain/custosDeVenda'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
@@ -75,6 +76,11 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
             <Text style={estilos.configuracoes}>Configurações de vendas (etapas, juros e multa) ›</Text>
           </Pressable>
         ) : null}
+        {ehAdministrador(base, usuario.id) ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/vendas/custos-gerais`)} hitSlop={8} testID="abrir-custos-gerais" style={ficha.bloco}>
+            <Text style={estilos.configuracoes}>Custos gerais de venda ›</Text>
+          </Pressable>
+        ) : null}
         {linhas.length === 0 ? <View style={ficha.bloco}><Faixa texto="Esta obra ainda não tem unidades cadastradas. Cadastre os apartamentos em Dados da obra." /></View> : <SecaoDaFicha titulo="Unidades" direita={String(linhas.length)} />}
         {linhas.map((linha) => (
           <Pressable
@@ -95,6 +101,23 @@ export function VendasDaObra({ obraId }: { obraId: string }) {
             <Text style={estilos.abrirUnidade}>›</Text>
           </Pressable>
         ))}
+      </View>
+    </Tela>
+  )
+}
+
+/** Gastos de venda que não são de um apartamento. Só o administrador. */
+export function CustosGeraisDeVendaTela({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useFormulario()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
+  const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
+  if (!obra) return <Tela titulo="Custos gerais de venda"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
+  if (!ehAdministrador(base, usuario.id)) return <SemPermissao />
+  return (
+    <Tela titulo="Custos gerais de venda" tituloMenor subtitulo={semGritar(obra.nome)} subtituloDiscreto compacto={false} filete lateral={<MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} />}>
+      <View style={ficha.folha}>
+        <SecaoCustos base={base} obraId={obraId} podeLancar />
       </View>
     </Tela>
   )
@@ -170,7 +193,7 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
           ))}
         </View>
         {aba === 'venda' ? <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="venda" /> : null}
-        {aba === 'custos' ? <SecaoCustos base={base} unidade={unidade} podeLancar={podeLancar} /> : null}
+        {aba === 'custos' ? <SecaoCustos base={base} obraId={obraId} unidade={unidade} podeLancar={podeLancar} /> : null}
         {aba === 'documentos' ? (
           <>
             <SecaoVenda base={base} unidade={unidade} obra={obra} venda={venda} podeLancar={podeLancar} admin={admin} parte="documentos" />
@@ -1100,7 +1123,8 @@ function ComissaoConta({ base, venda, concluida }: { base: BaseDados; venda: Ven
   )
 }
 
-function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: Unidade; podeLancar: boolean }) {
+/** Custos de um apartamento ou, sem `unidade`, os de venda da obra toda. */
+function SecaoCustos({ base, obraId, unidade, podeLancar }: { base: BaseDados; obraId: string; unidade?: Unidade; podeLancar: boolean }) {
   const formulario = useFormulario()
   const router = useRouter()
   const { usuario } = formulario
@@ -1118,13 +1142,14 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
   const categorias = categoriasDeCustoDaVenda(base)
-  const custos = custosDaUnidade(base, unidade.id)
+  const custos = unidade ? custosDaUnidade(base, unidade.id) : custosGeraisDeVenda(base, obraId)
+  const totalDosCustos = Math.round(custos.reduce((soma, conta) => soma + conta.valor, 0) * 100) / 100
   const pendentes = custos.filter((conta) => conta.situacao === 'a_pagar')
   const pagos = custos.filter((conta) => conta.situacao !== 'a_pagar')
   const listaDeCustos = (contas: typeof custos) => (
     <View style={{ gap: 6 }}>
       {contas.map((conta) => (
-        <Pressable key={conta.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas`)} style={({ pressed }) => [estilos.dado, pressed && { opacity: 0.7 }]}>
+        <Pressable key={conta.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/${conta.id}`)} style={({ pressed }) => [estilos.dado, pressed && { opacity: 0.7 }]}>
           <View style={{ flex: 1 }}>
             <Text style={ficha.texto}>{conta.descricao}</Text>
             <Text style={ficha.detalhe}>{`${conta.situacao === 'a_pagar' ? `A pagar · vence em ${formatarDataIso(conta.vencimento ?? conta.data)}` : `Paga em ${formatarDataIso(conta.data)}`}${conta.observacao ? ` · ${conta.observacao}` : ''}`}</Text>
@@ -1133,7 +1158,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
         </Pressable>
       ))}
       {contas.flatMap((conta) => conta.anexos.map((anexo) => (
-        <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${unidade.obraId}/despesas/anexo/${anexo.id}`)}>
+        <Pressable key={anexo.id} accessibilityRole="button" onPress={() => router.push(`/andamento/${obraId}/despesas/anexo/${anexo.id}`)}>
           <Text style={estilos.detalhe} numberOfLines={1}>{`${anexo.tipoDoc === 'guia' ? 'Guia' : anexo.tipoDoc === 'comprovante' ? 'Comprovante' : 'Anexo'} · ${conta.descricao} · ${anexo.nomeArquivo}`}</Text>
         </Pressable>
       )))}
@@ -1141,7 +1166,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
   )
   async function lancar() {
     const n = interpretarNumero(valor)
-    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade.id, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: admin ? jaPago : false, dataPagamento }, relogio), 'ficar')
+    const salvou = await formulario.executar(lancarCustoDaVenda(base, usuario!.id, unidade ? unidade.id : { obraId }, { categoriaId: categoriaId ?? '', valor: typeof n === 'number' ? n : 0, vencimento, detalhe, guia, comprovante, jaPago: admin ? jaPago : false, dataPagamento }, relogio), 'ficar')
     if (salvou) {
       const nomeDoTipo = categorias.find((item) => item.id === categoriaId)?.nome ?? 'Custo'
       const pago = admin && jaPago === true
@@ -1150,11 +1175,11 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
       setCategoriaId(null); setValor(''); setVencimento(''); setDetalhe(''); setGuia([]); setComprovante([]); setJaPago(null) }
   }
   return (
-    <ParteDaFicha titulo="Custos da venda" direita={custos.length > 0 ? formatarMoeda(totalDeCustosDaUnidade(base, unidade.id)) : undefined}>
+    <ParteDaFicha titulo={unidade ? 'Custos da venda' : 'Custos gerais de venda'} direita={custos.length > 0 ? formatarMoeda(totalDosCustos) : undefined}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: ajuda }} onPress={() => setAjuda((v) => !v)} hitSlop={8} testID="ajuda-custos">
-        <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : 'O que são os custos da venda? ▾'}</Text>
+        <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : unidade ? 'O que são os custos da venda? ▾' : 'O que entra aqui? ▾'}</Text>
       </Pressable>
-      {ajuda ? <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
+      {ajuda ? <Text style={estilos.detalhe}>{unidade ? 'ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade.' : 'Gastos de venda da obra toda, que não são de um apartamento, como placa e anúncio. Novos tipos são criados em Categorias de despesa, no grupo Vendas.'} Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
       {podeLancar && admin ? (
         categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
           <View style={{ gap: 8 }}>

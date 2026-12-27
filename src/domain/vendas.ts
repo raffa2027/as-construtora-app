@@ -622,11 +622,13 @@ export type EntradaCustoDaVenda = {
   comprovante: ArquivoRevisao[]
 }
 
-/** Lança o custo como conta a pagar da empresa, ligada à obra e ao apartamento. */
-export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: string, entrada: EntradaCustoDaVenda, relogio: Relogio): Resultado {
-  const unidade = base.unidades.find((item) => item.id === unidadeId)
-  if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
-  if (!permitido(base, autorId, unidade.obraId, 'lancar')) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+/** Custo de venda de um apartamento ou, com `{ obraId }`, da obra toda. Pago ou a pagar; guia e comprovante são opcionais. */
+export function lancarCustoDaVenda(base: BaseDados, autorId: string, alvo: string | { obraId: string }, entrada: EntradaCustoDaVenda, relogio: Relogio): Resultado {
+  const unidade = typeof alvo === 'string' ? base.unidades.find((item) => item.id === alvo) : null
+  if (typeof alvo === 'string' && !unidade) return { ok: false, erro: 'Unidade não encontrada.' }
+  const obraId = typeof alvo === 'string' ? unidade!.obraId : alvo.obraId
+  const unidadeId = unidade?.id
+  if (!permitido(base, autorId, obraId, 'lancar')) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
   // É uma conta da obra: como as demais, só o administrador lança.
   if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Os custos da venda são lançados pelo administrador.' }
   if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
@@ -634,21 +636,22 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
   }
   if (entrada.jaPago == null) return { ok: false, erro: 'Diga se já pagou ou se ainda vai pagar este custo.', erros: { situacao: 'Escolha: já paguei ou ainda vou pagar.' } }
   const guia = entrada.guia.map((arquivo) => ({ ...arquivo, tipoDoc: 'guia' }))
-  const descricao = `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`
+  const descricao = unidade ? `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}` : entrada.detalhe.trim()
   if (entrada.jaPago) {
     const pagoEm = interpretarData(entrada.dataPagamento ?? '')
     if (pagoEm === 'invalida' || pagoEm === null) return { ok: false, erro: 'Informe a data do pagamento (dia/mês/ano).', erros: { dataPagamento: 'Informe a data do pagamento.' } }
-    const lancado = salvarDespesa(base, autorId, unidade.obraId, null, {
+    const lancado = salvarDespesa(base, autorId, obraId, null, {
       categoriaId: entrada.categoriaId, unidadeId, descricao, aPagar: false, valor: entrada.valor, data: pagoEm, recebedor: '', etapaId: null, observacao: '',
       anexos: [...guia, ...entrada.comprovante.map((arquivo) => ({ ...arquivo, tipoDoc: 'comprovante' }))],
     }, relogio)
     if (!lancado.ok) return lancado
     const autorNome = base.usuarios.find((item) => item.id === autorId)?.nome ?? ''
+    if (!unidadeId) return lancado
     return { ...lancado, base: anotarGuiaDaVistoria(lancado.base, { unidadeId, categoriaId: entrada.categoriaId }, pagoEm, autorNome, relogio) }
   }
   const vencimento = interpretarData(entrada.vencimento)
   if (vencimento === 'invalida' || vencimento === null) return { ok: false, erro: 'Informe o vencimento (dia/mês/ano).', erros: { vencimento: 'Informe o vencimento.' } }
-  return salvarDespesa(base, autorId, unidade.obraId, null, {
+  return salvarDespesa(base, autorId, obraId, null, {
     categoriaId: entrada.categoriaId, unidadeId, descricao,
     aPagar: true, vencimento, valor: entrada.valor, data: vencimento, recebedor: '', etapaId: null, observacao: '', anexos: guia,
   }, relogio)

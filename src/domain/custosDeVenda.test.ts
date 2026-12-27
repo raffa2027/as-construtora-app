@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
-import { custosGeraisDeVenda, semCustosDeVenda } from '@/domain/custosDeVenda'
+import { categoriasDeVendaGerais, custosGeraisDeVenda, ehCategoriaDeVenda, semCustosDeVenda } from '@/domain/custosDeVenda'
 import type { BaseDados } from '@/domain/tipos'
 import { lancarCustoDaVenda } from '@/domain/vendas'
 
@@ -8,6 +8,16 @@ const inicial = criarBaseInicial()
 const admin = inicial.usuarios.find((usuario) => usuario.administradorGeral)!.id
 
 describe('custos gerais de venda', () => {
+  it('o grupo "Custos de vendas" também é de venda; comissão e corretagem ficam só no apartamento', () => {
+    const base: BaseDados = {
+      ...inicial,
+      gruposDespesa: [{ id: 'gd-vendas', nome: 'Custos de vendas', uso: 'obra' }],
+      categoriasDespesa: ['Corretagem', 'Comissões', 'Publicidade'].map((nome) => ({ id: nome, grupoId: 'gd-vendas', nome })),
+    }
+    expect(ehCategoriaDeVenda(base, 'Comissões')).toBe(true)
+    expect(categoriasDeVendaGerais(base).map((item) => item.nome)).toEqual(['Publicidade'])
+  })
+
   it('lança sem apartamento, mesmo em obra concluída não é pós-obra, e sai das despesas da obra', () => {
     const base: BaseDados = {
       ...inicial,

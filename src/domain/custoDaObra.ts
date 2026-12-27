@@ -1,3 +1,4 @@
+import { ehCategoriaDeVenda } from '@/domain/custosDeVenda'
 import { resumoDeDespesas, type GrupoDoResumo } from '@/domain/resumoDespesas'
 import { obraConcluida, type BaseDados } from '@/domain/tipos'
 
@@ -27,15 +28,14 @@ export type CustoDaObra = {
 
 export const ehGrupoTerreno = (nome: string) => nome.trim().toLowerCase() === 'terreno'
 
-/** A base só com as despesas da construção e do terreno: saem os custos de venda (os lançados na unidade e o grupo Vendas) e os gastos de pós-obra. */
+/** A base só com as despesas da construção e do terreno: saem os custos de venda (os lançados na unidade e os grupos de vendas) e os gastos de pós-obra. */
 export function baseDoCusto(base: BaseDados): BaseDados {
   const categoriasDe = (ehDoGrupo: (nome: string) => boolean) => {
     const grupos = new Set(base.gruposDespesa.filter((item) => ehDoGrupo(item.nome)).map((item) => item.id))
     return new Set(base.categoriasDespesa.filter((item) => grupos.has(item.grupoId)).map((item) => item.id))
   }
   const doTerreno = categoriasDe(ehGrupoTerreno)
-  const deVendas = categoriasDe((nome) => nome.trim().toLowerCase() === 'vendas')
-  return { ...base, despesas: base.despesas.filter((item) => doTerreno.has(item.categoriaId) || (!item.unidadeId && !item.posObra && !deVendas.has(item.categoriaId))) }
+  return { ...base, despesas: base.despesas.filter((item) => doTerreno.has(item.categoriaId) || (!item.unidadeId && !item.posObra && !ehCategoriaDeVenda(base, item.categoriaId))) }
 }
 
 /** Quanto a obra custou (ou já custou). Segue as mesmas regras do resultado da obra, sem nada de venda. */

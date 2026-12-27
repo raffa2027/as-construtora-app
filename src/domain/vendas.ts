@@ -1,3 +1,4 @@
+import { categoriasDeVendaGerais } from '@/domain/custosDeVenda'
 import { chaveDaAtividade } from '@/domain/atividades'
 import { configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
@@ -631,8 +632,9 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, alvo: strin
   if (!permitido(base, autorId, obraId, 'lancar')) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
   // É uma conta da obra: como as demais, só o administrador lança.
   if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Os custos da venda são lançados pelo administrador.' }
-  if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
-    return { ok: false, erro: categoriasDeCustoDaVenda(base).length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
+  const tipos = unidade ? categoriasDeCustoDaVenda(base) : categoriasDeVendaGerais(base)
+  if (!tipos.some((item) => item.id === entrada.categoriaId)) {
+    return { ok: false, erro: tipos.length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
   }
   if (entrada.jaPago == null) return { ok: false, erro: 'Diga se já pagou ou se ainda vai pagar este custo.', erros: { situacao: 'Escolha: já paguei ou ainda vou pagar.' } }
   const guia = entrada.guia.map((arquivo) => ({ ...arquivo, tipoDoc: 'guia' }))

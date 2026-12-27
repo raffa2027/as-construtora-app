@@ -15,7 +15,7 @@ import {
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
-import { custosGeraisDeVenda } from '@/domain/custosDeVenda'
+import { categoriasDeVendaGerais, custosGeraisDeVenda } from '@/domain/custosDeVenda'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
@@ -1141,7 +1141,7 @@ function SecaoCustos({ base, obraId, unidade, podeLancar }: { base: BaseDados; o
   const [dataPagamento, setDataPagamento] = useState(formatarDataIso(hojeIso()))
   if (!usuario) return null
   const admin = ehAdministrador(base, usuario.id)
-  const categorias = categoriasDeCustoDaVenda(base)
+  const categorias = unidade ? categoriasDeCustoDaVenda(base) : categoriasDeVendaGerais(base)
   const custos = unidade ? custosDaUnidade(base, unidade.id) : custosGeraisDeVenda(base, obraId)
   const totalDosCustos = Math.round(custos.reduce((soma, conta) => soma + conta.valor, 0) * 100) / 100
   const pendentes = custos.filter((conta) => conta.situacao === 'a_pagar')
@@ -1179,7 +1179,7 @@ function SecaoCustos({ base, obraId, unidade, podeLancar }: { base: BaseDados; o
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: ajuda }} onPress={() => setAjuda((v) => !v)} hitSlop={8} testID="ajuda-custos">
         <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : unidade ? 'O que são os custos da venda? ▾' : 'O que entra aqui? ▾'}</Text>
       </Pressable>
-      {ajuda ? <Text style={estilos.detalhe}>{unidade ? 'ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade.' : 'Gastos de venda da obra toda, que não são de um apartamento, como placa e anúncio. Novos tipos são criados em Categorias de despesa, no grupo Vendas.'} Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
+      {ajuda ? <Text style={estilos.detalhe}>{unidade ? 'ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade.' : 'Gastos de venda da obra toda, que não são de um apartamento, como placa e anúncio. Novos tipos são criados em Categorias de despesa, no grupo Custos de vendas.'} Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
       {podeLancar && admin ? (
         categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
           <View style={{ gap: 8 }}>

@@ -3,7 +3,8 @@ import type { Resultado } from '@/domain/operacoes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, MensagemConversa, Relogio, Usuario } from '@/domain/tipos'
 
 /**
- * Conversas ficam dentro de cada obra: o grupo da obra (todos que atuam nela) e a conversa direta entre duas dessas pessoas.
+ * Conversas ficam dentro de cada obra: o grupo da obra (todos que atuam nela) e a conversa direta com o administrador.
+ * Engenheiro, encarregado e demais não conversam isoladamente entre si.
  * Apagar uma mensagem esconde o conteúdo de todos, menos do administrador, que continua lendo o original.
  */
 
@@ -49,13 +50,21 @@ export function participantesDaObra(base: BaseDados, obraId: string): Usuario[] 
 
 const nomeDe = (base: BaseDados, usuarioId: string) => base.usuarios.find((item) => item.id === usuarioId)?.nome ?? 'Alguém'
 
+/** Conversa direta só existe quando um dos dois é o administrador. */
+const diretaPermitida = (base: Pick<BaseDados, 'usuarios'>, participantes: string[]) =>
+  base.usuarios.some((item) => item.administradorGeral && participantes.includes(item.id))
+
+/** A mensagem está numa conversa de que a pessoa participa: o grupo, ou uma direta permitida com ela. */
+const alcanca = (base: Pick<BaseDados, 'usuarios'>, mensagem: MensagemConversa, usuarioId: string) =>
+  mensagem.tipo !== 'direta' || (mensagem.participantes.includes(usuarioId) && diretaPermitida(base, mensagem.participantes))
+
 /** A conversa pela chave da URL, só se a pessoa participa dela. */
 export function conversaDaChave(base: BaseDados, usuarioId: string, obraId: string, chave: ChaveDaConversa): Conversa | null {
   const participantes = participantesDaObra(base, obraId)
   if (!participantes.some((item) => item.id === usuarioId)) return null
   if (chave === 'grupo') return { id: conversaIdDoGrupo(obraId), obraId, tipo: 'grupo', chave, titulo: 'Grupo da obra', participantes: participantes.map((item) => item.id) }
   const outro = participantes.find((item) => item.id === chave && item.id !== usuarioId)
-  if (!outro) return null
+  if (!outro || !diretaPermitida(base, [usuarioId, outro.id])) return null
   return { id: conversaIdDireta(obraId, usuarioId, outro.id), obraId, tipo: 'direta', chave, titulo: outro.nome, outroId: outro.id, participantes: [usuarioId, outro.id] }
 }
 
@@ -69,7 +78,7 @@ export function mensagensDaConversa(base: BaseDados, conversaId: string): Mensag
 
 export type MensagemNaTela = { mensagem: MensagemConversa; texto: string; anexos: AnexoRecebimento[]; apagadaPor: string | null; conteudoMantido: boolean }
 
-/** O que a pessoa vê: a mensagem apagada vira "apagada" para todos; o administrador (e quem a escreveu) continua vendo o original. */
+/** O que a pessoa vê: a mensagem apagada vira "apagada" para todos, menos para o administrador, que continua vendo o original. */
 export function mensagemParaOLeitor(base: BaseDados, usuarioId: string, mensagem: MensagemConversa): MensagemNaTela {
   if (!mensagem.apagada) return { mensagem, texto: mensagem.texto, anexos: mensagem.anexos, apagadaPor: null, conteudoMantido: false }
   const administrador = base.usuarios.find((item) => item.id === usuarioId)?.administradorGeral ?? false
@@ -108,7 +117,7 @@ export function naoLidasPorObra(base: BaseDados, usuarioId: string): { obraId: s
   const porObra = new Map<string, { total: number; remetentes: Set<string>; ultima: string }>()
   for (const mensagem of base.mensagens) {
     if (!obras.has(mensagem.obraId)) continue
-    if (mensagem.tipo === 'direta' && !mensagem.participantes.includes(usuarioId)) continue
+    if (!alcanca(base, mensagem, usuarioId)) continue
     if (!contaComoNova(mensagem, usuarioId, leituras.get(mensagem.conversaId) ?? '')) continue
     const atual = porObra.get(mensagem.obraId) ?? { total: 0, remetentes: new Set<string>(), ultima: '' }
     atual.total += 1
@@ -124,7 +133,7 @@ export function avisosDeMensagens(base: BaseDados, usuarioId: string): { chave: 
   const obraIds = new Set(naoLidasPorObra(base, usuarioId).map((item) => item.obraId))
   const leituras = new Map(base.leiturasConversa.filter((item) => item.usuarioId === usuarioId).map((item) => [item.conversaId, item.ate]))
   return base.mensagens
-    .filter((item) => obraIds.has(item.obraId) && (item.tipo !== 'direta' || item.participantes.includes(usuarioId)) && contaComoNova(item, usuarioId, leituras.get(item.conversaId) ?? ''))
+    .filter((item) => obraIds.has(item.obraId) && alcanca(base, item, usuarioId) && contaComoNova(item, usuarioId, leituras.get(item.conversaId) ?? ''))
     .sort((a, b) => a.criadaEm.localeCompare(b.criadaEm))
     .map((item) => {
       const obra = base.obras.find((o) => o.id === item.obraId)?.nome ?? 'Obra'
@@ -190,7 +199,7 @@ const marcaDeArquivo = (obraId: string) => `${obraId}:arquivada`
 export function obraArquivada(base: BaseDados, usuarioId: string, obraId: string): boolean {
   const desde = leituraDe(base, usuarioId, marcaDeArquivo(obraId))
   if (!desde) return false
-  return !base.mensagens.some((item) => item.obraId === obraId && (item.tipo !== 'direta' || item.participantes.includes(usuarioId)) && contaComoNova(item, usuarioId, desde))
+  return !base.mensagens.some((item) => item.obraId === obraId && alcanca(base, item, usuarioId) && contaComoNova(item, usuarioId, desde))
 }
 
 /** Arquiva (com o momento) ou desarquiva (`quando` vazio). Não apaga conversa nem mexe na obra. */

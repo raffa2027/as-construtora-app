@@ -63,10 +63,13 @@ describe('conversas da obra', () => {
   })
 
   it('participam o administrador e quem atua na obra, não quem é de outra', () => {
-    const { base } = cenario()
+    const { base, admin } = cenario()
     expect(participantesDaObra(base, 'o1').map((u) => u.id).sort()).toEqual([base.usuarios.find((u) => u.administradorGeral)!.id, 'enc', 'yuri'].sort())
     expect(conversaDaChave(base, 'outro', 'o1', 'grupo')).toBeNull()
-    expect(conversaDaChave(base, 'yuri', 'o1', 'enc')?.id).toBe(conversaIdDireta('o1', 'enc', 'yuri'))
+    // Engenheiro e encarregado não conversam entre si: só com o administrador ou no grupo.
+    expect(conversaDaChave(base, 'yuri', 'o1', 'enc')).toBeNull()
+    expect(conversaDaChave(base, 'yuri', 'o1', admin)?.id).toBe(conversaIdDireta('o1', admin, 'yuri'))
+    expect(conversaDaChave(base, admin, 'o1', 'enc')?.id).toBe(conversaIdDireta('o1', admin, 'enc'))
     expect(conversaDaChave(base, 'yuri', 'o1', 'outro')).toBeNull()
   })
 

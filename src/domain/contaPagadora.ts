@@ -1,4 +1,4 @@
-import { grupoDaObra, nomeCurtoDaEmpresa } from '@/domain/empresaEscolhida'
+import { grupoDaDespesaAdministrativa, grupoDaObra } from '@/domain/empresaEscolhida'
 import { rotuloDaConta } from '@/domain/empresas'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, ContaPagadora } from '@/domain/tipos'
@@ -9,17 +9,14 @@ export type AlvoDoPagamento = 'despesa' | 'reembolso' | 'empreitada' | 'compra' 
 
 /**
  * As contas que podem ter pago: as da empresa da obra (na filial do RET, as da matriz; na SPE, as dela).
- * A despesa sem obra ainda não tem empresa, então vale a conta de qualquer uma.
+ * Na despesa administrativa, as da empresa dona dela.
  */
-export function contasParaPagar(base: Pick<BaseDados, 'empresas' | 'obras'>, obraId: string | null): { valor: string; rotulo: string }[] {
-  if (obraId) {
-    const obra = base.obras.find((item) => item.id === obraId)
-    const empresa = obra ? base.empresas.find((item) => item.id === grupoDaObra(base, obra)) : undefined
-    return (empresa?.contas ?? []).map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))
-  }
-  return base.empresas
-    .filter((empresa) => !empresa.inativa && empresa.tipo !== 'FILIAL_RET')
-    .flatMap((empresa) => empresa.contas.map((conta) => ({ valor: conta.id, rotulo: `${nomeCurtoDaEmpresa(empresa)} · ${rotuloDaConta(conta)}` })))
+export function contasParaPagar(base: Pick<BaseDados, 'empresas' | 'obras'>, obraId: string | null, empresaId?: string | null): { valor: string; rotulo: string }[] {
+  const obra = obraId ? base.obras.find((item) => item.id === obraId) : undefined
+  if (obraId && !obra) return []
+  const dona = obra ? grupoDaObra(base, obra) : grupoDaDespesaAdministrativa(base, empresaId)
+  const empresa = base.empresas.find((item) => item.id === dona)
+  return (empresa?.contas ?? []).map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))
 }
 
 /** Grava a conta no registro. Com uma conta só, ela vale sem ninguém escolher. Sem conta cadastrada, nada muda. */
@@ -34,7 +31,7 @@ function marcar<T extends ContaPagadora>(registro: T, opcoes: { valor: string; r
 export function comContaPagadora(resultado: Resultado, alvo: AlvoDoPagamento, obraId: string | null, contaId: string | null): Resultado {
   if (!resultado.ok || !resultado.id) return resultado
   const { base, id } = resultado
-  const opcoes = contasParaPagar(base, obraId)
+  const opcoes = contasParaPagar(base, obraId, base.despesas.find((item) => item.id === id)?.empresaId)
   const trocar = <T extends ContaPagadora & { id: string }>(lista: T[]) => lista.map((item) => (item.id === id ? marcar(item, opcoes, contaId) : item))
   const nova: BaseDados =
     alvo === 'despesa' ? { ...base, despesas: trocar(base.despesas) }

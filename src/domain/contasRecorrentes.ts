@@ -19,6 +19,8 @@ export type EntradaContaRecorrente = {
   id?: string | null
   /** Null: despesa da empresa. */
   obraId: string | null
+  /** Sem obra: a empresa dona da conta. */
+  empresaId?: string
   categoriaId: string
   detalhe: string
   valor: number
@@ -59,12 +61,14 @@ export function salvarContaRecorrente(base: BaseDados, autorId: string, entrada:
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const detalhe = entrada.detalhe.trim().replace(/\s+/g, ' ')
+  const dona = !entrada.obraId && entrada.empresaId ? { empresaId: entrada.empresaId } : {}
   if (atual) {
-    const nova: ContaRecorrente = { ...atual, obraId: entrada.obraId, categoriaId: entrada.categoriaId, detalhe, valor: arredondar(entrada.valor), dia }
+    const { empresaId: _antes, ...semDona } = atual
+    const nova: ContaRecorrente = { ...(entrada.obraId || entrada.empresaId ? semDona : atual), ...dona, obraId: entrada.obraId, categoriaId: entrada.categoriaId, detalhe, valor: arredondar(entrada.valor), dia }
     return { ok: true, id: nova.id, base: { ...base, contasRecorrentes: base.contasRecorrentes.map((item) => (item.id === nova.id ? nova : item)) } }
   }
   const nova: ContaRecorrente = {
-    id: relogio.novoId(), obraId: entrada.obraId, categoriaId: entrada.categoriaId, detalhe, valor: arredondar(entrada.valor), dia, inicio, ativa: true,
+    id: relogio.novoId(), ...dona, obraId: entrada.obraId, categoriaId: entrada.categoriaId, detalhe, valor: arredondar(entrada.valor), dia, inicio, ativa: true,
     criadaEm: relogio.agora(), criadaPorId: autor.id, criadaPorNome: autor.nome,
   }
   return { ok: true, id: nova.id, base: { ...base, contasRecorrentes: [...base.contasRecorrentes, nova] } }
@@ -109,7 +113,7 @@ export function gerarContasRecorrentes(base: BaseDados, hoje: string, autor: { i
       if (base.despesas.some((item) => item.id === id)) continue
       const vencimento = vencimentoNoMes(mes, conta.dia)
       novas.push({
-        id, obraId: conta.obraId, categoriaId: conta.categoriaId, detalhe: conta.detalhe, valor: conta.valor,
+        id, obraId: conta.obraId, ...(conta.empresaId ? { empresaId: conta.empresaId } : {}), categoriaId: conta.categoriaId, detalhe: conta.detalhe, valor: conta.valor,
         descricao: tituloDaDespesa(categoria.nome, mes, conta.detalhe), data: vencimento, mesReferencia: mes,
         situacao: 'a_pagar', vencimento, recebedor: '', etapaId: null, observacao: '', anexos: [], recorrenciaId: conta.id,
         criadoEm: agora, criadoPorId: autor.id, criadoPorNome: `${autor.nome} (conta recorrente)`,

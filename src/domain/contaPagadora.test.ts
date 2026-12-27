@@ -18,10 +18,11 @@ const paga = (obraId: string | null, contaId: string | null) => {
 }
 
 describe('conta que pagou', () => {
-  it('a obra em RET usa as contas da matriz e a da SPE, as dela; sem obra, todas', () => {
+  it('a obra em RET usa as contas da matriz e a da SPE, as dela; sem obra, as da empresa dona', () => {
     expect(contasParaPagar(base, 'ret').map((item) => item.valor)).toEqual(['m1', 'm2'])
     expect(contasParaPagar(base, 'dela').map((item) => item.valor)).toEqual(['s1'])
-    expect(contasParaPagar(base, null)).toHaveLength(3)
+    expect(contasParaPagar(base, null).map((item) => item.valor)).toEqual(['m1', 'm2'])
+    expect(contasParaPagar(base, null, 'spe').map((item) => item.valor)).toEqual(['s1'])
   })
 
   it('com uma conta só registra sozinho; com várias, só a escolhida e nunca a de outra empresa', () => {

@@ -6,7 +6,7 @@ import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { agruparPorMes, agruparPorObra, contratosNoFluxo, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
 import { relogioReal } from '@/domain/operacoes'
-import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useBaseDaEmpresa, useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros, Lista, type Tom } from '@/ui/lista'
@@ -40,15 +40,16 @@ export function FluxoTela() {
   const [visao, setVisao] = useState<Visao>('obra')
   const [abertos, setAbertos] = useState<string[]>([])
   const daEmpresa = useContaDaEmpresa()
+  const daBase = useBaseDaEmpresa()
   const empresa = useNomeDaEmpresaEscolhida()
-  if (!base || !usuario) return null
+  if (!base || !daBase || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
 
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)
   const deIso = typeof dataDe === 'string' ? dataDe : ''
   const ateIso = typeof dataAte === 'string' ? dataAte : ''
-  const todos = [...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, usuario.id, hoje)].filter((item) => daEmpresa(item.obraId))
+  const todos = [...fluxoFinanceiro(daBase, hoje), ...contratosNoFluxo(daBase, usuario.id, hoje)].filter((item) => daEmpresa(item.obraId))
   const itens = filtrarFluxo(todos, { obraId, de: deIso, ate: ateIso })
   const totais = totaisDoFluxo(itens)
   const grupos = visao === 'obra' ? agruparPorObra(itens) : agruparPorMes(itens)

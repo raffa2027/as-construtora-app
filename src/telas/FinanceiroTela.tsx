@@ -10,7 +10,7 @@ import { daObra, linhasDoFinanceiro, resumoDoFinanceiro, type AbaFinanceiro, typ
 import { relogioReal } from '@/domain/operacoes'
 import { receberParcelaDoExtra } from '@/domain/vendas'
 import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
-import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useBaseDaEmpresa, useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { abrirUnidadeNaVenda } from '@/telas/VendasTelas'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -44,11 +44,12 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   const periodoAberto = usePeriodo(hoje, 'tudo')
   const periodoFeito = usePeriodo(hoje, 'ano')
   const daEmpresa = useContaDaEmpresa()
+  const daBase = useBaseDaEmpresa()
   const empresa = useNomeDaEmpresaEscolhida()
-  if (!base || !usuario) return null
+  if (!base || !daBase || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
 
-  const linhas = linhasDoFinanceiro(base, usuario.id, hoje).filter((item) => daEmpresa(item.obraId))
+  const linhas = linhasDoFinanceiro(daBase, usuario.id, hoje).filter((item) => daEmpresa(item.obraId))
   const resumo = resumoDoFinanceiro(linhas, obra, periodoFeito.dentro)[lado]
   const emAberto = aba === 'pagar' || aba === 'receber'
   const periodo = emAberto ? periodoAberto : periodoFeito

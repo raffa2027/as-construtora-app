@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contaDaEmpresa, escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
 import type { Empresa, Obra } from '@/domain/tipos'
 
 const empresa = (id: string, tipo: Empresa['tipo'], nomeAbreviado?: string): Empresa => ({ id, tipo, razaoSocial: id, nomeAbreviado, cnpj: '', contas: [] })
@@ -27,9 +27,17 @@ describe('empresa em que se trabalha', () => {
     expect(obrasDaEmpresa({ empresas: [], obras }, obras, '')).toHaveLength(5)
   })
 
-  it('no financeiro, cada empresa vê as contas das suas obras; a despesa sem obra aparece em todas', () => {
+  it('no financeiro, cada empresa vê as contas das suas obras; o que não é de obra passa', () => {
     const daSpe = contaDaEmpresa({ empresas, obras }, 'spe1')
     expect([daSpe('a'), daSpe('ret'), daSpe('b'), daSpe(null), daSpe('')]).toEqual([true, false, false, true, true])
     expect(contaDaEmpresa({ empresas, obras }, 'matriz')('ret')).toBe(true)
+  })
+
+  it('o administrativo fica só na empresa dona; sem dona, é da construtora, e a filial nunca é dona', () => {
+    const despesas = [{ id: 'antiga', obraId: null }, { id: 'daSpe', obraId: null, empresaId: 'spe1' }, { id: 'daFilial', obraId: null, empresaId: 'filial' }, { id: 'deObra', obraId: 'b' }]
+    const base = { empresas, obras, despesas, contasRecorrentes: [] } as unknown as Parameters<typeof semAdministrativoDeOutraEmpresa>[0]
+    const ficam = (escolha: string) => semAdministrativoDeOutraEmpresa(base, escolha).despesas.map((item) => item.id)
+    expect(ficam('spe1')).toEqual(['daSpe', 'deObra'])
+    expect(ficam('matriz')).toEqual(['antiga', 'daFilial', 'deObra'])
   })
 })

@@ -49,11 +49,31 @@ export function obrasDaEmpresa(base: Base, obras: Obra[], escolha: string): Obra
 }
 
 /**
- * Filtro do financeiro: a conta é da empresa escolhida? O que não é de obra (despesa administrativa) ainda não tem
- * empresa e aparece em todas.
+ * Filtro do financeiro: a conta é de uma obra da empresa escolhida? O que não é de obra passa: já vem separado por
+ * `semAdministrativoDeOutraEmpresa`.
  */
 export function contaDaEmpresa(base: Base, escolha: string): (obraId: string | null | undefined) => boolean {
   const daEscolha = new Set(obrasDaEmpresa(base, base.obras, escolha).map((obra) => obra.id))
   const deOutra = new Set(base.obras.filter((obra) => !daEscolha.has(obra.id)).map((obra) => obra.id))
   return (obraId) => !obraId || !deOutra.has(obraId)
+}
+
+/**
+ * De qual empresa é uma despesa administrativa (sem obra). Só construtora e SPE têm: filial não tem custo de administração.
+ * Sem empresa registrada (lançamentos antigos), é da construtora principal.
+ */
+export function grupoDaDespesaAdministrativa(base: Pick<BaseDados, 'empresas'>, empresaId: string | null | undefined): string {
+  const empresa = base.empresas.find((item) => item.id === empresaId && item.tipo !== 'FILIAL_RET')
+  return empresa?.id ?? construtoraPrincipal(base)
+}
+
+/**
+ * A base sem as despesas administrativas (e as contas que se repetem) das outras empresas. Só para mostrar:
+ * nunca grave a partir dela, ou o que ficou de fora seria apagado.
+ */
+export function semAdministrativoDeOutraEmpresa(base: BaseDados, escolha: string): BaseDados {
+  const valida = escolhaValida(base, escolha)
+  if (!valida) return base
+  const fica = (item: { obraId: string | null; empresaId?: string }) => Boolean(item.obraId) || grupoDaDespesaAdministrativa(base, item.empresaId) === valida
+  return { ...base, despesas: base.despesas.filter(fica), contasRecorrentes: base.contasRecorrentes.filter(fica) }
 }

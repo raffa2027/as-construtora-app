@@ -1,3 +1,4 @@
+import { useBaseDaEmpresa, useEmpresaDoLancamento, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
@@ -30,7 +31,10 @@ export function ContasRecorrentesTela() {
   const [valor, setValor] = useState('')
   const [primeiro, setPrimeiro] = useState('')
   const [dia, setDia] = useState('')
-  if (!base || !usuario) return null
+  const daEmpresa = useBaseDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
+  const dona = useEmpresaDoLancamento(edicao && edicao !== 'novo' ? base?.contasRecorrentes.find((item) => item.id === edicao) : null)
+  if (!base || !daEmpresa || !usuario) return null
   if (!podeGerirContasRecorrentes(base, usuario.id)) return <SemPermissao />
 
   const lancaveis = categoriasParaLancar(base, obraId ? 'obra' : 'empresa')
@@ -40,6 +44,7 @@ export function ContasRecorrentesTela() {
   function abrir(id: string | 'novo') {
     const conta = base!.contasRecorrentes.find((item) => item.id === id)
     setEdicao(id)
+    dona.trocar(null)
     setObraId(conta?.obraId ?? null)
     setCategoriaId(conta?.categoriaId ?? null)
     setDetalhe(conta?.detalhe ?? '')
@@ -54,7 +59,7 @@ export function ContasRecorrentesTela() {
     const numero = interpretarNumero(valor)
     const data = interpretarData(primeiro)
     const resultado = salvarContaRecorrente(base!, usuario!.id, {
-      id: editando, obraId, categoriaId: categoriaId ?? '', detalhe, valor: typeof numero === 'number' ? numero : 0,
+      id: editando, obraId, ...(!obraId && dona.empresaId ? { empresaId: dona.empresaId } : {}), categoriaId: categoriaId ?? '', detalhe, valor: typeof numero === 'number' ? numero : 0,
       ...(editando ? { dia: Number(dia) } : { primeiroVencimento: data && data !== 'invalida' ? data : '' }),
     }, hoje, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
@@ -72,7 +77,7 @@ export function ContasRecorrentesTela() {
 
   const editando = edicao !== null && edicao !== 'novo'
   return (
-    <Tela titulo="Despesas administrativas" subtitulo="Empresa" tituloMenor subtituloDiscreto compacto={false} filete>
+    <Tela titulo="Despesas administrativas" subtitulo={empresa || 'Empresa'} tituloMenor subtituloDiscreto compacto={false} filete>
       <RolarParaOTopoQuando quando={edicao} />
       <View style={{ gap: 8 }}>
         {edicao === null ? <AbasDeDespesas ativa="recorrentes" obraId={null} /> : null}
@@ -81,6 +86,7 @@ export function ContasRecorrentesTela() {
         {edicao === null ? <Botao rotulo="Nova conta recorrente" onPress={() => abrir('novo')} testID="nova-recorrente" /> : (
           <Quadro titulo={editando ? 'Editar conta recorrente' : 'Nova conta recorrente'}>
             <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
+            {!obraId && editando && dona.opcoes.length > 1 ? <Seletor rotulo="Empresa" valor={dona.empresaId} opcoes={dona.opcoes} onChange={dona.trocar} /> : null}
             <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
             <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: o nome do escritório." />
             <CampoValor semRolar rotulo="Valor de todo mês (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
@@ -91,9 +97,9 @@ export function ContasRecorrentesTela() {
             <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
           </Quadro>
         )}
-        {base.contasRecorrentes.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
+        {daEmpresa.contasRecorrentes.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
         <View style={{ gap: 8 }}>
-          {base.contasRecorrentes.map((conta) => {
+          {daEmpresa.contasRecorrentes.map((conta) => {
             const categoria = base.categoriasDespesa.find((item) => item.id === conta.categoriaId)
             const obra = conta.obraId ? base.obras.find((item) => item.id === conta.obraId) : null
             const titulo = [categoria?.nome ?? 'Categoria removida', conta.detalhe].filter(Boolean).join(' · ')

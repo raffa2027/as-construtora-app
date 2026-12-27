@@ -39,6 +39,8 @@ export type EntradaDespesa = {
   categoriaId: string
   /** Custo de venda: o apartamento a que a conta pertence (da mesma obra). */
   unidadeId?: string
+  /** Só na despesa administrativa: a empresa dona dela. */
+  empresaId?: string
   /** Detalhe opcional. Em branco, a descrição fica só "Categoria · mês de ano". */
   descricao: string
   /** aaaa-mm. Sem ele, vale o mês da data. */
@@ -234,6 +236,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const categoria = base.categoriasDespesa.find((item) => item.id === entrada.categoriaId)
   const comum = {
     categoriaId: entrada.categoriaId, recebedor,
+    ...(empresa && entrada.empresaId ? { empresaId: entrada.empresaId } : {}),
     ...(diaria ? { diaria: true as const } : {}),
     // Com material, quem diz a etapa é o destino de cada um.
     etapaId: empresa || semEtapa || pedeMateriais ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,

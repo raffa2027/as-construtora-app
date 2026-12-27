@@ -772,6 +772,8 @@ export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inat
 export type ContaPagadora = { contaPagaId?: string; contaPaga?: string }
 
 export type Despesa = ContaPagadora & {
+  /** Só na despesa administrativa (sem obra): a construtora ou a SPE dona dela. Sem ele, é da construtora principal. */
+  empresaId?: string
   /** Só na categoria Material avulso: o que foi comprado. O valor da despesa é a soma. */
   materiais?: MaterialAvulso[]
   id: string
@@ -1095,6 +1097,8 @@ export type LeituraConversa = { id: string; conversaId: string; obraId: string; 
 export type ContaRecorrente = {
   id: string
   obraId: string | null
+  /** Só sem obra: a empresa dona da conta. */
+  empresaId?: string
   categoriaId: string
   detalhe: string
   valor: number

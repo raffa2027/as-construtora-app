@@ -1,3 +1,5 @@
+import { useBaseDaEmpresa, useEmpresaDoLancamento, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { semAdministrativoDeOutraEmpresa } from '@/domain/empresaEscolhida'
 import { CampoContaPagadora } from '@/telas/CampoContaPagadora'
 import { comContaPagadora } from '@/domain/contaPagadora'
 import { estilosDoTema } from '@/ui/estilosDoTema'
@@ -66,6 +68,9 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const [pagadorId, setPagadorId] = useState<string | null>(despesa?.pagoPorEngenheiro?.id ?? null)
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
   const [contaId, setContaId] = useState<string | null>(despesa?.contaPagaId ?? null)
+  // Sem obra, a despesa é da empresa escolhida na tela inicial; na correção dá para trocar.
+  const dona = useEmpresaDoLancamento(despesa)
+  const daDona = obraId || !dona.empresaId ? base : semAdministrativoDeOutraEmpresa(base, dona.empresaId)
   const [parcelas, setParcelas] = useState('1')
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
@@ -132,7 +137,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const diaDigitado = interpretarData(aPagar ? vencimento : data)
   const mesDaData = diaDigitado && diaDigitado !== 'invalida' ? diaDigitado.slice(0, 7) : relogio.agora().slice(0, 7)
   const mes = mesEscolhido ?? mesDaData
-  const anterior = !despesa && categoriaId && !comMateriais ? ultimaDaCategoria(base, obraId, categoriaId) : null
+  const anterior = !despesa && categoriaId && !comMateriais ? ultimaDaCategoria(daDona, obraId, categoriaId) : null
 
   function repetirAnterior() {
     if (!anterior) return
@@ -162,9 +167,10 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       const numero = interpretarNumero(linha.valor)
       return { vencimento: dia && dia !== 'invalida' ? dia : '', valor: typeof numero === 'number' ? numero : 0 }
     }) : undefined
-    const repetida = categoriaId && !comMateriais && !(aPagar && varias) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
+    const repetida = categoriaId && !comMateriais && !(aPagar && varias) ? despesaDoMesNaCategoria(daDona, obraId, categoriaId, mes, despesa?.id) : null
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const salvo = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
+      ...(!obraId && dona.empresaId ? { empresaId: dona.empresaId } : {}),
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: comMateriais ? totalDosMateriais : typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
       ...(comMateriais ? { materiais: materiais.map((linha) => ({ materialId: linha.materialId ?? '', quantidade: linha.quantidade, valor: numeroDe(linha.valor), destino: destinoDaChave(linha.destino) })) } : {}),
       aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, atendimentoId, observacao, anexos,
@@ -196,6 +202,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       {precisaEscolher ? null : (
       <>
       <Quadro titulo="O que é">
+      {!obraId && despesa && dona.opcoes.length > 1 ? <Seletor baixo rotulo="Empresa" valor={dona.empresaId} opcoes={dona.opcoes} onChange={dona.trocar} /> : null}
       <Seletor baixo rotulo="Grupo" valor={grupoEscolhido} opcoes={opcoesGrupo} comBusca onChange={(valor) => { setGrupoEscolhido(valor); setCategoriaId(null) }} />
       {grupoEscolhido ? (
         <Seletor baixo rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
@@ -255,7 +262,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       {varias ? null : aPagar
         ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
         : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
-      {resposta === 'paga' ? <CampoContaPagadora base={base} obraId={obraId} valor={contaId} onChange={setContaId} /> : null}
+      {resposta === 'paga' ? <CampoContaPagadora base={base} obraId={obraId} empresaId={dona.empresaId} valor={contaId} onChange={setContaId} /> : null}
       {aPagar && !despesa && !comMateriais ? (
         <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}
@@ -326,7 +333,9 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
   const [mes, setMes] = useState('')
   const [limite, setLimite] = useState<string | null>(null)
   const [avisoDoQuadro, setAvisoDoQuadro] = useState<string | null>(null)
-  if (!base || !usuario || !perfil) return null
+  const daEmpresa = useBaseDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
+  if (!base || !daEmpresa || !usuario || !perfil) return null
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
   const titulo = obraId ? 'Despesas da obra' : 'Despesas administrativas'
   const raiz = obraId ? `/andamento/${obraId}/despesas` : '/empresa/despesas'
@@ -339,7 +348,7 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
   // O engenheiro só lança enquanto tiver saldo do limite no mês.
   const saldoDoMes = { limite: obraId ? limiteMensalDoEngenheiro(base, obraId) : 0, usado: obraId ? usadoNoMes(base, obraId, usuario.id, hoje.slice(0, 7)) : 0 }
   const semSaldo = Boolean(obraId) && !admin && podeLancarDespesaEm(base, usuario.id, obraId) && saldoDoMes.limite - saldoDoMes.usado <= 0.004
-  const todas = despesasDaObra(semCustosDeVenda(base, obraId), obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
+  const todas = despesasDaObra(semCustosDeVenda(daEmpresa, obraId), obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
   const visao = obraId ? visaoDasContas(base, obraId) : 'todas'
   const dataDe = interpretarData(de)
   const dataAte = interpretarData(ate)
@@ -368,7 +377,7 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
   return (
     <Tela
       titulo={novo ? 'Nova despesa' : titulo}
-      subtitulo={obra ? semGritar(obra.nome) : 'Empresa'}
+      subtitulo={obra ? semGritar(obra.nome) : empresa || 'Empresa'}
       tituloMenor subtituloDiscreto compacto={false} filete
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >

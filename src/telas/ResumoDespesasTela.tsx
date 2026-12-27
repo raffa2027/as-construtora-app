@@ -1,3 +1,4 @@
+import { useBaseDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
@@ -26,12 +27,14 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   const [mes, setMes] = useState('')
   const [gerando, setGerando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  if (!base || !usuario || !perfil) return null
+  const daEmpresa = useBaseDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
+  if (!base || !daEmpresa || !usuario || !perfil) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   const obra = obraId ? obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId) : null
   if (obraId && !obra) return <Tela titulo="Resumo de despesas"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
   // Os custos de venda são vistos em Vendas.
-  const daObra = semCustosDeVenda(base, obraId)
+  const daObra = semCustosDeVenda(obraId ? base : daEmpresa, obraId)
   const resumo = resumoDeDespesas(daObra, obraId, mes)
   const posicao = resumo.meses.indexOf(mes)
   const anterior = () => setMes(posicao > 0 ? resumo.meses[posicao - 1]! : posicao === -1 ? (resumo.meses.at(-1) ?? '') : mes)
@@ -53,7 +56,7 @@ export function ResumoDespesasTela({ obraId }: { obraId: string | null }) {
   return (
     <Tela
       titulo={obraId ? 'Resumo de despesas' : 'Despesas administrativas'}
-      subtitulo={obra ? semGritar(obra.nome) : 'Empresa'}
+      subtitulo={obra ? semGritar(obra.nome) : empresa || 'Empresa'}
       tituloMenor subtituloDiscreto compacto={false} filete
       lateral={obraId ? <MenuLateral itens={itensDoMenuDaObra(base, usuario, perfil, obraId)} onAbrir={(item) => router.push(item.rota)} /> : undefined}
     >

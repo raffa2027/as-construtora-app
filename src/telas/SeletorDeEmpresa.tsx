@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { contaDaEmpresa, escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
-import type { Obra, Usuario } from '@/domain/tipos'
+import { contaDaEmpresa, escolhaValida, grupoDaDespesaAdministrativa, obrasDaEmpresa, opcoesDeEmpresa, SEM_CONSTRUTORA, semAdministrativoDeOutraEmpresa } from '@/domain/empresaEscolhida'
+import type { BaseDados, Obra, Usuario } from '@/domain/tipos'
 import { escolherEmpresaDeTrabalho, useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { useSessao } from '@/estado/sessao'
 import { estilosDoTema } from '@/ui/estilosDoTema'
@@ -31,6 +31,24 @@ export function useContaDaEmpresa(): (obraId: string | null | undefined) => bool
   const { base, usuario } = useSessao()
   const escolha = useEmpresaEscolhida(usuario?.id ?? '')
   return base && usuario?.administradorGeral ? contaDaEmpresa(base, escolha) : () => true
+}
+
+/** A base só com o administrativo da empresa escolhida, para listar. Nunca grave a partir dela. */
+export function useBaseDaEmpresa(): BaseDados | null {
+  const { base, usuario } = useSessao()
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  return base && usuario?.administradorGeral ? semAdministrativoDeOutraEmpresa(base, escolha) : base
+}
+
+/** A empresa dona do que se lança ou corrige sem obra. O campo só aparece na correção, quando há mais de uma. */
+export function useEmpresaDoLancamento(atual: { empresaId?: string } | null | undefined) {
+  const { base, usuario } = useSessao()
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  const [trocada, setTrocada] = useState<string | null>(null)
+  const valida = base ? escolhaValida(base, escolha) : ''
+  const opcoes = base ? opcoesDeEmpresa(base).filter((item) => item.valor !== SEM_CONSTRUTORA) : []
+  const empresaId = trocada ?? (atual ? (base ? grupoDaDespesaAdministrativa(base, atual.empresaId) : '') : valida)
+  return { empresaId: empresaId === SEM_CONSTRUTORA ? '' : empresaId, trocar: setTrocada, opcoes: opcoes.map((item) => ({ valor: item.valor, rotulo: item.nome })) }
 }
 
 /** O botão no cabeçalho escuro, com o nome da empresa. Ao tocar, sobe a lista. Só para o administrador. */

@@ -254,7 +254,7 @@ function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unid
   const edita = !concluida && definirValorDaUnidade(base, usuario.id, unidade.id, unidade.valorPedido ?? 1).ok
   return (
     <ParteDaFicha titulo="Valor de venda do apartamento">
-      <Text style={estilos.detalhe}>{unidade.valorPedido ? `Valor definido: ${formatarMoeda(unidade.valorPedido)}.` : 'Ainda sem valor definido.'} Vale com ou sem reserva e já vem como valor da Caixa quando a venda começa.</Text>
+      <Text style={estilos.detalhe}>{unidade.valorPedido ? `Valor definido: ${formatarMoeda(unidade.valorPedido)}.` : 'Ainda sem valor definido.'} É o preço total do apartamento, com ou sem reserva. O valor da Caixa é informado na aba Venda.</Text>
       {edita ? (
         <View style={{ gap: 8 }}>
           <CampoValor rotulo="Valor de venda (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valorUnidade} />

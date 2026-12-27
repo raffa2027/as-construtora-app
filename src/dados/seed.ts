@@ -17,7 +17,7 @@ const PERFIS: { id: string; codigo: CodigoPerfilSistema; nome: string }[] = [
   { id: 'perfil-admin', codigo: 'admin', nome: 'Administrador geral' },
   { id: 'perfil-financeiro', codigo: 'financeiro', nome: 'Administrativo-financeiro' },
   { id: 'perfil-engenheiro', codigo: 'engenheiro', nome: 'Engenheiro de obras' },
-  { id: 'perfil-encarregado', codigo: 'encarregado', nome: 'Encarregado / almoxarife' },
+  { id: 'perfil-encarregado', codigo: 'encarregado', nome: 'Encarregado' },
 ]
 
 function perfilInicial(item: (typeof PERFIS)[number]): Perfil {

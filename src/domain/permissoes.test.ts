@@ -83,7 +83,7 @@ function base(extra?: Partial<BaseDados>): BaseDados {
 const adminPerfil = perfil({ id: 'p-admin', codigo: 'admin', nome: 'Administrador geral' })
 const finPerfil = perfil({ id: 'p-fin', codigo: 'financeiro', nome: 'Administrativo-financeiro' })
 const engPerfil = perfil({ id: 'p-eng', codigo: 'engenheiro', nome: 'Engenheiro de obras' })
-const encPerfil = perfil({ id: 'p-enc', codigo: 'encarregado', nome: 'Encarregado / almoxarife' })
+const encPerfil = perfil({ id: 'p-enc', codigo: 'encarregado', nome: 'Encarregado' })
 const rafael = usuario({ id: 'u-rafael', perfilId: 'p-admin', nome: 'Rafael Andrade', administradorGeral: true })
 const financeiro = usuario({ id: 'u-fin', perfilId: 'p-fin', obraIds: ['obra-1'] })
 const engenheiro = usuario({ id: 'u-eng', perfilId: 'p-eng', obraIds: ['obra-1'] })

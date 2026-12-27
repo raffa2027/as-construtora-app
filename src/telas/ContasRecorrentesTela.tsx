@@ -1,15 +1,17 @@
 import { useBaseDaEmpresa, useEmpresaDoLancamento, useNomeDaEmpresaEscolhida, useObraPropria, useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { estilosDoTema } from '@/ui/estilosDoTema'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { categoriasParaLancar } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { definirContaRecorrenteAtiva, excluirContaRecorrente, podeGerirContasRecorrentes, salvarContaRecorrente, vencimentoNoMes } from '@/domain/contasRecorrentes'
 import { nomeDoMes } from '@/domain/despesas'
+import type { CategoriaDespesa } from '@/domain/tipos'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { hojeLocal } from '@/telas/hoje'
+import { NovaCategoria } from '@/telas/NovaCategoria'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -36,6 +38,7 @@ export function ContasRecorrentesTela() {
   const propria = useObraPropria()
   const obrasDaEscolha = useObrasDaEmpresa(usuario, base?.obras ?? []).filter(propria)
   const dona = useEmpresaDoLancamento(edicao && edicao !== 'novo' ? base?.contasRecorrentes.find((item) => item.id === edicao) : null)
+  const escolherCriada = useCallback((categoria: CategoriaDespesa) => setCategoriaId(categoria.id), [])
   if (!base || !daEmpresa || !usuario) return null
   if (!podeGerirContasRecorrentes(base, usuario.id)) return <SemPermissao />
 
@@ -94,6 +97,7 @@ export function ContasRecorrentesTela() {
             <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={obrasDoSeletor.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
             {!obraId && editando && dona.opcoes.length > 1 ? <Seletor rotulo="Empresa" valor={dona.empresaId} opcoes={dona.opcoes} onChange={dona.trocar} /> : null}
             <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
+            <NovaCategoria uso={obraId ? 'obra' : 'empresa'} onCriada={escolherCriada} />
             <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: o nome do escritório." />
             <CampoValor semRolar rotulo="Valor de todo mês (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} />
             {editando

@@ -1,4 +1,5 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import {
@@ -20,13 +21,14 @@ const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u0
 type Edicao = { tipo: 'grupo' | 'categoria'; id: string | 'novo'; grupoId?: string }
 
 /** Grupos e categorias de despesa do aplicativo. Só o administrador cadastra; valem para todas as obras e para a empresa. */
-export function CategoriasDespesaTela() {
+export function CategoriasDespesaTela({ novaCategoria, noGrupo }: { /** Aberta por um lançamento: vai direto à nova categoria e volta ao salvar. */ novaCategoria?: boolean; noGrupo?: string | null }) {
+  const router = useRouter()
   const formulario = useFormulario()
   const { base, usuario } = formulario
-  const [edicao, setEdicao] = useState<Edicao | null>(null)
+  const [edicao, setEdicao] = useState<Edicao | null>(novaCategoria ? { tipo: 'categoria', id: 'novo', grupoId: noGrupo ?? undefined } : null)
   const [nome, setNome] = useState('')
   const [uso, setUso] = useState<UsoGrupoDespesa>('obra')
-  const [grupoId, setGrupoId] = useState<string | null>(null)
+  const [grupoId, setGrupoId] = useState<string | null>(noGrupo ?? null)
   // Os grupos abrem fechados; o que se está editando ou criando fica aberto.
   const [abertos, setAbertos] = useState<string[]>([])
   const [busca, setBusca] = useState('')
@@ -57,8 +59,9 @@ export function CategoriasDespesaTela() {
     const resultado = edicao.tipo === 'grupo'
       ? salvarGrupo(base!, usuario!.id, { id: edicao.id === 'novo' ? null : edicao.id, nome, uso }, relogio.novoId)
       : salvarCategoria(base!, usuario!.id, { id: edicao.id === 'novo' ? null : edicao.id, grupoId: grupoId ?? '', nome }, relogio.novoId)
-    const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) setEdicao(null)
+    // Sem destino, volta para o lançamento que abriu o cadastro.
+    const salvou = await formulario.executar(resultado, novaCategoria ? undefined : 'ficar')
+    if (salvou && resultado.ok && !novaCategoria) setEdicao(null)
   }
 
   async function alternarAtivo() {
@@ -123,7 +126,7 @@ export function CategoriasDespesaTela() {
                 />
               )}
               <Botao rotulo="Salvar" onPress={() => void salvar()} desabilitado={formulario.salvando} testID="salvar-categoria" />
-              <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} />
+              <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { if (novaCategoria) return router.back(); setEdicao(null); formulario.setErro(null) }} />
               {itemEditado ? <Botao rotulo={itemEditado.inativo ? 'Reativar' : 'Inativar'} variante="secundario" onPress={() => void alternarAtivo()} desabilitado={formulario.salvando} /> : null}
             </Quadro>
             {itemEditado ? (

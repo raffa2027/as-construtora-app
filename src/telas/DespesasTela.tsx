@@ -6,7 +6,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { atendimentosDaObra } from '@/domain/posObra'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
 import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, formatarNumero, mascararValor } from '@/domain/datas'
@@ -22,8 +22,9 @@ import { materiaisOrdenados, rotuloDoDestino } from '@/domain/pedidos'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { ArquivoRevisao, BaseDados, Despesa, DestinoPedido } from '@/domain/tipos'
+import type { ArquivoRevisao, BaseDados, CategoriaDespesa, Despesa, DestinoPedido } from '@/domain/tipos'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
+import { NovaCategoria } from '@/telas/NovaCategoria'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
@@ -78,6 +79,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const [atendimentoId, setAtendimentoId] = useState<string | null>(despesa?.atendimentoId ?? doAtendimento ?? null)
   const [observacao, setObservacao] = useState(despesa?.observacao ?? '')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const escolherCriada = useCallback((categoria: CategoriaDespesa) => { setGrupoEscolhido(categoria.grupoId); setCategoriaId(categoria.id) }, [])
   if (!usuario) return null
   const etapas = base.etapas.filter((item) => item.obraId === obraId).sort((a, b) => a.ordem - b.ordem)
   const atendimentosPosObra = obraId ? atendimentosDaObra(base, obraId) : []
@@ -207,6 +209,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       {grupoEscolhido ? (
         <Seletor baixo rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Este grupo não tem categoria disponível." />
       ) : <Text style={formulario.erros.categoriaId ? estilos.erroTexto : estilos.detalhe}>{formulario.erros.categoriaId ?? 'Escolha o grupo para ver as categorias dele.'}</Text>}
+      <NovaCategoria uso={obraId ? 'obra' : 'empresa'} grupoId={grupoEscolhido} onCriada={escolherCriada} />
       {anterior ? (
         <Pressable accessibilityRole="button" hitSlop={8} onPress={repetirAnterior} testID="repetir-despesa">
           <Text style={estilos.link}>{`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`}</Text>

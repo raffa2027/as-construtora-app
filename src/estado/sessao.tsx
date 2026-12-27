@@ -8,6 +8,7 @@ import { criarBaseInicial } from '@/dados/seed'
 import { enviarArquivosNovos } from '@/nuvem/arquivos'
 import { supabase } from '@/nuvem/cliente'
 import { montarBase } from '@/nuvem/mapeamento'
+import { anotarRecebida, juntarRecebidas, semRecebidas } from '@/nuvem/tempoReal'
 import { calcularPendencias, falhaDeRede, juntarPendencias, totalPendencias, type Pendencias } from '@/nuvem/pendencias'
 import { baixarLinhas, enviarPendencias, semearFuncoes, semearModeloEtapas, semearNuvem } from '@/nuvem/sincronizacao'
 import { tentarLogin } from '@/domain/acesso'
@@ -56,9 +57,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const gravacoesRef = useRef(0)
 
   // As cópias em ref existem para os ouvintes (volta do app ao primeiro plano) enxergarem o valor atual.
+  const recebidasRef = useRef(semRecebidas())
   const guardarBase = useCallback((nova: BaseDados | null) => {
-    baseRef.current = nova
-    setBase(nova)
+    if (!nova) recebidasRef.current = semRecebidas()
+    const completa = nova && juntarRecebidas(nova, recebidasRef.current)
+    baseRef.current = completa
+    setBase(completa)
   }, [])
   const guardarUsuario = useCallback((id: string | null) => {
     usuarioIdRef.current = id
@@ -216,6 +220,27 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [puxar])
 
+  // Mensagens chegam na hora pelo Realtime; a leitura periódica continua como reserva.
+  useEffect(() => {
+    const nuvem = supabase
+    if (!nuvem || !usuarioId) return undefined
+    const canal = nuvem.channel(`conversas-${usuarioId}`)
+    for (const tabela of ['mensagens_conversa', 'mensagens_apagadas']) {
+      canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, (aviso) => {
+        anotarRecebida(recebidasRef.current, tabela, (aviso.new as { dados?: unknown }).dados)
+        if (baseRef.current) guardarBase(baseRef.current)
+      })
+    }
+    // Ao conectar (e reconectar), lê uma vez o que passou enquanto não havia ligação.
+    canal.subscribe((estado) => {
+      if (estado === 'SUBSCRIBED') void puxar()
+    })
+    return () => {
+      recebidasRef.current = semRecebidas()
+      void nuvem.removeChannel(canal)
+    }
+  }, [usuarioId, puxar, guardarBase])
+
   const lerBase = useCallback(() => baseRef.current, [])
   const naFila = useCallback((tabela: string, id: string) => {
     const pendencia = pendRef.current[tabela]
@@ -277,7 +302,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return null
   }, [guardarBase, guardarUsuario, enviarFila, guardarPendencias])
 
-  const gravar = useCallback(async (nova: BaseDados) => {
+  const gravar = useCallback(async (pedida: BaseDados) => {
+    // Mensagem que chegou enquanto a tela montava a gravação não pode parecer apagada por ela.
+    const nova = juntarRecebidas(pedida, recebidasRef.current)
     if (supabase && baseRef.current) {
       // Tenta a nuvem primeiro. Se não houver internet, a alteração fica neste aparelho, na fila, e sobe depois.
       // Recusa do servidor (sem permissão, dado inválido) continua sendo erro: nada é gravado.

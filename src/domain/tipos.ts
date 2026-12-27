@@ -840,7 +840,7 @@ export type PagamentoServico = ContaPagadora & {
 }
 
 /** Bônus dado no fim da obra (ou quando o administrador quiser). Fica fora do valor contratado. */
-export type GratificacaoServico = {
+export type GratificacaoServico = ContaPagadora & {
   id: string
   data: string
   valor: number

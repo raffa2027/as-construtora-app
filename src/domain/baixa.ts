@@ -1,7 +1,7 @@
 import { parcelasDeCompraParaPagar, planoDoPedido } from '@/domain/condicoesPagamento'
 import { formatarMoeda } from '@/domain/datas'
 import { diasParaOPrazo, excluirPagamentoEmpreitada, parcelasDeEmpreitadaParaPagar, podePagarEmpreitada, registrarPagamentoEmpreitada, tituloDoContrato, type SituacaoParcela } from '@/domain/empreitadas'
-import { excluirPagamentoServico, nomeDoContratadoServico, parcelasDeServicoParaPagar, registrarPagamentoServico, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
+import { excluirGratificacao, excluirPagamentoServico, podeGerirEquipeTecnica, nomeDoContratadoServico, parcelasDeServicoParaPagar, registrarPagamentoServico, ROTULO_FUNCAO, tituloDoContratoServico } from '@/domain/equipeTecnica'
 import type { Resultado } from '@/domain/operacoes'
 import { comprasAPagarNaEntrega, excluirPagamentoCompra, podePagarCompra, registrarPagamentoCompra, saldosDosPedidos } from '@/domain/pagamentosCompra'
 import { nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
@@ -195,6 +195,14 @@ export function pagamentosRealizados(base: BaseDados, usuarioId: string, hoje: s
     lancar(contrato.parcelas.length === 0 ? `empreitada-${contrato.id}-unica` : `empreitada-${contrato.id}-${pagamento.parcelaId}`, pagamento, dados)
   }
 
+  // A gratificação fica fora do valor contratado, mas o dinheiro sai do caixa como qualquer pagamento.
+  if (podeGerirEquipeTecnica(base, usuarioId)) {
+    for (const contrato of base.contratosServico) {
+      const dados = { tipo: 'equipe técnica' as const, titulo: `${nomeDoContratadoServico(base, contrato)} · ${ROTULO_FUNCAO[contrato.funcao]}`, documento: tituloDoContratoServico(contrato.numero), obraId: contrato.obraId, rota: `/andamento/${contrato.obraId}/equipe/${contrato.id}` }
+      for (const item of contrato.gratificacoes) lancar(`gratificacao-${item.id}`, { ...item, observacao: item.motivo }, dados, { parcela: 'Gratificação', total: item.valor, falta: 0 })
+    }
+  }
+
   const saldos = saldosDosPedidos(base)
   for (const pagamento of base.pagamentosCompra) {
     if (!podePagarCompra(base, usuarioId, pagamento.obraId)) continue
@@ -220,7 +228,7 @@ export function pagamentosRealizados(base: BaseDados, usuarioId: string, hoje: s
       else if (agora.quantos > 1) situacao = 'Quitação'
     }
     return {
-      chave: `${item.tipo}|${item.id}`, tipo: item.tipo, titulo: item.titulo, parcela: item.parcela, documento: item.documento, obraId: item.obraId, rota: item.rota,
+      chave: `${item.conta.startsWith('gratificacao-') ? 'gratificacao' : item.tipo}|${item.id}`, tipo: item.tipo, titulo: item.titulo, parcela: item.parcela, documento: item.documento, obraId: item.obraId, rota: item.rota,
       data: item.data, valor: item.valor, observacao: item.observacao, comprovantes: item.comprovantes, conta: item.banco, total: item.total, falta: item.falta, situacao,
     }
   }).reverse()
@@ -231,6 +239,10 @@ export function desfazerPagamento(base: BaseDados, usuarioId: string, chave: str
   const [tipo, id = ''] = chave.split('|')
   if (tipo === 'empreitada') return excluirPagamentoEmpreitada(base, usuarioId, id)
   if (tipo === 'material') return excluirPagamentoCompra(base, usuarioId, id)
+  if (tipo === 'gratificacao') {
+    const dono = base.contratosServico.find((item) => item.gratificacoes.some((gratificacao) => gratificacao.id === id))
+    return dono ? excluirGratificacao(base, usuarioId, dono.id, id) : { ok: false, erro: 'Gratificação não encontrada.' }
+  }
   const contrato = base.contratosServico.find((item) => item.pagamentos.some((pagamento) => pagamento.id === id))
   return contrato ? excluirPagamentoServico(base, usuarioId, contrato.id, id) : { ok: false, erro: 'Pagamento não encontrado.' }
 }

@@ -1,3 +1,5 @@
+import { comContaPagadora } from '@/domain/contaPagadora'
+import { CampoContaPagadora } from '@/telas/CampoContaPagadora'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -169,6 +171,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
   const [gValor, setGValor] = useState('')
   const [gData, setGData] = useState(() => formatarDataIso(hojeLocal()))
   const [gMotivo, setGMotivo] = useState('')
+  const [gConta, setGConta] = useState<string | null>(null)
   const [gAnexos, setGAnexos] = useState<ArquivoRevisao[]>([])
   if (!usuario) return null
   const hoje = hojeLocal()
@@ -201,9 +204,10 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
     if (sim) await formulario.executar(removerAnexoDoContratoServico(base, usuario!.id, contrato.id, anexoId), 'ficar')
   }
   async function gratificar() {
-    const resultado = registrarGratificacao(base, usuario!.id, contrato.id, { data: data(gData), valor: numero(gValor), motivo: gMotivo, anexos: gAnexos }, relogio)
+    const lancada = registrarGratificacao(base, usuario!.id, contrato.id, { data: data(gData), valor: numero(gValor), motivo: gMotivo, anexos: gAnexos }, relogio)
+    const resultado = comContaPagadora(lancada, 'gratificacao', contrato.obraId, gConta)
     const salvou = await gratificacaoForm.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) { setGValor(''); setGData(formatarDataIso(hojeLocal())); setGMotivo(''); setGAnexos([]) }
+    if (salvou && resultado.ok) { setGValor(''); setGData(formatarDataIso(hojeLocal())); setGMotivo(''); setGAnexos([]); setGConta(null) }
   }
   async function excluirPag(id: string) {
     const sim = await confirmar('Excluir este pagamento?', 'O valor deixa de contar como pago e sai do resumo da obra.', 'Excluir', 'Cancelar')
@@ -279,6 +283,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
           {contrato.pagamentos.map((item) => (
             <View key={item.id} style={estilos.pagamento}>
               <Text style={estilos.nome}>{formatarMoeda(item.valor)} · {formatarDataIso(item.data)}{item.parcelaId ? ` · ${contrato.parcelas.find((p) => p.id === item.parcelaId)?.rotulo ?? ''}` : ' · avulso'}</Text>
+              {item.contaPaga ? <Text style={estilos.detalhe}>{`Conta: ${item.contaPaga}`}</Text> : null}
               {item.observacao ? <Text style={estilos.detalhe}>{item.observacao}</Text> : null}
               {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
               <EscolherAnexo aoEscolher={(arquivos) => formulario.executar(anexarAoPagamentoServico(base, usuario!.id, contrato.id, item.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} />
@@ -294,6 +299,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
             <View key={item.id} style={estilos.pagamento}>
               <Text style={estilos.nome}>{formatarMoeda(item.valor)} · {formatarDataIso(item.data)}</Text>
               <Text style={estilos.detalhe}>{item.motivo}</Text>
+              {item.contaPaga ? <Text style={estilos.detalhe}>{`Conta: ${item.contaPaga}`}</Text> : null}
               {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
               <Pressable accessibilityRole="button" onPress={() => excluirGrat(item.id)}><Text style={estilos.remover}>Excluir gratificação</Text></Pressable>
             </View>
@@ -302,6 +308,7 @@ function Detalhe({ base, contrato }: { base: BaseDados; contrato: ContratoServic
             <Text style={estilos.nome}>Registrar gratificação</Text>
             <CampoValor rotulo="Valor (R$)" valor={gValor} onChange={setGValor} erro={gratificacaoForm.erros.valor} />
             <CampoData rotulo="Data" valor={gData} onChange={setGData} erro={gratificacaoForm.erros.data} />
+            <CampoContaPagadora base={base} obraId={contrato.obraId} valor={gConta} onChange={setGConta} />
             <Campo rotulo="Motivo" valor={gMotivo} onChange={setGMotivo} erro={gratificacaoForm.erros.motivo} multilinha />
             {gAnexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setGAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
             <EscolherAnexo aoEscolher={(arquivos) => setGAnexos((atual) => [...atual, ...arquivos])} desabilitado={gratificacaoForm.salvando} />

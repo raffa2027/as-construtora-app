@@ -5,7 +5,7 @@ import type { BaseDados, ContaPagadora } from '@/domain/tipos'
 
 /** De qual conta bancária saiu cada pagamento. Só para consulta: o app não faz saldo nem conciliação. */
 
-export type AlvoDoPagamento = 'despesa' | 'reembolso' | 'empreitada' | 'compra' | 'servico'
+export type AlvoDoPagamento = 'despesa' | 'reembolso' | 'empreitada' | 'compra' | 'servico' | 'gratificacao'
 
 /**
  * As contas que podem ter pago: as da empresa da obra (na filial do RET, as da matriz; na SPE, as dela).
@@ -41,7 +41,8 @@ export function comContaPagadora(resultado: Resultado, alvo: AlvoDoPagamento, ob
     : alvo === 'reembolso' ? { ...base, despesas: base.despesas.map((item) => (item.id === id && item.reembolso ? { ...item, reembolso: marcar(item.reembolso, opcoes, contaId) } : item)) }
     : alvo === 'empreitada' ? { ...base, pagamentosEmpreitada: trocar(base.pagamentosEmpreitada) }
     : alvo === 'compra' ? { ...base, pagamentosCompra: trocar(base.pagamentosCompra) }
-    : { ...base, contratosServico: base.contratosServico.map((contrato) => ({ ...contrato, pagamentos: trocar(contrato.pagamentos) })) }
+    : alvo === 'servico' ? { ...base, contratosServico: base.contratosServico.map((contrato) => ({ ...contrato, pagamentos: trocar(contrato.pagamentos) })) }
+    : { ...base, contratosServico: base.contratosServico.map((contrato) => ({ ...contrato, gratificacoes: trocar(contrato.gratificacoes) })) }
   return { ...resultado, base: nova }
 }
 

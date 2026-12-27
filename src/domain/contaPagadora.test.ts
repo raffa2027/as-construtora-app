@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
+import { desfazerPagamento, pagamentosRealizados } from '@/domain/baixa'
 import { comContaPagadora, contasParaPagar } from '@/domain/contaPagadora'
 import type { BaseDados, ContaDaEmpresa, Empresa } from '@/domain/tipos'
 
@@ -28,5 +29,16 @@ describe('conta que pagou', () => {
     expect(paga('ret', null)).toBeUndefined()
     expect(paga('ret', 'm2')).toBe('m2')
     expect(paga('ret', 's1')).toBeUndefined()
+  })
+
+  it('a gratificação aparece nos pagamentos feitos, com a conta, e pode ser desfeita', () => {
+    const admin = base.usuarios.find((item) => item.administradorGeral)!
+    const contrato = { id: 'c1', obraId: 'dela', numero: 1, pessoaId: 'p', funcao: 'engenheiro', valor: 0, parcelas: [], pagamentos: [], anexos: [], gratificacoes: [{ id: 'g1', data: '2026-12-20', valor: 500, motivo: 'Fim de obra', anexos: [], criadoEm: '2026-12-20T10:00:00.000Z', criadoPorNome: 'Admin' }] } as unknown as BaseDados['contratosServico'][number]
+    const lancada = comContaPagadora({ ok: true, id: 'g1', base: { ...base, contratosServico: [contrato] } }, 'gratificacao', 'dela', null)
+    if (!lancada.ok) throw new Error(lancada.erro)
+    const [feito] = pagamentosRealizados(lancada.base, admin.id, '2026-12-27')
+    expect([feito!.chave, feito!.parcela, feito!.valor, feito!.conta]).toEqual(['gratificacao|g1', 'Gratificação', 500, 's1'])
+    const desfeito = desfazerPagamento(lancada.base, admin.id, feito!.chave)
+    expect(desfeito.ok && desfeito.base.contratosServico[0]!.gratificacoes).toEqual([])
   })
 })

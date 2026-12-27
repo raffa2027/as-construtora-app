@@ -76,7 +76,9 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   async function desfazer(item: LinhaFinanceira) {
     const alvo = item.alvo
     if (alvo.tipo === 'pagamento') {
-      const sim = await confirmar('Desfazer este pagamento?', `${item.nome} · ${item.detalhe}: o pagamento de ${formatarMoeda(alvo.valor)} de ${formatarDataIso(item.data)} é apagado, com os comprovantes dele, e o valor volta a ficar em aberto.`, 'Desfazer a baixa', 'Cancelar')
+      const sim = alvo.chave.startsWith('gratificacao|')
+        ? await confirmar('Excluir esta gratificação?', `${item.nome}: a gratificação de ${formatarMoeda(alvo.valor)} é apagada do contrato, com os comprovantes dela.`, 'Excluir', 'Cancelar')
+        : await confirmar('Desfazer este pagamento?', `${item.nome} · ${item.detalhe}: o pagamento de ${formatarMoeda(alvo.valor)} de ${formatarDataIso(item.data)} é apagado, com os comprovantes dele, e o valor volta a ficar em aberto.`, 'Desfazer a baixa', 'Cancelar')
       if (sim) await executar(desfazerPagamento(base!, usuario!.id, alvo.chave), 'ficar')
     } else if (alvo.tipo === 'despesa') {
       const despesa = base!.despesas.find((d) => d.id === alvo.despesaId)

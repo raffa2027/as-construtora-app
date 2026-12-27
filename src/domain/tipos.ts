@@ -462,6 +462,8 @@ export type Documento = {
   id: string
   ambito: AmbitoDocumento
   obraId: string | null
+  /** Só no documento da empresa: a construtora ou a SPE dona dele. Sem ele, é da construtora principal. */
+  empresaId?: string
   /** Vazio nos documentos sem tipo: o nome já diz o que é. Só os antigos têm tipo. */
   tipoDocumentoId: string
   titulo: string

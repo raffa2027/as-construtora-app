@@ -701,6 +701,8 @@ export function salvarTipoDocumento(base: BaseDados, autorId: string, tipoId: st
 
 export type EntradaDocumento = {
   ambito: AmbitoDocumento
+  /** Só no documento da empresa: de qual empresa é. */
+  empresaId?: string
   obraId: string | null
   tipoDocumentoId: string
   titulo: string
@@ -777,7 +779,7 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
   const id = documentoId ?? relogio.novoId()
   const documentos = documentoId
     ? base.documentos.map((item) => (item.id === id ? { ...item, titulo: entrada.titulo.trim(), validade: validade.validade } : item))
-    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade, ...(antecedenciaDias !== null ? { antecedenciaDias } : {}) }]
+    : [...base.documentos, { id, ambito: entrada.ambito, obraId: entrada.ambito === 'OBRA' ? entrada.obraId : null, unidadeId, ...(entrada.ambito === 'EMPRESA' && entrada.empresaId ? { empresaId: entrada.empresaId } : {}), tipoDocumentoId: entrada.tipoDocumentoId, titulo: entrada.titulo.trim(), validade: validade.validade, ...(antecedenciaDias !== null ? { antecedenciaDias } : {}) }]
   if (!entrada.arquivo) return { ok: true, id, base: { ...base, documentos } }
   const nova = {
     id: relogio.novoId(),
@@ -801,6 +803,16 @@ function prepararDocumento(base: BaseDados, autorId: string, documentoId: string
   }
   const revisoes = [...base.revisoes.filter((revisao) => revisao.documentoId !== id), ...marcarVigente(doDocumento, nova)]
   return { ok: true, id, base: { ...base, documentos, revisoes } }
+}
+
+/** Passa um documento da empresa para outra empresa. */
+export function definirEmpresaDoDocumento(base: BaseDados, autorId: string, documentoId: string, empresaId: string): Resultado {
+  const documento = base.documentos.find((item) => item.id === documentoId && item.ambito === 'EMPRESA')
+  if (!documento) return { ok: false, erro: 'Documento não encontrado.' }
+  const atual = ator(base, autorId)
+  if (!atual || !pode(atual.usuario, atual.perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'lancar', { obraId: null, tipoDocumentoId: documento.tipoDocumentoId })) return { ok: false, erro: SEM_PERMISSAO }
+  if (!base.empresas.some((item) => item.id === empresaId && item.tipo !== 'FILIAL_RET')) return { ok: false, erro: 'Escolha a construtora ou a SPE.' }
+  return { ok: true, id: documentoId, base: { ...base, documentos: base.documentos.map((item) => (item.id === documentoId ? { ...item, empresaId } : item)) } }
 }
 
 export function excluirDocumento(base: BaseDados, autorId: string, documentoId: string, motivo: string, relogio: Relogio): Resultado {

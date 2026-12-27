@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa, identificacaoDaCompra, empresasDoCadastro } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa, identificacaoDaCompra, empresasDoCadastro, documentosDaEmpresaEscolhida } from '@/domain/empresaEscolhida'
 import type { Empresa, Obra } from '@/domain/tipos'
 
 const empresa = (id: string, tipo: Empresa['tipo'], nomeAbreviado?: string): Empresa => ({ id, tipo, razaoSocial: id, nomeAbreviado, cnpj: '', contas: [] })
@@ -63,5 +63,15 @@ describe('cadastro de empresas visto pela escolha', () => {
   })
   it('na construtora, ela, as filiais e a inativa que não está no botão', () => {
     expect(empresasDoCadastro(base, 'matriz').empresas.map((item) => item.id)).toEqual(['matriz', 'filial', 'velha'])
+  })
+})
+
+describe('documentos por empresa', () => {
+  it('cada uma vê os seus; o antigo, sem empresa, é da construtora', () => {
+    const documentos = [{ id: 'antigo' }, { id: 'daSpe', empresaId: 'spe1' }, { id: 'daMatriz', empresaId: 'matriz' }]
+    const ver = (escolha: string) => documentosDaEmpresaEscolhida({ empresas, obras }, escolha, documentos).map((item) => item.id)
+    expect(ver('matriz')).toEqual(['antigo', 'daMatriz'])
+    expect(ver('spe1')).toEqual(['daSpe'])
+    expect(ver('spe2')).toEqual([])
   })
 })

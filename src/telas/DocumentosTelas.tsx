@@ -10,6 +10,7 @@ import { antecedenciaDoDocumento, AVISO_PADRAO_DIAS, revisaoVigente, rotuloRevis
 import {
   criarDocumento,
   criarRevogacao,
+  definirEmpresaDoDocumento,
   excluirDocumento,
   excluirRevogacao,
   novaRevisao,
@@ -21,7 +22,10 @@ import {
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { AmbitoDocumento, ArquivoRevisao, BaseDados, Documento, EscopoRevogacao } from '@/domain/tipos'
 import { arquivoPodeSerAberto, guardarArquivo } from '@/dados/arquivos'
+import { documentosDaEmpresaEscolhida } from '@/domain/empresaEscolhida'
+import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { useSessao } from '@/estado/sessao'
+import { useEmpresaDoLancamento, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { Botao, Campo, CampoData, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
@@ -120,9 +124,12 @@ export function DocumentosDaEmpresa() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   const [filtro, setFiltro] = useState<FiltroValidade>('')
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  const empresa = useNomeDaEmpresaEscolhida()
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver')) return <SemPermissao />
-  const documentos = base.documentos
+  // Só o administrador separa por empresa.
+  const documentos = (usuario.administradorGeral ? documentosDaEmpresaEscolhida(base, escolha, base.documentos) : base.documentos)
     .filter((documento) => documento.ambito === 'EMPRESA')
     .filter((documento) => pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'documentos_empresa', 'ver', { tipoDocumentoId: documento.tipoDocumentoId }))
   const hoje = hojeLocal()
@@ -132,7 +139,7 @@ export function DocumentosDaEmpresa() {
     <Tela
       titulo="Documentos da empresa"
       tituloMenor
-      subtitulo="A consulta mostra a revisão vigente."
+      subtitulo={[empresa, 'Revisão vigente'].filter(Boolean).join(' · ')}
       subtituloDiscreto
       compacto={false}
       filete
@@ -194,6 +201,8 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   const [validade, setValidade] = useState('')
   const [antecedencia, setAntecedencia] = useState(String(AVISO_PADRAO_DIAS))
   const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
+  const dona = useEmpresaDoLancamento(null)
+  const nomeDaDona = useNomeDaEmpresaEscolhida()
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'lancar')) return <SemPermissao />
   const obras = obrasVisiveis(base, usuario, perfil)
@@ -201,7 +210,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
     <Tela
       titulo="Incluir documento"
       tituloMenor
-      subtitulo={ambito === 'EMPRESA' ? 'Documentos da empresa' : obras.find((obra) => obra.id === obraId) ? semGritar(obras.find((obra) => obra.id === obraId)!.nome) : undefined}
+      subtitulo={ambito === 'EMPRESA' ? nomeDaDona || 'Documentos da empresa' : obras.find((obra) => obra.id === obraId) ? semGritar(obras.find((obra) => obra.id === obraId)!.nome) : undefined}
       subtituloDiscreto
       compacto={false}
       filete
@@ -216,6 +225,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
               const resultado = criarDocumento(base, usuario.id, {
                 ambito,
                 obraId: ambito === 'OBRA' ? obraId : null,
+                empresaId: dona.empresaId || undefined,
                 tipoDocumentoId: '',
                 antecedencia,
                 titulo,
@@ -263,6 +273,7 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
   const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
   const [motivo, setMotivo] = useState('')
   const [pedindoMotivo, setPedindoMotivo] = useState(false)
+  const dona = useEmpresaDoLancamento(base?.documentos.find((item) => item.id === documentoId))
   if (!base || !usuario || !perfil) return null
   const documento = base.documentos.find((item) => item.id === documentoId)
   if (!documento) return <Tela titulo="Documento"><Faixa tom="erro" texto="Documento não encontrado." /></Tela>
@@ -287,7 +298,12 @@ export function DetalheDocumento({ documentoId }: { documentoId: string }) {
         ) : null}
         {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
         <SecaoDaFicha titulo="Documento" />
-        <DadoDaFicha titulo={documento.ambito === 'EMPRESA' ? 'Pertence a' : 'Obra'} valor={documento.ambito === 'EMPRESA' ? 'Empresa' : obra ? semGritar(obra.nome) : 'Obra'} />
+        <DadoDaFicha titulo={documento.ambito === 'EMPRESA' ? 'Pertence a' : 'Obra'} valor={documento.ambito === 'EMPRESA' ? dona.opcoes.find((item) => item.valor === dona.empresaId)?.rotulo ?? 'Empresa' : obra ? semGritar(obra.nome) : 'Obra'} />
+        {documento.ambito === 'EMPRESA' && usuario.administradorGeral && podeIncluir && dona.opcoes.length > 1 ? (
+          <View style={ficha.bloco}>
+            <Seletor rotulo="Empresa" valor={dona.empresaId} opcoes={dona.opcoes} onChange={(valor) => { if (!valor) return; dona.trocar(valor); void formulario.executar(definirEmpresaDoDocumento(base, usuario.id, documento.id, valor), 'ficar') }} />
+          </View>
+        ) : null}
         {unidadeDoc ? <DadoDaFicha titulo="Unidade" valor={rotuloUnidade(unidadeDoc)} /> : null}
         <DadoDaFicha titulo="Revisão vigente" valor={vigente ? rotuloRevisao(vigente.numero) : revisoes.length ? 'Sem revisão' : 'Sem arquivo'} />
         {documento.validade ? <DadoDaFicha titulo="Validade" valor={formatarDataIso(documento.validade)} /> : null}

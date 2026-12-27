@@ -79,6 +79,12 @@ export function empresasDoCadastro(base: Base, escolha: string): { empresas: Emp
   return { empresas: base.empresas.filter((item) => item.id === valida || item.tipo === 'FILIAL_RET' || !noBotao.has(item.id)), podeIncluir: true }
 }
 
+/** Os documentos da empresa escolhida (na construtora, incluem os das filiais). Os antigos são da construtora principal. */
+export function documentosDaEmpresaEscolhida<T extends { empresaId?: string }>(base: Base, escolha: string, documentos: T[]): T[] {
+  const valida = escolhaValida(base, escolha)
+  return valida ? documentos.filter((item) => grupoDaDespesaAdministrativa(base, item.empresaId) === valida) : documentos
+}
+
 /**
  * Filtro do financeiro: a conta é de uma obra da empresa escolhida? O que não é de obra passa: já vem separado por
  * `semAdministrativoDeOutraEmpresa`.

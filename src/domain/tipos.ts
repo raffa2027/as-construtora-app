@@ -768,7 +768,10 @@ export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inat
  * Despesa lançada à mão (terreno, cartório, projetos, concessionárias, taxas, vendas, diaristas…). Toda despesa tem categoria.
  * `obraId` nulo é despesa da empresa. Mão de obra por contrato e material por pedido não passam por aqui: entram sozinhos no resumo.
  */
-export type Despesa = {
+/** A conta bancária que pagou, com o nome guardado como era no dia. */
+export type ContaPagadora = { contaPagaId?: string; contaPaga?: string }
+
+export type Despesa = ContaPagadora & {
   /** Só na categoria Material avulso: o que foi comprado. O valor da despesa é a soma. */
   materiais?: MaterialAvulso[]
   id: string
@@ -815,7 +818,7 @@ export type Despesa = {
   dispensaComprovantePorNome?: string
   /** O engenheiro pagou do bolso (conta pequena da obra). A empresa lhe deve o valor até o administrador dar a baixa do reembolso. */
   pagoPorEngenheiro?: { id: string; nome: string }
-  reembolso?: { situacao: 'a_reembolsar' | 'reembolsada'; data?: string; porNome?: string; anexos?: AnexoRecebimento[] }
+  reembolso?: ContaPagadora & { situacao: 'a_reembolsar' | 'reembolsada'; data?: string; porNome?: string; anexos?: AnexoRecebimento[] }
   criadoEm: string
   criadoPorId: string
   criadoPorNome: string
@@ -824,7 +827,7 @@ export type Despesa = {
 }
 
 /** Pagamento de um contrato de equipe técnica (engenheiro ou encarregado). Só o administrador lança, vê e exclui. */
-export type PagamentoServico = {
+export type PagamentoServico = ContaPagadora & {
   id: string
   data: string
   valor: number
@@ -946,7 +949,7 @@ export type AvisoContrato = {
 }
 
 /** Pagamento feito a um contrato de empreitada: registro do que foi pago fora do app. Só o administrador lança e exclui. */
-export type PagamentoEmpreitada = {
+export type PagamentoEmpreitada = ContaPagadora & {
   id: string
   obraId: string
   etapaId: string
@@ -1120,7 +1123,7 @@ export type PagamentoPrevisto = { condicaoNome: string; parcelas: ParcelaDeCompr
 export type PlanoPagamentoCompra = { id: string; obraId: string; numeroPedido: number; condicaoNome: string; parcelas: ParcelaDeCompra[] }
 
 /** Pagamento feito ao fornecedor de um pedido de compra, registrado pelo administrador (o pagamento acontece fora do app). */
-export type PagamentoCompra = {
+export type PagamentoCompra = ContaPagadora & {
   id: string
   obraId: string
   /** Pedido da obra a que o pagamento pertence. */

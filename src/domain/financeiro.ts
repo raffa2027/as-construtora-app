@@ -39,6 +39,7 @@ export type LinhaFinanceira = {
 }
 
 const juntar = (partes: (string | undefined)[]) => partes.filter(Boolean).join(' · ')
+const pagoPela = (conta: string | undefined) => (conta ? `conta: ${conta}` : '')
 
 /** Tudo que há a pagar, pago, a reembolsar, a receber e recebido, num formato só. */
 export function linhasDoFinanceiro(base: BaseDados, usuarioId: string, hoje: string): LinhaFinanceira[] {
@@ -65,17 +66,17 @@ export function linhasDoFinanceiro(base: BaseDados, usuarioId: string, hoje: str
       alvo: { tipo: 'contrato', chave: item.chave, rota: item.rota, material: item.tipo === 'material' },
     })),
     ...base.despesas.filter((item) => !contaAPagar(item) && item.vencimento)
-      .map((despesa) => daDespesa(despesa, 'pagos', despesa.data, `vencia ${formatarDataIso(despesa.vencimento!)}`)),
+      .map((despesa) => daDespesa(despesa, 'pagos', despesa.data, juntar([`vencia ${formatarDataIso(despesa.vencimento!)}`, pagoPela(despesa.contaPaga)]))),
     ...pagamentosRealizados(base, usuarioId, hoje).map((item): LinhaFinanceira => ({
       chave: item.chave, aba: 'pagos', data: item.data, nome: item.titulo, obraId: item.obraId, obra: nomeDaObra(item.obraId), detalhe: item.parcela,
       valor: item.valor, vencida: false,
       nota: item.situacao ? `${item.situacao} · de ${formatarMoeda(item.total)}, falta ${formatarMoeda(item.falta)}` : '',
-      mais: juntar([item.documento, item.tipo, item.observacao, item.comprovantes === 0 ? 'sem comprovante' : `${item.comprovantes} ${item.comprovantes === 1 ? 'comprovante' : 'comprovantes'}`]),
+      mais: juntar([item.documento, item.tipo, item.observacao, pagoPela(item.conta), item.comprovantes === 0 ? 'sem comprovante' : `${item.comprovantes} ${item.comprovantes === 1 ? 'comprovante' : 'comprovantes'}`]),
       alvo: { tipo: 'pagamento', chave: item.chave, rota: item.rota, material: item.tipo === 'material', valor: item.valor },
     })),
     ...reembolsosPendentes(base, usuarioId).map((despesa) => doReembolso(despesa, 'reembolsar', despesa.data, juntar([despesa.pagoPorEngenheiro?.nome, despesa.anexos.length === 0 ? 'sem comprovante' : '']))),
     ...base.despesas.filter((item) => item.reembolso?.situacao === 'reembolsada' && item.reembolso.data)
-      .map((despesa) => doReembolso(despesa, 'pagos', despesa.reembolso!.data!, juntar([despesa.pagoPorEngenheiro?.nome, `paga pelo engenheiro em ${formatarDataIso(despesa.data)}`]))),
+      .map((despesa) => doReembolso(despesa, 'pagos', despesa.reembolso!.data!, juntar([despesa.pagoPorEngenheiro?.nome, `paga pelo engenheiro em ${formatarDataIso(despesa.data)}`, pagoPela(despesa.reembolso!.contaPaga)]))),
     ...contasAReceber(base, hoje).map((item): LinhaFinanceira => ({
       chave: `receber-${item.id}`, aba: item.situacao === 'recebida' ? 'recebidos' : 'receber', data: (item.situacao === 'recebida' ? item.recebidoEm : item.vencimento) ?? '',
       nome: item.unidade, obraId: item.obraId, obra: nomeDaObra(item.obraId), detalhe: item.descricao, valor: item.valor, vencida: item.situacao === 'atrasada', nota: '',

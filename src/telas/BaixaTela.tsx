@@ -1,3 +1,5 @@
+import { CampoContaPagadora } from '@/telas/CampoContaPagadora'
+import { alvoDaChave, comContaPagadora } from '@/domain/contaPagadora'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -35,6 +37,7 @@ function BaixaDeDespesa({ despesaId, reembolso = false }: { despesaId: string; r
   const [data, setData] = useState(formatarDataIso(hoje))
   const [digitado, setDigitado] = useState<string | null>(null)
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const [contaId, setContaId] = useState<string | null>(null)
   if (!base || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   const despesa = base.despesas.find((item) => item.id === despesaId)
@@ -48,9 +51,10 @@ function BaixaDeDespesa({ despesaId, reembolso = false }: { despesaId: string; r
     const lido = interpretarData(data)
     const iso = lido && lido !== 'invalida' ? lido : ''
     const numero = interpretarNumero(valor)
-    const resultado = reembolso
+    const resultado = comContaPagadora(reembolso
       ? reembolsar(base!, usuario!.id, despesaId, { data: iso, anexos }, relogio)
-      : darBaixa(base!, usuario!.id, despesaId, { data: iso, valor: typeof numero === 'number' ? numero : 0, anexos }, relogio)
+      : darBaixa(base!, usuario!.id, despesaId, { data: iso, valor: typeof numero === 'number' ? numero : 0, anexos }, relogio),
+    reembolso ? 'reembolso' : 'despesa', despesa!.obraId, contaId)
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok) router.back()
   }
@@ -75,6 +79,7 @@ function BaixaDeDespesa({ despesaId, reembolso = false }: { despesaId: string; r
             {reembolso ? null : <View style={{ flex: 1 }}><CampoValor semRolar rotulo="Valor pago (R$)" valor={valor} onChange={setDigitado} erro={formulario.erros.valor} /></View>}
           </View>
           {reembolso ? null : <Text style={ficha.detalhe}>Se pagou juros, multa ou teve desconto, mude o valor. O valor combinado fica guardado.</Text>}
+          <CampoContaPagadora base={base} obraId={despesa.obraId} valor={contaId} onChange={setContaId} />
           <Text style={ficha.forte}>Comprovante (opcional)</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
@@ -97,6 +102,7 @@ function BaixaDeContrato({ chave }: { chave: string }) {
   const [digitado, setDigitado] = useState<string | null>(null)
   const [observacao, setObservacao] = useState('')
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
+  const [contaId, setContaId] = useState<string | null>(null)
   if (!base || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
   if (!conta) return <Tela titulo="Dar baixa"><Faixa texto="Esta conta não está mais em aberto." /></Tela>
@@ -106,7 +112,7 @@ function BaixaDeContrato({ chave }: { chave: string }) {
   async function confirmarPagamento() {
     const iso = interpretarData(data)
     const numero = interpretarNumero(valor)
-    const resultado = registrarBaixa(base!, usuario!.id, chave, { data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao, anexos }, relogio)
+    const resultado = comContaPagadora(registrarBaixa(base!, usuario!.id, chave, { data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao, anexos }, relogio), alvoDaChave(chave), conta!.obraId, contaId)
     const sobra = resultado.ok && typeof numero === 'number' ? Math.round((conta!.falta - numero) * 100) / 100 : 0
     if (sobra > 0 && !(await confirmar('Pagamento parcial', `Vão ficar ${formatarMoeda(sobra)} em aberto. Confirma?`, 'Confirmar', 'Cancelar'))) return
     const salvou = await formulario.executar(resultado, 'ficar')
@@ -135,6 +141,7 @@ function BaixaDeContrato({ chave }: { chave: string }) {
             <View style={{ flex: 1 }}><CampoData rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} /></View>
             <View style={{ flex: 1 }}><CampoValor semRolar rotulo="Valor pago (R$)" valor={valor} onChange={setDigitado} erro={formulario.erros.valor} /></View>
           </View>
+          <CampoContaPagadora base={base} obraId={conta.obraId} valor={contaId} onChange={setContaId} />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
           <Text style={ficha.forte}>Comprovante (opcional)</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}

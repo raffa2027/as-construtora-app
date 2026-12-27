@@ -1,3 +1,5 @@
+import { CampoContaPagadora } from '@/telas/CampoContaPagadora'
+import { comContaPagadora } from '@/domain/contaPagadora'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -35,6 +37,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   const [valorDigitado, setValor] = useState<string | null>(null)
   const [data, setData] = useState(() => formatarDataIso(hojeLocal()))
   const [obs, setObs] = useState('')
+  const [contaId, setContaId] = useState<string | null>(null)
   const [anexos, setAnexos] = useState<ArquivoRevisao[]>([])
   // Combinado: condição escolhida, ajustes ainda não gravados e parcela do pagamento (undefined = a primeira em aberto; null = avulso).
   const [condicaoId, setCondicaoId] = useState<string | null>(null)
@@ -112,9 +115,10 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
   async function registrar() {
     const numero = interpretarNumero(valor)
     const iso = interpretarData(data)
-    const resultado = registrarPagamentoCompra(
+    const lancado = registrarPagamentoCompra(
       base!, usuario!.id, pedido.obraId, pedido.numero, { tipo: parcelaAtual ? 'parcela' : tipo, parcelaId: parcelaAtual ?? undefined, data: iso && iso !== 'invalida' ? iso : '', valor: typeof numero === 'number' ? numero : 0, observacao: obs, anexos }, relogio,
     )
+    const resultado = comContaPagadora(lancado, 'compra', pedido.obraId, contaId)
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok) { setValor(null); setObs(''); setAnexos([]); setParcelaEscolhida(undefined); setData(formatarDataIso(hojeLocal())) }
   }
@@ -181,6 +185,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
             </View>
             <Text style={ficha.valor}>{formatarMoeda(item.valor)}</Text>
           </View>
+          {item.contaPaga ? <Text style={estilos.detalhe}>{`Conta: ${item.contaPaga}`}</Text> : null}
           {item.observacao ? <Text style={estilos.detalhe}>{item.observacao}</Text> : null}
           {item.anexos.map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => abrir(anexo.id)} />)}
           {paga ? <EscolherAnexo aoEscolher={(arquivos) => formulario.executar(anexarAoPagamentoCompra(base, usuario.id, item.id, arquivos, relogio), 'ficar')} desabilitado={formulario.salvando} /> : null}
@@ -200,6 +205,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
           {parcelaAtual ? null : <Seletor rotulo="Tipo" valor={tipo} opcoes={OPCOES_TIPO_PAGAMENTO} onChange={escolherTipo} erro={formulario.erros.tipo} />}
           <CampoValor rotulo="Valor pago (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} dica={linhaAtual ? `Falta ${formatarMoeda(linhaAtual.falta)} nesta parcela.` : `Falta pagar ${formatarMoeda(saldo.aPagar)}.`} />
           <CampoData rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
+          <CampoContaPagadora base={base} obraId={pedido.obraId} valor={contaId} onChange={setContaId} />
           <Campo rotulo="Observação (opcional)" valor={obs} onChange={setObs} />
           {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />

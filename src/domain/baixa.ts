@@ -156,6 +156,8 @@ export type PagamentoRealizado = {
   valor: number
   observacao: string
   comprovantes: number
+  /** A conta bancária que pagou; vazio se não foi registrada. */
+  conta: string
   /** Valor combinado da conta que este pagamento quita (no todo ou em parte). Zero no pagamento avulso. */
   total: number
   /** O que ainda falta hoje nessa conta. */
@@ -164,18 +166,18 @@ export type PagamentoRealizado = {
   situacao: string | null
 }
 
-type Lancamento = { id: string; conta: string; tipo: ContaDeContrato['tipo']; titulo: string; parcela: string; documento: string; obraId: string; rota: string; data: string; valor: number; observacao: string; comprovantes: number; criadoEm: string; total: number; falta: number }
+type Lancamento = { id: string; conta: string; tipo: ContaDeContrato['tipo']; titulo: string; parcela: string; documento: string; obraId: string; rota: string; data: string; valor: number; observacao: string; comprovantes: number; banco: string; criadoEm: string; total: number; falta: number }
 
 /** Todo pagamento feito em contrato ou pedido, inclusive o que pagou só parte, do mais novo para o mais antigo. */
 export function pagamentosRealizados(base: BaseDados, usuarioId: string, hoje: string): PagamentoRealizado[] {
   const contas = new Map(contasDeContrato(base, usuarioId, hoje).map((item) => [item.chave, item]))
   const lancamentos: Lancamento[] = []
-  const lancar = (conta: string, pagamento: { id: string; data: string; valor: number; observacao: string; anexos: unknown[]; criadoEm: string }, dados: Pick<Lancamento, 'tipo' | 'titulo' | 'documento' | 'obraId' | 'rota'>, reserva?: { parcela: string; total: number; falta: number }) => {
+  const lancar = (conta: string, pagamento: { id: string; data: string; valor: number; observacao: string; anexos: unknown[]; criadoEm: string; contaPaga?: string }, dados: Pick<Lancamento, 'tipo' | 'titulo' | 'documento' | 'obraId' | 'rota'>, reserva?: { parcela: string; total: number; falta: number }) => {
     const achada = contas.get(conta)
     lancamentos.push({
       ...dados, id: pagamento.id, conta: achada || reserva ? conta : '', parcela: achada?.parcela ?? reserva?.parcela ?? 'Pagamento avulso',
       total: achada?.valor ?? reserva?.total ?? 0, falta: achada?.falta ?? reserva?.falta ?? 0,
-      data: pagamento.data, valor: pagamento.valor, observacao: pagamento.observacao, comprovantes: pagamento.anexos.length, criadoEm: pagamento.criadoEm,
+      data: pagamento.data, valor: pagamento.valor, observacao: pagamento.observacao, comprovantes: pagamento.anexos.length, banco: pagamento.contaPaga ?? '', criadoEm: pagamento.criadoEm,
     })
   }
 
@@ -219,7 +221,7 @@ export function pagamentosRealizados(base: BaseDados, usuarioId: string, hoje: s
     }
     return {
       chave: `${item.tipo}|${item.id}`, tipo: item.tipo, titulo: item.titulo, parcela: item.parcela, documento: item.documento, obraId: item.obraId, rota: item.rota,
-      data: item.data, valor: item.valor, observacao: item.observacao, comprovantes: item.comprovantes, total: item.total, falta: item.falta, situacao,
+      data: item.data, valor: item.valor, observacao: item.observacao, comprovantes: item.comprovantes, conta: item.banco, total: item.total, falta: item.falta, situacao,
     }
   }).reverse()
 }

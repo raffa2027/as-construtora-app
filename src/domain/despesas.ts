@@ -317,7 +317,7 @@ export function desfazerBaixa(base: BaseDados, autorId: string, despesaId: strin
   if (!despesa) return { ok: false, erro: 'Conta não encontrada.' }
   if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
   if (contaAPagar(despesa) || !despesa.vencimento) return { ok: false, erro: 'Só uma conta que estava a pagar volta a ficar em aberto.' }
-  const { valorOriginal, baixaEm: _baixaEm, baixaPorNome: _baixaPorNome, ...resto } = despesa
+  const { valorOriginal, baixaEm: _baixaEm, baixaPorNome: _baixaPorNome, contaPagaId: _contaId, contaPaga: _conta, ...resto } = despesa
   const aberta: Despesa = { ...resto, situacao: 'a_pagar', data: despesa.vencimento, valor: valorOriginal ?? despesa.valor }
   return { ok: true, id: despesa.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === despesa.id ? aberta : item)) } }
 }

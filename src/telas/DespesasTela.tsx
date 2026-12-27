@@ -1,3 +1,5 @@
+import { CampoContaPagadora } from '@/telas/CampoContaPagadora'
+import { comContaPagadora } from '@/domain/contaPagadora'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { atendimentosDaObra } from '@/domain/posObra'
 import { AbasDeDespesas } from '@/telas/AbasDeDespesas'
@@ -63,6 +65,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const [pagoPeloEngenheiro, setPagoPeloEngenheiro] = useState(Boolean(despesa?.pagoPorEngenheiro) || soDoBolso)
   const [pagadorId, setPagadorId] = useState<string | null>(despesa?.pagoPorEngenheiro?.id ?? null)
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
+  const [contaId, setContaId] = useState<string | null>(despesa?.contaPagaId ?? null)
   const [parcelas, setParcelas] = useState('1')
   const [linhasDeParcela, setLinhasDeParcela] = useState<{ vencimento: string; valor: string }[]>([])
   const [recebedor, setRecebedor] = useState(despesa?.recebedor ?? '')
@@ -161,11 +164,12 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
     }) : undefined
     const repetida = categoriaId && !comMateriais && !(aPagar && varias) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
-    const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
+    const salvo = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
       categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: comMateriais ? totalDosMateriais : typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
       ...(comMateriais ? { materiais: materiais.map((linha) => ({ materialId: linha.materialId ?? '', quantidade: linha.quantidade, valor: numeroDe(linha.valor), destino: destinoDaChave(linha.destino) })) } : {}),
       aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, atendimentoId, observacao, anexos,
     }, relogio)
+    const resultado = resposta === 'paga' ? comContaPagadora(salvo, 'despesa', obraId, contaId) : salvo
     const salvou = await formulario.executar(resultado, 'ficar')
     if (salvou && resultado.ok && resultado.id) aoConcluir(resultado.id)
   }
@@ -251,6 +255,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       {varias ? null : aPagar
         ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
         : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
+      {resposta === 'paga' ? <CampoContaPagadora base={base} obraId={obraId} valor={contaId} onChange={setContaId} /> : null}
       {aPagar && !despesa && !comMateriais ? (
         <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}

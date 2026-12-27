@@ -170,7 +170,7 @@ function PdfDoPedido({ base, pedido }: { base: BaseDados; pedido: PedidoCompra }
 }
 
 /** Abre o pedido (ou um novo, quando o id é "novo"). */
-export function PedidoDeCompra({ obraId, pedidoId, atendimentoId }: { obraId: string; pedidoId: string; /** Pedido novo aberto a partir de um atendimento de pós-obra. */ atendimentoId?: string | null }) {
+export function PedidoDeCompra({ obraId, pedidoId, atendimentoId, conferir }: { obraId: string; pedidoId: string; /** Pedido novo aberto a partir de um atendimento de pós-obra. */ atendimentoId?: string | null; /** Abre direto na conferência (pedido novo que acabou de ser salvo). */ conferir?: boolean }) {
   const { base, usuario } = useFormulario()
   if (!base || !usuario) return null
   const obra = base.obras.find((item) => item.id === obraId)
@@ -181,7 +181,7 @@ export function PedidoDeCompra({ obraId, pedidoId, atendimentoId }: { obraId: st
   if (!podeVerPedido(base, usuario.id, obraId) && (novo || pedido?.situacao !== 'aprovado')) return <SemPermissao />
   if (!novo && !pedido) return <Tela titulo="Pedido"><Faixa tom="erro" texto="Pedido não encontrado." /></Tela>
   if (novo && !podeEditarPedido(base, usuario.id, obraId)) return <SemPermissao />
-  return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} atendimentoId={novo ? atendimentoId : null} />
+  return <FormularioDoPedido key={pedido?.id ?? 'novo'} obraId={obraId} pedido={pedido} atendimentoId={novo ? atendimentoId : null} conferir={conferir} />
 }
 
 /** Parcela do pagamento no formulário. Valor nulo = automático: acompanha a divisão igual do total do pedido. */
@@ -210,7 +210,7 @@ function destinoDaChave(chave: string): DestinoPedido | null {
   return null
 }
 
-function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string; pedido: PedidoCompra | null; atendimentoId?: string | null }) {
+function FormularioDoPedido({ obraId, pedido, atendimentoId, conferir }: { obraId: string; pedido: PedidoCompra | null; atendimentoId?: string | null; conferir?: boolean }) {
   const formulario = useFormulario()
   const { base, usuario } = formulario
   const router = useRouter()
@@ -237,7 +237,14 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
   const atual: Conteudo = { ...conteudo, desconto: descontoEmReais }
   const sujo = JSON.stringify(atual) !== salvo
 
-  usePreventRemove(sujo && !liberado, ({ repeat }) => {
+  const [conferindo, setConferindo] = useState(Boolean(conferir))
+  // Enquanto o envio grava, a ida para a lista não pode ser tratada como "voltar da conferência".
+  const saindo = useRef(false)
+
+  usePreventRemove(conferindo || (sujo && !liberado), ({ repeat }) => {
+    if (saindo.current) return repeat()
+    // Na conferência, o "Voltar" leva de volta ao preenchimento.
+    if (conferindo) return setConferindo(false)
     void confirmar('Alterações não salvas', 'Você mudou o pedido e ainda não tocou em Salvar. Sair mesmo assim? As alterações serão perdidas.', 'Sair', 'Continuar editando').then((sair) => {
       if (!sair) return
       setLiberado(true)
@@ -335,6 +342,22 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
     if (resultado.ok) setLiberado(true)
     const salvou = await formulario.executar(resultado, destino ?? 'ficar')
     if (salvou && resultado.ok) setSalvo(JSON.stringify(atual))
+    // Continuando na tela, o aviso de alterações não salvas volta a valer.
+    if (salvou && !destino) setLiberado(false)
+    return salvou
+  }
+
+  /** Salva e abre o resumo. O que faltar é avisado antes, sem abrir. */
+  async function abrirConferencia() {
+    const salvo = salvarPedido(base!, usuario!.id, obraId, pedido?.numero ?? null, entrada, relogio)
+    if (!salvo.ok) return void formulario.executar(salvo)
+    const ensaio = enviarPedido(salvo.base, usuario!.id, salvo.id!, relogio)
+    if (!ensaio.ok) return void formulario.executar(ensaio)
+    if (!pedido) return void terminar(salvo, `/andamento/${obraId}/compras/${salvo.id}?conferir=1`)
+    if (!sujo || await terminar(salvo)) {
+      formulario.setErro(null)
+      setConferindo(true)
+    }
   }
 
   async function salvar() {
@@ -346,8 +369,9 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
     const salvo = salvarPedido(base!, usuario!.id, obraId, pedido?.numero ?? null, entrada, relogio)
     if (!salvo.ok) return void formulario.executar(salvo)
     const resultado = enviarPedido(salvo.base, usuario!.id, salvo.id!, relogio)
-    await terminar(resultado, resultado.ok ? `/andamento/${obraId}/compras` : undefined)
-    if (!resultado.ok) setLiberado(false)
+    saindo.current = resultado.ok
+    const enviou = await terminar(resultado, resultado.ok ? `/andamento/${obraId}/compras` : undefined)
+    if (!enviou) saindo.current = false
   }
 
   async function retirar() {
@@ -388,6 +412,46 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
 
   const problemas = editavel && pedido ? problemasParaEnviarPedido({ fornecedorId: conteudo.fornecedorId, itens: conteudo.itens, desconto: descontoEmReais, pagamento: pagamentoDoPedido ?? undefined }, base) : []
 
+  const daMatriz = pedido ? Boolean(pedido.daMatriz) : Boolean(base.obras.find((item) => item.id === obraId)?.speBaixadaEm)
+  const nomeDaObra = semGritar(base.obras.find((item) => item.id === obraId)?.nome ?? '')
+
+  if (editavel && conferindo) {
+    return (
+      <Tela
+        key="conferir"
+        titulo="Conferir pedido"
+        subtitulo={nomeDaObra}
+        subtituloDiscreto
+        compacto={false}
+        filete
+        rodape={(
+          <View style={estilos.linha}>
+            <View style={{ flex: 1 }}><Botao ladoALado rotulo="Voltar e corrigir" variante="secundario" onPress={() => setConferindo(false)} testID="voltar-e-corrigir" /></View>
+            <View style={{ flex: 1 }}><Botao ladoALado rotulo="Enviar" onPress={() => void enviar()} desabilitado={formulario.salvando} testID="enviar-pedido" /></View>
+          </View>
+        )}
+      >
+        <View style={ficha.folha}>
+          {formulario.erro ? <View style={ficha.bloco}><Faixa tom="erro" texto={formulario.erro} /></View> : null}
+          <ResumoDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} daMatriz={daMatriz} comPagamento pedido={{ ...atual, atendimentoId: atual.atendimentoId ?? undefined, pagamento: pagamentoDoPedido ?? undefined }} />
+        </View>
+      </Tela>
+    )
+  }
+
+  const decidindo = situacao === 'aguardando' && podeAprovar
+  const rodapeDaDecisao = devolvendo ? (
+    <View style={estilos.linha}>
+      <View style={{ flex: 1 }}><Botao ladoALado rotulo="Cancelar" variante="secundario" onPress={() => { setDevolvendo(false); setMotivo('') }} /></View>
+      <View style={{ flex: 1 }}><Botao ladoALado rotulo="Confirmar devolução" variante="perigo" onPress={() => void devolver()} desabilitado={formulario.salvando} /></View>
+    </View>
+  ) : (
+    <View style={estilos.linha}>
+      <View style={{ flex: 1 }}><Botao ladoALado rotulo="Devolver" variante="secundario" onPress={() => setDevolvendo(true)} testID="devolver-este-pedido" /></View>
+      <View style={{ flex: 1 }}><Botao ladoALado rotulo="Aprovar" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este-pedido" /></View>
+    </View>
+  )
+
   return (
     <Tela
       titulo={pedido ? tituloDoPedido(pedido.numero) : 'Novo pedido de compra'}
@@ -395,10 +459,10 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
       subtituloDiscreto
       compacto={false}
       filete
-      rodape={editavel ? (
+      rodape={decidindo ? rodapeDaDecisao : editavel ? (
         <View style={estilos.linha}>
           <View style={{ flex: 1 }}><Botao ladoALado rotulo={sujo ? 'Salvar' : 'Salvo'} variante="secundario" onPress={() => void salvar()} desabilitado={formulario.salvando || !sujo} testID="salvar-pedido" /></View>
-          <View style={{ flex: 1 }}><Botao ladoALado rotulo="Enviar para aprovação" onPress={() => void enviar()} desabilitado={formulario.salvando} testID="enviar-pedido" /></View>
+          <View style={{ flex: 1 }}><Botao ladoALado rotulo="Conferir e enviar" onPress={() => void abrirConferencia()} desabilitado={formulario.salvando} testID="conferir-pedido" /></View>
         </View>
       ) : undefined}
     >
@@ -416,6 +480,7 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
         {problemas.length > 0 && situacao === 'devolvido' ? <View style={ficha.bloco}><Faixa tom="alerta" texto={problemas.join(' ')} /></View> : null}
 
         {editavel ? (
+        <>
           <View style={ficha.bloco}>
             <Seletor
               rotulo="Fornecedor"
@@ -432,31 +497,13 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
               </Pressable>
             ) : null}
           </View>
-        ) : (
-          <View style={[ficha.bloco, { gap: 2 }]}>
-            <Text style={ficha.detalhe}>Fornecedor</Text>
-            <Text style={ficha.forte}>{nomeDoFornecedor(base, conteudo.fornecedorId)}</Text>
-          </View>
-        )}
-        <CompradorDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} daMatriz={pedido ? Boolean(pedido.daMatriz) : Boolean(base.obras.find((item) => item.id === obraId)?.speBaixadaEm)} />
+        <CompradorDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} daMatriz={daMatriz} />
         <SecaoDaFicha titulo="Itens" direita="Total" />
         {conteudo.itens.length === 0 ? <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text></View> : (
           <View>
             {conteudo.itens.map((item, indice) => {
               const linha = rateio[indice]
               const comDesconto = linha && linha.desconto > 0 ? `Com o desconto: ${formatarNumero(linha.liquido)} (${formatarNumero(linha.precoLiquido)} por ${item.unidade.toLowerCase()})` : ''
-              if (!editavel) {
-                return (
-                  <View key={item.id} style={[ficha.bloco, { gap: 2 }]}>
-                    <View style={ficha.linha}>
-                      <Text style={[ficha.texto, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
-                      <Text style={ficha.valor}>{formatarNumero(subtotalDoItem(item))}</Text>
-                    </View>
-                    <Text style={ficha.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} × ${formatarNumero(item.precoUnitario)} · ${rotuloDoDestino(base, item.destino)}${itensComMaterialInativo(base, [item]).length ? ' · material inativo' : ''}`}</Text>
-                    {comDesconto ? <Text style={ficha.detalhe}>{comDesconto}</Text> : null}
-                  </View>
-                )
-              }
               return (
                 <View key={item.id} style={ficha.bloco}>
                   <View style={estilos.linha}>
@@ -511,8 +558,6 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
           </View>
         ) : null}
 
-        {editavel ? (
-        <>
         <SecaoDaFicha titulo="Desconto e observação" />
         <View style={ficha.bloco}>
         <View style={estilos.modoDesconto}>
@@ -546,14 +591,6 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
         {posObra && atendimentos.length > 0 ? <Seletor rotulo="Atendimento de pós-obra (opcional)" valor={conteudo.atendimentoId} opcoes={atendimentos.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={(valor) => mudar({ atendimentoId: valor })} permitirVazio rotuloVazio="Nenhum" editavel={editavel} /> : null}
         <Campo rotulo="Observação" valor={conteudo.observacao} onChange={(texto) => mudar({ observacao: texto })} multilinha editavel={editavel} />
         </View>
-        </>
-        ) : conteudo.observacao || (posObra && conteudo.atendimentoId) ? (
-          <View style={[ficha.bloco, { gap: 2 }]}>
-            {posObra && conteudo.atendimentoId ? <Text style={ficha.detalhe}>{`Atendimento de pós-obra: ${atendimentos.filter((item) => item.id === conteudo.atendimentoId).map((item) => `${item.local} · ${formatarDataIso(item.data)}`).join('')}`}</Text> : null}
-            {conteudo.observacao ? <Text style={ficha.detalhe}>{`Observação: ${conteudo.observacao}`}</Text> : null}
-          </View>
-        ) : null}
-
         <View style={[ficha.bloco, { gap: 4 }]}>
           <LinhaDeTotal rotulo="Valor dos itens" valor={totais.subtotal} />
           <LinhaDeTotal rotulo="Desconto" valor={-totais.desconto} />
@@ -561,12 +598,8 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
           <LinhaDeTotal rotulo="Total do pedido" valor={totais.total} forte />
         </View>
 
-        {editavel || (pedido?.pagamento && situacao !== 'aprovado') ? (
-          <>
-          <SecaoDaFicha titulo="Pagamento ao fornecedor" />
-          <View style={ficha.bloco}>
-            {editavel ? (
-              <>
+        <SecaoDaFicha titulo="Pagamento ao fornecedor" />
+        <View style={ficha.bloco}>
                 <Seletor
                   rotulo="Condição de pagamento" valor={conteudo.pagamento?.condicaoId ?? null} onChange={escolherCondicao} erro={formulario.erros.condicao}
                   opcoes={base.condicoesPagamento.map((item) => ({ valor: item.id, rotulo: `${item.nome} (${resumoDaCondicao(item)})` }))}
@@ -585,34 +618,17 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
                     <Botao pequeno rotulo="Dividir igualmente" variante="secundario" onPress={dividirDeNovo} testID="dividir-pagamento" />
                   </>
                 ) : null}
-              </>
-            ) : (
-              <>
-                <Text style={estilos.detalhe}>{pedido?.pagamento?.condicaoNome}</Text>
-                {pedido?.pagamento?.parcelas.map((parcela) => (
-                  <Text key={parcela.id} style={estilos.detalhe}>{`${parcela.rotulo}: ${formatarMoeda(parcela.valor)} · ${parcela.naEntrega ? 'na entrega' : formatarDataIso(parcela.data)}`}</Text>
-                ))}
-              </>
-            )}
-          </View>
-          </>
+        </View>
+        </>
+        ) : pedido ? (
+          <ResumoDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} daMatriz={daMatriz} comPagamento={situacao !== 'aprovado'} pedido={pedido} />
         ) : null}
 
         {situacao === 'aguardando' && podeEditar && pedido?.enviadoPorId === usuario.id ? <View style={ficha.bloco}><Botao rotulo="Retirar o envio" variante="secundario" onPress={() => void retirar()} desabilitado={formulario.salvando} /></View> : null}
-        {situacao === 'aguardando' && podeAprovar ? (
-          <>
-          <SecaoDaFicha titulo="Sua decisão" />
+        {decidindo && devolvendo ? (
           <View style={ficha.bloco}>
-            <Botao rotulo="Aprovar este pedido" onPress={() => void aprovar()} desabilitado={formulario.salvando} testID="aprovar-este-pedido" />
-            <Botao rotulo={devolvendo ? 'Cancelar a devolução' : 'Devolver ao engenheiro'} variante="secundario" onPress={() => { setDevolvendo((aberto) => !aberto); setMotivo('') }} />
-            {devolvendo ? (
-              <>
-                <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o pedido." />
-                <Botao rotulo="Devolver" variante="perigo" onPress={() => void devolver()} desabilitado={formulario.salvando} />
-              </>
-            ) : null}
+            <Campo rotulo="Motivo da devolução" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} dica="O engenheiro vê este motivo ao abrir o pedido." />
           </View>
-          </>
         ) : null}
         {grupo?.vigente ? <PdfDoPedido base={base} pedido={grupo.vigente} /> : null}
         {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
@@ -621,6 +637,66 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
         {editavel && pedido ? <View style={ficha.bloco}><Botao rotulo="Descartar este pedido" variante="perigo" onPress={() => void descartar()} desabilitado={formulario.salvando} /></View> : null}
       </View>
     </Tela>
+  )
+}
+
+/** O pedido inteiro só para ler: a conferência antes de enviar, a aprovação e a consulta. */
+function ResumoDoPedido({ base, obraId, admin, daMatriz, comPagamento, pedido }: {
+  base: BaseDados
+  obraId: string
+  admin: boolean
+  daMatriz: boolean
+  comPagamento: boolean
+  pedido: Pick<PedidoCompra, 'fornecedorId' | 'itens' | 'desconto' | 'observacao' | 'atendimentoId' | 'pagamento'>
+}) {
+  const totais = totaisDoPedido(pedido)
+  const rateio = itensComDesconto(pedido)
+  const atendimento = pedido.atendimentoId ? atendimentosDaObra(base, obraId).find((item) => item.id === pedido.atendimentoId) : null
+  return (
+    <>
+      <CompradorDoPedido base={base} obraId={obraId} admin={admin} daMatriz={daMatriz} />
+      <View style={[ficha.bloco, { gap: 2 }]}>
+        <Text style={ficha.detalhe}>Fornecedor</Text>
+        <Text style={ficha.forte}>{nomeDoFornecedor(base, pedido.fornecedorId)}</Text>
+      </View>
+      <SecaoDaFicha titulo={`Itens (${pedido.itens.length})`} direita="Total" />
+      {pedido.itens.map((item, indice) => {
+        const linha = rateio[indice]
+        return (
+          <View key={item.id} style={[ficha.bloco, { gap: 2 }]}>
+            <View style={ficha.linha}>
+              <Text style={[ficha.forte, { flex: 1 }]}>{indice + 1}. {item.nome}</Text>
+              <Text style={ficha.valor}>{formatarNumero(subtotalDoItem(item))}</Text>
+            </View>
+            <Text style={ficha.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} × ${formatarNumero(item.precoUnitario)}`}</Text>
+            <Text style={ficha.detalhe}>{`→ ${rotuloDoDestino(base, item.destino)}${itensComMaterialInativo(base, [item]).length ? ' · material inativo' : ''}`}</Text>
+            {linha && linha.desconto > 0 ? <Text style={ficha.detalhe}>{`Com o desconto: ${formatarNumero(linha.liquido)} (${formatarNumero(linha.precoLiquido)} por ${item.unidade.toLowerCase()})`}</Text> : null}
+          </View>
+        )
+      })}
+      <View style={[ficha.bloco, { gap: 4 }]}>
+        <LinhaDeTotal rotulo="Valor dos itens" valor={totais.subtotal} />
+        <LinhaDeTotal rotulo="Desconto" valor={-totais.desconto} />
+        <View style={estilos.tracoDoTotal} />
+        <LinhaDeTotal rotulo="Total do pedido" valor={totais.total} forte />
+      </View>
+      {comPagamento && pedido.pagamento ? (
+        <>
+          <SecaoDaFicha titulo={`Pagamento · ${pedido.pagamento.condicaoNome}`} />
+          <View style={[ficha.bloco, { gap: 4 }]}>
+            {pedido.pagamento.parcelas.map((parcela) => (
+              <Text key={parcela.id} style={ficha.texto}>{`${parcela.rotulo}: ${formatarMoeda(parcela.valor)} · ${parcela.naEntrega ? 'na entrega' : formatarDataIso(parcela.data)}`}</Text>
+            ))}
+          </View>
+        </>
+      ) : null}
+      {atendimento || pedido.observacao ? (
+        <View style={[ficha.bloco, { gap: 2 }]}>
+          {atendimento ? <Text style={ficha.detalhe}>{`Atendimento de pós-obra: ${atendimento.local} · ${formatarDataIso(atendimento.data)}`}</Text> : null}
+          {pedido.observacao ? <Text style={ficha.detalhe}>{`Observação: ${pedido.observacao}`}</Text> : null}
+        </View>
+      ) : null}
+    </>
   )
 }
 

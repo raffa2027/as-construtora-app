@@ -24,7 +24,7 @@ import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
 const relogio = relogioReal()
-const ATUALIZAR_A_CADA = 8000
+const ATUALIZAR_A_CADA = 60_000
 const MAXIMO_DO_AUDIO = 300
 const FUNDO = '#F1EEE6'
 

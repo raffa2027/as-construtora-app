@@ -58,8 +58,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   // As cópias em ref existem para os ouvintes (volta do app ao primeiro plano) enxergarem o valor atual.
   const recebidasRef = useRef(semRecebidas())
+  const buscouImagensRef = useRef(false)
   const guardarBase = useCallback((nova: BaseDados | null) => {
-    if (!nova) recebidasRef.current = semRecebidas()
+    if (!nova) {
+      recebidasRef.current = semRecebidas()
+      buscouImagensRef.current = false
+    }
     const completa = nova && juntarRecebidas(nova, recebidasRef.current)
     baseRef.current = completa
     setBase(completa)
@@ -102,8 +106,31 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [guardarBase, guardarPendencias])
 
+  /** Procura logo e fotos que faltam neste aparelho: uma vez por abertura, sem segurar o resto. */
+  const buscarImagens = useCallback(async () => {
+    if (buscouImagensRef.current || !baseRef.current) return
+    buscouImagensRef.current = true
+    const achadas = await sincronizarImagens(baseRef.current)
+    const atual = baseRef.current
+    if (!atual) return
+    const fotos = new Map(achadas.usuarios.map((item) => [item.id, item.foto]))
+    const completa = {
+      ...atual,
+      logo: {
+        ...atual.logo,
+        horizontal: atual.logo.horizontal ?? achadas.logo.horizontal,
+        quadrada: atual.logo.quadrada ?? achadas.logo.quadrada,
+        horizontalEscura: atual.logo.horizontalEscura ?? achadas.logo.horizontalEscura,
+        quadradaEscura: atual.logo.quadradaEscura ?? achadas.logo.quadradaEscura,
+      },
+      usuarios: atual.usuarios.map((item) => ({ ...item, foto: item.foto ?? (item.apagarFoto ? null : fotos.get(item.id) ?? null) })),
+    }
+    guardarBase(completa)
+    await salvarCacheNuvem(completa)
+  }, [guardarBase])
+
   /** Lê a nuvem e troca a base do aparelho. Devolve o motivo, se não der. */
-  const puxar = useCallback(async (): Promise<string | null> => {
+  const lerNuvem = useCallback(async (): Promise<string | null> => {
     if (!supabase) return null
     const gravacoesNoInicio = gravacoesRef.current
     // Alterações feitas sem internet sobem antes; enquanto sobrar alguma, não se troca a base do aparelho.
@@ -137,13 +164,23 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if ('erro' in outra) return outra.erro
       nova = montarBase(outra.linhas, baseRef.current)
     }
-    const completa = await sincronizarImagens(nova)
+    const completa = await sincronizarImagens(nova, { buscar: false })
     // Houve gravação durante a leitura: esta leitura ficou velha. A próxima, em até 1 minuto, traz o estado certo.
     if (gravacoesRef.current !== gravacoesNoInicio) return null
     guardarBase(completa)
     await salvarCacheNuvem(completa)
+    void buscarImagens()
     return null
-  }, [guardarBase, enviarFila])
+  }, [guardarBase, enviarFila, buscarImagens])
+
+  // Uma leitura por vez: quem pede enquanto outra está em andamento recebe o resultado dela.
+  const lendoRef = useRef<Promise<string | null> | null>(null)
+  const puxar = useCallback((): Promise<string | null> => {
+    lendoRef.current ??= lerNuvem().finally(() => {
+      lendoRef.current = null
+    })
+    return lendoRef.current
+  }, [lerNuvem])
 
   useEffect(() => {
     let vivo = true

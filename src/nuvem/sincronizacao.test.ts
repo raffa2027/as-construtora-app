@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { criarBaseInicial } from '@/dados/seed'
-import { enviarPendencias } from '@/nuvem/sincronizacao'
+import { baixarLinhas, enviarPendencias } from '@/nuvem/sincronizacao'
 import type { BaseDados } from '@/domain/tipos'
 
 /** Servidor de mentira que anota o que foi pedido. */
@@ -33,5 +33,27 @@ describe('envio da fila', () => {
       ['update', 'mensagens_conversa', 'nova-apagada', 'dados->apagada', null],
       ['update', 'mensagens_conversa', 'antiga', 'dados->apagada', null],
     ])
+  })
+})
+
+describe('leitura da nuvem', () => {
+  it('lê todas as tabelas, poucas de cada vez', async () => {
+    let abertas = 0
+    let maximo = 0
+    const cliente = {
+      from: () => ({
+        select: () => ({
+          range: async () => {
+            maximo = Math.max(maximo, ++abertas)
+            await new Promise((pronto) => setTimeout(pronto, 1))
+            abertas -= 1
+            return { data: [], error: null }
+          },
+        }),
+      }),
+    } as unknown as Parameters<typeof baixarLinhas>[0]
+    const lido = await baixarLinhas(cliente)
+    expect('linhas' in lido && Object.keys(lido.linhas).length).toBeGreaterThan(40)
+    expect(maximo).toBe(5)
   })
 })

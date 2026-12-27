@@ -5,12 +5,21 @@ import type { BaseDados } from '@/domain/tipos'
 
 const LIMITE = 5000
 
+// Pedir todas as tabelas de uma vez esgotava as conexões do servidor, e até o envio de mensagem falhava.
+const LEITURAS_JUNTAS = 5
+
+async function emLotes<T, R>(itens: readonly T[], tamanho: number, fazer: (item: T) => Promise<R>): Promise<R[]> {
+  const respostas: R[] = []
+  for (let inicio = 0; inicio < itens.length; inicio += tamanho) respostas.push(...await Promise.all(itens.slice(inicio, inicio + tamanho).map(fazer)))
+  return respostas
+}
+
 /** Lê da nuvem tudo o que o usuário logado pode ver. As regras de acesso são do servidor. */
 export async function baixarLinhas(cliente: SupabaseClient): Promise<{ linhas: Linhas } | { erro: string }> {
-  const respostas = await Promise.all(TABELAS.map(async (tabela) => {
+  const respostas = await emLotes(TABELAS, LEITURAS_JUNTAS, async (tabela) => {
     const { data, error } = await cliente.from(tabela).select('id, dados').range(0, LIMITE - 1)
     return { tabela, data: (data ?? []) as Linha[], erro: error?.message ?? null }
-  }))
+  })
   const falha = respostas.find((resposta) => resposta.erro)
   if (falha) return { erro: `Não foi possível ler ${falha.tabela}: ${falha.erro}` }
   return { linhas: Object.fromEntries(respostas.map((resposta) => [resposta.tabela, resposta.data])) }

@@ -1,15 +1,32 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { formatarDataIso } from '@/domain/datas'
+import { contasQueVencemDepoisDaBaixa, recorrentesQueABaixaPausa } from '@/domain/baixaDaSpe'
+import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { nomeDaEmpresa } from '@/domain/empresas'
 import { formatarCnpj, soDigitos } from '@/domain/pessoa'
 import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, opcoesDeSituacao, regimeDaEmpresa, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeComEmpresa, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, unidadesSemVendaConcluida, type EntradaRegime } from '@/domain/regimeObra'
-import type { Empresa, Obra, SituacaoCnpjDaObra } from '@/domain/tipos'
+import type { BaseDados, ContaRecorrente, Empresa, Obra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { EscolherEmpresa } from '@/telas/EscolherEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
 import { Botao, Campo, CampoData, Faixa, Seletor } from '@/ui/componentes'
 import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
+
+const nomeDaConta = (base: BaseDados, conta: ContaRecorrente) =>
+  [base.categoriasDespesa.find((item) => item.id === conta.categoriaId)?.nome, conta.detalhe].filter(Boolean).join(' · ')
+
+/** O que a baixa da SPE faz com as contas, mostrado antes de confirmar. */
+function AvisoDaBaixa({ base, obraId, data }: { base: BaseDados; obraId: string; data: string }) {
+  const pausadas = recorrentesQueABaixaPausa(base, obraId)
+  const dia = interpretarData(data)
+  const depois = dia && dia !== 'invalida' ? contasQueVencemDepoisDaBaixa(base, obraId, dia) : []
+  return (
+    <>
+      {pausadas.length ? <Faixa tom="alerta" texto={`A baixa pausa as contas que se repetem desta SPE:\n${pausadas.map((item) => `• ${nomeDaConta(base, item)} · ${formatarMoeda(item.valor)}`).join('\n')}`} /> : null}
+      {depois.length ? <Faixa tom="alerta" texto={`Em aberto com vencimento depois da baixa (nada é apagado; exclua as que não forem devidas):\n${depois.map((item) => `• ${formatarDataIso(item.vencimento ?? item.data)} · ${item.descricao} · ${formatarMoeda(item.valor)}`).join('\n')}`} /> : null}
+    </>
+  )
+}
 
 /** Regime e CNPJ da obra. Só o administrador chega aqui: são dados fiscais. */
 export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /** Vem do alerta: já abre a janela de encerramento. */ abrirEncerramento?: boolean }) {
@@ -83,6 +100,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
               <Faixa texto={`Registre só depois que o contador confirmar ${dados?.regime === 'spe' ? 'a baixa da SPE' : 'o encerramento da filial'}. Isto não encerra nada nos órgãos oficiais.`} />
               {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
               <CampoData rotulo={dados?.regime === 'spe' ? 'Data da baixa' : 'Data do encerramento'} valor={dataEncerramento} onChange={setDataEncerramento} erro={formulario.erros.encerradoEm} />
+              {dados?.regime === 'spe' ? <AvisoDaBaixa base={base} obraId={obra.id} data={dataEncerramento} /> : null}
               <Botao rotulo={formulario.salvando ? 'Salvando…' : dados?.regime === 'spe' ? 'Confirmar a baixa' : 'Confirmar o encerramento'} desabilitado={formulario.salvando} testID="confirmar-encerrar-cnpj"
                 onPress={async () => { if (await formulario.executar(encerrarCnpjDaObra(base, usuario.id, obra.id, dataEncerramento), 'ficar')) setEncerrando(false) }} />
               <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEncerrando(false)} />
@@ -107,6 +125,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
               <Seletor rotulo="Situação do CNPJ" valor={entrada.situacao} opcoes={opcoesDeSituacao(entrada.regime)} onChange={(valor) => atualizar('situacao', (valor ?? 'em_abertura') as SituacaoCnpjDaObra)} />
               <CampoData rotulo="Data de abertura" valor={entrada.abertoEm} onChange={(valor) => atualizar('abertoEm', valor)} erro={formulario.erros.abertoEm} />
               {entrada.situacao === 'encerrado' ? <CampoData rotulo={entrada.regime === 'spe' ? 'Data da baixa' : 'Data do encerramento'} valor={entrada.encerradoEm} onChange={(valor) => atualizar('encerradoEm', valor)} erro={formulario.erros.encerradoEm} /> : null}
+              {entrada.regime === 'spe' && entrada.situacao === 'encerrado' && cnpj?.situacao !== 'encerrado' ? <AvisoDaBaixa base={base} obraId={obra.id} data={entrada.encerradoEm} /> : null}
             </>
           ) : null}
           {entrada.regime && entrada.regime !== 'ret' ? (

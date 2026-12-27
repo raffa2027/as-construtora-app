@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { contaDaEmpresa, escolhaValida, grupoDaDespesaAdministrativa, obrasDaEmpresa, opcoesDeEmpresa, SEM_CONSTRUTORA, semAdministrativoDeOutraEmpresa } from '@/domain/empresaEscolhida'
+import { separarPosObraDaSpe } from '@/domain/baixaDaSpe'
+import { construtoraPrincipal, contaDaEmpresa, escolhaValida, grupoDaDespesaAdministrativa, grupoDaObra, obrasDaEmpresa, opcoesDeEmpresa, SEM_CONSTRUTORA, semAdministrativoDeOutraEmpresa } from '@/domain/empresaEscolhida'
 import type { BaseDados, Obra, Usuario } from '@/domain/tipos'
 import { escolherEmpresaDeTrabalho, useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { useSessao } from '@/estado/sessao'
@@ -38,6 +39,23 @@ export function useBaseDaEmpresa(): BaseDados | null {
   const { base, usuario } = useSessao()
   const escolha = useEmpresaEscolhida(usuario?.id ?? '')
   return base && usuario?.administradorGeral ? semAdministrativoDeOutraEmpresa(base, escolha) : base
+}
+
+/** Para contas a pagar, a receber e fluxo: como `useBaseDaEmpresa`, separando o pós-obra da SPE baixada. */
+export function useBaseDoFinanceiro(): BaseDados | null {
+  const { usuario } = useSessao()
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  const base = useBaseDaEmpresa()
+  return base && usuario?.administradorGeral ? separarPosObraDaSpe(base, escolhaValida(base, escolha) === construtoraPrincipal(base)) : base
+}
+
+/** A obra é da própria empresa escolhida (a de SPE baixada, mesmo visível na matriz, não é dela). */
+export function useObraPropria(): (obra: Obra) => boolean {
+  const { base, usuario } = useSessao()
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  if (!base || !usuario?.administradorGeral) return () => true
+  const valida = escolhaValida(base, escolha)
+  return (obra) => !valida || grupoDaObra(base, obra) === valida
 }
 
 /** A empresa dona do que se lança ou corrige sem obra. O campo só aparece na correção, quando há mais de uma. */

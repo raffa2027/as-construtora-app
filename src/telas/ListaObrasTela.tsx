@@ -68,7 +68,7 @@ export function ListaObras() {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
                 <Text style={ficha.detalhe}>{[[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · ') || 'Endereço ainda não informado', termino].filter(Boolean).join(' · ')}</Text>
-                <View style={{ flexDirection: 'row' }}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
+                <View style={{ flexDirection: 'row', gap: 6 }}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} />{obra.speBaixadaEm ? <Etiqueta texto="SPE baixada" tom="atencao" /> : null}</View>
               </View>
             </QuadroDoPainel>
           )

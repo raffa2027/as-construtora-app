@@ -1,4 +1,5 @@
-import { grupoDaDespesaAdministrativa, grupoDaObra } from '@/domain/empresaEscolhida'
+import { pedidoDaMatriz } from '@/domain/baixaDaSpe'
+import { construtoraPrincipal, grupoDaDespesaAdministrativa, grupoDaObra } from '@/domain/empresaEscolhida'
 import { rotuloDaConta } from '@/domain/empresas'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, ContaPagadora } from '@/domain/tipos'
@@ -11,10 +12,10 @@ export type AlvoDoPagamento = 'despesa' | 'reembolso' | 'empreitada' | 'compra' 
  * As contas que podem ter pago: as da empresa da obra (na filial do RET, as da matriz; na SPE, as dela).
  * Na despesa administrativa, as da empresa dona dela.
  */
-export function contasParaPagar(base: Pick<BaseDados, 'empresas' | 'obras'>, obraId: string | null, empresaId?: string | null): { valor: string; rotulo: string }[] {
+export function contasParaPagar(base: Pick<BaseDados, 'empresas' | 'obras'>, obraId: string | null, empresaId?: string | null, daMatriz?: boolean): { valor: string; rotulo: string }[] {
   const obra = obraId ? base.obras.find((item) => item.id === obraId) : undefined
   if (obraId && !obra) return []
-  const dona = obra ? grupoDaObra(base, obra) : grupoDaDespesaAdministrativa(base, empresaId)
+  const dona = !obra ? grupoDaDespesaAdministrativa(base, empresaId) : daMatriz && obra.speBaixadaEm ? construtoraPrincipal(base) : grupoDaObra(base, obra)
   const empresa = base.empresas.find((item) => item.id === dona)
   return (empresa?.contas ?? []).map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))
 }
@@ -31,7 +32,10 @@ function marcar<T extends ContaPagadora>(registro: T, opcoes: { valor: string; r
 export function comContaPagadora(resultado: Resultado, alvo: AlvoDoPagamento, obraId: string | null, contaId: string | null): Resultado {
   if (!resultado.ok || !resultado.id) return resultado
   const { base, id } = resultado
-  const opcoes = contasParaPagar(base, obraId, base.despesas.find((item) => item.id === id)?.empresaId)
+  const despesa = base.despesas.find((item) => item.id === id)
+  const compra = base.pagamentosCompra.find((item) => item.id === id)
+  const daMatriz = compra ? pedidoDaMatriz(base, compra.obraId, compra.numeroPedido) : despesa?.daMatriz
+  const opcoes = contasParaPagar(base, obraId, despesa?.empresaId, daMatriz)
   const trocar = <T extends ContaPagadora & { id: string }>(lista: T[]) => lista.map((item) => (item.id === id ? marcar(item, opcoes, contaId) : item))
   const nova: BaseDados =
     alvo === 'despesa' ? { ...base, despesas: trocar(base.despesas) }

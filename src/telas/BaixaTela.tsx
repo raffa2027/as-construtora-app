@@ -79,7 +79,7 @@ function BaixaDeDespesa({ despesaId, reembolso = false }: { despesaId: string; r
             {reembolso ? null : <View style={{ flex: 1 }}><CampoValor semRolar rotulo="Valor pago (R$)" valor={valor} onChange={setDigitado} erro={formulario.erros.valor} /></View>}
           </View>
           {reembolso ? null : <Text style={ficha.detalhe}>Se pagou juros, multa ou teve desconto, mude o valor. O valor combinado fica guardado.</Text>}
-          <CampoContaPagadora base={base} obraId={despesa.obraId} empresaId={despesa.empresaId} valor={contaId} onChange={setContaId} />
+          <CampoContaPagadora base={base} obraId={despesa.obraId} empresaId={despesa.empresaId} daMatriz={despesa.daMatriz} valor={contaId} onChange={setContaId} />
           <Text style={ficha.forte}>Comprovante (opcional)</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
@@ -141,7 +141,7 @@ function BaixaDeContrato({ chave }: { chave: string }) {
             <View style={{ flex: 1 }}><CampoData rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} /></View>
             <View style={{ flex: 1 }}><CampoValor semRolar rotulo="Valor pago (R$)" valor={valor} onChange={setDigitado} erro={formulario.erros.valor} /></View>
           </View>
-          <CampoContaPagadora base={base} obraId={conta.obraId} valor={contaId} onChange={setContaId} />
+          <CampoContaPagadora base={base} obraId={conta.obraId} daMatriz={conta.tipo === 'material' && base.pedidos.some((item) => item.daMatriz && conta.rota.endsWith(`/${item.id}`))} valor={contaId} onChange={setContaId} />
           <Campo rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha />
           <Text style={ficha.forte}>Comprovante (opcional)</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, posicao) => posicao !== indice))} />)}

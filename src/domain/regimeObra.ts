@@ -1,4 +1,4 @@
-import { pausarRecorrentesDaSpe } from '@/domain/baixaDaSpe'
+import { marcarBaixaDaSpe } from '@/domain/baixaDaSpe'
 import { definirEmpresaDaObra } from '@/domain/empresas'
 import type { Resultado } from '@/domain/operacoes'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
@@ -77,9 +77,13 @@ export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDa
 export function salvarRegimeComEmpresa(base: BaseDados, autorId: string, obraId: string, entrada: EntradaRegime, empresaId: string | null): Resultado {
   let salvo = salvarRegimeDaObra(base, autorId, obraId, entrada)
   if (salvo.ok && empresaId && salvo.base.obras.find((item) => item.id === obraId)?.empresaDeVendasId !== empresaId) salvo = definirEmpresaDaObra(salvo.base, autorId, obraId, empresaId)
-  // Baixa registrada pela própria alteração: pausa as contas que se repetem, como no botão de baixa.
-  const baixou = entrada.regime === 'spe' && entrada.situacao === 'encerrado' && dadosFiscaisDaObra(base, obraId)?.cnpjDaObra?.situacao !== 'encerrado'
-  return salvo.ok && baixou ? { ...salvo, base: pausarRecorrentesDaSpe(salvo.base, obraId) } : salvo
+  if (!salvo.ok) return salvo
+  // Baixa registrada (ou desfeita) pela própria alteração vale como a dos botões.
+  const antes = dadosFiscaisDaObra(base, obraId)
+  const depois = dadosFiscaisDaObra(salvo.base, obraId)
+  const era = antes?.regime === 'spe' && antes.cnpjDaObra?.situacao === 'encerrado'
+  const ficou = depois?.regime === 'spe' && depois.cnpjDaObra?.situacao === 'encerrado'
+  return era === ficou ? salvo : { ...salvo, base: marcarBaixaDaSpe(salvo.base, obraId, ficou ? depois.cnpjDaObra!.encerradoEm : null) }
 }
 
 export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: string, entrada: EntradaRegime): Resultado {
@@ -140,7 +144,7 @@ export function encerrarCnpjDaObra(base: BaseDados, autorId: string, obraId: str
   if (cnpj.abertoEm && dia < cnpj.abertoEm) return { ok: false, erro: 'A data não pode ser anterior à abertura.', erros: { encerradoEm: 'A data não pode ser anterior à abertura.' } }
   const novo: DadosFiscaisObra = { ...dados, cnpjDaObra: { ...cnpj, situacao: 'encerrado', encerradoEm: dia } }
   const encerrada = { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] }
-  return { ok: true, id: obraId, base: dados.regime === 'spe' ? pausarRecorrentesDaSpe(encerrada, obraId) : encerrada }
+  return { ok: true, id: obraId, base: dados.regime === 'spe' ? marcarBaixaDaSpe(encerrada, obraId, dia) : encerrada }
 }
 
 /** Volta o CNPJ para ativo, para corrigir um encerramento registrado por engano. */
@@ -150,7 +154,8 @@ export function desfazerEncerramentoDoCnpj(base: BaseDados, autorId: string, obr
   const { dados, cnpj } = atual
   if (cnpj.situacao !== 'encerrado') return { ok: false, erro: 'Este CNPJ não está encerrado.' }
   const novo: DadosFiscaisObra = { ...dados, cnpjDaObra: { ...cnpj, situacao: 'ativo', encerradoEm: null } }
-  return { ok: true, id: obraId, base: { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] } }
+  const reaberta = { ...base, dadosFiscaisObra: [...base.dadosFiscaisObra.filter((item) => item.obraId !== obraId), novo] }
+  return { ok: true, id: obraId, base: dados.regime === 'spe' ? marcarBaixaDaSpe(reaberta, obraId, null) : reaberta }
 }
 
 /** Unidades da obra cuja venda ainda não chegou ao fim (dinheiro recebido), no formato "bloco · número". */

@@ -19,7 +19,7 @@ import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
 import { gerarPdf } from '@/dados/pdf'
-import { empresaQueMovimenta } from '@/domain/empresas'
+import { empresaDaCompra } from '@/domain/empresaEscolhida'
 import { htmlDoPedido } from '@/domain/pedidoDocumento'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { hojeLocal } from '@/telas/hoje'
@@ -124,9 +124,9 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
 }
 
 /** A empresa que está comprando: a responsável pela obra ou, na filial do RET, a matriz. Só aparece para quem pode ler o cadastro de empresas. */
-function CompradorDoPedido({ base, obraId, admin }: { base: BaseDados; obraId: string; admin: boolean }) {
+function CompradorDoPedido({ base, obraId, admin, daMatriz }: { base: BaseDados; obraId: string; admin: boolean; daMatriz: boolean }) {
   const obra = base.obras.find((item) => item.id === obraId)
-  const empresa = empresaQueMovimenta(base, obra)
+  const empresa = empresaDaCompra(base, obra, daMatriz)
   if (!empresa && !admin) return null
   const endereco = empresa ? [[empresa.logradouro, empresa.numero].filter(Boolean).join(', '), empresa.bairro, [empresa.cidade, empresa.uf].filter(Boolean).join(' - '), empresa.cep ? `CEP ${formatarCep(empresa.cep)}` : ''].filter(Boolean).join(' · ') : ''
   return (
@@ -148,7 +148,7 @@ function PdfDoPedido({ base, pedido }: { base: BaseDados; pedido: PedidoCompra }
   const [gerando, setGerando] = useState(false)
   const [erro, setErro] = useState('')
   const obra = base.obras.find((item) => item.id === pedido.obraId)
-  const empresa = empresaQueMovimenta(base, obra)
+  const empresa = empresaDaCompra(base, obra, Boolean(pedido.daMatriz))
   if (!obra || !empresa) return null
   async function gerar() {
     setErro('')
@@ -438,7 +438,7 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
             <Text style={ficha.forte}>{nomeDoFornecedor(base, conteudo.fornecedorId)}</Text>
           </View>
         )}
-        <CompradorDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} />
+        <CompradorDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} daMatriz={pedido ? Boolean(pedido.daMatriz) : Boolean(base.obras.find((item) => item.id === obraId)?.speBaixadaEm)} />
         <SecaoDaFicha titulo="Itens" direita="Total" />
         {conteudo.itens.length === 0 ? <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text></View> : (
           <View>

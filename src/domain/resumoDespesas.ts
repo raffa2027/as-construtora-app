@@ -26,7 +26,7 @@ export function valorDaEntrega(base: BaseDados, entrega: RecebimentoCompra): num
   return arredondar(entrega.itens.reduce((soma, linha) => soma + linha.quantidade * (linha.precoLiquido ?? rateio.find((item) => item.item.id === linha.itemId)?.precoLiquido ?? 0), 0))
 }
 
-export type Lancamento = { posObra?: boolean; categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
+export type Lancamento = { posObra?: boolean; daMatriz?: boolean; categoriaId: string; valor: number; mes: string; aPagar: boolean; /** Nome da linha, quando ela não é uma categoria do cadastro (gratificação de uma pessoa). */ nome?: string }
 
 const valorDaTransferencia = (entrada: EntradaDeEstoque) => arredondar(entrada.quantidade * (entrada.valorUnitario ?? 0))
 
@@ -48,7 +48,7 @@ export function tabelaDeTransferencias(base: BaseDados, obraId: string, mes: str
 export function lancamentosDoResumo(base: BaseDados, obraId: string | null): Lancamento[] {
   const lista: Lancamento[] = base.despesas
     .filter((item) => item.obraId === obraId)
-    .map((item) => ({ categoriaId: item.categoriaId, valor: item.valor, mes: mesDaDespesa(item), aPagar: contaAPagar(item), ...(item.posObra ? { posObra: true } : {}) }))
+    .map((item) => ({ categoriaId: item.categoriaId, valor: item.valor, mes: mesDaDespesa(item), aPagar: contaAPagar(item), ...(item.posObra ? { posObra: true } : {}), ...(item.daMatriz ? { daMatriz: true } : {}) }))
   if (obraId) {
     for (const pagamento of base.pagamentosEmpreitada.filter((item) => item.obraId === obraId)) {
       lista.push({ categoriaId: ID_CATEGORIA_EMPREITADAS, valor: pagamento.valor, mes: pagamento.data.slice(0, 7), aPagar: false })

@@ -1,3 +1,4 @@
+import { pedidoDaMatriz } from '@/domain/baixaDaSpe'
 import { formatarMoeda } from '@/domain/datas'
 import { parcelasDoPlano, pedidoTemCombinado, planoDoPedido } from '@/domain/condicoesPagamento'
 import type { Resultado } from '@/domain/operacoes'
@@ -152,9 +153,9 @@ export function pedidoDePosObra(base: Pick<BaseDados, 'pedidos'>, obraId: string
   return base.pedidos.some((item) => item.obraId === obraId && item.numero === numero && item.itens.some((linha) => linha.destino?.tipo === 'pos_obra'))
 }
 
-export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean; posObra?: boolean }[] {
+export function lancamentosDeMaterial(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean; posObra?: boolean; daMatriz?: boolean }[] {
   const lista = lancamentosDeMaterialBruto(base, obraId)
-  return lista.map((item) => (item.numeroPedido !== undefined && pedidoDePosObra(base, obraId, item.numeroPedido) ? { valor: item.valor, mes: item.mes, aPagar: item.aPagar, posObra: true } : { valor: item.valor, mes: item.mes, aPagar: item.aPagar }))
+  return lista.map((item) => (item.numeroPedido !== undefined && pedidoDePosObra(base, obraId, item.numeroPedido) ? { valor: item.valor, mes: item.mes, aPagar: item.aPagar, ...(pedidoDaMatriz(base, obraId, item.numeroPedido) ? { daMatriz: true } : {}), posObra: true } : { valor: item.valor, mes: item.mes, aPagar: item.aPagar }))
 }
 
 function lancamentosDeMaterialBruto(base: BaseDados, obraId: string): { valor: number; mes: string; aPagar: boolean; numeroPedido?: number }[] {

@@ -238,6 +238,7 @@ ${t.perdaComInadimplencia > 0 ? linha('Baixado sem pagamento (não entra na rece
 ${linha('Imposto sobre o valor da Caixa', `− ${moeda(t.imposto)}`)}
 ${linha('<b>Custo da obra</b> (dividido pela área privativa)', `<b>− ${moeda(t.custoDaObra)}</b>`)}
 ${t.administrativo > 0 ? linha('Administrativo da SPE', `− ${moeda(t.administrativo)}`) : ''}
+${t.posObraDaMatriz > 0 ? linha('Do pós-obra, pago pela matriz (depois da baixa)', moeda(t.posObraDaMatriz)) : ''}
 ${linha('Custos das vendas (ITBI, cartório, Caixa, comissões)', `− ${moeda(t.custosDaVenda)}`)}
 ${temTerreno ? linha('Resultado sem terreno', sinal(sem.totais.resultado), corDe(sem.totais.resultado), true) + linha('Terreno e taxas da compra', `− ${moeda(t.terreno)}`) : ''}
 ${linha(temTerreno ? 'Resultado com terreno' : 'Resultado da obra', sinal(t.resultado), corDe(t.resultado), true)}

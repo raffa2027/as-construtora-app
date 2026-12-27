@@ -16,7 +16,7 @@ export const nomeCurtoDaEmpresa = (empresa: Pick<Empresa, 'razaoSocial' | 'nomeA
 
 const porNome = (a: Empresa, b: Empresa) => nomeCurtoDaEmpresa(a).localeCompare(nomeCurtoDaEmpresa(b), 'pt-BR')
 
-const construtoraPrincipal = (base: Pick<BaseDados, 'empresas'>): string =>
+export const construtoraPrincipal = (base: Pick<BaseDados, 'empresas'>): string =>
   base.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa).sort(porNome)[0]?.id ?? SEM_CONSTRUTORA
 
 /** O grupo da obra: a construtora ou a SPE dela. Filial do RET vai para a matriz; obra sem empresa, para a construtora principal. */
@@ -45,7 +45,15 @@ export function escolhaValida(base: Base, escolha: string): string {
 
 export function obrasDaEmpresa(base: Base, obras: Obra[], escolha: string): Obra[] {
   const valida = escolhaValida(base, escolha)
-  return valida ? obras.filter((obra) => grupoDaObra(base, obra) === valida) : obras
+  // A obra de SPE baixada aparece também na matriz, que paga o pós-obra.
+  const naMatriz = valida === construtoraPrincipal(base)
+  return valida ? obras.filter((obra) => grupoDaObra(base, obra) === valida || (naMatriz && Boolean(obra.speBaixadaEm))) : obras
+}
+
+/** Quem compra o material: a matriz no pós-obra de SPE baixada; senão, a empresa da obra. */
+export function empresaDaCompra(base: Pick<BaseDados, 'empresas'>, obra: Obra | undefined, daMatriz: boolean): Empresa | null {
+  if (daMatriz && obra?.speBaixadaEm) return base.empresas.find((item) => item.id === construtoraPrincipal(base)) ?? null
+  return empresaQueMovimenta(base, obra)
 }
 
 /**

@@ -251,7 +251,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
       const mesDaParcela = lista ? lista[i].vencimento.slice(0, 7) : mes
       const sufixo = quantidade > 1 ? ` (${i + 1}/${quantidade})` : ''
       novas.push({
-        id: relogio.novoId(), obraId, ...comum, ...(posObra ? { posObra: true } : {}), valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
+        id: relogio.novoId(), obraId, ...comum, ...(posObra ? { posObra: true } : {}), ...(posObra && obraDaDespesa?.speBaixadaEm ? { daMatriz: true } : {}), valor: arredondar(lista ? lista[i].valor : entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mesDaParcela, detalhe) + sufixo,
         data: vencimento ?? entrada.data, mesReferencia: mesDaParcela,
         ...(aPagar ? { situacao: 'a_pagar' as const, vencimento, ...(quantidade > 1 ? { parcelaNumero: i + 1, parcelaTotal: quantidade } : {}) } : {}),
         ...(pagador ? { pagoPorEngenheiro: pagador, reembolso: { situacao: 'a_reembolsar' as const } } : {}),

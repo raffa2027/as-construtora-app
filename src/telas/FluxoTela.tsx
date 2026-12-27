@@ -6,7 +6,7 @@ import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { agruparPorMes, agruparPorObra, contratosNoFluxo, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
 import { relogioReal } from '@/domain/operacoes'
-import { useBaseDaEmpresa, useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useBaseDoFinanceiro, useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros, Lista, type Tom } from '@/ui/lista'
@@ -40,7 +40,7 @@ export function FluxoTela() {
   const [visao, setVisao] = useState<Visao>('obra')
   const [abertos, setAbertos] = useState<string[]>([])
   const daEmpresa = useContaDaEmpresa()
-  const daBase = useBaseDaEmpresa()
+  const daBase = useBaseDoFinanceiro()
   const empresa = useNomeDaEmpresaEscolhida()
   if (!base || !daBase || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />

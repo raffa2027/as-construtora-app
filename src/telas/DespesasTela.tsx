@@ -262,7 +262,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       {varias ? null : aPagar
         ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
         : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
-      {resposta === 'paga' ? <CampoContaPagadora base={base} obraId={obraId} empresaId={dona.empresaId} valor={contaId} onChange={setContaId} /> : null}
+      {resposta === 'paga' ? <CampoContaPagadora base={base} obraId={obraId} empresaId={dona.empresaId} daMatriz={despesa ? despesa.daMatriz : Boolean(base.obras.find((item) => item.id === obraId)?.speBaixadaEm)} valor={contaId} onChange={setContaId} /> : null}
       {aPagar && !despesa && !comMateriais ? (
         <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}

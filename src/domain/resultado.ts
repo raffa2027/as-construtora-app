@@ -39,7 +39,7 @@ export type ResultadoDaUnidade = {
   margem: number | null
 }
 
-export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'situacao' | 'aConfirmar' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; unidadesAguardando: number; /** Alguma unidade ainda sem o pagamento da Caixa. */ parcial: boolean; lucroDasConcretizadas: number; /** Resultado das que ainda não se concretizaram: o custo que falta recuperar. */ resultadoDasDemais: number; margemDasConcretizadas: number | null; resultadoQuandoPagar: number; aPagar: number; /** Gasto depois da conclusão (retrabalho, garantia). Fica fora do custo da obra. */ posObra: number; resultadoDepoisDoPosObra: number }
+export type TotaisDoResultado = Omit<ResultadoDaUnidade, 'unidadeId' | 'titulo' | 'area' | 'participacao' | 'situacao' | 'aConfirmar' | 'rotuloDoImposto'> & { unidadesVendidas: number; unidades: number; unidadesAguardando: number; /** Alguma unidade ainda sem o pagamento da Caixa. */ parcial: boolean; lucroDasConcretizadas: number; /** Resultado das que ainda não se concretizaram: o custo que falta recuperar. */ resultadoDasDemais: number; margemDasConcretizadas: number | null; resultadoQuandoPagar: number; aPagar: number; /** Gasto depois da conclusão (retrabalho, garantia). Fica fora do custo da obra. */ posObra: number; /** Do pós-obra, o que a matriz paga depois da baixa da SPE. */ posObraDaMatriz: number; resultadoDepoisDoPosObra: number }
 
 export type ResultadoDaObra =
   | { pronto: false; motivos: string[] }
@@ -80,6 +80,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
   const centavosDeTodos = lancamentos.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDiretos = diretas.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosPosObra = lancamentos.filter((item) => item.posObra && !ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0)
+  const centavosDaMatriz = obra.speBaixadaEm ? lancamentos.filter((item) => item.posObra && item.daMatriz && !ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0) : 0
   const centavosDaObra = centavosDeTodos - centavosDeTerreno - centavosDiretos - centavosPosObra
   const spe = base.empresas.find((item) => item.id === obra.empresaDeVendasId && item.tipo === 'SPE')
   const doAdministrativo = spe ? base.despesas.filter((item) => !item.obraId && item.empresaId === spe.id) : []
@@ -141,7 +142,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
       unidadesAguardando: lista.filter((item) => item.situacao === 'aguardando').length, parcial: concretizadas.length < lista.length,
       lucroDasConcretizadas: reais(lucro), resultadoDasDemais: reais(centavos(resultado) - lucro),
       margemDasConcretizadas: receitaDasConcretizadas > 0 ? Math.round((lucro / receitaDasConcretizadas) * 1000) / 10 : null,
-      resultadoQuandoPagar: reais(centavos(resultado) + somar(lista, (item) => item.aConfirmar)), aPagar: reais(aPagarCentavos), posObra: reais(centavosPosObra), resultadoDepoisDoPosObra: reais(centavos(resultado) - centavosPosObra),
+      resultadoQuandoPagar: reais(centavos(resultado) + somar(lista, (item) => item.aConfirmar)), aPagar: reais(aPagarCentavos), posObra: reais(centavosPosObra), posObraDaMatriz: reais(centavosDaMatriz), resultadoDepoisDoPosObra: reais(centavos(resultado) - centavosPosObra),
     },
   }
 }

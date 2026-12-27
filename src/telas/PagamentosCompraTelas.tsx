@@ -205,7 +205,7 @@ export function QuadroDePagamentoCompra({ pedido }: { pedido: PedidoCompra }) {
           {parcelaAtual ? null : <Seletor rotulo="Tipo" valor={tipo} opcoes={OPCOES_TIPO_PAGAMENTO} onChange={escolherTipo} erro={formulario.erros.tipo} />}
           <CampoValor rotulo="Valor pago (R$)" valor={valor} onChange={setValor} erro={formulario.erros.valor} dica={linhaAtual ? `Falta ${formatarMoeda(linhaAtual.falta)} nesta parcela.` : `Falta pagar ${formatarMoeda(saldo.aPagar)}.`} />
           <CampoData rotulo="Data do pagamento" valor={data} onChange={setData} erro={formulario.erros.data} />
-          <CampoContaPagadora base={base} obraId={pedido.obraId} valor={contaId} onChange={setContaId} />
+          <CampoContaPagadora base={base} obraId={pedido.obraId} daMatriz={pedido.daMatriz} valor={contaId} onChange={setContaId} />
           <Campo rotulo="Observação (opcional)" valor={obs} onChange={setObs} />
           {anexos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, p) => p !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />

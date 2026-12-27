@@ -378,7 +378,7 @@ export function salvarPedido(base: BaseDados, autorId: string, obraId: string, n
   const dados = { fornecedorId: entrada.fornecedorId, itens: entrada.itens, desconto: entrada.desconto, observacao: entrada.observacao.trim(), pagamento: entrada.pagamento ?? undefined, atendimentoId: entrada.atendimentoId || undefined }
   if (numero === null) {
     const proximo = Math.max(0, ...revisoesDaObra(base, obraId).map((item) => item.numero)) + 1
-    const novo = { ...revisaoNova(obraId, proximo, 1, atual.usuario.id, agora, relogio.novoId()), ...dados }
+    const novo = { ...revisaoNova(obraId, proximo, 1, atual.usuario.id, agora, relogio.novoId()), ...dados, ...(base.obras.some((item) => item.id === obraId && item.speBaixadaEm) ? { daMatriz: true } : {}) }
     return { ok: true, id: novo.id, base: { ...base, pedidos: [...base.pedidos, novo] } }
   }
   const grupo = gruposDePedidos(base, obraId).find((item) => item.numero === numero)
@@ -410,6 +410,7 @@ export function abrirRevisaoPedido(base: BaseDados, autorId: string, obraId: str
     desconto: grupo.vigente.desconto,
     observacao: grupo.vigente.observacao,
     atendimentoId: grupo.vigente.atendimentoId,
+    ...(grupo.vigente.daMatriz ? { daMatriz: true } : {}),
     // O combinado vigente (com os ajustes do administrador) é o ponto de partida da revisão.
     pagamento: (() => {
       const plano = base.planosPagamentoCompra.find((item) => item.obraId === obraId && item.numeroPedido === numero)

@@ -109,6 +109,8 @@ export type Obra = {
   dataFinalizacaoEmpreendimento: string | null
   /** Data do habite-se (aaaa-mm-dd): dela contam os 5 anos de garantia. */
   habiteSeEm?: string | null
+  /** Data da baixa da SPE (aaaa-mm-dd). Dali em diante o pós-obra é pago pela matriz. */
+  speBaixadaEm?: string | null
   dataInicioVendas: string | null
   areaTotal: number | null
   capitalInvestido: number | null
@@ -786,6 +788,8 @@ export type Despesa = ContaPagadora & {
   unidadeId?: string
   /** Lançada depois que a obra foi concluída (retrabalho, garantia): marcada sozinha ao lançar. */
   posObra?: boolean
+  /** Lançada depois da baixa da SPE da obra: quem paga é a construtora (matriz). */
+  daMatriz?: boolean
   /** Atendimento de pós-obra a que o gasto pertence (para saber o custo de cada reparo). */
   atendimentoId?: string
   categoriaId: string
@@ -1041,6 +1045,8 @@ export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoqu
  * ou devolve, e o aprovado trava; mudar abre a revisão seguinte. O desconto é em reais e é rateado entre os itens.
  */
 export type PedidoCompra = {
+  /** Pedido feito depois da baixa da SPE da obra: compra e paga a construtora (matriz). */
+  daMatriz?: boolean
   id: string
   obraId: string
   /** Atendimento de pós-obra a que o material pertence. */

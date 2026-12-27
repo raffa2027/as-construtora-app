@@ -113,7 +113,7 @@ export function gerarContasRecorrentes(base: BaseDados, hoje: string, autor: { i
       if (base.despesas.some((item) => item.id === id)) continue
       const vencimento = vencimentoNoMes(mes, conta.dia)
       novas.push({
-        id, obraId: conta.obraId, ...(conta.empresaId ? { empresaId: conta.empresaId } : {}), categoriaId: conta.categoriaId, detalhe: conta.detalhe, valor: conta.valor,
+        id, obraId: conta.obraId, ...(base.obras.some((item) => item.id === conta.obraId && item.speBaixadaEm) ? { daMatriz: true } : {}), ...(conta.empresaId ? { empresaId: conta.empresaId } : {}), categoriaId: conta.categoriaId, detalhe: conta.detalhe, valor: conta.valor,
         descricao: tituloDaDespesa(categoria.nome, mes, conta.detalhe), data: vencimento, mesReferencia: mes,
         situacao: 'a_pagar', vencimento, recebedor: '', etapaId: null, observacao: '', anexos: [], recorrenciaId: conta.id,
         criadoEm: agora, criadoPorId: autor.id, criadoPorNome: `${autor.nome} (conta recorrente)`,

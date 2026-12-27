@@ -7,7 +7,7 @@ import { hojeLocal } from '@/telas/hoje'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
 import { resultadoCompleto, type CenarioDoResultado, type ResultadoCompleto, type ResultadoDaUnidade } from '@/domain/resultado'
 import { obraConcluida } from '@/domain/tipos'
-import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useContaDaEmpresa, useNomeDaEmpresaEscolhida, useObraPropria } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { QuadroDoPainel } from '@/ui/painelDaObra'
@@ -30,9 +30,10 @@ export function ResultadoTela() {
   const [abertas, setAbertas] = useState<string[]>([])
   const daEmpresa = useContaDaEmpresa()
   const empresa = useNomeDaEmpresaEscolhida()
+  const daPropria = useObraPropria()
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
-  const obras = base.obras.filter((item) => obraConcluida(item) && daEmpresa(item.id))
+  const obras = base.obras.filter((item) => obraConcluida(item) && daEmpresa(item.id) && daPropria(item))
   const escolhida = obras.find((item) => item.id === obraId) ?? obras[0]
   const completo = escolhida ? resultadoCompleto(base, escolhida.id) : null
   const gerarPdf = async () => {
@@ -93,6 +94,7 @@ export function ResultadoTela() {
                   {completo.com.totais.posObra > 0 ? (
                     <>
                       <Linha rotulo="Gastos de pós-obra" valor={menos(completo.com.totais.posObra)} />
+                      {completo.com.totais.posObraDaMatriz > 0 ? <Linha rotulo="Desses, pagos pela matriz" valor={numero(completo.com.totais.posObraDaMatriz)} /> : null}
                       <Total rotulo="Depois do pós-obra" valor={completo.com.totais.resultadoDepoisDoPosObra} />
                     </>
                   ) : null}
@@ -156,6 +158,7 @@ function Parcial({ completo }: { completo: Extract<ResultadoCompleto, { pronto: 
           {t.posObra > 0 ? (
             <>
               {valores('Gastos de pós-obra', -s.posObra, -t.posObra)}
+              {t.posObraDaMatriz > 0 ? valores('Desses, pagos pela matriz', s.posObraDaMatriz, t.posObraDaMatriz) : null}
               {valores('Parcial depois do pós-obra', s.resultadoDepoisDoPosObra, t.resultadoDepoisDoPosObra, true)}
             </>
           ) : null}

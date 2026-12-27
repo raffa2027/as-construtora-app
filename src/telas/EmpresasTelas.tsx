@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, definirMatrizDaObra, empresasAtivas, LIMITE_DO_NOME_ABREVIADO, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirMatrizDaObra, empresasAtivas, LIMITE_DO_NOME_ABREVIADO, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
@@ -268,31 +268,6 @@ export function ConfiguracaoDeVendasTela() {
         <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-config-vendas" />
       </View>
     </Tela>
-  )
-}
-
-/** Na obra: a empresa que vende (construtora ou SPE). Só o administrador. */
-export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
-  const formulario = useFormulario()
-  const { base, usuario } = formulario
-  if (!base || !usuario || !podeGerirEmpresas(base, usuario.id)) return null
-  const empresas = empresasAtivas(base)
-  const atual = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
-  return (
-    <View>
-      <SecaoDaFicha titulo="Empresa responsável pela obra" />
-      <View style={ficha.bloco}>
-        {empresas.length === 0 && !atual ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : (
-          <Seletor
-            rotulo="Empresa" valor={obra.empresaDeVendasId ?? null} permitirVazio rotuloVazio="Nenhuma"
-            opcoes={[...empresas, ...(atual && atual.inativa ? [atual] : [])].map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))}
-            onChange={(valor) => void formulario.executar(definirEmpresaDaObra(base, usuario.id, obra.id, valor), 'ficar')}
-          />
-        )}
-        <Text style={ficha.detalhe}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas no menu Financeiro &gt; Empresas e contas.</Text>
-        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      </View>
-    </View>
   )
 }
 

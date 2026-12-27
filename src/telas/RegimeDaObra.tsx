@@ -3,8 +3,8 @@ import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
 import { nomeDaEmpresa } from '@/domain/empresas'
 import { formatarCnpj, soDigitos } from '@/domain/pessoa'
-import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, OPCOES_REGIME, opcoesDeSituacao, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeComEmpresa, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, unidadesSemVendaConcluida, type EntradaRegime } from '@/domain/regimeObra'
-import type { Obra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
+import { dadosFiscaisDaObra, entradaDoRegime, nomeDoCnpj, opcoesDeSituacao, regimeDaEmpresa, ROTULO_REGIME, rotuloDaSituacao, salvarRegimeComEmpresa, temCnpjProprio, encerrarCnpjDaObra, desfazerEncerramentoDoCnpj, unidadesSemVendaConcluida, type EntradaRegime } from '@/domain/regimeObra'
+import type { Empresa, Obra, SituacaoCnpjDaObra } from '@/domain/tipos'
 import { EscolherEmpresa } from '@/telas/EscolherEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { confirmar } from '@/ui/confirmar'
@@ -30,19 +30,31 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
   const empresaSalva = temCnpjProprio(dados?.regime)
     ? base.empresas.find((item) => item.cnpj === soDigitos(cnpj?.cnpj ?? ''))?.id ?? null
     : obra.empresaDeVendasId ?? null
-  function mudarRegime(regime: RegimeDaObra | null) {
-    // Voltando ao regime salvo, volta o que estava; em outro, a empresa é outra.
-    if (regime === (dados?.regime ?? null)) {
+  function escolher(empresa: Empresa | null) {
+    // Voltando à empresa salva, volta o que estava.
+    if (dados?.regime && (empresa?.id ?? null) === empresaSalva) {
       setEntrada(entradaDoRegime(dados, formatarDataIso))
       setEmpresaId(empresaSalva)
       return
     }
-    setEntrada((atual) => ({ ...atual, regime, cnpj: '', razaoSocial: '' }))
-    setEmpresaId(null)
+    setEmpresaId(empresa?.id ?? null)
+    const regime = empresa ? regimeDaEmpresa(empresa) : null
+    const proprio = empresa && temCnpjProprio(regime)
+    setEntrada((atual) => ({
+      ...atual, regime, cnpj: proprio ? formatarCnpj(empresa.cnpj) : '', razaoSocial: proprio ? empresa.razaoSocial : '',
+      situacao: proprio && atual.situacao === 'em_abertura' ? 'ativo' : atual.situacao,
+    }))
+  }
+  function editar() {
+    setEntrada(entradaDoRegime(dados, formatarDataIso))
+    setEmpresaId(empresaSalva)
+    // Obra que já tinha a empresa e não o regime: ele sai dela.
+    if (!dados?.regime && empresaDaObra) escolher(empresaDaObra)
+    setEditando(true)
   }
   const linhas = [
+    { titulo: 'Empresa responsável', valor: empresaDaObra ? nomeDaEmpresa(empresaDaObra) : '' },
     { titulo: 'Regime', valor: dados?.regime ? ROTULO_REGIME[dados?.regime] : '' },
-    ...(dados?.regime ? [{ titulo: 'Empresa responsável', valor: empresaDaObra ? nomeDaEmpresa(empresaDaObra) : '' }] : []),
     ...(dados?.regime && dados.regime !== 'ret' ? [{ titulo: 'Imposto sobre a Caixa', valor: `${String(dados.impostoPercentual ?? 6).replace('.', ',')}%${dados.impostoPercentual === undefined ? ' (padrão)' : ''}` }] : []),
     ...(temCnpjProprio(dados?.regime) ? [
       { titulo: `CNPJ da ${nomeDoCnpj(dados?.regime)}`, valor: cnpj?.cnpj ?? '' },
@@ -54,7 +66,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
   ]
   return (
     <View>
-      <SecaoDaFicha titulo="Regime e CNPJ" direita="Só administrador" />
+      <SecaoDaFicha titulo="Empresa e regime" direita="Só administrador" />
       {!editando ? (
         <>
           {linhas.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
@@ -80,23 +92,13 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
             <Botao rotulo="Desfazer o encerramento" variante="fantasma" testID="desfazer-encerramento-cnpj"
               onPress={async () => { if (await confirmar('Desfazer o encerramento?', 'O CNPJ volta a ficar ativo e o aviso de encerramento pode voltar a aparecer.', 'Desfazer', 'Voltar')) await formulario.executar(desfazerEncerramentoDoCnpj(base, usuario.id, obra.id), 'ficar') }} />
           ) : null}
-          {!encerrando ? <Botao rotulo={dados?.regime ? 'Alterar regime e CNPJ' : 'Informar regime e CNPJ'} variante="secundario" onPress={() => { setEntrada(entradaDoRegime(dados, formatarDataIso)); setEmpresaId(empresaSalva); setEditando(true) }} testID="editar-regime" /> : null}
+          {!encerrando ? <Botao rotulo={dados?.regime ? 'Alterar empresa e CNPJ' : 'Informar a empresa'} variante="secundario" onPress={editar} testID="editar-regime" /> : null}
           </View>
         </>
       ) : (
         <View style={ficha.bloco}>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          <Seletor rotulo="Regime da obra" valor={entrada.regime} permitirVazio rotuloVazio="Escolha o regime" opcoes={OPCOES_REGIME} onChange={(valor) => mudarRegime(valor as RegimeDaObra | null)} erro={formulario.erros.regime} />
-          {entrada.regime ? (
-            <EscolherEmpresa base={base} regime={entrada.regime} valor={empresaId} onEscolher={(empresa) => {
-              setEmpresaId(empresa?.id ?? null)
-              if (!temCnpjProprio(entrada.regime)) return
-              setEntrada((atual) => ({
-                ...atual, cnpj: empresa ? formatarCnpj(empresa.cnpj) : '', razaoSocial: empresa?.razaoSocial ?? '',
-                situacao: empresa && atual.situacao === 'em_abertura' ? 'ativo' : atual.situacao,
-              }))
-            }} />
-          ) : null}
+          <EscolherEmpresa base={base} valor={empresaId} onEscolher={escolher} erro={formulario.erros.regime} />
           {temCnpjProprio(entrada.regime) ? (
             <>
               <Faixa texto={entrada.regime === 'spe' ? 'A SPE tem CNPJ novo, que é baixado quando a obra acaba.' : 'A obra tem uma filial só para ela, que é encerrada quando a obra acaba.'} />
@@ -111,7 +113,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
             <Campo rotulo="Imposto sobre o valor da Caixa (%)" valor={entrada.imposto ?? ''} onChange={(valor) => atualizar('imposto', valor.replace(/[^\d,]/g, ''))} teclado="decimal-pad" erro={formulario.erros.imposto} dica="Vazio: vale 6%. Combine o percentual com o seu contador." />
           ) : null}
           {entrada.regime === 'ret' ? <Faixa texto="No RET, a alíquota (1% ou 4%) é escolhida em cada venda, no cartão Valor da Caixa." /> : null}
-          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar regime'} desabilitado={formulario.salvando} testID="salvar-regime" onPress={() => void formulario.executar(salvarRegimeComEmpresa(base, usuario.id, obra.id, entrada, empresaId), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
+          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar'} desabilitado={formulario.salvando} testID="salvar-regime" onPress={() => void formulario.executar(salvarRegimeComEmpresa(base, usuario.id, obra.id, entrada, empresaId), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       )}

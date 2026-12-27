@@ -2,7 +2,7 @@ import { definirEmpresaDaObra } from '@/domain/empresas'
 import type { Resultado } from '@/domain/operacoes'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { cnpjValido, formatarCnpj } from '@/domain/pessoa'
-import type { BaseDados, CnpjDaObra, DadosFiscaisObra, RegimeDaObra, SituacaoCnpjDaObra } from '@/domain/tipos'
+import type { BaseDados, CnpjDaObra, DadosFiscaisObra, RegimeDaObra, SituacaoCnpjDaObra, TipoDeEmpresa } from '@/domain/tipos'
 
 /**
  * Regime da obra: venda convencional, RET (Minha Casa Minha Vida, com CNPJ de filial só para a obra) ou SPE (empresa própria).
@@ -18,6 +18,9 @@ export const SO_ADMIN_REGIME = 'Só o administrador vê e altera o regime e o CN
 
 /** Os dados fiscais da obra, ou nada se ainda não foram informados. */
 export const dadosFiscaisDaObra = (base: Pick<BaseDados, 'dadosFiscaisObra'>, obraId: string): DadosFiscaisObra | undefined => (base.dadosFiscaisObra ?? []).find((item) => item.obraId === obraId)
+
+/** O tipo da empresa responsável já diz o regime da obra. */
+export const regimeDaEmpresa = (empresa: { tipo: TipoDeEmpresa }): RegimeDaObra => (empresa.tipo === 'SPE' ? 'spe' : empresa.tipo === 'FILIAL_RET' ? 'ret' : 'convencional')
 
 export const temCnpjProprio = (regime: RegimeDaObra | null | undefined): boolean => regime === 'ret' || regime === 'spe'
 
@@ -81,7 +84,7 @@ export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: str
   if (!autor?.administradorGeral) return { ok: false, erro: SO_ADMIN_REGIME }
   const obra = base.obras.find((item) => item.id === obraId)
   if (!obra) return { ok: false, erro: 'Obra não encontrada.' }
-  if (!entrada.regime) return { ok: false, erro: 'Escolha o regime da obra.', erros: { regime: 'Escolha o regime.' } }
+  if (!entrada.regime) return { ok: false, erro: 'Escolha a empresa responsável pela obra.', erros: { regime: 'Escolha a empresa.' } }
   let cnpjDaObra: CnpjDaObra | undefined
   if (temCnpjProprio(entrada.regime)) {
     const erros: Record<string, string> = {}

@@ -1,7 +1,7 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
-import { EmpresaDeVendasDaObra, MatrizDaObra } from '@/telas/EmpresasTelas'
+import { MatrizDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
 import { useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
@@ -14,7 +14,7 @@ import { criarEtapasDoModelo, ETAPAS_MODELO } from '@/domain/etapas'
 import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
 import { formatarCep, formatarCnpj, nomeExibicaoPessoa } from '@/domain/pessoa'
-import type { BaseDados, Obra, RegimeDaObra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
+import type { BaseDados, Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
@@ -26,7 +26,7 @@ import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
 import { EscolherEmpresa } from '@/telas/EscolherEmpresa'
-import { dadosFiscaisDaObra, entradaDoRegime, OPCOES_REGIME, salvarRegimeComEmpresa, temCnpjProprio } from '@/domain/regimeObra'
+import { dadosFiscaisDaObra, entradaDoRegime, regimeDaEmpresa, salvarRegimeComEmpresa, temCnpjProprio } from '@/domain/regimeObra'
 
 function textoDoErro(resultado: { erro: string; erros?: Record<string, string> }, indice: number): string {
   const detalhe = resultado.erros ? Object.values(resultado.erros).join(' ') : ''
@@ -111,8 +111,8 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   // A obra nova nasce na empresa escolhida na tela inicial.
   const escolha = useEmpresaEscolhida(usuario?.id ?? '')
   const daEscolha = !obraId && usuario?.administradorGeral && base ? base.empresas.find((item) => item.id === escolhaValida(base, escolha)) : undefined
-  const [regime, setRegime] = useState<RegimeDaObra | null>(daEscolha?.tipo === 'SPE' ? 'spe' : null)
-  const [empresaId, setEmpresaId] = useState<string | null>(daEscolha?.id ?? null)
+  // Na SPE a obra é dela; na construtora fica em branco, porque pode ser a matriz ou uma filial do RET.
+  const [empresaId, setEmpresaId] = useState<string | null>(daEscolha?.tipo === 'SPE' ? daEscolha.id : null)
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
@@ -129,10 +129,11 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
   }
-  const completar = !obraId && usuario.administradorGeral && (regime || empresaId) ? (atual: BaseDados, idDaObra: string) => {
-    if (!regime) return definirEmpresaDaObra(atual, usuario.id, idDaObra, empresaId)
+  const completar = !obraId && usuario.administradorGeral && empresaId ? (atual: BaseDados, idDaObra: string) => {
     const empresa = atual.empresas.find((item) => item.id === empresaId)
-    const comCnpj = temCnpjProprio(regime) && empresa
+    if (!empresa) return definirEmpresaDaObra(atual, usuario.id, idDaObra, empresaId)
+    const regime = regimeDaEmpresa(empresa)
+    const comCnpj = temCnpjProprio(regime)
     const salvo = salvarRegimeComEmpresa(atual, usuario.id, idDaObra, {
       ...entradaDoRegime(dadosFiscaisDaObra(atual, idDaObra), formatarDataIso), regime,
       cnpj: comCnpj ? formatarCnpj(empresa.cnpj) : '', razaoSocial: comCnpj ? empresa.razaoSocial : '', situacao: comCnpj ? 'ativo' : 'em_abertura',
@@ -289,13 +290,11 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
           <SecaoDaFicha titulo="Empresa e regime" direita="Só administrador" />
           <View style={[ficha.bloco, { gap: 8 }]}>
             {daEscolha ? <Text style={ficha.forte}>{`Obra nova em: ${nomeCurtoDaEmpresa(daEscolha)}`}</Text> : null}
-            <Seletor rotulo="Regime da obra (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => {
-              const novo = valor as RegimeDaObra | null
-              setRegime(novo)
-              // Mantém a empresa escolhida quando ela serve ao regime; no RET quem registra é a filial.
-              setEmpresaId(daEscolha && (novo === 'spe' ? daEscolha.tipo === 'SPE' : novo !== 'ret') ? daEscolha.id : null)
-            }} />
-            {regime ? <EscolherEmpresa base={base} regime={regime} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)} /> : null}
+            <EscolherEmpresa
+              base={base} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)}
+              somente={daEscolha ? (empresa) => (daEscolha.tipo === 'SPE' ? empresa.id === daEscolha.id : empresa.id === daEscolha.id || empresa.tipo === 'FILIAL_RET') : undefined}
+              tipoDaNova={daEscolha?.tipo === 'SPE' ? 'SPE' : 'FILIAL_RET'}
+            />
           </View>
         </>
       ) : null}
@@ -343,7 +342,6 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
         {obra.observacoes ? <View style={ficha.bloco}><Text style={ficha.texto}>{obra.observacoes}</Text></View> : null}
         {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
         {usuario.administradorGeral ? <MatrizDaObra obra={obra} /> : null}
-        {usuario.administradorGeral && !dadosFiscaisDaObra(base, obra.id)?.regime ? <EmpresaDeVendasDaObra obra={obra} /> : null}
         {verUnidades ? (
           <>
             <SecaoDaFicha titulo={`Unidades (${unidades.length})`} />

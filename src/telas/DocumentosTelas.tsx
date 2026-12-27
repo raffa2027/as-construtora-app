@@ -25,7 +25,7 @@ import { arquivoPodeSerAberto, guardarArquivo } from '@/dados/arquivos'
 import { documentosDaEmpresaEscolhida } from '@/domain/empresaEscolhida'
 import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { useSessao } from '@/estado/sessao'
-import { useEmpresaDoLancamento, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useEmpresaDoLancamento, useNomeDaEmpresaEscolhida, useObraPropria, useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { Botao, Campo, CampoData, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Etiqueta, Filtros, Linha, Lista } from '@/ui/lista'
@@ -203,9 +203,12 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
   const [arquivo, setArquivo] = useState<ArquivoRevisao | null>(null)
   const dona = useEmpresaDoLancamento(null)
   const nomeDaDona = useNomeDaEmpresaEscolhida()
+  const propria = useObraPropria()
+  const daEscolha = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, ambito === 'EMPRESA' ? 'documentos_empresa' : 'documentos_obra', 'lancar')) return <SemPermissao />
   const obras = obrasVisiveis(base, usuario, perfil)
+  const obrasDoSeletor = daEscolha.filter(propria)
   return (
     <Tela
       titulo="Incluir documento"
@@ -243,7 +246,7 @@ export function FormularioDocumento({ ambitoInicial, obraIdInicial }: { ambitoIn
         <View style={ficha.bloco}>
           <Campo rotulo="Nome do documento" valor={titulo} onChange={setTitulo} erro={formulario.erros.titulo} testID="documento-titulo" />
           {ambito === 'OBRA' && !obraIdInicial ? (
-            <Seletor rotulo="Obra" valor={obraId} opcoes={obras.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} erro={formulario.erros.obraId} />
+            <Seletor rotulo="Obra" valor={obraId} opcoes={obrasDoSeletor.map((obra) => ({ valor: obra.id, rotulo: obra.nome }))} onChange={setObraId} erro={formulario.erros.obraId} />
           ) : null}
           <CampoData rotulo="Validade (opcional)" valor={validade} onChange={setValidade} erro={formulario.erros.validade} dica="Preencha se o documento vence." />
           {validade ? <Campo rotulo="Avisar quantos dias antes" valor={antecedencia} onChange={(texto) => setAntecedencia(texto.replace(/\D/g, ''))} teclado="number-pad" erro={formulario.erros.antecedencia} /> : null}

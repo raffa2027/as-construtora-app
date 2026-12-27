@@ -1,4 +1,4 @@
-import { useBaseDaEmpresa, useEmpresaDoLancamento, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useBaseDaEmpresa, useEmpresaDoLancamento, useNomeDaEmpresaEscolhida, useObraPropria, useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
@@ -33,6 +33,8 @@ export function ContasRecorrentesTela() {
   const [dia, setDia] = useState('')
   const daEmpresa = useBaseDaEmpresa()
   const empresa = useNomeDaEmpresaEscolhida()
+  const propria = useObraPropria()
+  const obrasDaEscolha = useObrasDaEmpresa(usuario, base?.obras ?? []).filter(propria)
   const dona = useEmpresaDoLancamento(edicao && edicao !== 'novo' ? base?.contasRecorrentes.find((item) => item.id === edicao) : null)
   if (!base || !daEmpresa || !usuario) return null
   if (!podeGerirContasRecorrentes(base, usuario.id)) return <SemPermissao />
@@ -76,6 +78,10 @@ export function ContasRecorrentesTela() {
   }
 
   const editando = edicao !== null && edicao !== 'novo'
+  // Só o que é da empresa escolhida: as obras dela e o administrativo dela.
+  const idsDaEscolha = new Set(obrasDaEscolha.map((item) => item.id))
+  const contas = daEmpresa.contasRecorrentes.filter((item) => !item.obraId || idsDaEscolha.has(item.obraId))
+  const obrasDoSeletor = base.obras.filter((item) => idsDaEscolha.has(item.id) || item.id === obraId)
   return (
     <Tela titulo="Despesas administrativas" subtitulo={empresa || 'Empresa'} tituloMenor subtituloDiscreto compacto={false} filete>
       <RolarParaOTopoQuando quando={edicao} />
@@ -85,7 +91,7 @@ export function ContasRecorrentesTela() {
         {formulario.erro && edicao === null ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {edicao === null ? <Botao rotulo="Nova conta recorrente" onPress={() => abrir('novo')} testID="nova-recorrente" /> : (
           <Quadro titulo={editando ? 'Editar conta recorrente' : 'Nova conta recorrente'}>
-            <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={base.obras.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
+            <Seletor rotulo="De quem é a despesa" valor={obraId} opcoes={obrasDoSeletor.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(v) => { setObraId(v); setCategoriaId(null) }} permitirVazio rotuloVazio="Da empresa" erro={formulario.erros.obraId} />
             {!obraId && editando && dona.opcoes.length > 1 ? <Seletor rotulo="Empresa" valor={dona.empresaId} opcoes={dona.opcoes} onChange={dona.trocar} /> : null}
             <Seletor rotulo="Categoria" valor={categoriaId} opcoes={opcoesCategoria} comBusca onChange={setCategoriaId} erro={formulario.erros.categoriaId} mensagemVazia="Nenhuma categoria disponível." />
             <Campo rotulo="Detalhe (opcional)" valor={detalhe} onChange={setDetalhe} dica="Por exemplo: o nome do escritório." />
@@ -97,9 +103,9 @@ export function ContasRecorrentesTela() {
             <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
           </Quadro>
         )}
-        {daEmpresa.contasRecorrentes.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
+        {contas.length === 0 ? <Faixa texto="Nenhuma conta recorrente cadastrada ainda." /> : null}
         <View style={{ gap: 8 }}>
-          {daEmpresa.contasRecorrentes.map((conta) => {
+          {contas.map((conta) => {
             const categoria = base.categoriasDespesa.find((item) => item.id === conta.categoriaId)
             const obra = conta.obraId ? base.obras.find((item) => item.id === conta.obraId) : null
             const titulo = [categoria?.nome ?? 'Categoria removida', conta.detalhe].filter(Boolean).join(' · ')

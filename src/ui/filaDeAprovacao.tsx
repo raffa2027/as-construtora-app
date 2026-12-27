@@ -5,10 +5,13 @@ import { Text } from '@/ui/texto'
 import { tema, tipografia } from '@/ui/tema'
 
 /** O quadro de uma obra na fila de aprovação. */
-export function GrupoDaObra({ nome, children }: { nome: string; children: ReactNode }) {
+export function GrupoDaObra({ nome, empresa = [], children }: { nome: string; /** Linhas sob o nome: de qual empresa é a obra. */ empresa?: string[]; children: ReactNode }) {
   return (
     <View style={estilos.grupo}>
-      <Text style={estilos.obra}>{nome}</Text>
+      <View style={estilos.cabecalho}>
+        <Text style={estilos.obra}>{nome}</Text>
+        {empresa.map((linha) => <Text key={linha} style={estilos.empresa}>{linha}</Text>)}
+      </View>
       {children}
     </View>
   )
@@ -53,7 +56,9 @@ export function AcoesDaFila({ devolvendo, aoVer, aoDevolver }: { devolvendo: boo
 
 const estilos = estilosDoTema(() => ({
   grupo: { backgroundColor: tema.branco, borderRadius: 10, borderWidth: 1, borderColor: tema.fio, overflow: 'hidden' },
-  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
+  cabecalho: { backgroundColor: tema.douradoFundo, borderLeftWidth: 5, borderLeftColor: tema.dourado, paddingHorizontal: 10, paddingVertical: 7 },
+  obra: { ...tipografia.titulo, color: tema.tinta, fontSize: 14 },
+  empresa: { ...tipografia.texto, color: tema.douradoTexto, fontSize: 11, lineHeight: 15 },
   item: { borderTopWidth: 1, borderTopColor: tema.fio, borderLeftWidth: 3, borderLeftColor: 'transparent', paddingLeft: 7, paddingRight: 10, paddingVertical: 8, gap: 4 },
   zebra: { backgroundColor: tema.papel },
   marcado: { borderLeftColor: tema.primaria },

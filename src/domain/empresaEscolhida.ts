@@ -56,6 +56,16 @@ export function empresaDaCompra(base: Pick<BaseDados, 'empresas'>, obra: Obra | 
   return empresaQueMovimenta(base, obra)
 }
 
+/** Para quem decide saber de qual empresa é a compra: "SPE · nome", e a matriz quando é ela que compra. Vazio sem empresa. */
+export function identificacaoDaCompra(base: Pick<BaseDados, 'empresas'>, obra: Obra | undefined, daMatriz: boolean): string[] {
+  const rotulo = (empresa: Empresa) => `${{ CONSTRUTORA: 'Construtora', SPE: 'SPE', FILIAL_RET: 'Filial RET' }[empresa.tipo]} · ${nomeCurtoDaEmpresa(empresa)}`
+  const daObra = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  const compra = empresaDaCompra(base, obra, daMatriz)
+  if (!daObra) return []
+  if (!compra || compra.id === daObra.id) return [rotulo(daObra)]
+  return [rotulo(daObra), `Compra pela matriz · ${nomeCurtoDaEmpresa(compra)}`]
+}
+
 /**
  * Filtro do financeiro: a conta é de uma obra da empresa escolhida? O que não é de obra passa: já vem separado por
  * `semAdministrativoDeOutraEmpresa`.

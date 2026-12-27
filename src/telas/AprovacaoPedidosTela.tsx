@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
+import { identificacaoDaCompra } from '@/domain/empresaEscolhida'
 import { relogioReal } from '@/domain/operacoes'
 import { aprovarPedidos, devolverPedido, nomeDaPessoa, pedidosParaAprovar, podeAprovarPedido, resumoDosDestinos, tituloDoPedido, totaisDoPedido } from '@/domain/pedidos'
 import type { PedidoCompra } from '@/domain/tipos'
@@ -29,6 +30,9 @@ export function AprovacaoDePedidos() {
   const fila = pedidosParaAprovar(base, usuario.id)
   const validos = marcados.filter((id) => fila.some((item) => item.id === id))
   const porObra = [...new Set(fila.map((item) => item.obraId))]
+
+  // Na SPE baixada a fila pode ter pedido da SPE e da matriz: a matriz aparece se algum for dela.
+  const empresaDoGrupo = (obraId: string) => identificacaoDaCompra(base, base.obras.find((obra) => obra.id === obraId), fila.some((item) => item.obraId === obraId && item.daMatriz))
 
   function alternar(id: string) {
     setMarcados((atual) => (atual.includes(id) ? atual.filter((outro) => outro !== id) : [...atual, id]))
@@ -69,7 +73,7 @@ export function AprovacaoDePedidos() {
           </Pressable>
         )}
         {porObra.map((obraId) => (
-          <GrupoDaObra key={obraId} nome={semGritar(base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra')}>
+          <GrupoDaObra key={obraId} nome={semGritar(base.obras.find((obra) => obra.id === obraId)?.nome ?? 'Obra')} empresa={empresaDoGrupo(obraId)}>
             {fila.filter((item) => item.obraId === obraId).map((pedido, indice) => {
               const fornecedor = base.pessoas.find((pessoa) => pessoa.id === pedido.fornecedorId)
               const marcado = validos.includes(pedido.id)

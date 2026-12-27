@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa , identificacaoDaCompra } from '@/domain/empresaEscolhida'
 import type { Empresa, Obra } from '@/domain/tipos'
 
 const empresa = (id: string, tipo: Empresa['tipo'], nomeAbreviado?: string): Empresa => ({ id, tipo, razaoSocial: id, nomeAbreviado, cnpj: '', contas: [] })
@@ -39,5 +39,16 @@ describe('empresa em que se trabalha', () => {
     const ficam = (escolha: string) => semAdministrativoDeOutraEmpresa(base, escolha).despesas.map((item) => item.id)
     expect(ficam('spe1')).toEqual(['daSpe', 'deObra'])
     expect(ficam('matriz')).toEqual(['antiga', 'daFilial', 'deObra'])
+  })
+})
+
+describe('identificação da compra', () => {
+  it('diz a empresa da obra e, quando outra compra, a matriz', () => {
+    const empresa = (id: string, tipo: string) => ({ id, tipo, razaoSocial: id, cnpj: '', contas: [] })
+    const base = { empresas: [empresa('Matriz', 'CONSTRUTORA'), empresa('Fenelon', 'SPE'), empresa('Filial', 'FILIAL_RET')] } as unknown as Parameters<typeof identificacaoDaCompra>[0]
+    const obra = (empresaDeVendasId?: string) => ({ empresaDeVendasId } as Parameters<typeof identificacaoDaCompra>[1])
+    expect(identificacaoDaCompra(base, obra('Fenelon'), false)).toEqual(['SPE · Fenelon'])
+    expect(identificacaoDaCompra(base, obra('Filial'), false)).toEqual(['Filial RET · Filial', 'Compra pela matriz · Matriz'])
+    expect(identificacaoDaCompra(base, obra(), false)).toEqual([])
   })
 })

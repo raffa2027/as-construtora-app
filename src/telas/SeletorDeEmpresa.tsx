@@ -72,7 +72,7 @@ export function BotaoDeEmpresa() {
 }
 
 const estilos = estilosDoTema(() => ({
-  botao: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, maxWidth: 190, borderWidth: 1.5, borderColor: tema.dourado, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
+  botao: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, maxWidth: 210, borderWidth: 1.5, borderColor: tema.dourado, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
   botaoTexto: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 13, flexShrink: 1 },
   seta: { color: tema.dourado, fontSize: 13 },
   fundo: { flex: 1, justifyContent: 'flex-end', backgroundColor: tema.velatura },

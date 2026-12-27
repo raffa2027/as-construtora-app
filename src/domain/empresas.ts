@@ -165,7 +165,7 @@ export function definirMatrizDaObra(base: BaseDados, autorId: string, obraId: st
 
 export const HONORARIOS_PADRAO = 20
 
-export const LIMITE_DO_NOME_ABREVIADO = 14
+export const LIMITE_DO_NOME_ABREVIADO = 16
 
 /** Honorários do contrato: o que as configurações dizem, ou 20%. */
 export const honorariosDoContrato = (base: Pick<BaseDados, 'configuracoesVendas'>): number => configuracaoDeVendas(base).honorariosPercentual ?? HONORARIOS_PADRAO

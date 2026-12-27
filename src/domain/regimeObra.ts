@@ -1,3 +1,4 @@
+import { definirEmpresaDaObra } from '@/domain/empresas'
 import type { Resultado } from '@/domain/operacoes'
 import { interpretarData, interpretarNumero } from '@/domain/datas'
 import { cnpjValido, formatarCnpj } from '@/domain/pessoa'
@@ -66,6 +67,13 @@ export function entradaDoRegime(dados: Pick<DadosFiscaisObra, 'regime' | 'cnpjDa
     encerradoEm: formatarData(dados?.cnpjDaObra?.encerradoEm),
     imposto: dados?.impostoPercentual !== undefined ? String(dados.impostoPercentual).replace('.', ',') : '',
   }
+}
+
+/** Salva o regime e passa a empresa escolhida a ser a que vende a obra. */
+export function salvarRegimeComEmpresa(base: BaseDados, autorId: string, obraId: string, entrada: EntradaRegime, empresaId: string | null): Resultado {
+  const salvo = salvarRegimeDaObra(base, autorId, obraId, entrada)
+  if (!salvo.ok || !empresaId || salvo.base.obras.find((item) => item.id === obraId)?.empresaDeVendasId === empresaId) return salvo
+  return definirEmpresaDaObra(salvo.base, autorId, obraId, empresaId)
 }
 
 export function salvarRegimeDaObra(base: BaseDados, autorId: string, obraId: string, entrada: EntradaRegime): Resultado {

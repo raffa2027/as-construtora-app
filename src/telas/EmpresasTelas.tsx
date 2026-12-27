@@ -1,4 +1,5 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
@@ -22,17 +23,18 @@ const relogio = relogioReal()
 const contaVazia = (): EntradaConta => ({ apelido: '', banco: '', codigoBanco: '', agencia: '', conta: '', tipoConta: 'CORRENTE', pix: '' })
 
 /** Empresas que vendem e recebem (construtora, SPEs, filiais do RET) e as contas bancárias de cada uma. Só o administrador cadastra. */
-export function EmpresasTela() {
+export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já no cadastro novo, e volta para ela ao salvar. */ novaDoTipo?: TipoDeEmpresa }) {
   const formulario = useFormulario()
+  const router = useRouter()
   const { base, usuario } = formulario
-  const [edicao, setEdicao] = useState<string | null>(null)
-  const [tipo, setTipo] = useState<TipoDeEmpresa>('SPE')
+  const [edicao, setEdicao] = useState<string | null>(novaDoTipo ? 'nova' : null)
+  const [tipo, setTipo] = useState<TipoDeEmpresa>(novaDoTipo ?? 'SPE')
   const [razao, setRazao] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [contas, setContas] = useState<EntradaConta[]>([])
   const [local, setLocal] = useState({ logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' })
   // Partes do formulário abertas: 'empresa', 'endereco', 'contas' e 'conta-N'.
-  const [partes, setPartes] = useState<string[]>([])
+  const [partes, setPartes] = useState<string[]>(novaDoTipo ? ['empresa', 'endereco', 'contas'] : [])
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
 
@@ -68,8 +70,8 @@ export function EmpresasTela() {
 
   async function salvar() {
     const resultado = salvarEmpresa(base!, usuario!.id, { id: edicao && edicao !== 'nova' ? edicao : null, tipo, razaoSocial: razao, cnpj, ...local, contas }, relogio)
-    const salvou = await formulario.executar(resultado, 'ficar')
-    if (salvou && resultado.ok) setEdicao(null)
+    const salvou = await formulario.executar(resultado, novaDoTipo ? undefined : 'ficar')
+    if (salvou && resultado.ok && !novaDoTipo) setEdicao(null)
   }
 
   async function excluir(id: string, nome: string) {
@@ -134,7 +136,7 @@ export function EmpresasTela() {
               <Botao pequeno rotulo="Incluir conta" variante="secundario" onPress={incluirConta} testID="incluir-conta" />
             </Secao>
             <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar empresa'} onPress={salvar} desabilitado={formulario.salvando} testID="salvar-empresa" />
-            <Botao rotulo="Cancelar" variante="secundario" onPress={() => { setEdicao(null); formulario.setErro(null) }} desabilitado={formulario.salvando} />
+            <Botao rotulo="Cancelar" variante="secundario" onPress={() => { formulario.setErro(null); if (novaDoTipo) router.back(); else setEdicao(null) }} desabilitado={formulario.salvando} />
           </>
         )}
         {edicao === null && base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : null}

@@ -13,8 +13,8 @@ import { agruparUnidades, criarLinhasEmBranco, indicesDuplicados, type LinhaUnid
 import { criarEtapasDoModelo, ETAPAS_MODELO } from '@/domain/etapas'
 import { entradaDaEstrutura, estruturaDaEntrada, opcoesComValorAtual, opcoesDeAndar, opcoesDeBloco, type EntradaEstrutura } from '@/domain/estrutura'
 import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/permissoes'
-import { formatarCep, nomeExibicaoPessoa } from '@/domain/pessoa'
-import type { Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
+import { formatarCep, formatarCnpj, nomeExibicaoPessoa } from '@/domain/pessoa'
+import type { BaseDados, Obra, RegimeDaObra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
@@ -22,6 +22,8 @@ import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
 import { tema } from '@/ui/tema'
 import { useFormulario } from '@/telas/usarFormulario'
+import { EscolherEmpresa } from '@/telas/EscolherEmpresa'
+import { dadosFiscaisDaObra, entradaDoRegime, OPCOES_REGIME, salvarRegimeComEmpresa, temCnpjProprio } from '@/domain/regimeObra'
 
 function textoDoErro(resultado: { erro: string; erros?: Record<string, string> }, indice: number): string {
   const detalhe = resultado.erros ? Object.values(resultado.erros).join(' ') : ''
@@ -102,6 +104,9 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   const { base, usuario, perfil } = formulario
   const obra = base?.obras.find((item) => item.id === obraId)
   const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra, base?.usuarios ?? []))
+  // Só na obra nova: o regime e a empresa que vende, para já sair cadastrado. Depois se altera na ficha da obra.
+  const [regime, setRegime] = useState<RegimeDaObra | null>(null)
+  const [empresaId, setEmpresaId] = useState<string | null>(null)
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
@@ -118,8 +123,17 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
   }
+  const completar = !obraId && usuario.administradorGeral && regime ? (atual: BaseDados, idDaObra: string) => {
+    const empresa = atual.empresas.find((item) => item.id === empresaId)
+    const comCnpj = temCnpjProprio(regime) && empresa
+    return salvarRegimeComEmpresa(atual, usuario.id, idDaObra, {
+      ...entradaDoRegime(dadosFiscaisDaObra(atual, idDaObra), formatarDataIso), regime,
+      cnpj: comCnpj ? formatarCnpj(empresa.cnpj) : '', razaoSocial: comCnpj ? empresa.razaoSocial : '', situacao: comCnpj ? 'ativo' : 'em_abertura',
+    }, empresaId)
+  } : undefined
   return (
     <SecaoUnidades
+      completar={completar}
       titulo={obra ? 'Editar obra' : 'Nova obra'}
       subtitulo={obra ? semGritar(obra.nome) : undefined}
       erro={formulario.erro}
@@ -260,6 +274,15 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         ))}
         <Botao rotulo="+ Incluir campo" variante="secundario" testID="incluir-campo-obra" onPress={() => atualizar('campos', [...entrada.campos, { id: `campo-${Date.now()}`, nome: '' }])} />
       </View>
+      {!obraId && usuario.administradorGeral ? (
+        <>
+          <SecaoDaFicha titulo="Venda da obra" direita="Só administrador" />
+          <View style={[ficha.bloco, { gap: 8 }]}>
+            <Seletor rotulo="Como a obra será vendida (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => { setRegime(valor as RegimeDaObra | null); setEmpresaId(null) }} />
+            {regime ? <EscolherEmpresa base={base} regime={regime} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)} /> : null}
+          </View>
+        </>
+      ) : null}
     </SecaoUnidades>
   )
 }
@@ -303,7 +326,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
         {dados.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
         {obra.observacoes ? <View style={ficha.bloco}><Text style={ficha.texto}>{obra.observacoes}</Text></View> : null}
         {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
-        {usuario.administradorGeral ? <EmpresaDeVendasDaObra obra={obra} /> : null}
+        {usuario.administradorGeral && !dadosFiscaisDaObra(base, obra.id)?.regime ? <EmpresaDeVendasDaObra obra={obra} /> : null}
         {verUnidades ? (
           <>
             <SecaoDaFicha titulo={`Unidades (${unidades.length})`} />
@@ -454,6 +477,7 @@ function SecaoUnidades({
   salvando,
   onExecutar,
   onErro,
+  completar,
 }: {
   titulo: string
   subtitulo?: string
@@ -468,6 +492,8 @@ function SecaoUnidades({
   salvando: boolean
   onExecutar: (resultado: import('@/domain/operacoes').Resultado, destino?: string) => Promise<boolean | void>
   onErro: (erro: string | null) => void
+  /** O que mais se grava junto com a obra nova. */
+  completar?: (base: import('@/domain/tipos').BaseDados, obraId: string) => import('@/domain/operacoes').Resultado
 }) {
   const [idObra, setIdObra] = useState(obraIdInicial)
   const [quantidade, setQuantidade] = useState('')
@@ -503,8 +529,11 @@ function SecaoUnidades({
         await onExecutar(atualizada)
         return null
       }
-      await onExecutar(atualizada, 'ficar')
-      return { id: idObra, base: atualizada.base }
+      const extra = completar?.(atualizada.base, idObra)
+      const completa = extra?.ok ? extra.base : atualizada.base
+      await onExecutar({ ...atualizada, base: completa }, 'ficar')
+      if (extra && !extra.ok) onErro(`A obra foi salva, mas sem o regime e a empresa: ${extra.erro}`)
+      return { id: idObra, base: completa }
     }
     const criada = criarObra(base, usuarioId, entrada, relogioReal())
     if (!criada.ok || !criada.id) {
@@ -512,10 +541,13 @@ function SecaoUnidades({
       return null
     }
     const comEtapas = incluirModelo ? criarEtapasDoModelo(criada.base, usuarioId, criada.id, relogioReal()) : null
-    const nova = comEtapas?.ok ? comEtapas.base : criada.base
+    const semExtra = comEtapas?.ok ? comEtapas.base : criada.base
+    const extra = completar?.(semExtra, criada.id)
+    const nova = extra?.ok ? extra.base : semExtra
     setIdObra(criada.id)
     await onExecutar({ ...criada, base: nova }, 'ficar')
     if (comEtapas && !comEtapas.ok) onErro(`A obra foi salva, mas sem as etapas: ${comEtapas.erro}`)
+    if (extra && !extra.ok) onErro(`A obra foi salva, mas sem o regime e a empresa: ${extra.erro}`)
     return { id: criada.id, base: nova }
   }
 

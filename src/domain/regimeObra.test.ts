@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { alertasDoUsuario } from '@/domain/alertas'
-import { cnpjsParaEncerrar, desfazerEncerramentoDoCnpj, encerrarCnpjDaObra, entradaDoRegime, salvarRegimeDaObra, type EntradaRegime } from '@/domain/regimeObra'
+import { cnpjsParaEncerrar, desfazerEncerramentoDoCnpj, encerrarCnpjDaObra, entradaDoRegime, salvarRegimeComEmpresa, salvarRegimeDaObra, type EntradaRegime } from '@/domain/regimeObra'
 import type { BaseDados } from '@/domain/tipos'
 
 const inicial = criarBaseInicial()
@@ -85,5 +85,22 @@ describe('regime e CNPJ da obra', () => {
     if (!reaberto.ok) throw new Error(reaberto.erro)
     expect(reaberto.base.dadosFiscaisObra[0]!.cnpjDaObra).toMatchObject({ situacao: 'ativo', encerradoEm: null })
     expect(desfazerEncerramentoDoCnpj(reaberto.base, admin.id, 'o1').ok).toBe(false)
+  })
+})
+
+describe('regime com a empresa escolhida', () => {
+  const filial = { id: 'e1', tipo: 'FILIAL_RET' as const, razaoSocial: 'Filial Teste', cnpj: '11222333000181', contas: [] }
+
+  it('grava o CNPJ da obra e passa a empresa a ser a que vende', () => {
+    const r = salvarRegimeComEmpresa({ ...base, empresas: [filial] }, admin.id, 'o1', ret(), 'e1')
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.obras[0]!.empresaDeVendasId).toBe('e1')
+    expect(r.base.dadosFiscaisObra[0]!.cnpjDaObra?.cnpj).toBe('11.222.333/0001-81')
+  })
+
+  it('sem empresa só grava o regime', () => {
+    const r = salvarRegimeComEmpresa(base, admin.id, 'o1', ret({ cnpj: '', razaoSocial: '', situacao: 'em_abertura', abertoEm: '' }), null)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.obras[0]!.empresaDeVendasId ?? null).toBeNull()
   })
 })

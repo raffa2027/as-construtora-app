@@ -9,7 +9,6 @@ import { AudioModule, AudioQuality, RecordingPresets, setAudioModeAsync, useAudi
 import { guardarGravacao, uriParaTocar } from '@/dados/audio'
 import { escolherFotos } from '@/dados/fotos'
 import { useUriDaFoto } from '@/dados/usarFoto'
-import { formatarDataHora } from '@/domain/datas'
 import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensagemParaOLeitor, mensagensDaConversa, participantesDaObra, type MensagemNaTela } from '@/domain/conversas'
 import { relogioReal } from '@/domain/operacoes'
 import { semGritar } from '@/domain/nomes'
@@ -166,8 +165,9 @@ function BalaoDeAudio({ anexo }: { anexo: AnexoRecebimento }) {
   )
 }
 
-function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoApagar, envio, falha, aoRepetir, aoDescartar }: {
+function Balao({ vista, leitorId, minha, cor, mostrarNome, autor, obraId, podeApagar, aoApagar, envio, falha, aoRepetir, aoDescartar }: {
   vista: MensagemNaTela
+  leitorId: string
   minha: boolean
   cor: Cor
   mostrarNome: boolean
@@ -184,21 +184,26 @@ function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoAp
 }) {
   const router = useRouter()
   const { mensagem } = vista
-  const escondida = Boolean(mensagem.apagada) && !vista.conteudoMantido
+  // O original só volta para o administrador, e só no que outra pessoa apagou.
+  const podeRever = vista.conteudoMantido && mensagem.apagada?.porId !== leitorId
+  const [revendo, setRevendo] = useState(false)
   return (
     <View style={[estilos.linhaDoBalao, minha ? { justifyContent: 'flex-end' } : null]}>
       {autor ? <Avatar nome={autor.nome} foto={autor.foto} tamanho={28} /> : null}
       <View style={[estilos.balao, minha ? estilos.meu : estilos.deOutro]}>
         {mostrarNome ? <Text style={[estilos.remetente, { color: cor.nome }]}>{mensagem.remetenteNome}</Text> : null}
-        {/* Só o administrador vê o original: a faixa avisa que foi apagada, para não parecer mensagem nova. */}
-        {vista.conteudoMantido && mensagem.apagada ? (
-          <View style={estilos.faixaApagada}>
-            <Text style={estilos.faixaApagadaTitulo}>{`🚫 APAGADA por ${mensagem.apagada.porNome}`}</Text>
-            <Text style={estilos.faixaApagadaData}>{`em ${formatarDataHora(mensagem.apagada.em)}`}</Text>
+        {mensagem.apagada ? (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Text style={estilos.apagada}>{podeRever ? 'Mensagem apagada ·' : 'Mensagem apagada'}</Text>
+            {podeRever ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={revendo ? 'Ocultar a mensagem apagada' : 'Ver a mensagem apagada'} hitSlop={10} onPress={() => setRevendo((atual) => !atual)}>
+                <Text style={estilos.repetir}>{revendo ? 'Ocultar' : 'Ver'}</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
-        {escondida ? <Text style={estilos.apagada}>Mensagem apagada</Text> : (
-          <View style={[{ gap: 4 }, vista.conteudoMantido && estilos.original]}>
+        {mensagem.apagada && !(podeRever && revendo) ? null : (
+          <View style={{ gap: 4 }}>
             {vista.anexos.map((anexo) => (
               anexo.mime.startsWith('image/')
                 ? <Miniatura key={anexo.id} anexo={anexo} onPress={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
@@ -449,7 +454,7 @@ export function ConversaTela({ obraId, chave }: { obraId: string; chave: string 
           const gravada = base.mensagens.some((outra) => outra.id === mensagem.id)
           const envio = !gravada && pendente?.falha ? 'falhou' : !gravada || naFila('mensagens_conversa', mensagem.id) ? 'enviando' : 'enviada'
           return (
-            <Balao
+            <Balao leitorId={usuario.id}
               envio={envio}
               falha={pendente?.falha ?? null}
               aoRepetir={() => enviarPelaFila(mensagem, { lerBase, persistir })}
@@ -486,10 +491,6 @@ const estilos = estilosDoTema(() => ({
   remetente: { ...tipografia.titulo, fontSize: 13 },
   texto: { ...tipografia.texto, color: tema.tinta, fontSize: 16, lineHeight: 22 },
   apagada: { ...tipografia.texto, color: tema.apagado, fontSize: 14, fontStyle: 'italic' },
-  faixaApagada: { backgroundColor: tema.perigo, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 5 },
-  faixaApagadaTitulo: { ...tipografia.titulo, color: '#FFFFFF', fontSize: 13 },
-  faixaApagadaData: { ...tipografia.texto, color: '#FFFFFF', fontSize: 11 },
-  original: { opacity: 0.55 },
   repetir: { ...tipografia.titulo, color: tema.tinta, fontSize: 13, textDecorationLine: 'underline' },
   selo: { ...tipografia.texto, color: tema.alerta, fontSize: 12 },
   pe: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 },

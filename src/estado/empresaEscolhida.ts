@@ -1,6 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useSyncExternalStore } from 'react'
-import { TODAS_AS_EMPRESAS } from '@/domain/empresaEscolhida'
 
 /** A empresa escolhida no menu principal, lembrada neste aparelho para cada usuário. */
 
@@ -24,7 +23,7 @@ export function escolherEmpresaDeTrabalho(usuarioId: string, escolha: string) {
 }
 
 export function useEmpresaEscolhida(usuarioId: string): string {
-  const escolha = useSyncExternalStore(assinar, () => escolhas.get(usuarioId) ?? TODAS_AS_EMPRESAS, () => TODAS_AS_EMPRESAS)
+  const escolha = useSyncExternalStore(assinar, () => escolhas.get(usuarioId) ?? '', () => '')
   useEffect(() => {
     if (!usuarioId || escolhas.has(usuarioId)) return
     void AsyncStorage.getItem(chave(usuarioId)).then((salva) => { if (salva && !escolhas.has(usuarioId)) guardar(usuarioId, salva) }).catch(() => {})

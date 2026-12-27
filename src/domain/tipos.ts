@@ -225,6 +225,8 @@ export type Empresa = {
   id: string
   tipo: TipoDeEmpresa
   razaoSocial: string
+  /** Como a empresa aparece no botão da tela inicial. Até 14 caracteres. */
+  nomeAbreviado?: string
   /** Só os 14 dígitos. */
   cnpj: string
   /** Endereço da sede, para os contratos. */

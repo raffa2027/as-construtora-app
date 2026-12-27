@@ -18,6 +18,8 @@ import type { BaseDados, Obra, RegimeDaObra, StatusEmpreendimento, Unidade, Usua
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
+import { escolhaValida, nomeCurtoDaEmpresa } from '@/domain/empresaEscolhida'
+import { definirEmpresaDaObra, definirMatrizDaObra } from '@/domain/empresas'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
@@ -106,11 +108,11 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   const obra = base?.obras.find((item) => item.id === obraId)
   const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra, base?.usuarios ?? []))
   // Só na obra nova: o regime e a empresa que vende, para já sair cadastrado. Depois se altera na ficha da obra.
-  // Trabalhando em uma SPE, a obra nova já nasce nela.
+  // A obra nova nasce na empresa escolhida na tela inicial.
   const escolha = useEmpresaEscolhida(usuario?.id ?? '')
-  const speEscolhida = !obraId && usuario?.administradorGeral ? base?.empresas.find((item) => item.id === escolha && item.tipo === 'SPE') : undefined
-  const [regime, setRegime] = useState<RegimeDaObra | null>(speEscolhida ? 'spe' : null)
-  const [empresaId, setEmpresaId] = useState<string | null>(speEscolhida?.id ?? null)
+  const daEscolha = !obraId && usuario?.administradorGeral && base ? base.empresas.find((item) => item.id === escolhaValida(base, escolha)) : undefined
+  const [regime, setRegime] = useState<RegimeDaObra | null>(daEscolha?.tipo === 'SPE' ? 'spe' : null)
+  const [empresaId, setEmpresaId] = useState<string | null>(daEscolha?.id ?? null)
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
@@ -127,13 +129,17 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   function atualizar<K extends keyof EntradaObra>(campo: K, valor: EntradaObra[K]) {
     setEntrada((atual) => ({ ...atual, [campo]: valor }))
   }
-  const completar = !obraId && usuario.administradorGeral && regime ? (atual: BaseDados, idDaObra: string) => {
+  const completar = !obraId && usuario.administradorGeral && (regime || empresaId) ? (atual: BaseDados, idDaObra: string) => {
+    if (!regime) return definirEmpresaDaObra(atual, usuario.id, idDaObra, empresaId)
     const empresa = atual.empresas.find((item) => item.id === empresaId)
     const comCnpj = temCnpjProprio(regime) && empresa
-    return salvarRegimeComEmpresa(atual, usuario.id, idDaObra, {
+    const salvo = salvarRegimeComEmpresa(atual, usuario.id, idDaObra, {
       ...entradaDoRegime(dadosFiscaisDaObra(atual, idDaObra), formatarDataIso), regime,
       cnpj: comCnpj ? formatarCnpj(empresa.cnpj) : '', razaoSocial: comCnpj ? empresa.razaoSocial : '', situacao: comCnpj ? 'ativo' : 'em_abertura',
     }, empresaId)
+    // Com mais de uma construtora, a obra em RET fica na que está escolhida.
+    const variasMatrizes = atual.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa).length > 1
+    return salvo.ok && regime === 'ret' && daEscolha?.tipo === 'CONSTRUTORA' && variasMatrizes ? definirMatrizDaObra(salvo.base, usuario.id, idDaObra, daEscolha.id) : salvo
   } : undefined
   return (
     <SecaoUnidades
@@ -282,7 +288,13 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         <>
           <SecaoDaFicha titulo="Empresa e regime" direita="Só administrador" />
           <View style={[ficha.bloco, { gap: 8 }]}>
-            <Seletor rotulo="Regime da obra (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => { setRegime(valor as RegimeDaObra | null); setEmpresaId(null) }} />
+            {daEscolha ? <Text style={ficha.forte}>{`Obra nova em: ${nomeCurtoDaEmpresa(daEscolha)}`}</Text> : null}
+            <Seletor rotulo="Regime da obra (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => {
+              const novo = valor as RegimeDaObra | null
+              setRegime(novo)
+              // Mantém a empresa escolhida quando ela serve ao regime; no RET quem registra é a filial.
+              setEmpresaId(daEscolha && (novo === 'spe' ? daEscolha.tipo === 'SPE' : novo !== 'ret') ? daEscolha.id : null)
+            }} />
             {regime ? <EscolherEmpresa base={base} regime={regime} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)} /> : null}
           </View>
         </>

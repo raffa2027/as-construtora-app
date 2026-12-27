@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, definirMatrizDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, definirMatrizDaObra, empresasAtivas, LIMITE_DO_NOME_ABREVIADO, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
@@ -30,6 +30,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
   const [edicao, setEdicao] = useState<string | null>(novaDoTipo ? 'nova' : null)
   const [tipo, setTipo] = useState<TipoDeEmpresa>(novaDoTipo ?? 'SPE')
   const [razao, setRazao] = useState('')
+  const [abreviado, setAbreviado] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [contas, setContas] = useState<EntradaConta[]>([])
   const [local, setLocal] = useState({ logradouro: '', numero: '', bairro: '', cidade: '', uf: '', cep: '' })
@@ -43,6 +44,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
     setEdicao(id)
     setTipo(empresa?.tipo ?? 'SPE')
     setRazao(empresa?.razaoSocial ?? '')
+    setAbreviado(empresa?.nomeAbreviado ?? '')
     setCnpj(empresa ? formatarCnpj(empresa.cnpj) : '')
     setContas(empresa ? empresa.contas.map((item) => ({ ...item })) : [])
     setLocal({ logradouro: empresa?.logradouro ?? '', numero: empresa?.numero ?? '', bairro: empresa?.bairro ?? '', cidade: empresa?.cidade ?? '', uf: empresa?.uf ?? '', cep: formatarCep(empresa?.cep ?? '') })
@@ -69,7 +71,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
   const mudarConta = (indice: number, mudanca: Partial<EntradaConta>) => setContas((lista) => lista.map((item, i) => (i === indice ? { ...item, ...mudanca } : item)))
 
   async function salvar() {
-    const resultado = salvarEmpresa(base!, usuario!.id, { id: edicao && edicao !== 'nova' ? edicao : null, tipo, razaoSocial: razao, cnpj, ...local, contas }, relogio)
+    const resultado = salvarEmpresa(base!, usuario!.id, { id: edicao && edicao !== 'nova' ? edicao : null, tipo, razaoSocial: razao, nomeAbreviado: abreviado, cnpj, ...local, contas }, relogio)
     const salvou = await formulario.executar(resultado, novaDoTipo ? undefined : 'ficar')
     if (salvou && resultado.ok && !novaDoTipo) setEdicao(null)
   }
@@ -96,6 +98,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
             <Secao embaixo titulo="Empresa" detalhe={resumoDaEmpresa} aberta={aberta('empresa', comErro('tipo', 'razaoSocial', 'cnpj'))} onAlternar={() => abrirOuFechar('empresa')}>
               <Seletor rotulo="Tipo" valor={tipo} opcoes={TIPOS_DE_EMPRESA.map((valor) => ({ valor, rotulo: ROTULO_TIPO_DE_EMPRESA[valor] }))} onChange={(valor) => setTipo((valor ?? 'SPE') as TipoDeEmpresa)} erro={formulario.erros.tipo} />
               <Campo rotulo="Razão social" valor={razao} onChange={setRazao} erro={formulario.erros.razaoSocial} />
+              <Campo rotulo="Nome abreviado (opcional)" valor={abreviado} onChange={(v) => setAbreviado(v.slice(0, LIMITE_DO_NOME_ABREVIADO))} dica={`Aparece no alto da tela inicial. Até ${LIMITE_DO_NOME_ABREVIADO} caracteres.`} />
               <Campo rotulo="CNPJ" valor={cnpj} onChange={(v) => setCnpj(formatarCnpj(v))} teclado="number-pad" erro={formulario.erros.cnpj} />
             </Secao>
             <Secao embaixo titulo="Endereço da sede" detalhe={resumoDoEndereco} aberta={aberta('endereco', comErro('uf', 'cep'))} onAlternar={() => abrirOuFechar('endereco')}>

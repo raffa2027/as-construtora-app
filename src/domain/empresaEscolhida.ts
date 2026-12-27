@@ -1,37 +1,49 @@
-import type { BaseDados, Obra } from '@/domain/tipos'
+import { empresaQueMovimenta } from '@/domain/empresas'
+import type { BaseDados, Empresa, Obra } from '@/domain/tipos'
 
 /**
- * A empresa em que se está trabalhando. A SPE é uma empresa à parte, com CNPJ e contas próprias; a construtora junta as
- * suas obras e as das filiais do RET. É uma organização da visão, não uma trava de acesso.
+ * A empresa em que se está trabalhando. Cada construtora e cada SPE é separada; a filial do RET não entra na lista,
+ * porque o caixa é o da matriz. É uma organização da visão, não uma trava de acesso.
  */
 
-export const TODAS_AS_EMPRESAS = 'todas'
-export const GRUPO_DA_CONSTRUTORA = 'construtora'
+/** Usado enquanto nenhuma construtora foi cadastrada, para as obras sem empresa não sumirem. */
+export const SEM_CONSTRUTORA = 'construtora'
 
-/** O grupo da obra: o id da SPE ou a construtora (convencional, filial do RET e obra ainda sem empresa). */
-export function grupoDaObra(base: Pick<BaseDados, 'empresas'>, obra: Pick<Obra, 'empresaDeVendasId'>): string {
-  const empresa = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
-  return empresa?.tipo === 'SPE' ? empresa.id : GRUPO_DA_CONSTRUTORA
+type Base = Pick<BaseDados, 'empresas' | 'obras'>
+export type OpcaoDeEmpresa = { valor: string; nome: string; detalhe: string }
+
+export const nomeCurtoDaEmpresa = (empresa: Pick<Empresa, 'razaoSocial' | 'nomeAbreviado'>): string => empresa.nomeAbreviado?.trim() || empresa.razaoSocial
+
+const porNome = (a: Empresa, b: Empresa) => nomeCurtoDaEmpresa(a).localeCompare(nomeCurtoDaEmpresa(b), 'pt-BR')
+
+const construtoraPrincipal = (base: Pick<BaseDados, 'empresas'>): string =>
+  base.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa).sort(porNome)[0]?.id ?? SEM_CONSTRUTORA
+
+/** O grupo da obra: a construtora ou a SPE dela. Filial do RET vai para a matriz; obra sem empresa, para a construtora principal. */
+export function grupoDaObra(base: Pick<BaseDados, 'empresas'>, obra: Pick<Obra, 'empresaDeVendasId' | 'matrizId'>): string {
+  return empresaQueMovimenta(base, obra)?.id ?? construtoraPrincipal(base)
 }
 
-/** As escolhas do seletor. Vazio enquanto não houver SPE: aí não há o que separar. */
-export function opcoesDeEmpresa(base: Pick<BaseDados, 'empresas' | 'obras'>): { valor: string; rotulo: string }[] {
-  const spes = base.empresas
-    .filter((item) => item.tipo === 'SPE' && (!item.inativa || base.obras.some((obra) => obra.empresaDeVendasId === item.id)))
-    .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
-  if (spes.length === 0) return []
-  return [
-    { valor: TODAS_AS_EMPRESAS, rotulo: 'Todas as empresas' },
-    { valor: GRUPO_DA_CONSTRUTORA, rotulo: 'Construtora' },
-    ...spes.map((item) => ({ valor: item.id, rotulo: item.razaoSocial })),
-  ]
+/** A lista do botão: construtoras e depois SPEs. Inativa só aparece se ainda tiver obra. */
+export function opcoesDeEmpresa(base: Base): OpcaoDeEmpresa[] {
+  const usadas = new Set(base.obras.map((obra) => grupoDaObra(base, obra)))
+  const doTipo = (tipo: Empresa['tipo']) => base.empresas.filter((item) => item.tipo === tipo && (!item.inativa || usadas.has(item.id))).sort(porNome)
+  const construtoras = doTipo('CONSTRUTORA').map((item) => ({ valor: item.id, nome: nomeCurtoDaEmpresa(item), detalhe: 'Construtora · inclui as filiais do RET' }))
+  const spes = doTipo('SPE').map((item) => ({ valor: item.id, nome: nomeCurtoDaEmpresa(item), detalhe: 'SPE · CNPJ e contas próprios' }))
+  if (base.empresas.length === 0) return []
+  const semConstrutora = usadas.has(SEM_CONSTRUTORA) || construtoras.length === 0 ? [{ valor: SEM_CONSTRUTORA, nome: 'Construtora', detalhe: 'Obras sem empresa e filiais do RET' }] : []
+  return [...semConstrutora, ...construtoras, ...spes]
 }
 
-/** A escolha que vale: a guardada, se ainda existir; senão todas. */
-export const escolhaValida = (base: Pick<BaseDados, 'empresas' | 'obras'>, escolha: string): string =>
-  opcoesDeEmpresa(base).some((item) => item.valor === escolha) ? escolha : TODAS_AS_EMPRESAS
+/** A escolha que vale: a guardada, se ainda existir; senão a construtora principal. Vazio enquanto não houver empresa. */
+export function escolhaValida(base: Base, escolha: string): string {
+  const opcoes = opcoesDeEmpresa(base)
+  if (opcoes.some((item) => item.valor === escolha)) return escolha
+  const principal = construtoraPrincipal(base)
+  return opcoes.find((item) => item.valor === principal)?.valor ?? opcoes[0]?.valor ?? ''
+}
 
-export function obrasDaEmpresa(base: Pick<BaseDados, 'empresas' | 'obras'>, obras: Obra[], escolha: string): Obra[] {
+export function obrasDaEmpresa(base: Base, obras: Obra[], escolha: string): Obra[] {
   const valida = escolhaValida(base, escolha)
-  return valida === TODAS_AS_EMPRESAS ? obras : obras.filter((obra) => grupoDaObra(base, obra) === valida)
+  return valida ? obras.filter((obra) => grupoDaObra(base, obra) === valida) : obras
 }

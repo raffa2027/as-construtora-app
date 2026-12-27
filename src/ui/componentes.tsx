@@ -48,6 +48,7 @@ export function RolarParaOFimQuando({ quando }: { quando: unknown }) {
 export function Tela({
   titulo,
   subtitulo,
+  seletor,
   voltar = true,
   acao,
   fixo,
@@ -62,6 +63,8 @@ export function Tela({
 }: {
   titulo: string
   subtitulo?: string
+  /** No cabeçalho grande, à direita do subtítulo. */
+  seletor?: ReactNode
   /** Cabeçalho baixo (padrão nas telas com Voltar): marca (leva ao início) e Voltar numa linha fina e o título (até duas linhas) logo abaixo. O subtítulo vai para o começo do conteúdo. */
   compacto?: boolean
   /** Filete dourado sob o cabeçalho. */
@@ -129,7 +132,12 @@ export function Tela({
           </View>
         </View>
         {teclado ? null : <Text style={compacto ? estilos.tituloCompacto : [estilos.titulo, tituloMenor && { fontSize: 21 }]} numberOfLines={compacto ? 2 : undefined}>{titulo}</Text>}
-        {subtitulo && !teclado && !compacto ? <Text style={[estilos.subtitulo, subtituloDiscreto && { fontSize: 13 }]}>{subtitulo}</Text> : null}
+        {subtitulo && !teclado && !compacto ? (
+          <View style={estilos.subtituloLinha}>
+            <Text style={[estilos.subtitulo, subtituloDiscreto && { fontSize: 13 }]}>{subtitulo}</Text>
+            {seletor}
+          </View>
+        ) : null}
       </View>
       <View style={estilos.corpo}>
         {lateral}
@@ -667,6 +675,7 @@ const estilos = estilosDoTema(() => ({
   subtituloCompacto: { ...tipografia.texto, color: tema.apagado, fontSize: 13 },
   titulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 24 },
   subtitulo: { ...tipografia.texto, color: tema.sobrePrimariaSuave, fontSize: 14, marginTop: 2 },
+  subtituloLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   corpo: { flex: 1, flexDirection: 'row' },
   // Nas telas em ficha, o menu lateral fica um pouco afastado do conteúdo.
   faixaDoMenu: { width: 10, backgroundColor: '#EEEBE4', borderRightWidth: 1, borderRightColor: tema.fio },

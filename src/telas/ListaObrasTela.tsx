@@ -9,7 +9,7 @@ import { hojeLocal } from '@/telas/hoje'
 import { obrasVisiveis, pode, podeCriarObra } from '@/domain/permissoes'
 import { obraConcluida, STATUS_EMPREENDIMENTO } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
-import { SeletorDeEmpresa, useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
+import { useNomeDaEmpresaEscolhida, useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { Botao, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { ficha } from '@/ui/ficha'
@@ -22,6 +22,7 @@ export function ListaObras() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   const [filtro, setFiltro] = useState('')
+  const empresa = useNomeDaEmpresaEscolhida()
   const todas = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')) return <SemPermissao />
@@ -38,7 +39,7 @@ export function ListaObras() {
     <Tela
       titulo="Cadastro de obras"
       tituloMenor subtituloDiscreto compacto={false} filete
-      subtitulo={`${todas.length} ${todas.length === 1 ? 'obra' : 'obras'}`}
+      subtitulo={[empresa, `${todas.length} ${todas.length === 1 ? 'obra' : 'obras'}`].filter(Boolean).join(' · ')}
       fixo={todas.length ? (
         <View style={estilos.faixa}>
           {opcoes.map((opcao, indice) => (
@@ -50,7 +51,6 @@ export function ListaObras() {
       ) : undefined}
       rodape={podeCriarObra(usuario, perfil, base) ? <Botao rotulo="+ Nova obra" onPress={() => router.push('/obras/nova')} testID="nova-obra" /> : undefined}
     >
-      <SeletorDeEmpresa />
       {visiveis.length === 0 ? (
         <Vazio titulo={todas.length ? 'Nenhuma obra neste filtro' : 'Nenhuma obra'} texto={usuario.administradorGeral ? 'Toque em Nova obra para cadastrar.' : 'Peça ao administrador para vincular as obras em que você atua.'} />
       ) : null}

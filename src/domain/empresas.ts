@@ -41,7 +41,7 @@ export const empresasAtivas = (base: Pick<BaseDados, 'empresas'>): Empresa[] =>
   base.empresas.filter((item) => !item.inativa).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR'))
 
 export type EntradaConta = { id?: string; apelido: string; banco: string; codigoBanco?: string; agencia: string; conta: string; tipoConta: TipoDeContaDaEmpresa; pix: string }
-export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
+export type EntradaEmpresa = { id?: string | null; tipo: TipoDeEmpresa; razaoSocial: string; nomeAbreviado?: string; cnpj: string; logradouro?: string; numero?: string; bairro?: string; cidade?: string; uf?: string; cep?: string; contas: EntradaConta[] }
 
 /** Endereço da sede em uma linha, para o contrato. */
 /** "conta corrente", "conta poupança", "conta de pagamento": alguns rótulos já começam com "Conta", a poupança não. */
@@ -76,6 +76,7 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
   const razao = entrada.razaoSocial.trim().replace(/\s+/g, ' ')
   if (!razao) erros.razaoSocial = 'Informe a razão social.'
   if (!(TIPOS_DE_EMPRESA as readonly string[]).includes(entrada.tipo)) erros.tipo = 'Escolha o tipo da empresa.'
+  const abreviado = (entrada.nomeAbreviado ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITE_DO_NOME_ABREVIADO).trim()
   const cnpj = soDigitos(entrada.cnpj)
   if (!cnpj) erros.cnpj = 'Informe o CNPJ.'
   else if (!cnpjValido(cnpj)) erros.cnpj = 'CNPJ inválido.'
@@ -96,6 +97,7 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const empresa: Empresa = {
     id: atual?.id ?? relogio.novoId(), tipo: entrada.tipo, razaoSocial: razao, cnpj,
+    ...(abreviado ? { nomeAbreviado: abreviado } : {}),
     logradouro: (entrada.logradouro ?? '').trim(), numero: (entrada.numero ?? '').trim(), bairro: (entrada.bairro ?? '').trim(), cidade: (entrada.cidade ?? '').trim(), uf, cep, contas, ...(atual?.inativa ? { inativa: true } : {}) }
   return { ok: true, id: empresa.id, base: { ...base, empresas: atual ? base.empresas.map((item) => (item.id === empresa.id ? empresa : item)) : [...base.empresas, empresa] } }
 }
@@ -162,6 +164,8 @@ export function definirMatrizDaObra(base: BaseDados, autorId: string, obraId: st
 }
 
 export const HONORARIOS_PADRAO = 20
+
+export const LIMITE_DO_NOME_ABREVIADO = 14
 
 /** Honorários do contrato: o que as configurações dizem, ou 20%. */
 export const honorariosDoContrato = (base: Pick<BaseDados, 'configuracoesVendas'>): number => configuracaoDeVendas(base).honorariosPercentual ?? HONORARIOS_PADRAO

@@ -19,6 +19,8 @@ export async function baixarLinhas(cliente: SupabaseClient): Promise<{ linhas: L
 /** Resultado de um envio que não deu certo: o texto e se foi só falta de conexão (então fica na fila). */
 export type FalhaDeEnvio = { erro: string; semConexao: boolean }
 
+const foiApagada = (linha: Linha) => Boolean((linha.dados as { apagada?: unknown }).apagada)
+
 /** Envia à nuvem as linhas da fila, lendo o conteúdo atual na base. Nulo se deu certo. */
 export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados, pendencias: Pendencias): Promise<FalhaDeEnvio | null> {
   const linhas = separarEmLinhas(base)
@@ -26,16 +28,23 @@ export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados,
   for (const [tabela, { novas, alteradas, apagar }] of Object.entries(pendencias)) {
     const porId = new Map((linhas[tabela] ?? []).map((linha) => [linha.id, linha]))
     const gravarNovas = novas.map((id) => porId.get(id)).filter((linha): linha is Linha => Boolean(linha))
+    // Mensagem não se altera (só se apaga): a que o servidor já recebeu, mas ficou na fila porque a resposta
+    // se perdeu, é ignorada no reenvio em vez de ser recusada e travar a fila.
+    const soUmaVez = tabela === 'mensagens_conversa'
     if (gravarNovas.length) {
-      const { error } = await cliente.from(tabela).upsert(gravarNovas, { onConflict: 'id' })
+      const { error } = await cliente.from(tabela).upsert(gravarNovas, { onConflict: 'id', ignoreDuplicates: soUmaVez })
       if (error) return falha(tabela, 'gravar', error.message)
     }
+    // Apagada antes de sair da fila, mas já entregue: o apagar ainda precisa chegar.
+    const apagadasNaFila = soUmaVez ? gravarNovas.filter((linha) => foiApagada(linha)).map((linha) => linha.id) : []
     // Linha que já existia é alterada com UPDATE; o upsert passaria pela regra de CRIAR, que quem só
     // edita o próprio cadastro (ex.: trocar a própria senha) não tem.
-    for (const id of alteradas) {
+    for (const id of [...apagadasNaFila, ...alteradas]) {
       const linha = porId.get(id)
       if (!linha) continue
-      const { error } = await cliente.from(tabela).update({ dados: linha.dados }).eq('id', id)
+      const alteracao = cliente.from(tabela).update({ dados: linha.dados }).eq('id', id)
+      // Apagar de novo o que já está apagado no servidor não muda nada (e seria recusado).
+      const { error } = await (soUmaVez ? alteracao.is('dados->apagada', null) : alteracao)
       if (error) return falha(tabela, 'gravar', error.message)
     }
     if (apagar.length) {

@@ -10,6 +10,8 @@ import { relogioReal } from '@/domain/operacoes'
 import { atendimentoEmHtml } from '@/domain/relatorioDiario'
 import { entregarPdf } from '@/ui/pdf'
 import { semGritar } from '@/domain/nomes'
+import { apartamentosVendidos, fimDaGarantia, garantiaVencida } from '@/domain/garantia'
+import { textoDaGarantia } from '@/telas/Garantia'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { atendimentosDaObra, custoDoAtendimento, ROTULO_SITUACAO_ATENDIMENTO, salvarAtendimento, SITUACOES_DO_ATENDIMENTO } from '@/domain/posObra'
 import { obraConcluida, type FotoDiario, type SituacaoDoAtendimento } from '@/domain/tipos'
@@ -63,6 +65,8 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
   const lista = filtro === 'todos' ? todos : todos.filter((item) => item.situacao === filtro)
   const contar = (situacao: SituacaoDoAtendimento) => todos.filter((item) => item.situacao === situacao).length
   const concluida = obraConcluida(obra)
+  const fim = fimDaGarantia(obra.habiteSeEm)
+  const vendidos = concluida ? apartamentosVendidos(base, obraId) : []
   return (
     <Tela
       titulo="Diário de pós-obra"
@@ -74,7 +78,7 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
       rodape={lancar && concluida ? <Botao rotulo="Novo atendimento" testID="novo-atendimento" onPress={() => router.push(`/andamento/${obraId}/pos-obra/novo`)} /> : undefined}
     >
       <View style={{ gap: 8 }}>
-        {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : null}
+        {!concluida ? <Faixa texto="O diário de pós-obra vale depois que a obra é concluída." /> : <Faixa tom={fim && garantiaVencida(fim, hojeLocal()) ? 'alerta' : undefined} texto={textoDaGarantia(obra.habiteSeEm)} />}
         <Faixinha valor={filtro} onEscolher={setFiltro} opcoes={[{ valor: 'todos' as const, rotulo: `Todos ${todos.length}` }, ...SITUACOES_DO_ATENDIMENTO.map((situacao) => ({ valor: situacao, rotulo: `${ROTULO_SITUACAO_ATENDIMENTO[situacao]} ${contar(situacao)}` }))]} />
         {todos.length === 0 ? <Vazio titulo="Nenhum atendimento ainda" texto="Registre aqui reparos e retrabalhos depois da obra concluída, com data e fotos." /> : null}
         {todos.length > 0 && lista.length === 0 ? <Text style={estilos.detalhe}>Nenhum atendimento nesta situação.</Text> : null}
@@ -96,6 +100,19 @@ export function PosObraDaObra({ obraId }: { obraId: string }) {
                 </Pressable>
               )
             })}
+          </View>
+        ) : null}
+        {vendidos.length ? (
+          <View style={estilos.quadro}>
+            <Text style={estilos.faixaDoQuadro}>Apartamentos vendidos</Text>
+            {vendidos.map((item, indice) => (
+              <View key={item.unidadeId} style={[estilos.linha, indice % 2 === 1 && estilos.zebra]}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={estilos.nome}>{[item.titulo, item.comprador].filter(Boolean).join(' · ')}</Text>
+                  <Text style={estilos.detalhe}>{item.chavesEm ? `Chaves entregues em ${formatarDataIso(item.chavesEm)}` : 'Chaves ainda não entregues'}</Text>
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
       </View>

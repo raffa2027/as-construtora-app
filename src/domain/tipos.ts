@@ -107,6 +107,8 @@ export type Obra = {
   previsaoTermino: string | null
   dataRealTermino: string | null
   dataFinalizacaoEmpreendimento: string | null
+  /** Data do habite-se (aaaa-mm-dd): dela contam os 5 anos de garantia. */
+  habiteSeEm?: string | null
   dataInicioVendas: string | null
   areaTotal: number | null
   capitalInvestido: number | null
@@ -319,6 +321,8 @@ export type VendaUnidade = {
   /** O que a Caixa vai pagar por esta unidade. */
   valorCaixa: number | null
   recebidoEm: string | null
+  /** Dia em que o comprador recebeu as chaves (aaaa-mm-dd). */
+  chavesEm?: string | null
   /** Conta da empresa onde o dinheiro da Caixa caiu, e o texto dela no dia (a conta pode mudar depois). */
   recebidoContaId?: string | null
   recebidoConta?: string

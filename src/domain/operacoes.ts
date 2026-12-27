@@ -371,6 +371,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       previsaoTermino: previsao,
       dataRealTermino: atual?.dataRealTermino ?? null,
       dataFinalizacaoEmpreendimento: atual?.dataFinalizacaoEmpreendimento ?? null,
+      ...(atual?.habiteSeEm !== undefined ? { habiteSeEm: atual.habiteSeEm } : {}),
       dataInicioVendas: vendas,
       areaTotal: area,
       capitalInvestido: capital,

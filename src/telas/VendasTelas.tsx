@@ -2,6 +2,8 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, View } from 'react-native'
+import { vendaComContrato } from '@/domain/garantia'
+import { EntregaDasChaves } from '@/telas/Garantia'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresaQueMovimenta, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
@@ -821,6 +823,12 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
           )
         ) : null}
       </PainelRecolhivel>
+
+      {vendaComContrato(venda) ? (
+        <PainelRecolhivel titulo="Chaves e garantia" resumo={venda.chavesEm ? `Chaves em ${formatarDataIso(venda.chavesEm)}` : 'Chaves não entregues'}>
+          <EntregaDasChaves vendaId={venda.id} podeLancar={podeLancar} />
+        </PainelRecolhivel>
+      ) : null}
 
       <PainelRecolhivel titulo="Valor da Caixa" resumo={venda.valorCaixa ? formatarMoeda(venda.valorCaixa) : 'Não informado'}>
         

@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useRef } from 'react'
 import { Pressable, View } from 'react-native'
-import { empresasAtivas, nomeDaEmpresa } from '@/domain/empresas'
+import { empresasAtivas, nomeDaEmpresa, obraDaSpe } from '@/domain/empresas'
 import { regimeDaEmpresa, ROTULO_REGIME } from '@/domain/regimeObra'
 import { ROTULO_TIPO_DE_EMPRESA, type BaseDados, type Empresa, type TipoDeEmpresa } from '@/domain/tipos'
 import { Seletor } from '@/ui/componentes'
@@ -12,8 +12,10 @@ import { Text } from '@/ui/texto'
  * A empresa responsável pela obra, buscada em Empresas e contas ou incluída na hora. O tipo dela já diz o regime
  * (construtora: convencional; filial: RET; SPE: SPE), por isso ele não é perguntado. Só o administrador usa.
  */
-export function EscolherEmpresa({ base, valor, onEscolher, erro, somente, tipoDaNova = 'FILIAL_RET' }: {
+export function EscolherEmpresa({ base, obraId, valor, onEscolher, erro, somente, tipoDaNova = 'FILIAL_RET' }: {
   base: BaseDados
+  /** A obra que está sendo alterada; a nova não tem. */
+  obraId?: string
   valor: string | null
   onEscolher: (empresa: Empresa | null) => void
   erro?: string
@@ -33,7 +35,7 @@ export function EscolherEmpresa({ base, valor, onEscolher, erro, somente, tipoDa
     if (nova) onEscolher(nova)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base]))
-  const lista = empresasAtivas(base).filter((item) => !somente || somente(item))
+  const lista = empresasAtivas(base).filter((item) => (!somente || somente(item)) && !obraDaSpe(base, item.id, obraId))
   const atual = base.empresas.find((item) => item.id === valor)
   const opcoes = atual && !lista.includes(atual) ? [...lista, atual] : lista
   return (

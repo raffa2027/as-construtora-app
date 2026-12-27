@@ -98,7 +98,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
       ) : (
         <View style={ficha.bloco}>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          <EscolherEmpresa base={base} valor={empresaId} onEscolher={escolher} erro={formulario.erros.regime} />
+          <EscolherEmpresa base={base} obraId={obra.id} valor={empresaId} onEscolher={escolher} erro={formulario.erros.regime} />
           {temCnpjProprio(entrada.regime) ? (
             <>
               <Faixa texto={entrada.regime === 'spe' ? 'A SPE tem CNPJ novo, que é baixado quando a obra acaba.' : 'A obra tem uma filial só para ela, que é encerrada quando a obra acaba.'} />

@@ -19,7 +19,7 @@ import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { escolhaValida, nomeCurtoDaEmpresa } from '@/domain/empresaEscolhida'
-import { definirEmpresaDaObra, definirMatrizDaObra } from '@/domain/empresas'
+import { definirEmpresaDaObra, definirMatrizDaObra, obraDaSpe } from '@/domain/empresas'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
@@ -112,7 +112,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   const escolha = useEmpresaEscolhida(usuario?.id ?? '')
   const daEscolha = !obraId && usuario?.administradorGeral && base ? base.empresas.find((item) => item.id === escolhaValida(base, escolha)) : undefined
   // Na SPE a obra é dela; na construtora fica em branco, porque pode ser a matriz ou uma filial do RET.
-  const [empresaId, setEmpresaId] = useState<string | null>(daEscolha?.tipo === 'SPE' ? daEscolha.id : null)
+  const [empresaId, setEmpresaId] = useState<string | null>(daEscolha?.tipo === 'SPE' && base && !obraDaSpe(base, daEscolha.id) ? daEscolha.id : null)
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)
@@ -289,6 +289,7 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
         <>
           <SecaoDaFicha titulo="Empresa e regime" direita="Só administrador" />
           <View style={[ficha.bloco, { gap: 8 }]}>
+            {daEscolha && obraDaSpe(base, daEscolha.id) ? <Faixa tom="alerta" texto={`A SPE escolhida já é da obra ${obraDaSpe(base, daEscolha.id)!.nome}. Para uma obra nova, troque a empresa na tela inicial ou inclua outra SPE.`} /> : null}
             {daEscolha ? <Text style={ficha.forte}>{`Obra nova em: ${nomeCurtoDaEmpresa(daEscolha)}`}</Text> : null}
             <EscolherEmpresa
               base={base} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)}

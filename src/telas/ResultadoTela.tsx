@@ -81,6 +81,7 @@ export function ResultadoTela() {
                   <Linha rotulo="Já recebido da receita" valor={numero(completo.com.totais.recebido)} />
                   <Linha rotulo="Imposto sobre o valor da Caixa" valor={menos(completo.com.totais.imposto)} />
                   <Linha rotulo="Custo da obra" valor={menos(completo.com.totais.custoDaObra)} />
+                  {completo.com.totais.administrativo > 0 ? <Linha rotulo="Administrativo da SPE" valor={menos(completo.com.totais.administrativo)} /> : null}
                   <Linha rotulo="Custos das vendas" valor={menos(completo.com.totais.custosDaVenda)} />
                   {completo.temTerreno ? (
                     <>
@@ -144,6 +145,7 @@ function Parcial({ completo }: { completo: Extract<ResultadoCompleto, { pronto: 
           {valores('Imposto e custos dessas vendas', -(s.imposto + s.custosDaVenda), -(t.imposto + t.custosDaVenda))}
           {valores('Custo da obra', -s.custoDaObra, -t.custoDaObra)}
           {temTerreno ? linha('Terreno', '—', numero(-t.terreno)) : null}
+          {t.administrativo > 0 ? valores('Administrativo da SPE', -s.administrativo, -t.administrativo) : null}
           {valores('Resultado parcial', s.resultado, t.resultado, true)}
           {t.unidadesAguardando > 0 ? (
             <>
@@ -236,6 +238,7 @@ function Unidade({ item, semTerreno, primeira, aberta, onAlternar }: { item: Res
           <Linha rotulo={`Imposto (${item.rotuloDoImposto})`} valor={menos(item.imposto)} />
           <Linha rotulo={`Custo da obra (${formatarNumero(item.participacao * 100)}% da área)`} valor={menos(item.custoDaObra)} />
           {semTerreno !== null ? <Linha rotulo="Terreno e taxas" valor={menos(item.terreno)} /> : null}
+          {item.administrativo > 0 ? <Linha rotulo="Administrativo da SPE" valor={menos(item.administrativo)} /> : null}
           <Linha rotulo="Custos da venda" valor={menos(item.custosDaVenda)} />
           {item.situacao === 'aguardando' ? <Linha rotulo="A somar quando a Caixa pagar" valor={numero(item.aConfirmar)} /> : null}
           <Linha rotulo="Já recebido" valor={numero(item.recebido)} />

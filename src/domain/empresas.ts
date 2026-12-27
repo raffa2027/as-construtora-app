@@ -123,10 +123,18 @@ export function excluirEmpresa(base: BaseDados, autorId: string, empresaId: stri
 }
 
 /** A empresa que vende a obra. Só o administrador define; ela vira o credor padrão do valor extra do cliente. */
+/** A outra obra que já usa esta SPE: cada SPE é aberta para uma obra só. Nulo se está livre ou não é SPE. */
+export function obraDaSpe(base: Pick<BaseDados, 'empresas' | 'obras'>, empresaId: string, ignorarObraId?: string): Obra | null {
+  if (!base.empresas.some((item) => item.id === empresaId && item.tipo === 'SPE')) return null
+  return base.obras.find((item) => item.empresaDeVendasId === empresaId && item.id !== ignorarObraId) ?? null
+}
+
 export function definirEmpresaDaObra(base: BaseDados, autorId: string, obraId: string, empresaId: string | null): Resultado {
   if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
   if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
   if (empresaId && !base.empresas.some((item) => item.id === empresaId && !item.inativa)) return { ok: false, erro: 'Escolha uma empresa ativa da lista.' }
+  const ocupada = empresaId ? obraDaSpe(base, empresaId, obraId) : null
+  if (ocupada) return { ok: false, erro: `Esta SPE já é da obra ${ocupada.nome}. Cada SPE tem uma obra só.` }
   return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, empresaDeVendasId: empresaId } : item)) } }
 }
 

@@ -30,6 +30,8 @@ export type ResultadoDaUnidade = {
   rotuloDoImposto: string
   custoDaObra: number
   terreno: number
+  /** Só na SPE: a parte desta unidade no administrativo da empresa, que existe só para a obra. */
+  administrativo: number
   /** Custos da venda desta unidade: ITBI, cartório, Caixa, comissão (inclui a comissão prevista, ainda sem conta). */
   custosDaVenda: number
   resultado: number
@@ -54,6 +56,7 @@ const ehTerreno = (base: BaseDados, categoriaId: string) => {
  * Receita: valor da Caixa + valor extra (sem imposto). Imposto: só sobre o valor da Caixa (RET 1% ou 4% por venda; outras obras, percentual da obra).
  * Custo da obra (material, mão de obra, despesas da obra): dividido pela área privativa. Terreno e suas taxas: idem, só se `comTerreno`.
  * Pós-obra não entra no custo da obra nem no resultado por apartamento: aparece só nos totais, descontado em `resultadoDepoisDoPosObra`.
+ * Na SPE, que é uma empresa aberta para esta obra, todo o administrativo dela entra no resultado, dividido pela área.
  * Custos de venda lançados na unidade vão só para ela. A comissão ainda sem conta entra como custo previsto.
  */
 export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boolean): ResultadoDaObra {
@@ -78,7 +81,11 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
   const centavosDiretos = diretas.reduce((total, item) => total + centavos(item.valor), 0)
   const centavosPosObra = lancamentos.filter((item) => item.posObra && !ehTerreno(base, item.categoriaId)).reduce((total, item) => total + centavos(item.valor), 0)
   const centavosDaObra = centavosDeTodos - centavosDeTerreno - centavosDiretos - centavosPosObra
+  const spe = base.empresas.find((item) => item.id === obra.empresaDeVendasId && item.tipo === 'SPE')
+  const doAdministrativo = spe ? base.despesas.filter((item) => !item.obraId && item.empresaId === spe.id) : []
+  const centavosDoAdministrativo = doAdministrativo.reduce((total, item) => total + centavos(item.valor), 0)
   const aPagarCentavos = lancamentos.filter((item) => item.aPagar).reduce((total, item) => total + centavos(item.valor), 0)
+    + doAdministrativo.filter((item) => item.situacao === 'a_pagar').reduce((total, item) => total + centavos(item.valor), 0)
 
   const lista: ResultadoDaUnidade[] = unidades.map((unidade): ResultadoDaUnidade => {
     const ativa: VendaUnidade | undefined = base.vendasUnidade.find((item) => item.unidadeId === unidade.id && !item.desistiuEm)
@@ -97,25 +104,26 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
     const comissaoPrevista = venda && !(venda.comissaoDespesaId && base.despesas.some((item) => item.id === venda.comissaoDespesaId)) && venda.etapas.some((etapa) => etapa.chave === 'minuta') ? centavos(comissaoDaVenda(venda).total) : 0
     const custoDaObra = Math.round(centavosDaObra * participacao)
     const terreno = comTerreno ? Math.round(centavosDeTerreno * participacao) : 0
+    const administrativo = Math.round(centavosDoAdministrativo * participacao)
     const aguardando = situacao === 'aguardando'
     // Enquanto a Caixa não paga, nada da venda entra: nem receita, nem imposto, nem os custos dela.
     const conta = (valor: number) => (aguardando ? 0 : valor)
     const custosDaVenda = conta(despesasDaVenda + comissaoPrevista)
     const receita = conta(caixa + extraBruto - baixado)
-    const resultado = receita - conta(impostoCentavos) - custoDaObra - terreno - custosDaVenda
+    const resultado = receita - conta(impostoCentavos) - custoDaObra - terreno - administrativo - custosDaVenda
     const aConfirmar = aguardando ? caixa + extraBruto - baixado - impostoCentavos - despesasDaVenda - comissaoPrevista : 0
     return {
       unidadeId: unidade.id, titulo: tituloDaUnidade(unidade), area: unidade.area!, participacao, situacao, aConfirmar: reais(aConfirmar),
       receitaCaixa: reais(conta(caixa)), receitaExtra: reais(conta(extraBruto - baixado)), perdaComInadimplencia: reais(conta(baixado)),
       recebido: reais(conta((venda?.recebidoEm ? caixa : 0) + extraRecebido)),
       imposto: reais(conta(impostoCentavos)), rotuloDoImposto: imposto.rotulo,
-      custoDaObra: reais(custoDaObra), terreno: reais(terreno), custosDaVenda: reais(custosDaVenda),
+      custoDaObra: reais(custoDaObra), terreno: reais(terreno), administrativo: reais(administrativo), custosDaVenda: reais(custosDaVenda),
       resultado: reais(resultado), margem: receita > 0 ? Math.round((resultado / receita) * 1000) / 10 : null,
     }
   })
   lista.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true }))
 
-  const soma = (campo: keyof Pick<ResultadoDaUnidade, 'receitaCaixa' | 'receitaExtra' | 'perdaComInadimplencia' | 'recebido' | 'imposto' | 'custoDaObra' | 'terreno' | 'custosDaVenda' | 'resultado'>) =>
+  const soma = (campo: keyof Pick<ResultadoDaUnidade, 'receitaCaixa' | 'receitaExtra' | 'perdaComInadimplencia' | 'recebido' | 'imposto' | 'custoDaObra' | 'terreno' | 'administrativo' | 'custosDaVenda' | 'resultado'>) =>
     reais(lista.reduce((total, item) => total + centavos(item[campo]), 0))
   const receitaTotal = soma('receitaCaixa') + soma('receitaExtra')
   const resultado = soma('resultado')
@@ -127,7 +135,7 @@ export function resultadoDaObra(base: BaseDados, obraId: string, comTerreno: boo
     pronto: true, comTerreno, unidades: lista,
     totais: {
       receitaCaixa: soma('receitaCaixa'), receitaExtra: soma('receitaExtra'), perdaComInadimplencia: soma('perdaComInadimplencia'), recebido: soma('recebido'),
-      imposto: soma('imposto'), custoDaObra: soma('custoDaObra'), terreno: soma('terreno'), custosDaVenda: soma('custosDaVenda'), resultado,
+      imposto: soma('imposto'), custoDaObra: soma('custoDaObra'), terreno: soma('terreno'), administrativo: soma('administrativo'), custosDaVenda: soma('custosDaVenda'), resultado,
       margem: receitaTotal > 0 ? Math.round((resultado / receitaTotal) * 1000) / 10 : null,
       unidadesVendidas: concretizadas.length, unidades: lista.length,
       unidadesAguardando: lista.filter((item) => item.situacao === 'aguardando').length, parcial: concretizadas.length < lista.length,

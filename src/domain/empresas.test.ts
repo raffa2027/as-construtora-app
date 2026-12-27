@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
 import { empresaQueMovimenta,
   configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, rotuloDaContaParaEscolher, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
-  comarcaDaObra, credorPadraoDoExtra, honorariosDoContrato,
+  comarcaDaObra, credorPadraoDoExtra, honorariosDoContrato, obraDaSpe,
 } from '@/domain/empresas'
 import { atualizarObra } from '@/domain/operacoes'
 import type { EntradaEmpresa } from '@/domain/empresas'
@@ -156,5 +156,15 @@ describe('quem compra e recebe pela obra', () => {
     const base = { empresas: [empresa('a', 'CONSTRUTORA'), empresa('b', 'CONSTRUTORA'), empresa('filial', 'FILIAL_RET')] }
     expect(empresaQueMovimenta(base, obra('filial'))).toBeNull()
     expect(empresaQueMovimenta(base, obra('filial', 'b'))?.id).toBe('b')
+  })
+})
+
+describe('uma SPE, uma obra', () => {
+  it('a SPE que já tem obra não aceita outra; a construtora aceita', () => {
+    const empresa = (id: string, tipo: Empresa['tipo']): Empresa => ({ id, tipo, razaoSocial: id, cnpj: '', contas: [] })
+    const base = { empresas: [empresa('spe', 'SPE'), empresa('matriz', 'CONSTRUTORA')], obras: [{ id: 'a', empresaDeVendasId: 'spe' }, { id: 'm', empresaDeVendasId: 'matriz' }] } as unknown as Parameters<typeof obraDaSpe>[0]
+    expect(obraDaSpe(base, 'spe', 'b')?.id).toBe('a')
+    expect(obraDaSpe(base, 'spe', 'a')).toBeNull()
+    expect(obraDaSpe(base, 'matriz', 'b')).toBeNull()
   })
 })

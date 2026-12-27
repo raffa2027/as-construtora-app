@@ -11,6 +11,7 @@ import { DIAS_DE_AVISO_DA_PARCELA_DE_SERVICO, contratosServicoSemAnexo, nomeDoCo
 import { DIAS_DE_AVISO_DA_CONTA, contasEmAtencao, despesasSemComprovante, destaqueDaConta, reembolsosPendentes, textoDoVencimento } from '@/domain/despesas'
 import { DIAS_DE_AVISO_DA_PARCELA, DIAS_DE_AVISO_DO_PRAZO, avisosDeContratoNaoVistos, contratosComPrazoProximo, pagamentosSemComprovante, parcelasEmAtencao, contratosDevolvidos, contratosParaAprovar, contratosSemAnexo, textoDoPrazo, tituloDoContrato } from '@/domain/empreitadas'
 import { estoqueInicialDevolvido, estoqueInicialParaAprovar } from '@/domain/estoqueInicial'
+import { faltaNoCadastroDaObra, sinaisDeInicio } from '@/domain/lembretesDaObra'
 import { cnpjsParaEncerrar, nomeDoCnpj } from '@/domain/regimeObra'
 import { correcoesPedidasAoEngenheiro, entregasComCorrecaoParaConferir, diferencaDaNota, entregasComDiferenca, entregasParaConferirOValorDigitado, entregasSemAnexo, ROTULO_DOCUMENTO, valorPeloPedidoDaEntrega } from '@/domain/recebimentos'
 import { gruposDePedidos, pedidosDevolvidos, pedidosParaAprovar, resumoDosDestinos, tituloDoPedido, totaisDoPedido, nomeDaPessoa } from '@/domain/pedidos'
@@ -199,6 +200,31 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
       rota: pedido ? `/andamento/${entrega.obraId}/compras/${pedido.id}` : `/andamento/${entrega.obraId}/compras`,
       grave: true,
     })
+  }
+
+  if (usuario.administradorGeral) {
+    for (const obra of obras) {
+      const sinais = sinaisDeInicio(base, obra, hoje)
+      if (sinais.length) {
+        alertas.push({
+          id: `obra-comecou-${obra.id}`, quando: sinais.map((sinal) => sinal.desde).sort()[0]!, rotulo: 'Status', tom: 'lilas',
+          titulo: `${obra.nome} parece ter começado: mude para Em execução`,
+          detalhe: sinais.map((sinal) => sinal.texto).join(' · '),
+          rota: `/obras/${obra.id}/editar`,
+          grave: false,
+        })
+      }
+      const falta = faltaNoCadastroDaObra(base, obra)
+      if (falta.length) {
+        alertas.push({
+          id: `obra-cadastro-${obra.id}`, quando: obra.inicio && obra.inicio <= hoje ? obra.inicio : hoje, rotulo: 'Completar', tom: 'lilas',
+          titulo: `Falta definir ${falta.join(' e ')}: ${obra.nome}`,
+          detalhe: 'O pedido de compra e os contratos usam os dados da empresa responsável.',
+          rota: `/obras/${obra.id}`,
+          grave: false,
+        })
+      }
+    }
   }
 
   for (const { obra, dados } of cnpjsParaEncerrar(base, usuario.id)) {

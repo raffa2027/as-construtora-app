@@ -1,3 +1,4 @@
+import { linhasAvulsas } from '@/domain/materialAvulso'
 import type { Resultado } from '@/domain/operacoes'
 import { itensComDesconto, podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
@@ -91,7 +92,7 @@ export type SaldoDeMaterial = { materialId: string; nome: string; unidade: strin
 export type Estoque = { saldos: SaldoDeMaterial[]; movimentos: Movimento[]; negativo: string | null }
 
 /** Calcula saldos e movimentos na ordem em que aconteceram. `negativo` traz o nome de um material que ficou com saldo menor que zero, se houver. */
-export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'> & { entradasEstoque?: EntradaDeEstoque[] }, obraId: string): Estoque {
+export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'> & { entradasEstoque?: EntradaDeEstoque[]; despesas?: BaseDados['despesas'] }, obraId: string): Estoque {
   const eventos: (Movimento & { ordem: number })[] = []
   for (const entrada of base.entradasEstoque ?? []) {
     if (entrada.obraId !== obraId || entrada.situacao !== 'aprovada') continue
@@ -106,6 +107,11 @@ export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' |
       tipo: 'entrada', id: linha.recebimentoId + ':' + linha.itemId, data: linha.data, criadoEm: linha.criadoEm, materialId: linha.materialId, nome: linha.nome,
       unidade: linha.unidade, quantidade: linha.quantidade, valor: arredondar(linha.quantidade * linha.precoLiquido), numeroPedido: linha.numeroPedido, ordem: 0,
     })
+  }
+  // Material avulso (despesa) que foi para o estoque.
+  for (const linha of linhasAvulsas(base, obraId)) {
+    if (linha.destino.tipo !== 'estoque') continue
+    eventos.push({ tipo: 'entrada', id: linha.id, data: linha.data, criadoEm: linha.criadoEm, materialId: linha.materialId, nome: linha.nome, unidade: linha.unidade, quantidade: linha.quantidade, valor: linha.valor, origem: linha.fornecedor ? `Compra avulsa · ${linha.fornecedor}` : 'Compra avulsa', ordem: 0 })
   }
   for (const saida of base.saidasEstoque) {
     if (saida.obraId !== obraId) continue
@@ -143,10 +149,14 @@ export function estoqueDaObra(base: Pick<BaseDados, 'recebimentos' | 'pedidos' |
 }
 
 /** Gasto realizado de uma etapa: compras recebidas direto nela + saídas do estoque, pelo preço médio. */
-export function gastoDaEtapa(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'>, obraId: string, etapaId: string): { direto: number; doEstoque: number; total: number } {
-  const direto = arredondar(linhasDeCompra(base, obraId)
+export function gastoDaEtapa(base: Pick<BaseDados, 'recebimentos' | 'pedidos' | 'saidasEstoque'> & { despesas?: BaseDados['despesas'] }, obraId: string, etapaId: string): { direto: number; doEstoque: number; total: number } {
+  const comprado = linhasDeCompra(base, obraId)
     .filter((linha) => linha.destino?.tipo === 'etapa' && linha.destino.etapaId === etapaId)
-    .reduce((soma, linha) => soma + linha.quantidade * linha.precoLiquido, 0))
+    .reduce((soma, linha) => soma + linha.quantidade * linha.precoLiquido, 0)
+  const avulso = linhasAvulsas(base, obraId)
+    .filter((linha) => linha.destino.tipo === 'etapa' && linha.destino.etapaId === etapaId)
+    .reduce((soma, linha) => soma + linha.valor, 0)
+  const direto = arredondar(comprado + avulso)
   const doEstoque = arredondar(estoqueDaObra(base, obraId).movimentos.filter((m) => m.tipo === 'saida' && m.etapaId === etapaId).reduce((soma, m) => soma + m.valor, 0))
   return { direto, doEstoque, total: arredondar(direto + doEstoque) }
 }

@@ -1,4 +1,5 @@
 import { formatarNumero } from '@/domain/datas'
+import { linhasAvulsas } from '@/domain/materialAvulso'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa } from '@/domain/pedidos'
 import { transferenciasDaObra } from '@/domain/resumoDespesas'
 import type { BaseDados } from '@/domain/tipos'
@@ -40,6 +41,9 @@ function chegadas(base: BaseDados, obraId: string): Chegada[] {
   for (const entrada of transferenciasDaObra(base, obraId, '')) {
     lista.push({ chave: entrada.id, materialId: entrada.materialId, nome: entrada.nome, unidade: entrada.unidade, descricao: `Transferência de ${entrada.origem}`, data: entrada.data, quantidade: entrada.quantidade, valor: entrada.quantidade * (entrada.valorUnitario ?? 0) })
   }
+  for (const linha of linhasAvulsas(base, obraId)) {
+    lista.push({ chave: linha.id, materialId: linha.materialId, nome: linha.nome, unidade: linha.unidade, descricao: linha.fornecedor ? `Compra avulsa · ${linha.fornecedor}` : 'Compra avulsa', data: linha.data, quantidade: linha.quantidade, valor: linha.valor })
+  }
   return lista.sort((a, b) => a.data.localeCompare(b.data))
 }
 
@@ -75,7 +79,7 @@ export function materiaisPorTipo(base: BaseDados, obraId: string): MateriaisPorT
   // Material comprado direto, lançado como despesa: não tem quantidade.
   const grupos = new Set(base.gruposDespesa.filter((item) => item.id === 'gd-materiais' || item.nome.trim().toLowerCase() === 'compra de materiais').map((item) => item.id))
   const categorias = new Set(base.categoriasDespesa.filter((item) => grupos.has(item.grupoId)).map((item) => item.id))
-  const itens = base.despesas.filter((item) => item.obraId === obraId && !item.unidadeId && categorias.has(item.categoriaId))
+  const itens = base.despesas.filter((item) => item.obraId === obraId && !item.unidadeId && !item.materiais && categorias.has(item.categoriaId))
     .sort((a, b) => a.data.localeCompare(b.data)).map((item) => ({ chave: item.id, descricao: item.descricao, data: item.data, valor: item.valor }))
   const avulso = { valor: arredondar(itens.reduce((soma, item) => soma + item.valor, 0)), itens }
   return { tipos: lista, avulso, total: arredondar(lista.reduce((soma, item) => soma + item.valor, 0) + avulso.valor) }

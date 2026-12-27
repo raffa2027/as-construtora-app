@@ -627,14 +627,15 @@ export function lancarCustoDaVenda(base: BaseDados, autorId: string, unidadeId: 
   const unidade = base.unidades.find((item) => item.id === unidadeId)
   if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
   if (!permitido(base, autorId, unidade.obraId, 'lancar')) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  // É uma conta da obra: como as demais, só o administrador lança.
+  if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Os custos da venda são lançados pelo administrador.' }
   if (!categoriasDeCustoDaVenda(base).some((item) => item.id === entrada.categoriaId)) {
     return { ok: false, erro: categoriasDeCustoDaVenda(base).length === 0 ? SEM_CATEGORIAS_DE_VENDAS : 'Escolha o tipo do custo.', erros: { categoriaId: 'Escolha o tipo do custo.' } }
   }
-  if (entrada.jaPago == null && ehAdministrador(base, autorId)) return { ok: false, erro: 'Diga se já pagou ou se ainda vai pagar este custo.', erros: { situacao: 'Escolha: já paguei ou ainda vou pagar.' } }
+  if (entrada.jaPago == null) return { ok: false, erro: 'Diga se já pagou ou se ainda vai pagar este custo.', erros: { situacao: 'Escolha: já paguei ou ainda vou pagar.' } }
   const guia = entrada.guia.map((arquivo) => ({ ...arquivo, tipoDoc: 'guia' }))
   const descricao = `Apto ${unidade.numero}${entrada.detalhe.trim() ? ` · ${entrada.detalhe.trim()}` : ''}`
   if (entrada.jaPago) {
-    if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador lança um custo já pago. Lance como conta a pagar.' }
     const pagoEm = interpretarData(entrada.dataPagamento ?? '')
     if (pagoEm === 'invalida' || pagoEm === null) return { ok: false, erro: 'Informe a data do pagamento (dia/mês/ano).', erros: { dataPagamento: 'Informe a data do pagamento.' } }
     const lancado = salvarDespesa(base, autorId, unidade.obraId, null, {

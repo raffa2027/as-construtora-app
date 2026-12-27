@@ -763,6 +763,8 @@ export type CategoriaDespesa = { id: string; grupoId: string; nome: string; inat
  * `obraId` nulo é despesa da empresa. Mão de obra por contrato e material por pedido não passam por aqui: entram sozinhos no resumo.
  */
 export type Despesa = {
+  /** Só na categoria Material avulso: o que foi comprado. O valor da despesa é a soma. */
+  materiais?: MaterialAvulso[]
   id: string
   obraId: string | null
   /** Custo de venda de um apartamento: a conta fica ligada à unidade. */
@@ -1014,6 +1016,9 @@ export type ItemPedido = {
 }
 
 /** Para onde vai o material: gasto direto de uma etapa, o estoque da obra ou, em obra concluída, o pós-obra (sem etapa e sem estoque). */
+/** Um material da despesa de material avulso: entra no estoque ou numa etapa, como o da compra. */
+export type MaterialAvulso = { id: string; materialId: string; nome: string; unidade: string; quantidade: number; valor: number; destino: DestinoPedido }
+
 export type DestinoPedido = { tipo: 'etapa'; etapaId: string } | { tipo: 'estoque' } | { tipo: 'pos_obra' }
 
 /**

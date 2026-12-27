@@ -1,6 +1,7 @@
 import { ehDiaria } from '@/domain/despesas'
 import { maoDeObraDaObra } from '@/domain/empreitadas'
 import { estoqueDaObra, gastoDaEtapa, linhasDeCompra } from '@/domain/estoque'
+import { linhasAvulsas } from '@/domain/materialAvulso'
 import { saldosDosPedidos } from '@/domain/pagamentosCompra'
 import { resumoDaObra, totaisDoOrcamento, totalDoItem } from '@/domain/orcamento'
 import type { BaseDados, Etapa, OrcamentoEtapa } from '@/domain/tipos'
@@ -123,7 +124,8 @@ export function comparativoDaObra(base: BaseDados, obraId: string): ComparativoD
   return {
     linhas, orcado, realizado, diferenca: arredondar(orcado - realizado),
     percentual: orcado > 0 ? Math.round((realizado / orcado) * 1000) / 10 : null,
-    posObra: arredondar(linhasDeCompra(base, obraId).filter((linha) => linha.destino?.tipo === 'pos_obra').reduce((soma, linha) => soma + linha.quantidade * linha.precoLiquido, 0)),
+    posObra: arredondar(linhasDeCompra(base, obraId).filter((linha) => linha.destino?.tipo === 'pos_obra').reduce((soma, linha) => soma + linha.quantidade * linha.precoLiquido, 0)
+      + linhasAvulsas(base, obraId).filter((linha) => linha.destino.tipo === 'pos_obra').reduce((soma, linha) => soma + linha.valor, 0)),
     emEstoque: arredondar(estoqueDaObra(base, obraId).saldos.reduce((soma, saldo) => soma + Math.max(0, saldo.valor), 0)),
     compras: compras(base, obraId),
     orcamentoTotal: resumo.totalAprovado,

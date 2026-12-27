@@ -295,25 +295,22 @@ describe('despesas da obra', () => {
   })
 })
 
-describe('contas a pagar lançadas pelo engenheiro', () => {
+describe('contas a pagar da obra', () => {
   const conta = { ...entrada, aPagar: true, vencimento: '2026-12-20', descricao: 'conta de água', anexos: [arquivo] }
 
-  it('o engenheiro lança a conta da obra com valor, vencimento e o arquivo; sem o arquivo é recusada', () => {
-    const { base, eng } = cenario()
-    const lancada = salvarDespesa(base, eng, 'obra-1', null, conta, relogio)
+  it('o engenheiro não lança conta a pagar; o administrador lança', () => {
+    const { base, admin, eng } = cenario()
+    expect(salvarDespesa(base, eng, 'obra-1', null, conta, relogio).ok).toBe(false)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, conta, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
-    expect(lancada.base.despesas[0]).toMatchObject({ situacao: 'a_pagar', vencimento: '2026-12-20', criadoPorId: 'eng' })
-    expect(lancada.base.despesas[0].anexos).toHaveLength(1)
-    const sem = salvarDespesa(base, eng, 'obra-1', null, { ...conta, anexos: [] }, relogio)
-    expect(sem.ok).toBe(false)
-    expect(!sem.ok && sem.erros?.anexos).toBeTruthy()
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
-    expect(salvarDespesa(base, eng, 'obra-1', null, { ...conta, valor: 0 }, relogio).ok).toBe(false)
+    expect(lancada.base.despesas[0]).toMatchObject({ situacao: 'a_pagar', vencimento: '2026-12-20' })
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, vencimento: '' }, relogio).ok).toBe(false)
+    expect(salvarDespesa(base, admin, 'obra-1', null, { ...conta, valor: 0 }, relogio).ok).toBe(false)
   })
 
   it('baixa, correção e exclusão continuam só do administrador; a conta da empresa também', () => {
     const { base, admin, eng } = cenario()
-    const lancada = salvarDespesa(base, eng, 'obra-1', null, conta, relogio)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, conta, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const id = lancada.id!
     expect(darBaixa(lancada.base, eng, id, { data: '2026-12-18', valor: 1500 }, relogio).ok).toBe(false)
@@ -325,7 +322,7 @@ describe('contas a pagar lançadas pelo engenheiro', () => {
 
   it('desfazer a baixa devolve a conta a pagar com o valor combinado; só o administrador', () => {
     const { base, admin, eng } = cenario()
-    const lancada = salvarDespesa(base, eng, 'obra-1', null, conta, relogio)
+    const lancada = salvarDespesa(base, admin, 'obra-1', null, conta, relogio)
     if (!lancada.ok) throw new Error(lancada.erro)
     const id = lancada.id!
     const original = lancada.base.despesas.find((d) => d.id === id)!
@@ -364,8 +361,9 @@ describe('contas a pagar lançadas pelo engenheiro', () => {
     expect(definirVisaoDasContas(base, admin, 'obra-x', 'lancadas').ok).toBe(false)
     const doAdmin = salvarDespesa(base, admin, 'obra-1', null, { ...conta, descricao: 'do administrador' }, relogio)
     if (!doAdmin.ok) throw new Error(doAdmin.erro)
-    const doEng = salvarDespesa(doAdmin.base, eng, 'obra-1', null, { ...conta, descricao: 'do engenheiro' }, relogio)
+    const doEng = salvarDespesa(doAdmin.base, admin, 'obra-1', null, { ...conta, descricao: 'do engenheiro' }, relogio)
     if (!doEng.ok) throw new Error(doEng.erro)
+    doEng.base.despesas[1] = { ...doEng.base.despesas[1]!, criadoPorId: eng }
     const [daqui, dele] = doEng.base.despesas
     expect(podeVerContaAPagar(doEng.base, eng, daqui)).toBe(true)
     expect(contasAPagar(doEng.base, eng, '2026-12-15')).toHaveLength(2)

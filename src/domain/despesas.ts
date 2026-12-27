@@ -4,11 +4,13 @@ import { dataValida } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import { podeAprovarPedido, podeEditarPedido, podeVerPedido } from '@/domain/pedidos'
 import { diasParaOPrazo } from '@/domain/empreitadas'
+import { estoqueDaObra } from '@/domain/estoque'
+import { ID_CATEGORIA_MATERIAL_AVULSO } from '@/domain/materialAvulso'
 import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
-import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio } from '@/domain/tipos'
+import type { AnexoRecebimento, ArquivoRevisao, BaseDados, Despesa, Relogio, DestinoPedido, MaterialAvulso } from '@/domain/tipos'
 
 /**
- * Despesas da obra, lançadas à mão e sempre com categoria. O engenheiro lança e acrescenta anexos; só o administrador corrige, exclui,
+ * Despesas da obra, lançadas à mão e sempre com categoria. O engenheiro lança só o que pagou do próprio bolso, até o limite do mês, e acrescenta anexos; só o administrador lança contas a pagar, corrige, exclui,
  * remove anexo e dispensa o comprovante. É registro do que foi gasto fora do aplicativo.
  */
 
@@ -57,6 +59,8 @@ export type EntradaDespesa = {
   observacao: string
   /** Só ao lançar: os arquivos já guardados no aparelho. */
   anexos?: ArquivoRevisao[]
+  /** Obrigatório na categoria Material avulso da obra. */
+  materiais?: { materialId: string; quantidade: number; valor: number; destino: DestinoPedido | null }[]
 }
 
 function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string }, relogio: Relogio): AnexoRecebimento {
@@ -65,10 +69,11 @@ function novoAnexo(arquivo: ArquivoRevisao, autor: { id: string; nome: string },
 
 export const MAXIMO_DE_PARCELAS = 60
 export const DIAS_DE_AVISO_DA_CONTA = 5
-export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar das obras são lançadas só por quem lança despesas na obra, e as da empresa são só do administrador.'
+export const SO_ADMIN_CONTA_A_PAGAR = 'Contas a pagar são só do administrador.'
+export const MATERIAL_A_PRAZO = 'Material comprado a prazo entra por pedido de compra. Aqui só o que já foi pago.'
 export const SEM_ANEXO_NA_CONTA = 'Anexe a foto ou o PDF da conta.'
 
-export const SEM_TIPO_NA_DESPESA = 'Diga se a despesa é a pagar ou se você já pagou. A que a empresa já pagou é lançada pelo administrador.'
+export const SEM_TIPO_NA_DESPESA = 'Aqui você lança só o que pagou do próprio bolso.'
 
 /** Limite mensal que o engenheiro pode pagar por conta própria nesta obra. Sem valor definido, zero. */
 export const limiteMensalDoEngenheiro = (base: Pick<BaseDados, 'obras'>, obraId: string): number => base.obras.find((item) => item.id === obraId)?.limiteMensalEngenheiro ?? 0
@@ -145,8 +150,8 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   if (atual && !corrige) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
   // Uma conta a pagar fica a pagar até a baixa; a situação não muda na correção.
   const aPagar = atual ? contaAPagar(atual) : Boolean(entrada.aPagar)
-  // Na obra, quem lança despesas também lança a conta a pagar (com o arquivo da conta). A baixa, a correção e a exclusão são do administrador.
-  if (aPagar && !corrige && (empresa || !podeLancarDespesa(base, autorId, obraId))) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
+  // Conta a pagar é só de quem corrige (o administrador).
+  if (aPagar && !corrige) return { ok: false, erro: SO_ADMIN_CONTA_A_PAGAR }
   const erros: Record<string, string> = {}
   let pagador: { id: string; nome: string } | null = null
   if (!atual) {
@@ -167,8 +172,7 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
   const mes = entrada.mesReferencia || dataBase.slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) erros.mesReferencia = 'Escolha o mês de referência.'
   if (!Number.isFinite(entrada.valor) || !(entrada.valor > 0)) erros.valor = 'Informe o valor.'
-  // Conta a pagar pede o arquivo da conta. Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
-  if (!atual && !corrige && aPagar && (entrada.anexos?.length ?? 0) === 0) erros.anexos = SEM_ANEXO_NA_CONTA
+  // Despesa paga pelo engenheiro (diarista, frete) pode não ter nota: o arquivo é opcional, mas é preciso dizer quem recebeu.
   const diaria = !empresa && entrada.categoriaId === ID_CATEGORIA_DIARIAS
   const recebedor = entrada.recebedor.trim().replace(/\s+/g, ' ')
   if (diaria && !recebedor) erros.recebedor = 'Diga quem recebeu a diária.'
@@ -198,20 +202,43 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     const soma = arredondar(lista.reduce((total, parcela) => total + (Number.isFinite(parcela.valor) ? parcela.valor : 0), 0))
     if (!erros.valor && Math.abs(soma - arredondar(entrada.valor)) > 0.004) erros.valor = `A soma das parcelas (${formatarMoeda(soma)}) não bate com o valor total (${formatarMoeda(arredondar(entrada.valor))}).`
   }
+  const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
+  // Despesa nova de uma obra já concluída é pós-obra (retrabalho, garantia). Os custos de venda de uma unidade não entram.
+  const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
+  // Material avulso: cada material com quantidade, valor e destino. Despesas antigas, lançadas sem isso, continuam podendo ser corrigidas.
+  const pedeMateriais = !empresa && !(atual?.unidadeId ?? entrada.unidadeId) && entrada.categoriaId === ID_CATEGORIA_MATERIAL_AVULSO && (!atual || Boolean(atual.materiais) || (entrada.materiais?.length ?? 0) > 0)
+  const materiais: MaterialAvulso[] = []
+  if (pedeMateriais) {
+    if (aPagar) erros.tipo = MATERIAL_A_PRAZO
+    const doPosObra = atual ? Boolean(atual.posObra) : posObra
+    const linhas = entrada.materiais ?? []
+    if (linhas.length === 0) erros.materiais = 'Informe o material comprado.'
+    linhas.forEach((linha, i) => {
+      const material = base.materiais.find((item) => item.id === linha.materialId)
+      const destino = linha.destino
+      const destinoCerto = doPosObra ? destino?.tipo === 'pos_obra' : destino?.tipo === 'estoque' || (destino?.tipo === 'etapa' && base.etapas.some((item) => item.id === destino.etapaId && item.obraId === obraId))
+      if (!material) erros[`material${i}`] = 'Escolha o material.'
+      if (!(linha.quantidade > 0)) erros[`material${i}quantidade`] = 'Informe a quantidade.'
+      if (!(linha.valor > 0)) erros[`material${i}valor`] = 'Informe o valor.'
+      if (!destinoCerto) erros[`material${i}destino`] = 'Escolha o destino.'
+      if (material && destino) materiais.push({ id: atual?.materiais?.[i]?.id ?? relogio.novoId(), materialId: material.id, nome: material.nome, unidade: material.unidade, quantidade: linha.quantidade, valor: arredondar(linha.valor), destino })
+    })
+    const soma = arredondar(materiais.reduce((total, item) => total + item.valor, 0))
+    if (!erros.valor && Math.abs(soma - arredondar(entrada.valor)) > 0.004) erros.valor = 'O valor tem de ser a soma dos materiais.'
+  }
   const primeiro = Object.values(erros)[0]
   if (primeiro) return { ok: false, erro: primeiro, erros }
   const agora = relogio.agora()
   const detalhe = entrada.descricao.trim().replace(/\s+/g, ' ')
   const categoria = base.categoriasDespesa.find((item) => item.id === entrada.categoriaId)
-  // Despesa nova de uma obra já concluída é pós-obra (retrabalho, garantia). Os custos de venda de uma unidade não entram.
-  const obraDaDespesa = obraId ? base.obras.find((item) => item.id === obraId) : null
-  const posObra = Boolean(obraDaDespesa && !entrada.unidadeId && (obraDaDespesa.status === 'OBRA CONCLUÍDA' || obraDaDespesa.status === 'EMPREENDIMENTO FINALIZADO'))
   const comum = {
     categoriaId: entrada.categoriaId, recebedor,
     ...(diaria ? { diaria: true as const } : {}),
-    etapaId: empresa || semEtapa ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
+    // Com material, quem diz a etapa é o destino de cada um.
+    etapaId: empresa || semEtapa || pedeMateriais ? null : entrada.etapaId || null, observacao: entrada.observacao.trim(), detalhe,
     ...(entrada.unidadeId && !atual ? { unidadeId: entrada.unidadeId } : {}),
     ...(!empresa && entrada.atendimentoId ? { atendimentoId: entrada.atendimentoId } : {}),
+    ...(pedeMateriais ? { materiais } : {}),
   }
   if (!atual) {
     const novas: Despesa[] = []
@@ -231,12 +258,22 @@ export function salvarDespesa(base: BaseDados, autorId: string, obraId: string |
     return { ok: true, id: novas[0].id, base: { ...base, despesas: [...base.despesas, ...novas] } }
   }
   const sufixo = atual.parcelaTotal && atual.parcelaTotal > 1 ? ` (${atual.parcelaNumero}/${atual.parcelaTotal})` : ''
-  const { atendimentoId: _anterior, diaria: _diaria, ...semAtendimento } = atual
+  const { atendimentoId: _anterior, diaria: _diaria, materiais: _materiais, ...semAtendimento } = atual
   const novo: Despesa = {
     ...semAtendimento, ...comum, valor: arredondar(entrada.valor), descricao: tituloDaDespesa(categoria?.nome ?? '', mes, detalhe) + sufixo, mesReferencia: mes,
     data: aPagar ? dataBase : entrada.data, ...(aPagar ? { vencimento: dataBase } : {}), corrigidoEm: agora, corrigidoPorNome: autor.nome,
   }
-  return { ok: true, id: novo.id, base: { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) } }
+  const corrigida = { ...base, despesas: base.despesas.map((item) => (item.id === novo.id ? novo : item)) }
+  const falta = faltaNoEstoque(base, corrigida, obraId)
+  if (falta) return { ok: false, erro: falta }
+  return { ok: true, id: novo.id, base: corrigida }
+}
+
+/** Mensagem quando mexer numa despesa de material deixaria o estoque negativo (o material já saiu para uma etapa). */
+function faltaNoEstoque(antes: BaseDados, depois: BaseDados, obraId: string | null): string | null {
+  if (!obraId) return null
+  const negativo = estoqueDaObra(depois, obraId).negativo
+  return negativo && !estoqueDaObra(antes, obraId).negativo ? `Não dá: ${negativo} já saiu do estoque. Desfaça a saída antes.` : null
 }
 
 /** A baixa de uma conta a pagar: data e valor do pagamento, e o comprovante. Só o administrador. */
@@ -305,7 +342,10 @@ export function excluirDespesa(base: BaseDados, autorId: string, despesaId: stri
   const despesa = base.despesas.find((item) => item.id === despesaId)
   if (!despesa) return { ok: false, erro: 'Despesa não encontrada.' }
   if (!ator(base, autorId) || !podeAdministrarDespesa(base, autorId, despesa)) return { ok: false, erro: SO_ADMIN_CORRIGE_DESPESA }
-  return { ok: true, base: { ...base, despesas: base.despesas.filter((item) => item.id !== despesaId) } }
+  const sem = { ...base, despesas: base.despesas.filter((item) => item.id !== despesaId) }
+  const falta = faltaNoEstoque(base, sem, despesa.obraId)
+  if (falta) return { ok: false, erro: falta }
+  return { ok: true, base: sem }
 }
 
 export function anexarADespesa(base: BaseDados, autorId: string, despesaId: string, arquivos: ArquivoRevisao[], relogio: Relogio): Resultado {

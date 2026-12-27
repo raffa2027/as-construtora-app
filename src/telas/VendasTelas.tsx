@@ -1155,7 +1155,7 @@ function SecaoCustos({ base, unidade, podeLancar }: { base: BaseDados; unidade: 
         <Text style={estilos.linkAjuda}>{ajuda ? 'Esconder explicação ▴' : 'O que são os custos da venda? ▾'}</Text>
       </Pressable>
       {ajuda ? <Text style={estilos.detalhe}>ITBI, cartório e taxas da Caixa deste apartamento. Cada custo fica ligado à obra e à unidade. Se ainda vai pagar, vira conta a pagar; se já pagou, entra como pago, e o comprovante pode ser anexado agora ou depois.</Text> : null}
-      {podeLancar ? (
+      {podeLancar && admin ? (
         categorias.length === 0 ? <Faixa texto="Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão Incluir os grupos de Vendas e Terreno." /> : (
           <View style={{ gap: 8 }}>
             <Seletor rotulo="Tipo do custo" valor={categoriaId} permitirVazio rotuloVazio="Escolha o tipo" opcoes={categorias.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setCategoriaId} erro={formulario.erros.categoriaId} />

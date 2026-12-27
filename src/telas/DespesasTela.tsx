@@ -5,20 +5,22 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { categoriasParaLancar, gruposOrdenados } from '@/domain/categoriasDespesa'
-import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
+import { formatarDataIso, formatarMoeda, interpretarData, interpretarNumero, formatarNumero, mascararValor } from '@/domain/datas'
 import { diasParaOPrazo } from '@/domain/empreitadas'
 import {
   anexarADespesa, contaAPagar, definirLimiteMensal, definirVisaoDasContas, limiteMensalDoEngenheiro, reembolsoPendente, usadoNoMes, destaqueDaConta, podeVerContaAPagar, visaoDasContas, type VisaoDasContas, despesasDaObra, dispensarComprovante, excluirDespesa, filtrarDespesas, podeCorrigirDespesaEm, podeLancarDespesaEm, podeVerDespesasEm,
   mesDaDespesa, mesesComDespesa, textoDoVencimento, nomeDoMes, removerAnexoDaDespesa, salvarDespesa, somarMeses, ultimaDaCategoria, despesaDoMesNaCategoria, nomesDeDiaria, diariaDePosObra, ehDiaria, ID_CATEGORIA_DIARIAS, type FiltroDeDespesas,
 } from '@/domain/despesas'
+import { ID_CATEGORIA_MATERIAL_AVULSO } from '@/domain/materialAvulso'
 import { itensDoMenuDaObra } from '@/domain/menu'
+import { materiaisOrdenados, rotuloDoDestino } from '@/domain/pedidos'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
 import { obrasVisiveis } from '@/domain/permissoes'
-import type { ArquivoRevisao, BaseDados, Despesa } from '@/domain/tipos'
+import type { ArquivoRevisao, BaseDados, Despesa, DestinoPedido } from '@/domain/tipos'
 import { EscolherAnexo, LinhaDeAnexo, VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
-import { Botao, Campo, CampoData, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, RolarParaOTopoQuando, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, Filtros } from '@/ui/lista'
 import { Quadro, Secao } from '@/ui/quadro'
@@ -30,10 +32,20 @@ const relogio = relogioReal()
 
 const valorParaCampo = (valor: number) => mascararValor(String(Math.round(valor * 100)))
 
+type LinhaDeMaterial = { materialId: string | null; quantidade: number; valor: string; destino: string | null }
+const LINHA_VAZIA: LinhaDeMaterial = { materialId: null, quantidade: 0, valor: '', destino: null }
+const chaveDoDestino = (destino: DestinoPedido) => (destino.tipo === 'etapa' ? `etapa:${destino.etapaId}` : destino.tipo)
+const destinoDaChave = (chave: string | null): DestinoPedido | null =>
+  chave === 'estoque' ? { tipo: 'estoque' } : chave === 'pos_obra' ? { tipo: 'pos_obra' } : chave?.startsWith('etapa:') ? { tipo: 'etapa', etapaId: chave.slice(6) } : null
+
 /** Formulário de despesa: serve para lançar (com anexos) e para o administrador corrigir. */
 function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, aoCancelar }: { base: BaseDados; obraId: string | null; despesa?: Despesa; /** Lançamento aberto a partir de um atendimento de pós-obra: vem sugerido como mão de obra, e tudo pode ser trocado. */ doAtendimento?: string | null; aoConcluir: (id: string) => void; aoCancelar: () => void }) {
   const formulario = useFormulario()
   const usuario = formulario.usuario
+  const router = useRouter()
+  // O engenheiro só lança o que pagou do próprio bolso: não há o que perguntar.
+  const soDoBolso = !despesa && Boolean(obraId && usuario) && !podeCorrigirDespesaEm(base, usuario!.id, obraId)
+  const [materiais, setMateriais] = useState<LinhaDeMaterial[]>(despesa?.materiais?.map((item) => ({ materialId: item.materialId, quantidade: item.quantidade, valor: valorParaCampo(item.valor), destino: chaveDoDestino(item.destino) })) ?? [LINHA_VAZIA])
   const sugerida = doAtendimento ? base.categoriasDespesa.find((item) => item.id === ID_CATEGORIA_DIARIAS) : undefined
   const [categoriaId, setCategoriaId] = useState<string | null>(despesa?.categoriaId ?? sugerida?.id ?? null)
   const [grupoEscolhido, setGrupoEscolhido] = useState<string | null>(base.categoriasDespesa.find((item) => item.id === despesa?.categoriaId)?.grupoId ?? sugerida?.grupoId ?? null)
@@ -46,8 +58,8 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const [data, setData] = useState(despesa && !contaAPagar(despesa) ? formatarDataIso(despesa.data) : '')
   const [aPagar, setAPagar] = useState(despesa ? contaAPagar(despesa) : false)
   // Ao lançar, nada vem marcado: quem lança tem de dizer se já pagou ou se é a pagar, para não registrar como paga uma conta que não foi.
-  const [situacaoEscolhida, setSituacaoEscolhida] = useState(Boolean(despesa))
-  const [pagoPeloEngenheiro, setPagoPeloEngenheiro] = useState(Boolean(despesa?.pagoPorEngenheiro))
+  const [situacaoEscolhida, setSituacaoEscolhida] = useState(Boolean(despesa) || soDoBolso)
+  const [pagoPeloEngenheiro, setPagoPeloEngenheiro] = useState(Boolean(despesa?.pagoPorEngenheiro) || soDoBolso)
   const [pagadorId, setPagadorId] = useState<string | null>(despesa?.pagoPorEngenheiro?.id ?? null)
   const [vencimento, setVencimento] = useState(despesa?.vencimento ? formatarDataIso(despesa.vencimento) : '')
   const [parcelas, setParcelas] = useState('1')
@@ -75,14 +87,21 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const podeContaAPagar = podeLancarDespesaEm(base, usuario.id, obraId)
   const precisaEscolher = !despesa && podeContaAPagar && !situacaoEscolhida
   const ehAdmin = podeCorrigirDespesaEm(base, usuario.id, obraId)
-  const exigeAnexo = aPagar && !despesa && !ehAdmin
   const engenheirosDaObra = obraId ? base.usuarios.filter((item) => !item.administradorGeral && item.obraIds.includes(obraId)).map((item) => ({ valor: item.id, rotulo: item.nome })) : []
   const diaPago = interpretarData(data)
   const mesDoPagamento = diaPago && diaPago !== 'invalida' ? diaPago.slice(0, 7) : relogio.agora().slice(0, 7)
   const limiteDoMes = obraId ? limiteMensalDoEngenheiro(base, obraId) : 0
   const usadoDoMes = obraId ? usadoNoMes(base, obraId, usuario.id, mesDoPagamento) : 0
   const quantidadeDeParcelas = Number(parcelas) || 1
-  const varias = !despesa && aPagar && quantidadeDeParcelas > 1
+  const comMateriais = Boolean(obraId) && !despesa?.unidadeId && categoriaId === ID_CATEGORIA_MATERIAL_AVULSO && (!despesa || Boolean(despesa.materiais))
+  const varias = !despesa && aPagar && !comMateriais && quantidadeDeParcelas > 1
+  const obraConcluida = ['OBRA CONCLUÍDA', 'EMPREENDIMENTO FINALIZADO'].includes(base.obras.find((item) => item.id === obraId)?.status ?? '')
+  const noPosObra = despesa ? Boolean(despesa.posObra) : obraConcluida
+  const opcoesDeDestino = noPosObra ? [{ valor: 'pos_obra', rotulo: 'Pós-obra' }] : [{ valor: 'estoque', rotulo: 'Estoque da obra' }, ...etapas.map((item) => ({ valor: `etapa:${item.id}`, rotulo: `Etapa: ${item.nome}` }))]
+  const opcoesDeMaterial = materiaisOrdenados(base).filter((item) => !item.inativo || materiais.some((linha) => linha.materialId === item.id)).map((item) => ({ valor: item.id, rotulo: `${item.nome} (${item.unidade.toLowerCase()})` }))
+  const numeroDe = (texto: string) => { const n = interpretarNumero(texto); return typeof n === 'number' ? n : 0 }
+  const totalDosMateriais = Math.round(materiais.reduce((soma, linha) => soma + numeroDe(linha.valor), 0) * 100) / 100
+  const mudarMaterial = (indice: number, mudanca: Partial<LinhaDeMaterial>) => setMateriais((atual) => atual.map((linha, i) => (i === indice ? { ...linha, ...mudanca } : linha)))
 
   const totalDigitado = interpretarNumero(valor)
   const somaDasParcelas = Math.round(linhasDeParcela.reduce((total, linha) => { const n = interpretarNumero(linha.valor); return total + (typeof n === 'number' ? n : 0) }, 0) * 100) / 100
@@ -108,7 +127,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   const diaDigitado = interpretarData(aPagar ? vencimento : data)
   const mesDaData = diaDigitado && diaDigitado !== 'invalida' ? diaDigitado.slice(0, 7) : relogio.agora().slice(0, 7)
   const mes = mesEscolhido ?? mesDaData
-  const anterior = !despesa && categoriaId ? ultimaDaCategoria(base, obraId, categoriaId) : null
+  const anterior = !despesa && categoriaId && !comMateriais ? ultimaDaCategoria(base, obraId, categoriaId) : null
 
   function repetirAnterior() {
     if (!anterior) return
@@ -138,10 +157,11 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       const numero = interpretarNumero(linha.valor)
       return { vencimento: dia && dia !== 'invalida' ? dia : '', valor: typeof numero === 'number' ? numero : 0 }
     }) : undefined
-    const repetida = categoriaId && !(aPagar && varias) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
+    const repetida = categoriaId && !comMateriais && !(aPagar && varias) ? despesaDoMesNaCategoria(base, obraId, categoriaId, mes, despesa?.id) : null
     if (repetida && !(await confirmar('Já existe uma despesa neste mês', `Já há "${repetida.descricao}" de ${formatarMoeda(repetida.valor)} com ref. a ${nomeDoMes(mes)} nesta categoria. Lançar mais uma?`, 'Lançar mesmo assim', 'Voltar'))) return
     const resultado = salvarDespesa(base, usuario!.id, obraId, despesa?.id ?? null, {
-      categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
+      categoriaId: categoriaId ?? '', mesReferencia: mes, descricao, valor: comMateriais ? totalDosMateriais : typeof numero === 'number' ? numero : 0, data: dia && dia !== 'invalida' ? dia : '',
+      ...(comMateriais ? { materiais: materiais.map((linha) => ({ materialId: linha.materialId ?? '', quantidade: linha.quantidade, valor: numeroDe(linha.valor), destino: destinoDaChave(linha.destino) })) } : {}),
       aPagar, pagoPorEngenheiro: pagoPeloEngenheiro, ...(pagadorId ? { pagadorId } : {}), vencimento: venc && venc !== 'invalida' ? venc : '', parcelasLista: lista, recebedor, etapaId, atendimentoId, observacao, anexos,
     }, relogio)
     const salvou = await formulario.executar(resultado, 'ficar')
@@ -151,7 +171,8 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
   return (
     <View style={{ gap: 8 }}>
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-      {!despesa && podeContaAPagar ? (
+      {!despesa && podeContaAPagar && soDoBolso ? <Text style={estilos.detalhe}>{`Do seu bolso. Neste mês: ${formatarMoeda(usadoDoMes)} de ${formatarMoeda(limiteDoMes)}. O administrador devolve depois.`}</Text> : null}
+      {!despesa && podeContaAPagar && !soDoBolso ? (
         <View style={{ gap: 4 }}>
           {precisaEscolher ? <Text style={estilos.rotuloMes}>Essa despesa já foi paga?</Text> : null}
           <View style={estilos.faixaPagamento}>
@@ -178,7 +199,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
           <Text style={estilos.link}>{`Repetir a última: ${formatarMoeda(anterior.valor)} · ref. ${nomeDoMes(mesDaDespesa(anterior))}`}</Text>
         </Pressable>
       ) : null}
-      <Campo baixo semRolar rotulo={diaria || (pagoPeloEngenheiro && !despesa) ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
+      <Campo baixo semRolar rotulo={comMateriais ? (pagoPeloEngenheiro && !despesa ? 'Fornecedor (obrigatório)' : 'Fornecedor (opcional)') : diaria || (pagoPeloEngenheiro && !despesa) ? 'Quem recebeu (obrigatório)' : 'Quem recebeu (opcional)'} valor={recebedor} onChange={setRecebedor} erro={formulario.erros.recebedor} />
       {jaReceberam.length > 0 ? (
         <View style={estilos.nomes}>
           {jaReceberam.map((nome) => (
@@ -189,7 +210,7 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
         </View>
       ) : null}
       {obraId && atendimentosPosObra.length > 0 ? <Seletor baixo rotulo="Atendimento de pós-obra (opcional)" valor={atendimentoId} opcoes={atendimentosPosObra.map((item) => ({ valor: item.id, rotulo: `${item.local} · ${formatarDataIso(item.data)}` }))} onChange={setAtendimentoId} permitirVazio rotuloVazio="Nenhum" erro={formulario.erros.atendimentoId} /> : null}
-      {obraId && !diariaSemEtapa ? <Seletor baixo rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
+      {obraId && !diariaSemEtapa && !comMateriais ? <Seletor baixo rotulo={diaria ? 'Etapa da diária' : 'Etapa (opcional)'} valor={etapaId} opcoes={etapas.map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={setEtapaId} permitirVazio={!diaria} rotuloVazio={diaria ? undefined : 'Geral da obra'} erro={formulario.erros.etapaId} /> : null}
       {comDetalhe || formulario.erros.descricao ? <Campo baixo semRolar rotulo="Detalhe (opcional)" valor={descricao} onChange={setDescricao} erro={formulario.erros.descricao} /> : null}
       {comObservacao ? <Campo baixo semRolar rotulo="Observação (opcional)" valor={observacao} onChange={setObservacao} multilinha /> : null}
       {!comDetalhe || !comObservacao ? (
@@ -199,13 +220,36 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
         </View>
       ) : null}
       </Quadro>
-      <Quadro titulo="Valor e data">
+      {comMateriais ? (
+        <Quadro titulo="Materiais comprados">
+          {formulario.erros.materiais ? <Text style={estilos.erroTexto}>{formulario.erros.materiais}</Text> : null}
+          {materiais.map((linha, i) => (
+            <View key={i} style={estilos.parcela}>
+              <View style={[estilos.parcelaLinha, { justifyContent: 'space-between' }]}>
+                <Text style={estilos.titulo}>Material {i + 1}</Text>
+                {materiais.length > 1 ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setMateriais((atual) => atual.filter((_, n) => n !== i))}><Text style={estilos.link}>Tirar</Text></Pressable> : null}
+              </View>
+              <Seletor baixo rotulo="Material" valor={linha.materialId} opcoes={opcoesDeMaterial} comBusca onChange={(valor) => mudarMaterial(i, { materialId: valor })} erro={formulario.erros[`material${i}`]} mensagemVazia="Nenhum material cadastrado." />
+              <View style={estilos.parcelaLinha}>
+                <View style={{ flex: 1 }}><CampoQuantidade baixo semRolar rotulo="Quantidade" valor={linha.quantidade} onChange={(quantidade) => mudarMaterial(i, { quantidade })} erro={formulario.erros[`material${i}quantidade`]} /></View>
+                <View style={{ flex: 1 }}><CampoValor baixo semRolar rotulo="Valor (R$)" valor={linha.valor} onChange={(texto) => mudarMaterial(i, { valor: texto })} erro={formulario.erros[`material${i}valor`]} /></View>
+              </View>
+              <Seletor baixo rotulo="Destino" valor={linha.destino} opcoes={opcoesDeDestino} onChange={(valor) => mudarMaterial(i, { destino: valor })} erro={formulario.erros[`material${i}destino`]} />
+            </View>
+          ))}
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setMateriais((atual) => [...atual, LINHA_VAZIA])} testID="outro-material"><Text style={estilos.link}>+ Outro material</Text></Pressable>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/cadastros/materiais?novo=1')}><Text style={estilos.link}>O material não está na lista? Cadastre aqui.</Text></Pressable>
+          <Text style={estilos.titulo}>{`Total: ${formatarMoeda(totalDosMateriais)}`}</Text>
+          {formulario.erros.valor ? <Text style={estilos.erroTexto}>{formulario.erros.valor}</Text> : null}
+        </Quadro>
+      ) : null}
+      <Quadro titulo={comMateriais ? 'Data' : 'Valor e data'}>
       {/* Um embaixo do outro: lado a lado o rótulo da data quebrava e desalinhava os campos. */}
-      <CampoValor baixo semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />
+      {comMateriais ? null : <CampoValor baixo semRolar rotulo={varias ? 'Valor total (R$)' : 'Valor (R$)'} valor={valor} onChange={setValor} erro={formulario.erros.valor} />}
       {varias ? null : aPagar
         ? <CampoData baixo semRolar rotulo="Vencimento" valor={vencimento} onChange={setVencimento} erro={formulario.erros.vencimento} dica="" />
         : <CampoData baixo semRolar rotulo="Data em que foi paga" valor={data} onChange={setData} erro={formulario.erros.data} dica="" />}
-      {aPagar && !despesa ? (
+      {aPagar && !despesa && !comMateriais ? (
         <Campo baixo semRolar rotulo="Número de parcelas (1 = um pagamento só)" valor={parcelas} onChange={mudarParcelas} teclado="number-pad" erro={formulario.erros.parcelas} />
       ) : null}
       {varias ? (
@@ -239,9 +283,9 @@ function FormularioDespesa({ base, obraId, despesa, doAtendimento, aoConcluir, a
       )}
       </Quadro>
       {!despesa ? (
-        <Quadro titulo={exigeAnexo ? 'Conta (obrigatório)' : pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}>
+        <Quadro titulo={pagoPeloEngenheiro ? 'Nota ou recibo (opcional)' : 'Notas, boletos e comprovantes'}>
           {formulario.erros.anexos ? <Text style={estilos.erroTexto}>{formulario.erros.anexos}</Text> : null}
-          <Text style={estilos.detalhe}>{exigeAnexo ? 'Foto ou PDF do boleto ou da nota.' : 'Pode anexar depois.'}</Text>
+          <Text style={estilos.detalhe}>Pode anexar depois.</Text>
           {anexos.map((anexo, indice) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${indice}`} anexo={anexo} onRemover={() => setAnexos((atual) => atual.filter((_, i) => i !== indice))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => setAnexos((atual) => [...atual, ...arquivos])} desabilitado={formulario.salvando} />
         </Quadro>
@@ -285,6 +329,9 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
   const fecharNovo = () => (atendimentoId ? router.back() : setNovo(false))
   const admin = podeCorrigirDespesaEm(base, usuario.id, obraId)
   const hoje = relogio.agora().slice(0, 10)
+  // O engenheiro só lança enquanto tiver saldo do limite no mês.
+  const saldoDoMes = { limite: obraId ? limiteMensalDoEngenheiro(base, obraId) : 0, usado: obraId ? usadoNoMes(base, obraId, usuario.id, hoje.slice(0, 7)) : 0 }
+  const semSaldo = Boolean(obraId) && !admin && podeLancarDespesaEm(base, usuario.id, obraId) && saldoDoMes.limite - saldoDoMes.usado <= 0.004
   const todas = despesasDaObra(base, obraId, true).filter((linha) => !contaAPagar(linha.despesa) || podeVerContaAPagar(base, usuario.id, linha.despesa))
   const visao = obraId ? visaoDasContas(base, obraId) : 'todas'
   const dataDe = interpretarData(de)
@@ -323,7 +370,8 @@ export function DespesasDaObra({ obraId, atendimentoId }: { obraId: string | nul
         {!novo ? <AbasDeDespesas ativa="lancamentos" obraId={obraId} /> : null}
         {novo ? (
           <FormularioDespesa base={base} obraId={obraId} doAtendimento={atendimentoId} aoConcluir={fecharNovo} aoCancelar={fecharNovo} />
-        ) : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
+        ) : semSaldo ? <Faixa texto={saldoDoMes.limite > 0 ? `Sem saldo: você já usou o limite deste mês (${formatarMoeda(saldoDoMes.limite)}).` : 'Sem valor disponível para você pagar despesas nesta obra.'} />
+          : podeLancarDespesaEm(base, usuario.id, obraId) ? <Botao rotulo="Nova despesa" onPress={() => setNovo(true)} testID="nova-despesa" /> : null}
         {!novo ? (
           <View style={estilos.quadroDoMes}>
             <View style={estilos.mesDoQuadro}>
@@ -497,9 +545,10 @@ export function DespesaDetalhe({ obraId, despesaId }: { obraId: string | null; d
               <Text style={estilos.detalhe}>{`Ref.: ${nomeDoMes(mesDaDespesa(despesa))}${despesa.parcelaTotal ? ` · parcela ${despesa.parcelaNumero} de ${despesa.parcelaTotal}` : ''}`}</Text>
               {despesa.valorOriginal ? <Text style={estilos.detalhe}>Valor combinado: {formatarMoeda(despesa.valorOriginal)} · valor pago: {formatarMoeda(despesa.valor)}</Text> : null}
               {obraId && ehDiaria(despesa) ? <Text style={estilos.detalhe}>Pagamento de diária</Text> : null}
-              {despesa.recebedor ? <Text style={estilos.detalhe}>Quem recebeu: {despesa.recebedor}</Text> : null}
+              {despesa.recebedor ? <Text style={estilos.detalhe}>{despesa.materiais ? 'Fornecedor' : 'Quem recebeu'}: {despesa.recebedor}</Text> : null}
+              {despesa.materiais?.map((item) => <Text key={item.id} style={estilos.detalhe}>{`${formatarNumero(item.quantidade)} ${item.unidade.toLowerCase()} de ${item.nome} · ${formatarMoeda(item.valor)} · ${rotuloDoDestino(base, item.destino)}`}</Text>)}
               {despesa.pagoPorEngenheiro ? <Text style={estilos.detalhe}>Paga por {despesa.pagoPorEngenheiro.nome}, do bolso. {despesa.reembolso?.situacao === 'reembolsada' ? `Reembolsada em ${formatarDataIso(despesa.reembolso.data ?? '')}${despesa.reembolso.porNome ? ` por ${despesa.reembolso.porNome}` : ''}.` : 'Reembolso pendente.'}</Text> : null}
-              {obraId && !(ehDiaria(despesa) && despesa.posObra) ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
+              {obraId && !despesa.materiais && !(ehDiaria(despesa) && despesa.posObra) ? <Text style={estilos.detalhe}>Etapa: {etapa?.nome ?? 'Geral da obra'}</Text> : null}
               {despesa.observacao ? <Text style={estilos.detalhe}>{despesa.observacao}</Text> : null}
               <Text style={estilos.detalhe}>Lançada por {despesa.criadoPorNome}{despesa.corrigidoPorNome ? ` · corrigida por ${despesa.corrigidoPorNome}` : ''}</Text>
             </View>

@@ -131,6 +131,9 @@ export function excluirMaterial(base: BaseDados, autorId: string, materialId: st
   if (base.pedidos.some((pedido) => pedido.itens.some((item) => item.materialId === materialId))) {
     return { ok: false, erro: 'Este material está em pedidos e não pode ser excluído.' }
   }
+  if (base.despesas.some((despesa) => despesa.materiais?.some((item) => item.materialId === materialId))) {
+    return { ok: false, erro: 'Este material está em despesas e não pode ser excluído.' }
+  }
   return { ok: true, base: { ...base, materiais: base.materiais.filter((item) => item.id !== materialId) } }
 }
 

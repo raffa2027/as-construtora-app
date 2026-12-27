@@ -257,7 +257,7 @@ describe('custos da venda e conta da comissão', () => {
     expect(semEscolha.ok).toBe(false)
     if (!semEscolha.ok) expect(semEscolha.erros).toHaveProperty('situacao')
     expect(lancarCustoDaVenda(base, admin, 'u1', pago({ jaPago: undefined }), relogio).ok).toBe(false)
-    expect(lancarCustoDaVenda(base, eng, 'u1', { ...custo(itbi.id), jaPago: null, guia: [arquivo('guia.pdf')] }, relogio).ok).toBe(true)
+    expect(lancarCustoDaVenda(base, eng, 'u1', { ...custo(itbi.id), jaPago: null, guia: [arquivo('guia.pdf')] }, relogio).ok).toBe(false)
     const semComprovante = lancarCustoDaVenda(base, admin, 'u1', pago({ comprovante: [] }), relogio)
     expect(semComprovante.ok).toBe(true)
     expect(lancarCustoDaVenda(base, admin, 'u1', pago({ dataPagamento: '' }), relogio).ok).toBe(false)

@@ -612,7 +612,12 @@ export const custosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: st
 export const totalDeCustosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
   Math.round(custosDaUnidade(base, unidadeId).reduce((soma, item) => soma + item.valor, 0) * 100) / 100
 
-export const TIPOS_DE_DOCUMENTO_DA_VENDA = ['Minuta', 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Comprovante de recebimento', 'Outros'] as const
+export const CONTRATO_DA_CAIXA = 'Contrato da Caixa (assinado)'
+
+/** Anexos antigos foram gravados como "Minuta". */
+const nomeDoTipoDeDocumento = (tipo: string) => (tipo === 'Minuta' ? CONTRATO_DA_CAIXA : tipo)
+
+export const TIPOS_DE_DOCUMENTO_DA_VENDA = [CONTRATO_DA_CAIXA, 'Contrato de confissão de dívida (assinado)', 'Promissórias (assinadas)', 'Documentos do comprador', 'Escritura e registro', 'Comprovante de recebimento', 'Outros'] as const
 
 /** Custo de venda. "Já paguei" (só o administrador) entra como despesa paga, sem conta a pagar futura. Guia e comprovante são opcionais. */
 export type EntradaCustoDaVenda = {
@@ -695,7 +700,7 @@ export function documentosDeVendas(base: BaseDados, obraId: string, unidadeId?: 
     const laudo = base.laudosUnidade.find((item) => item.unidadeId === unidade.id)
     for (const anexo of laudo?.anexos ?? []) lista.push({ ...base_, id: anexo.id, grupo: 'Laudo da Caixa', tipo: 'Laudo da Caixa', origem: 'Vistoria e laudo', nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
     for (const venda of base.vendasUnidade.filter((item) => item.unidadeId === unidade.id)) {
-      for (const anexo of venda.anexos) lista.push({ ...base_, id: anexo.id, grupo: 'Documento da venda', tipo: anexo.tipoDoc ?? 'Outros', origem: venda.desistiuEm ? 'Venda desfeita' : 'Venda', nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
+      for (const anexo of venda.anexos) lista.push({ ...base_, id: anexo.id, grupo: 'Documento da venda', tipo: nomeDoTipoDeDocumento(anexo.tipoDoc ?? 'Outros'), origem: venda.desistiuEm ? 'Venda desfeita' : 'Venda', nomeArquivo: anexo.nomeArquivo, criadoEm: anexo.criadoEm, alvo: 'venda' })
     }
     for (const despesa of base.despesas.filter((item) => item.unidadeId === unidade.id && item.obraId === obraId)) {
       const ehComissao = base.vendasUnidade.some((item) => item.comissaoDespesaId === despesa.id)

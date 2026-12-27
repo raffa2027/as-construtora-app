@@ -625,7 +625,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [valorCaixa, setValorCaixa] = useState(venda?.valorCaixa ? valorParaCampo(venda.valorCaixa) : '')
   const [comissao, setComissao] = useState({ percentual: venda?.comissaoPercentual != null ? formatarNumero(venda.comissaoPercentual) : '', extra: valorParaCampo(venda?.comissaoExtra ?? 0), motivo: venda?.motivoDoExtra ?? '' })
   const [motivoDesistencia, setMotivoDesistencia] = useState('')
-  const [tipoDoc, setTipoDoc] = useState<string>('Minuta')
+  const [tipoDoc, setTipoDoc] = useState<string>(TIPOS_DE_DOCUMENTO_DA_VENDA[0])
   if (!usuario) return null
   const corretores = base.pessoas.filter((item) => item.papeis.includes('CORRETOR'))
 

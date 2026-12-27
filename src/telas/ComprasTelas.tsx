@@ -18,6 +18,8 @@ import {
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
+import { gerarPdf } from '@/dados/pdf'
+import { htmlDoPedido } from '@/domain/pedidoDocumento'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { hojeLocal } from '@/telas/hoje'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
@@ -136,6 +138,32 @@ function CompradorDoPedido({ base, obraId, admin }: { base: BaseDados; obraId: s
           {endereco ? <Text style={ficha.detalhe}>{endereco}</Text> : null}
         </>
       ) : <Text style={ficha.detalhe}>Informe a empresa responsável nos dados da obra para o pedido sair com o CNPJ.</Text>}
+    </View>
+  )
+}
+
+/** O documento para mandar ao fornecedor. Só do pedido aprovado e com a empresa compradora. */
+function PdfDoPedido({ base, pedido }: { base: BaseDados; pedido: PedidoCompra }) {
+  const [gerando, setGerando] = useState(false)
+  const [erro, setErro] = useState('')
+  const obra = base.obras.find((item) => item.id === pedido.obraId)
+  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  if (!obra || !empresa) return null
+  async function gerar() {
+    setErro('')
+    setGerando(true)
+    try {
+      await gerarPdf(htmlDoPedido(base, obra!, pedido, empresa!, hojeLocal()), `Pedido de compra ${pedido.numero}`)
+    } catch {
+      setErro('Não foi possível gerar o PDF neste aparelho.')
+    } finally {
+      setGerando(false)
+    }
+  }
+  return (
+    <View style={[ficha.bloco, { gap: 8 }]}>
+      {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      <Botao rotulo={gerando ? 'Gerando…' : 'Visualizar PDF do pedido'} desabilitado={gerando} onPress={() => void gerar()} testID="pdf-do-pedido" />
     </View>
   )
 }
@@ -585,6 +613,7 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
           </View>
           </>
         ) : null}
+        {grupo?.vigente ? <PdfDoPedido base={base} pedido={grupo.vigente} /> : null}
         {grupo?.vigente ? <QuadroDeRecebimento pedido={grupo.vigente} /> : null}
         {grupo?.vigente ? <QuadroDePagamentoCompra pedido={grupo.vigente} /> : null}
         {situacao === 'aprovado' && podeEditar && !grupo?.aberto && !pedidoJaRecebeu(base, obraId, pedido!.numero) ? <View style={ficha.bloco}><Botao rotulo="Abrir revisão para corrigir" variante="secundario" onPress={() => void revisar()} desabilitado={formulario.salvando} /></View> : null}

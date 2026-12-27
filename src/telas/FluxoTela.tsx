@@ -6,6 +6,7 @@ import { formatarDataIso, formatarMoeda, interpretarData } from '@/domain/datas'
 import { podeGerirEmpresas } from '@/domain/empresas'
 import { agruparPorMes, agruparPorObra, contratosNoFluxo, filtrarFluxo, fluxoFinanceiro, periodoDoAtalho, SEM_OBRA, totaisDoFluxo, type GrupoDoFluxo, type ItemDoFluxo, type SituacaoDoFluxo } from '@/domain/fluxo'
 import { relogioReal } from '@/domain/operacoes'
+import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { CampoData, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { Etiqueta, Filtros, Lista, type Tom } from '@/ui/lista'
@@ -38,6 +39,8 @@ export function FluxoTela() {
   const [obraId, setObraId] = useState('')
   const [visao, setVisao] = useState<Visao>('obra')
   const [abertos, setAbertos] = useState<string[]>([])
+  const daEmpresa = useContaDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
 
@@ -45,7 +48,7 @@ export function FluxoTela() {
   const dataAte = interpretarData(ate)
   const deIso = typeof dataDe === 'string' ? dataDe : ''
   const ateIso = typeof dataAte === 'string' ? dataAte : ''
-  const todos = [...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, usuario.id, hoje)]
+  const todos = [...fluxoFinanceiro(base, hoje), ...contratosNoFluxo(base, usuario.id, hoje)].filter((item) => daEmpresa(item.obraId))
   const itens = filtrarFluxo(todos, { obraId, de: deIso, ate: ateIso })
   const totais = totaisDoFluxo(itens)
   const grupos = visao === 'obra' ? agruparPorObra(itens) : agruparPorMes(itens)
@@ -62,7 +65,7 @@ export function FluxoTela() {
   const alternar = (chave: string) => setAbertos((lista) => (lista.includes(chave) ? lista.filter((item) => item !== chave) : [...lista, chave]))
 
   return (
-    <Tela titulo="Fluxo de caixa" subtitulo="Obras e empresa" tituloMenor subtituloDiscreto compacto={false} filete>
+    <Tela titulo="Fluxo de caixa" subtitulo={[empresa, 'Obras e empresa'].filter(Boolean).join(' · ')} tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 10 }}>
         <Filtros
           valor={atalho}

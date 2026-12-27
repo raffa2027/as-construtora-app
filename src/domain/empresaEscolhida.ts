@@ -47,3 +47,13 @@ export function obrasDaEmpresa(base: Base, obras: Obra[], escolha: string): Obra
   const valida = escolhaValida(base, escolha)
   return valida ? obras.filter((obra) => grupoDaObra(base, obra) === valida) : obras
 }
+
+/**
+ * Filtro do financeiro: a conta é da empresa escolhida? O que não é de obra (despesa administrativa) ainda não tem
+ * empresa e aparece em todas.
+ */
+export function contaDaEmpresa(base: Base, escolha: string): (obraId: string | null | undefined) => boolean {
+  const daEscolha = new Set(obrasDaEmpresa(base, base.obras, escolha).map((obra) => obra.id))
+  const deOutra = new Set(base.obras.filter((obra) => !daEscolha.has(obra.id)).map((obra) => obra.id))
+  return (obraId) => !obraId || !deOutra.has(obraId)
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
 import type { Empresa, Obra } from '@/domain/tipos'
 
 const empresa = (id: string, tipo: Empresa['tipo'], nomeAbreviado?: string): Empresa => ({ id, tipo, razaoSocial: id, nomeAbreviado, cnpj: '', contas: [] })
@@ -25,5 +25,11 @@ describe('empresa em que se trabalha', () => {
     expect(escolhaValida(so, '')).toBe('construtora')
     expect(obrasDaEmpresa(so, so.obras, '').map((item) => item.id)).toEqual(['sem'])
     expect(obrasDaEmpresa({ empresas: [], obras }, obras, '')).toHaveLength(5)
+  })
+
+  it('no financeiro, cada empresa vê as contas das suas obras; a despesa sem obra aparece em todas', () => {
+    const daSpe = contaDaEmpresa({ empresas, obras }, 'spe1')
+    expect([daSpe('a'), daSpe('ret'), daSpe('b'), daSpe(null), daSpe('')]).toEqual([true, false, false, true, true])
+    expect(contaDaEmpresa({ empresas, obras }, 'matriz')('ret')).toBe(true)
   })
 })

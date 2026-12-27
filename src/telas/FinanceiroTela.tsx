@@ -10,6 +10,7 @@ import { daObra, linhasDoFinanceiro, resumoDoFinanceiro, type AbaFinanceiro, typ
 import { relogioReal } from '@/domain/operacoes'
 import { receberParcelaDoExtra } from '@/domain/vendas'
 import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
+import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { abrirUnidadeNaVenda } from '@/telas/VendasTelas'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -42,10 +43,12 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   // O em aberto começa sem limite de datas; o pago e o recebido, no ano, para não acumular.
   const periodoAberto = usePeriodo(hoje, 'tudo')
   const periodoFeito = usePeriodo(hoje, 'ano')
+  const daEmpresa = useContaDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
   if (!base || !usuario) return null
   if (!podeGerirCategorias(base, usuario.id)) return <SemPermissao />
 
-  const linhas = linhasDoFinanceiro(base, usuario.id, hoje)
+  const linhas = linhasDoFinanceiro(base, usuario.id, hoje).filter((item) => daEmpresa(item.obraId))
   const resumo = resumoDoFinanceiro(linhas, obra, periodoFeito.dentro)[lado]
   const emAberto = aba === 'pagar' || aba === 'receber'
   const periodo = emAberto ? periodoAberto : periodoFeito
@@ -154,7 +157,7 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
         <View style={largo ? { width: 260 } : null}>
           <Seletor
             compacto rotulo="Obra" valor={obra || null} permitirVazio rotuloVazio={lado === 'pagar' ? 'Todas e a empresa' : 'Todas as obras'} comBusca onChange={(valor) => setObra(valor ?? '')}
-            opcoes={[...(lado === 'pagar' ? [{ valor: 'empresa', rotulo: 'Empresa' }] : []), ...base.obras.map((item) => ({ valor: item.id, rotulo: obraSemGritar(item.id) ?? item.nome }))]}
+            opcoes={[...(lado === 'pagar' ? [{ valor: 'empresa', rotulo: 'Empresa' }] : []), ...base.obras.filter((item) => daEmpresa(item.id)).map((item) => ({ valor: item.id, rotulo: obraSemGritar(item.id) ?? item.nome }))]}
           />
         </View>
         <View style={largo ? { flex: 1 } : null}><Campo rotulo="Buscar por nome ou descrição" valor={busca} onChange={setBusca} /></View>
@@ -256,7 +259,7 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   )
 
   return (
-    <Tela titulo={lado === 'pagar' ? 'Contas a pagar' : 'Contas a receber'} subtitulo={lado === 'pagar' ? 'Obras e empresa' : 'Vendas'} tituloMenor subtituloDiscreto compacto={false} filete larga>
+    <Tela titulo={lado === 'pagar' ? 'Contas a pagar' : 'Contas a receber'} subtitulo={[empresa, lado === 'pagar' ? 'Obras e empresa' : 'Vendas'].filter(Boolean).join(' · ')} tituloMenor subtituloDiscreto compacto={false} filete larga>
       <View style={largo ? { flexDirection: 'row', alignItems: 'flex-start', gap: 12 } : { gap: 8 }}>
         {quadro}
         {lista}

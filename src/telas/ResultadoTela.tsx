@@ -7,6 +7,7 @@ import { hojeLocal } from '@/telas/hoje'
 import { resultadoEmHtml } from '@/domain/relatorioResultado'
 import { resultadoCompleto, type CenarioDoResultado, type ResultadoCompleto, type ResultadoDaUnidade } from '@/domain/resultado'
 import { obraConcluida } from '@/domain/tipos'
+import { useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { QuadroDoPainel } from '@/ui/painelDaObra'
@@ -27,9 +28,11 @@ export function ResultadoTela() {
   const { base, usuario } = formulario
   const [obraId, setObraId] = useState('')
   const [abertas, setAbertas] = useState<string[]>([])
+  const daEmpresa = useContaDaEmpresa()
+  const empresa = useNomeDaEmpresaEscolhida()
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
-  const obras = base.obras.filter(obraConcluida)
+  const obras = base.obras.filter((item) => obraConcluida(item) && daEmpresa(item.id))
   const escolhida = obras.find((item) => item.id === obraId) ?? obras[0]
   const completo = escolhida ? resultadoCompleto(base, escolhida.id) : null
   const gerarPdf = async () => {
@@ -40,7 +43,7 @@ export function ResultadoTela() {
   const alternar = (id: string) => setAbertas((lista) => (lista.includes(id) ? lista.filter((item) => item !== id) : [...lista, id]))
 
   return (
-    <Tela titulo="Resultado das obras" subtitulo="Obras concluídas" tituloMenor subtituloDiscreto compacto={false} filete>
+    <Tela titulo="Resultado das obras" subtitulo={[empresa, 'Obras concluídas'].filter(Boolean).join(' · ')} tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="alerta" texto={formulario.erro} /> : null}
         {obras.length === 0 ? <Faixa texto="Nenhuma obra concluída." /> : (

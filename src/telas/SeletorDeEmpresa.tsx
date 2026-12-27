@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, obrasDaEmpresa, opcoesDeEmpresa } from '@/domain/empresaEscolhida'
 import type { Obra, Usuario } from '@/domain/tipos'
 import { escolherEmpresaDeTrabalho, useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { useSessao } from '@/estado/sessao'
@@ -24,6 +24,13 @@ export function useNomeDaEmpresaEscolhida(): string {
   if (!base || !usuario?.administradorGeral) return ''
   const valida = escolhaValida(base, escolha)
   return opcoesDeEmpresa(base).find((item) => item.valor === valida)?.nome ?? ''
+}
+
+/** Para as telas do financeiro: diz se a conta de uma obra é da empresa escolhida. */
+export function useContaDaEmpresa(): (obraId: string | null | undefined) => boolean {
+  const { base, usuario } = useSessao()
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  return base && usuario?.administradorGeral ? contaDaEmpresa(base, escolha) : () => true
 }
 
 /** O botão no cabeçalho escuro, com o nome da empresa. Ao tocar, sobe a lista. Só para o administrador. */

@@ -64,7 +64,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-asset"
     ]
   }
 }

@@ -7,6 +7,7 @@ import { itensDoMenu } from '@/domain/menu'
 import { pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { ObrasConcluidas, ObrasEmAndamento } from '@/telas/AndamentoTelas'
+import { SeletorDeEmpresa } from '@/telas/SeletorDeEmpresa'
 import { hojeLocal } from '@/telas/hoje'
 import { Faixa, Tela } from '@/ui/componentes'
 import { MenuLateral } from '@/ui/menuLateral'
@@ -47,6 +48,7 @@ export function InicioTela() {
       }
     >
       {avisoSaida ? <Faixa tom="alerta" texto={avisoSaida} /> : null}
+      {verObras ? <SeletorDeEmpresa /> : null}
       {verObras ? <ObrasEmAndamento /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu ao lado." />}
       {verObras ? <ObrasConcluidas /> : null}
     </Tela>

@@ -16,6 +16,7 @@ import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
 import { QuadroDeVendas } from '@/telas/QuadroDeVendas'
+import { useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { Faixa, Tela } from '@/ui/componentes'
 import { ficha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA, type Tom } from '@/ui/lista'
@@ -27,8 +28,9 @@ import { tema, tipografia } from '@/ui/tema'
 export function ObrasEmAndamento() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
+  const daEmpresa = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
   if (!base || !usuario || !perfil) return null
-  const obras = ordenarEmAndamento(obrasVisiveis(base, usuario, perfil))
+  const obras = ordenarEmAndamento(daEmpresa)
   const hoje = hojeLocal()
   return (
     <View style={{ gap: 8 }}>
@@ -86,8 +88,9 @@ export function ObrasConcluidas() {
   const { base, usuario, perfil } = useSessao()
   const router = useRouter()
   const [aberta, setAberta] = useState(false)
+  const daEmpresa = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
   if (!base || !usuario || !perfil) return null
-  const obras = obrasConcluidas(obrasVisiveis(base, usuario, perfil))
+  const obras = obrasConcluidas(daEmpresa)
   if (obras.length === 0) return null
   return (
     <View style={{ gap: 8 }}>

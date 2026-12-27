@@ -17,6 +17,7 @@ import { formatarCep, formatarCnpj, nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { BaseDados, Obra, RegimeDaObra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
+import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { Botao, Campo, CampoData, CampoDecimal, CampoValor, Faixa, Interruptor, Seletor, SemPermissao, Selo, Tela, Vazio } from '@/ui/componentes'
 import { DadoDaFicha, ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta, STATUS_DA_OBRA } from '@/ui/lista'
@@ -105,8 +106,11 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
   const obra = base?.obras.find((item) => item.id === obraId)
   const [entrada, setEntrada] = useState<EntradaObra>(() => entradaDaObra(obra, base?.usuarios ?? []))
   // Só na obra nova: o regime e a empresa que vende, para já sair cadastrado. Depois se altera na ficha da obra.
-  const [regime, setRegime] = useState<RegimeDaObra | null>(null)
-  const [empresaId, setEmpresaId] = useState<string | null>(null)
+  // Trabalhando em uma SPE, a obra nova já nasce nela.
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
+  const speEscolhida = !obraId && usuario?.administradorGeral ? base?.empresas.find((item) => item.id === escolha && item.tipo === 'SPE') : undefined
+  const [regime, setRegime] = useState<RegimeDaObra | null>(speEscolhida ? 'spe' : null)
+  const [empresaId, setEmpresaId] = useState<string | null>(speEscolhida?.id ?? null)
   if (!base || !usuario || !perfil) return null
   if (obraId && !obra) return <Tela titulo="Obra"><Faixa tom="erro" texto="Obra não encontrada." /></Tela>
   const permitido = obraId ? podeEditarObra(base, usuario, perfil, obraId) : podeCriarObra(usuario, perfil, base)

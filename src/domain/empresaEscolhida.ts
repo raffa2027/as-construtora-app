@@ -67,6 +67,19 @@ export function identificacaoDaCompra(base: Pick<BaseDados, 'empresas'>, obra: O
 }
 
 /**
+ * O cadastro visto de dentro da empresa escolhida: na SPE, só ela; na construtora, ela, as filiais do RET
+ * e o que não está no botão (inativa sem obra), para não ficar sem acesso.
+ */
+export function empresasDoCadastro(base: Base, escolha: string): { empresas: Empresa[]; podeIncluir: boolean } {
+  const valida = escolhaValida(base, escolha)
+  const escolhida = base.empresas.find((item) => item.id === valida)
+  if (!valida) return { empresas: base.empresas, podeIncluir: true }
+  if (escolhida?.tipo === 'SPE') return { empresas: [escolhida], podeIncluir: false }
+  const noBotao = new Set(opcoesDeEmpresa(base).map((item) => item.valor))
+  return { empresas: base.empresas.filter((item) => item.id === valida || item.tipo === 'FILIAL_RET' || !noBotao.has(item.id)), podeIncluir: true }
+}
+
+/**
  * Filtro do financeiro: a conta é de uma obra da empresa escolhida? O que não é de obra passa: já vem separado por
  * `semAdministrativoDeOutraEmpresa`.
  */

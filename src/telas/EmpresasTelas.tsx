@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirMatrizDaObra, empresasAtivas, LIMITE_DO_NOME_ABREVIADO, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { empresasDoCadastro } from '@/domain/empresaEscolhida'
+import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
@@ -27,6 +29,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
   const formulario = useFormulario()
   const router = useRouter()
   const { base, usuario } = formulario
+  const escolha = useEmpresaEscolhida(usuario?.id ?? '')
   const [edicao, setEdicao] = useState<string | null>(novaDoTipo ? 'nova' : null)
   const [tipo, setTipo] = useState<TipoDeEmpresa>(novaDoTipo ?? 'SPE')
   const [razao, setRazao] = useState('')
@@ -38,6 +41,8 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
   const [partes, setPartes] = useState<string[]>(novaDoTipo ? ['empresa', 'endereco', 'contas'] : [])
   if (!base || !usuario) return null
   if (!podeGerirEmpresas(base, usuario.id)) return <SemPermissao />
+
+  const { empresas, podeIncluir } = empresasDoCadastro(base, escolha)
 
   function abrir(id: string | 'nova') {
     const empresa = base!.empresas.find((item) => item.id === id)
@@ -90,8 +95,8 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
         {edicao === null ? (
           <>
-            <Text style={estilos.detalhe}>A construtora, as SPEs e as filiais do RET, com as contas onde caem os recebimentos.</Text>
-            <Botao rotulo="Nova empresa" onPress={() => abrir('nova')} testID="nova-empresa" />
+            <Text style={estilos.detalhe}>{podeIncluir ? 'A construtora e as filiais do RET, com as contas onde caem os recebimentos. Cada SPE aparece quando é escolhida na tela de início.' : 'Os dados e as contas desta SPE. Para incluir outra empresa, escolha a construtora na tela de início.'}</Text>
+            {podeIncluir ? <Botao rotulo="Nova empresa" onPress={() => abrir('nova')} testID="nova-empresa" /> : null}
           </>
         ) : (
           <>
@@ -144,7 +149,7 @@ export function EmpresasTela({ novaDoTipo }: { /** Aberta de dentro da obra: já
         )}
         {edicao === null && base.empresas.length === 0 ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : null}
         <View style={{ gap: 8 }}>
-          {(edicao === null ? [...base.empresas] : []).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR')).map((empresa) => (
+          {(edicao === null ? [...empresas] : []).sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, 'pt-BR')).map((empresa) => (
             <View key={empresa.id} style={estilos.item}>
               <View style={estilos.topo}>
                 <Text style={[estilos.nome, { flex: 1 }]}>{empresa.razaoSocial}</Text>

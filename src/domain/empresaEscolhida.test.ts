@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa , identificacaoDaCompra } from '@/domain/empresaEscolhida'
+import { contaDaEmpresa, escolhaValida, semAdministrativoDeOutraEmpresa, obrasDaEmpresa, opcoesDeEmpresa, identificacaoDaCompra, empresasDoCadastro } from '@/domain/empresaEscolhida'
 import type { Empresa, Obra } from '@/domain/tipos'
 
 const empresa = (id: string, tipo: Empresa['tipo'], nomeAbreviado?: string): Empresa => ({ id, tipo, razaoSocial: id, nomeAbreviado, cnpj: '', contas: [] })
@@ -50,5 +50,18 @@ describe('identificação da compra', () => {
     expect(identificacaoDaCompra(base, obra('Fenelon'), false)).toEqual(['SPE · Fenelon'])
     expect(identificacaoDaCompra(base, obra('Filial'), false)).toEqual(['Filial RET · Filial', 'Compra pela matriz · Matriz'])
     expect(identificacaoDaCompra(base, obra(), false)).toEqual([])
+  })
+})
+
+describe('cadastro de empresas visto pela escolha', () => {
+  const empresa = (id: string, tipo: string, extra = {}) => ({ id, tipo, razaoSocial: id, cnpj: '', contas: [], ...extra })
+  const base = { empresas: [empresa('matriz', 'CONSTRUTORA'), empresa('spe', 'SPE'), empresa('filial', 'FILIAL_RET'), empresa('velha', 'SPE', { inativa: true })], obras: [] } as unknown as Parameters<typeof empresasDoCadastro>[0]
+
+  it('na SPE só ela, sem incluir outra', () => {
+    const visto = empresasDoCadastro(base, 'spe')
+    expect([visto.empresas.map((item) => item.id), visto.podeIncluir]).toEqual([['spe'], false])
+  })
+  it('na construtora, ela, as filiais e a inativa que não está no botão', () => {
+    expect(empresasDoCadastro(base, 'matriz').empresas.map((item) => item.id)).toEqual(['matriz', 'filial', 'velha'])
   })
 })

@@ -13,7 +13,7 @@ import { apagarMensagem, conversaDaChave, enviarMensagem, marcarComoLida, mensag
 import { relogioReal } from '@/domain/operacoes'
 import { semGritar } from '@/domain/nomes'
 import type { AnexoRecebimento, ArquivoRevisao, BaseDados, ImagemGuardada, MensagemConversa } from '@/domain/tipos'
-import { EscolherAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
+import { EscolherAnexo, CartaoDeAnexo, LinhaDeAnexo } from '@/telas/RecebimentosTelas'
 import { descartarDaFila, enviarPelaFila, useFilaDeMensagens } from '@/telas/filaDeMensagens'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Faixa, SemPermissao } from '@/ui/componentes'
@@ -196,7 +196,7 @@ function Balao({ vista, minha, cor, mostrarNome, autor, obraId, podeApagar, aoAp
                 ? <Miniatura key={anexo.id} anexo={anexo} onPress={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
                 : anexo.mime.startsWith('audio/')
                   ? <BalaoDeAudio key={anexo.id} anexo={anexo} />
-                  : <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
+                  : <CartaoDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obraId}/conversas/anexo/${anexo.id}`)} />
             ))}
             {vista.texto ? <Text style={estilos.texto}>{vista.texto}</Text> : null}
           </>

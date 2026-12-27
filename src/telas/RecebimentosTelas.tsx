@@ -6,6 +6,8 @@ import { Platform, Pressable, View, useWindowDimensions } from 'react-native'
 import { arquivoPodeSerAberto, guardarArquivo, visualizarArquivo } from '@/dados/arquivos'
 import type { Visualizacao } from '@/dados/arquivosComum'
 import { escolherFotos } from '@/dados/fotos'
+import { tipoDeArquivo } from '@/domain/tipoDeArquivo'
+import { IconeDeArquivo } from '@/ui/IconeDeArquivo'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { gruposDePedidos, itensComDesconto, podeConsultarCompras, tituloDoPedido } from '@/domain/pedidos'
@@ -72,11 +74,25 @@ export function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arqui
   )
 }
 
+/** O anexo como cartão, para a conversa: o balão se ajusta ao conteúdo, então a largura é fixa. */
+export function CartaoDeAnexo({ anexo, onAbrir }: { anexo: ArquivoRevisao; onAbrir: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${anexo.nomeArquivo}`} onPress={onAbrir} style={estilos.cartao}>
+      <IconeDeArquivo nome={anexo.nomeArquivo} mime={anexo.mime} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={estilos.nomeItem} numberOfLines={1}>{anexo.nomeArquivo}</Text>
+        <Text style={estilos.rotuloAnexo}>{[tipoDeArquivo(anexo.nomeArquivo, anexo.mime).nome, tamanho(anexo.tamanho)].filter(Boolean).join(' · ')}</Text>
+      </View>
+    </Pressable>
+  )
+}
+
 export function LinhaDeAnexo({ anexo, onAbrir, onRemover }: { anexo: ArquivoRevisao & { id?: string }; onAbrir?: () => void; onRemover?: () => void }) {
   return (
     <View style={estilos.linha}>
+      <IconeDeArquivo nome={anexo.nomeArquivo} mime={anexo.mime} />
       <Text style={[estilos.nomeItem, { flex: 1 }]} numberOfLines={1}>
-        <Text style={estilos.rotuloAnexo}>Anexo: </Text>{anexo.nomeArquivo}{anexo.tamanho ? ` · ${tamanho(anexo.tamanho)}` : ''}
+        {anexo.nomeArquivo}{anexo.tamanho ? ` · ${tamanho(anexo.tamanho)}` : ''}
       </Text>
       {onAbrir ? <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ou enviar ${anexo.nomeArquivo}`} hitSlop={8} onPress={onAbrir}><Text style={estilos.link}>Abrir ou enviar</Text></Pressable> : null}
       {onRemover ? <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${anexo.nomeArquivo}`} hitSlop={8} onPress={onRemover}><Text style={estilos.remover}>Remover</Text></Pressable> : null}
@@ -452,6 +468,7 @@ const estilos = estilosDoTema(() => ({
   detalhe: { ...tipografia.texto, color: tema.apagado, fontSize: 13, lineHeight: 18 },
   entrega: { borderBottomWidth: 3, borderBottomColor: tema.fio },
   remover: { ...tipografia.titulo, color: tema.perigo, fontSize: 14 },
+  cartao: { width: 220, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 8, backgroundColor: tema.papel, paddingHorizontal: 8, paddingVertical: 8 },
   rotuloAnexo: { ...tipografia.titulo, color: tema.apagado, fontSize: 13 },
   link: { ...tipografia.titulo, color: tema.tinta, fontSize: 14, textDecorationLine: 'underline' },
 }))

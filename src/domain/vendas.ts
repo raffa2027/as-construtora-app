@@ -1,6 +1,6 @@
 import { categoriasDeVendaGerais } from '@/domain/custosDeVenda'
 import { chaveDaAtividade } from '@/domain/atividades'
-import { configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
+import { empresaQueMovimenta, configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
 import { salvarDespesa } from '@/domain/despesas'
 import { anotarGuiaDaVistoria } from '@/domain/vistoriaPaga'
@@ -385,11 +385,11 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   return { ok: true, id: venda.id, base: trocarVenda(base, nova) }
 }
 
-/** A conta da empresa que vende a obra onde o dinheiro caiu. Vazia (sem conta) é aceito; conta que não é da empresa da obra, não. */
+/** A conta, da empresa que recebe pela obra (na filial do RET, a matriz), onde o dinheiro caiu. Vazia (sem conta) é aceito; conta que não é da empresa da obra, não. */
 function contaDoRecebimento(base: BaseDados, venda: VendaUnidade, contaId: string | null): Pick<VendaUnidade, 'recebidoContaId' | 'recebidoConta'> | string {
   if (!contaId) return { recebidoContaId: null, recebidoConta: '' }
   const obra = base.obras.find((item) => item.id === venda.obraId)
-  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  const empresa = empresaQueMovimenta(base, obra)
   const conta = empresa?.contas.find((item) => item.id === contaId)
   if (!empresa || !conta) return 'Escolha uma conta da empresa responsável por esta obra.'
   return { recebidoContaId: conta.id, recebidoConta: `${empresa.razaoSocial} · ${rotuloDaConta(conta)}` }

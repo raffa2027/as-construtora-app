@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { formatarDataIso, formatarMoeda, formatarNumero, interpretarData, interpretarNumero, mascararValor } from '@/domain/datas'
-import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
+import { configuracaoDeVendas, credorPadraoDoExtra, descricaoDoBanco, empresaQueMovimenta, empresasAtivas, etapasAtivas, nomeDaEmpresa, rotuloDaConta, rotuloDaContaParaEscolher } from '@/domain/empresas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
 import { relogioReal } from '@/domain/operacoes'
@@ -618,7 +618,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   const [opcaoComissao, setOpcaoComissao] = useState<'cancelar' | 'adiantamento' | null>(null)
   const [contaRecebida, setContaRecebida] = useState<string | null>(null)
   const [comprovanteRecebido, setComprovanteRecebido] = useState<ArquivoRevisao[]>([])
-  const empresaDaObra = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
+  const empresaDaObra = empresaQueMovimenta(base, obra)
   const contasDaEmpresa = empresaDaObra?.contas ?? []
   const [cliente, setCliente] = useState<EntradaCliente>(() => entradaDoComprador(venda?.cliente))
   const [segundo, setSegundo] = useState<EntradaCliente | null>(() => (venda?.segundoComprador ? entradaDoComprador(venda.segundoComprador) : null))

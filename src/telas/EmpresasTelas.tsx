@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
+import { configuracaoDeVendas, ETAPAS_OBRIGATORIAS, HONORARIOS_PADRAO, definirEmpresaAtiva, definirEmpresaDaObra, definirMatrizDaObra, empresasAtivas, excluirEmpresa, nomeDaEmpresa, podeGerirEmpresas, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa, type EntradaConta } from '@/domain/empresas'
 import { formatarNumero, interpretarNumero } from '@/domain/datas'
 import { relogioReal } from '@/domain/operacoes'
 import { MARCADORES_DO_CONTRATO, MODELO_PADRAO_DO_CONTRATO } from '@/domain/contratoDivida'
@@ -287,6 +287,31 @@ export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
           />
         )}
         <Text style={ficha.detalhe}>Vem como credor padrão do valor extra do cliente. Cadastre as empresas no menu Financeiro &gt; Empresas e contas.</Text>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+      </View>
+    </View>
+  )
+}
+
+/** Na obra com filial do RET: qual construtora é a matriz, que compra e recebe. Só pergunta quando não há uma única. */
+export function MatrizDaObra({ obra }: { obra: Obra }) {
+  const formulario = useFormulario()
+  const { base, usuario } = formulario
+  if (!base || !usuario || !podeGerirEmpresas(base, usuario.id)) return null
+  if (base.empresas.find((item) => item.id === obra.empresaDeVendasId)?.tipo !== 'FILIAL_RET') return null
+  const construtoras = empresasAtivas(base).filter((item) => item.tipo === 'CONSTRUTORA')
+  if (construtoras.length === 1) return null
+  return (
+    <View>
+      <SecaoDaFicha titulo="Matriz que compra e recebe" />
+      <View style={ficha.bloco}>
+        {construtoras.length === 0 ? <Faixa texto="Cadastre a matriz como Construtora em Empresas e contas." /> : (
+          <Seletor
+            rotulo="Matriz" valor={obra.matrizId ?? null} permitirVazio rotuloVazio="Escolher"
+            opcoes={construtoras.map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))}
+            onChange={(valor) => void formulario.executar(definirMatrizDaObra(base, usuario.id, obra.id, valor), 'ficar')}
+          />
+        )}
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       </View>
     </View>

@@ -125,6 +125,8 @@ export type Obra = {
   estrutura: EstruturaObra
   /** Empresa que vende e recebe as vendas desta obra (a construtora ou a SPE). Vem como credor padrão do valor extra do cliente. Só o administrador define. */
   empresaDeVendasId?: string | null
+  /** Só na filial do RET com mais de uma construtora cadastrada: qual é a matriz que compra e recebe. */
+  matrizId?: string | null
 }
 
 /** Matrícula do imóvel no cartório (id = id da unidade). Só o administrador registra; vai para o contrato. */

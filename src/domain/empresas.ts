@@ -102,7 +102,7 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
 
 /** Onde a empresa está em uso: obras que vendem por ela e valores extras que a têm como credor. */
 export function usoDaEmpresa(base: Pick<BaseDados, 'obras' | 'vendasUnidade'>, empresaId: string): number {
-  return base.obras.filter((item) => item.empresaDeVendasId === empresaId).length + base.vendasUnidade.filter((item) => item.extraDoCliente?.credorId === empresaId).length
+  return base.obras.filter((item) => item.empresaDeVendasId === empresaId || item.matrizId === empresaId).length + base.vendasUnidade.filter((item) => item.extraDoCliente?.credorId === empresaId).length
 }
 
 export function definirEmpresaAtiva(base: BaseDados, autorId: string, empresaId: string, ativa: boolean): Resultado {
@@ -138,16 +138,27 @@ export const etapasAtivas = (base: Pick<BaseDados, 'configuracoesVendas'>): Chav
 }
 
 /**
- * Quem aparece como credor do valor extra quando ninguém escolheu. Filial do RET vive sob o CNPJ da construtora e a conta é a mesma:
- * o credor padrão é a construtora (se houver uma só). SPE e as demais: a própria empresa da obra; o administrador troca no cartão do valor extra.
+ * A empresa que compra o material e recebe o dinheiro da obra. É a responsável pela obra, menos na filial do RET:
+ * lá a filial só registra o CNPJ, e quem compra e recebe é a matriz (a construtora). Vazio quando não dá para saber qual é.
  */
-export function credorPadraoDoExtra(base: Pick<BaseDados, 'empresas'>, obra: { empresaDeVendasId?: string | null }): string | null {
-  const daObra = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
-  if (daObra?.tipo === 'FILIAL_RET') {
-    const construtoras = base.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa)
-    if (construtoras.length === 1) return construtoras[0]!.id
-  }
-  return obra.empresaDeVendasId ?? null
+export function empresaQueMovimenta(base: Pick<BaseDados, 'empresas'>, obra: Pick<Obra, 'empresaDeVendasId' | 'matrizId'> | undefined): Empresa | null {
+  const daObra = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  if (daObra?.tipo !== 'FILIAL_RET') return daObra ?? null
+  const construtoras = base.empresas.filter((item) => item.tipo === 'CONSTRUTORA' && !item.inativa)
+  return construtoras.find((item) => item.id === obra?.matrizId) ?? (construtoras.length === 1 ? construtoras[0]! : null)
+}
+
+/** Quem aparece como credor do valor extra quando ninguém escolheu: quem recebe o dinheiro da obra. */
+export function credorPadraoDoExtra(base: Pick<BaseDados, 'empresas'>, obra: Pick<Obra, 'empresaDeVendasId' | 'matrizId'>): string | null {
+  return empresaQueMovimenta(base, obra)?.id ?? obra.empresaDeVendasId ?? null
+}
+
+/** Qual construtora é a matriz desta obra. Só o administrador; usado quando há mais de uma. */
+export function definirMatrizDaObra(base: BaseDados, autorId: string, obraId: string, empresaId: string | null): Resultado {
+  if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
+  if (!base.obras.some((item) => item.id === obraId)) return { ok: false, erro: 'Obra não encontrada.' }
+  if (empresaId && !base.empresas.some((item) => item.id === empresaId && item.tipo === 'CONSTRUTORA' && !item.inativa)) return { ok: false, erro: 'Escolha uma construtora ativa.' }
+  return { ok: true, id: obraId, base: { ...base, obras: base.obras.map((item) => (item.id === obraId ? { ...item, matrizId: empresaId } : item)) } }
 }
 
 export const HONORARIOS_PADRAO = 20

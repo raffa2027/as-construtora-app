@@ -382,6 +382,7 @@ function lerObra(base: BaseDados, entrada: EntradaObra, atual?: Obra): { erros: 
       ...(atual?.contasAPagarDoEngenheiro ? { contasAPagarDoEngenheiro: atual.contasAPagarDoEngenheiro } : {}),
       ...(atual?.limiteMensalEngenheiro !== undefined ? { limiteMensalEngenheiro: atual.limiteMensalEngenheiro } : {}),
       ...(atual?.empresaDeVendasId !== undefined ? { empresaDeVendasId: atual.empresaDeVendasId } : {}),
+      ...(atual?.matrizId !== undefined ? { matrizId: atual.matrizId } : {}),
       campos,
       estrutura: estruturaLida.ok ? estruturaLida.estrutura : estruturaVazia(),
     },

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { criarBaseInicial } from '@/dados/seed'
-import {
+import { empresaQueMovimenta,
   configuracaoDeVendas, definirEmpresaAtiva, enderecoDaEmpresa, definirEmpresaDaObra, empresasAtivas, rotuloDaContaParaEscolher, excluirEmpresa, rotuloDaConta, salvarConfiguracaoDeVendas, salvarEmpresa, usoDaEmpresa,
   comarcaDaObra, credorPadraoDoExtra, honorariosDoContrato,
 } from '@/domain/empresas'
 import { atualizarObra } from '@/domain/operacoes'
 import type { EntradaEmpresa } from '@/domain/empresas'
-import type { Relogio } from '@/domain/tipos'
+import type { Empresa, Relogio } from '@/domain/tipos'
 
 let n = 0
 const relogio: Relogio = { novoId: () => `id-${++n}`, agora: () => '2026-12-10T12:00:00.000Z' }
@@ -139,5 +139,22 @@ describe('endereço e vínculo', () => {
     })
     if (!editada.ok) throw new Error(editada.erro)
     expect(editada.base.obras[0]).toMatchObject({ empresaDeVendasId: r.id, quadra: 'C-8', lote: '36', cep: '72800000' })
+  })
+})
+
+describe('quem compra e recebe pela obra', () => {
+  const empresa = (id: string, tipo: Empresa['tipo']): Empresa => ({ id, tipo, razaoSocial: id, cnpj: '', contas: [] })
+  const obra = (empresaDeVendasId: string, matrizId?: string) => ({ empresaDeVendasId, matrizId })
+
+  it('na filial do RET é a matriz; nas demais, a própria empresa da obra', () => {
+    const base = { empresas: [empresa('matriz', 'CONSTRUTORA'), empresa('filial', 'FILIAL_RET'), empresa('spe', 'SPE')] }
+    expect(empresaQueMovimenta(base, obra('filial'))?.id).toBe('matriz')
+    expect(empresaQueMovimenta(base, obra('spe'))?.id).toBe('spe')
+  })
+
+  it('com duas construtoras vale a escolhida; sem escolha, nenhuma', () => {
+    const base = { empresas: [empresa('a', 'CONSTRUTORA'), empresa('b', 'CONSTRUTORA'), empresa('filial', 'FILIAL_RET')] }
+    expect(empresaQueMovimenta(base, obra('filial'))).toBeNull()
+    expect(empresaQueMovimenta(base, obra('filial', 'b'))?.id).toBe('b')
   })
 })

@@ -19,6 +19,7 @@ import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
 import { gerarPdf } from '@/dados/pdf'
+import { empresaQueMovimenta } from '@/domain/empresas'
 import { htmlDoPedido } from '@/domain/pedidoDocumento'
 import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { hojeLocal } from '@/telas/hoje'
@@ -122,10 +123,10 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
   )
 }
 
-/** A empresa que está comprando: a responsável pela obra. Só aparece para quem pode ler o cadastro de empresas. */
+/** A empresa que está comprando: a responsável pela obra ou, na filial do RET, a matriz. Só aparece para quem pode ler o cadastro de empresas. */
 function CompradorDoPedido({ base, obraId, admin }: { base: BaseDados; obraId: string; admin: boolean }) {
   const obra = base.obras.find((item) => item.id === obraId)
-  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  const empresa = empresaQueMovimenta(base, obra)
   if (!empresa && !admin) return null
   const endereco = empresa ? [[empresa.logradouro, empresa.numero].filter(Boolean).join(', '), empresa.bairro, [empresa.cidade, empresa.uf].filter(Boolean).join(' - '), empresa.cep ? `CEP ${formatarCep(empresa.cep)}` : ''].filter(Boolean).join(' · ') : ''
   return (
@@ -137,7 +138,7 @@ function CompradorDoPedido({ base, obraId, admin }: { base: BaseDados; obraId: s
           <Text style={ficha.detalhe}>{`CNPJ ${formatarCnpj(empresa.cnpj)}`}</Text>
           {endereco ? <Text style={ficha.detalhe}>{endereco}</Text> : null}
         </>
-      ) : <Text style={ficha.detalhe}>Informe a empresa responsável nos dados da obra para o pedido sair com o CNPJ.</Text>}
+      ) : <Text style={ficha.detalhe}>{obra?.empresaDeVendasId ? 'A compra sai pela matriz. Cadastre-a como Construtora em Empresas e contas e, havendo mais de uma, escolha nos dados da obra.' : 'Informe a empresa responsável nos dados da obra para o pedido sair com o CNPJ.'}</Text>}
     </View>
   )
 }
@@ -147,7 +148,7 @@ function PdfDoPedido({ base, pedido }: { base: BaseDados; pedido: PedidoCompra }
   const [gerando, setGerando] = useState(false)
   const [erro, setErro] = useState('')
   const obra = base.obras.find((item) => item.id === pedido.obraId)
-  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  const empresa = empresaQueMovimenta(base, obra)
   if (!obra || !empresa) return null
   async function gerar() {
     setErro('')

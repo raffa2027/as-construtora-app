@@ -1,7 +1,7 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
-import { EmpresaDeVendasDaObra } from '@/telas/EmpresasTelas'
+import { EmpresaDeVendasDaObra, MatrizDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
 import { useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
@@ -326,6 +326,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
         {dados.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
         {obra.observacoes ? <View style={ficha.bloco}><Text style={ficha.texto}>{obra.observacoes}</Text></View> : null}
         {usuario.administradorGeral ? <RegimeEcnpjDaObra obra={obra} abrirEncerramento={abrirEncerramentoDoCnpj} /> : null}
+        {usuario.administradorGeral ? <MatrizDaObra obra={obra} /> : null}
         {usuario.administradorGeral && !dadosFiscaisDaObra(base, obra.id)?.regime ? <EmpresaDeVendasDaObra obra={obra} /> : null}
         {verUnidades ? (
           <>

@@ -70,6 +70,14 @@ describe('laudo da unidade', () => {
     expect(situacaoDoLaudo(salvo, '2027-05-16')).toBe('vencido')
     expect(situacaoDoLaudo(undefined, '2026-12-17')).toBe('sem_laudo')
   })
+  it('guarda o valor do laudo e recusa valor zerado', () => {
+    const { base, eng } = cenario()
+    const r = salvarLaudo(base, eng, 'u1', laudo({ valor: 190000 }), relogio)
+    if (!r.ok) throw new Error(r.erro)
+    expect(r.base.laudosUnidade.find((item) => item.unidadeId === 'u1')?.valor).toBe(190000)
+    expect(salvarLaudo(base, eng, 'u1', laudo({ valor: 0 }), relogio).ok).toBe(false)
+  })
+
   it('confere a ordem das datas e sempre calcula a validade em seis meses', () => {
     const { base, eng } = cenario()
     expect(salvarLaudo(base, eng, 'u1', laudo({ vistoriaEm: '01/10/2026' }), relogio).ok).toBe(false)

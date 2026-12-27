@@ -165,6 +165,8 @@ export type EntradaLaudo = {
   acompanhouNome: string
   /** A validade não é digitada: o app calcula a data do laudo mais seis meses. */
   laudoEm: string
+  /** Valor do laudo (opcional). */
+  valor?: number | null
   observacao: string
   anexosNovos: ArquivoRevisao[]
 }
@@ -221,12 +223,14 @@ export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string,
   depois(guia ?? solicitada, vistoria, 'vistoriaEm', 'A vistoria não pode ser antes do pedido ou do pagamento.')
   depois(vistoria ?? guia ?? solicitada, laudoEm, 'laudoEm', 'O laudo não pode ser antes da vistoria.')
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise as datas do laudo.', erros }
+  const valor = entrada.valor ?? null
+  if (valor !== null && !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'O valor do laudo precisa ser maior que zero.', erros: { valorLaudo: 'Informe o valor.' } }
   const validadeAte = laudoEm ? somarMeses(laudoEm, MESES_DE_VALIDADE_DO_LAUDO) : null
   const atual = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
   const laudo: LaudoDaUnidade = {
     id: unidadeId, obraId: unidade.obraId, unidadeId,
     vistoriaSolicitadaEm: solicitada, guiaPagaEm: guia, vistoriaEm: vistoria, acompanhouNome: entrada.acompanhouNome.trim(),
-    laudoEm, validadeAte, observacao: entrada.observacao.trim(),
+    laudoEm, validadeAte, valor: valor === null ? null : Math.round(valor * 100) / 100, observacao: entrada.observacao.trim(),
     anexos: [...(atual?.anexos ?? []), ...entrada.anexosNovos.map((arquivo) => novoAnexo(arquivo, autor.usuario, relogio))],
     atualizadoEm: relogio.agora(), atualizadoPorNome: autor.usuario.nome,
   }

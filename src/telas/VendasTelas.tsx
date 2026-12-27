@@ -219,6 +219,11 @@ export function VendaDaUnidade({ obraId, unidadeId }: { obraId: string; unidadeI
 
 const semCifrao = (valor: number) => formatarMoeda(valor).replace(/^R\$\s*/, '')
 
+const valorDigitado = (texto: string): number | null => {
+  const numero = interpretarNumero(texto)
+  return typeof numero === 'number' ? numero : null
+}
+
 /** Uma parte da ficha: o título com o traço e o conteúdo embaixo. */
 function ParteDaFicha({ titulo, direita, children }: { titulo: string; direita?: string; children: ReactNode }) {
   return (
@@ -268,6 +273,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
   const [editando, setEditando] = useState(false)
   const [entrada, setEntrada] = useState<EntradaLaudo>(() => entradaDoLaudo(laudo))
   const atualizar = <K extends keyof EntradaLaudo>(campo: K, valor: EntradaLaudo[K]) => setEntrada((atual) => ({ ...atual, [campo]: valor }))
+  const [valorLaudo, setValorLaudo] = useState('')
   if (!usuario) return null
   const linhas = [
     { titulo: 'Vistoria pedida', valor: laudo?.vistoriaSolicitadaEm },
@@ -284,11 +290,12 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
         <>
           <View>
             {linhas.map((item) => <Informacao key={item.titulo} nome={item.titulo} valor={item.valor ? formatarDataIso(item.valor) : 'Não informado'} falta={!item.valor} />)}
+            <Informacao nome="Valor do laudo" valor={laudo?.valor ? formatarMoeda(laudo.valor) : 'Não informado'} falta={!laudo?.valor} />
             {laudo?.acompanhouNome ? <Informacao nome="Acompanhou" valor={laudo.acompanhouNome} /> : null}
           </View>
           {laudo?.observacao ? <Text style={estilos.detalhe}>{laudo.observacao}</Text> : null}
           {(laudo?.anexos ?? []).map((anexo) => <LinhaDeAnexo key={anexo.id} anexo={anexo} onAbrir={() => router.push(`/andamento/${obra.id}/vendas/anexo/${anexo.id}`)} />)}
-          {podeLancar ? <Botao pequeno rotulo={laudo ? 'Atualizar vistoria e laudo' : 'Registrar vistoria e laudo'} variante="secundario" onPress={() => { setEntrada(entradaDoLaudo(laudo)); setEditando(true) }} testID="editar-laudo" /> : null}
+          {podeLancar ? <Botao pequeno rotulo={laudo ? 'Atualizar vistoria e laudo' : 'Registrar vistoria e laudo'} variante="secundario" onPress={() => { setEntrada(entradaDoLaudo(laudo)); setValorLaudo(laudo?.valor ? valorParaCampo(laudo.valor) : ''); setEditando(true) }} testID="editar-laudo" /> : null}
         </>
       ) : (
         <View style={{ gap: 10 }}>
@@ -298,10 +305,11 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Campo rotulo="Quem da empresa acompanhou" valor={entrada.acompanhouNome} onChange={(v) => atualizar('acompanhouNome', v)} />
           <CampoData rotulo="Laudo emitido em" valor={entrada.laudoEm} onChange={(v) => atualizar('laudoEm', v)} erro={formulario.erros.laudoEm} />
           <Text style={estilos.detalhe}>O laudo vale seis meses a partir da data em que foi emitido. O app calcula a validade.</Text>
+          <CampoValor rotulo="Valor do laudo (R$)" valor={valorLaudo} onChange={setValorLaudo} erro={formulario.erros.valorLaudo} />
           <Campo rotulo="Observação" valor={entrada.observacao} onChange={(v) => atualizar('observacao', v)} multilinha />
           {entrada.anexosNovos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => atualizar('anexosNovos', entrada.anexosNovos.filter((_, j) => j !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => atualizar('anexosNovos', [...entrada.anexosNovos, ...arquivos])} desabilitado={formulario.salvando} />
-          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar vistoria e laudo'} desabilitado={formulario.salvando} testID="salvar-laudo" onPress={() => void formulario.executar(salvarLaudo(base, usuario.id, unidade.id, entrada, relogio), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
+          <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar vistoria e laudo'} desabilitado={formulario.salvando} testID="salvar-laudo" onPress={() => void formulario.executar(salvarLaudo(base, usuario.id, unidade.id, { ...entrada, valor: valorDigitado(valorLaudo) }, relogio), 'ficar').then((ok) => { if (ok) setEditando(false) })} />
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       )}

@@ -155,6 +155,8 @@ export type LaudoDaUnidade = {
   laudoEm: string | null
   /** Último dia em que o laudo vale. */
   validadeAte: string | null
+  /** Quanto a Caixa avaliou o apartamento. Só informação. */
+  valor?: number | null
   observacao: string
   /** Guia de pagamento, laudo e o que mais for da vistoria. */
   anexos: AnexoRecebimento[]

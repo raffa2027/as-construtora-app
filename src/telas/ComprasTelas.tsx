@@ -18,6 +18,7 @@ import {
 import { entregasSemAnexo, rotuloDoRecebimento, situacaoDoRecebimento } from '@/domain/recebimentos'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import type { BaseDados, DestinoPedido, ItemPedido, PagamentoPrevisto, PedidoCompra } from '@/domain/tipos'
+import { formatarCep, formatarCnpj } from '@/domain/pessoa'
 import { hojeLocal } from '@/telas/hoje'
 import { TOM_DA_SITUACAO } from '@/telas/OrcamentoEditor'
 import { QuadroDePagamentoCompra } from '@/telas/PagamentosCompraTelas'
@@ -116,6 +117,26 @@ export function ComprasDaObra({ obraId }: { obraId: string }) {
         <Text style={estilos.nota}>O material só conta quando é recebido.</Text>
       </View>
     </Tela>
+  )
+}
+
+/** A empresa que está comprando: a responsável pela obra. Só aparece para quem pode ler o cadastro de empresas. */
+function CompradorDoPedido({ base, obraId, admin }: { base: BaseDados; obraId: string; admin: boolean }) {
+  const obra = base.obras.find((item) => item.id === obraId)
+  const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
+  if (!empresa && !admin) return null
+  const endereco = empresa ? [[empresa.logradouro, empresa.numero].filter(Boolean).join(', '), empresa.bairro, [empresa.cidade, empresa.uf].filter(Boolean).join(' - '), empresa.cep ? `CEP ${formatarCep(empresa.cep)}` : ''].filter(Boolean).join(' · ') : ''
+  return (
+    <View style={[ficha.bloco, { gap: 2 }]}>
+      <Text style={ficha.detalhe}>Comprador</Text>
+      {empresa ? (
+        <>
+          <Text style={ficha.forte}>{empresa.razaoSocial}</Text>
+          <Text style={ficha.detalhe}>{`CNPJ ${formatarCnpj(empresa.cnpj)}`}</Text>
+          {endereco ? <Text style={ficha.detalhe}>{endereco}</Text> : null}
+        </>
+      ) : <Text style={ficha.detalhe}>Informe a empresa responsável nos dados da obra para o pedido sair com o CNPJ.</Text>}
+    </View>
   )
 }
 
@@ -388,6 +409,7 @@ function FormularioDoPedido({ obraId, pedido, atendimentoId }: { obraId: string;
             <Text style={ficha.forte}>{nomeDoFornecedor(base, conteudo.fornecedorId)}</Text>
           </View>
         )}
+        <CompradorDoPedido base={base} obraId={obraId} admin={Boolean(usuario.administradorGeral)} />
         <SecaoDaFicha titulo="Itens" direita="Total" />
         {conteudo.itens.length === 0 ? <View style={ficha.bloco}><Text style={estilos.detalhe}>Nenhum item ainda. Escolha um material abaixo.</Text></View> : (
           <View>

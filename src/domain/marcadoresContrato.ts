@@ -3,7 +3,7 @@ export const MARCADORES_DO_CONTRATO: { marcador: string; descricao: string }[] =
   { marcador: 'DEVEDOR', descricao: 'A palavra DEVEDOR (vale para um ou dois compradores).' },
   { marcador: 'TITULO_DOS_DEVEDORES', descricao: 'DEVEDOR, ou DEVEDORES se forem dois. Para o cabeçalho da qualificação.' },
   { marcador: 'DEVEDORES', descricao: 'Qualificação completa de cada comprador (nome, estado civil, profissão, CI, CPF e endereço).' },
-  { marcador: 'CREDOR', descricao: 'A empresa que vende: razão social, CNPJ e endereço da sede.' },
+  { marcador: 'CREDOR', descricao: 'A empresa responsável pela obra: razão social, CNPJ e endereço da sede.' },
   { marcador: 'VALOR_TOTAL', descricao: 'O valor da dívida, em números e por extenso.' },
   { marcador: 'QUANTIDADE_DE_PARCELAS', descricao: 'Quantas parcelas.' },
   { marcador: 'PRIMEIRO_VENCIMENTO', descricao: 'Data do vencimento da primeira parcela.' },

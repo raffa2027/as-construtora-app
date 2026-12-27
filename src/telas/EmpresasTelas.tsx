@@ -277,7 +277,7 @@ export function EmpresaDeVendasDaObra({ obra }: { obra: Obra }) {
   const atual = base.empresas.find((item) => item.id === obra.empresaDeVendasId)
   return (
     <View>
-      <SecaoDaFicha titulo="Empresa que vende a obra" />
+      <SecaoDaFicha titulo="Empresa responsável pela obra" />
       <View style={ficha.bloco}>
         {empresas.length === 0 && !atual ? <Faixa texto="Nenhuma empresa cadastrada ainda." /> : (
           <Seletor

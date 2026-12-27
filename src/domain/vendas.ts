@@ -391,7 +391,7 @@ function contaDoRecebimento(base: BaseDados, venda: VendaUnidade, contaId: strin
   const obra = base.obras.find((item) => item.id === venda.obraId)
   const empresa = base.empresas.find((item) => item.id === obra?.empresaDeVendasId)
   const conta = empresa?.contas.find((item) => item.id === contaId)
-  if (!empresa || !conta) return 'Escolha uma conta da empresa que vende esta obra.'
+  if (!empresa || !conta) return 'Escolha uma conta da empresa responsável por esta obra.'
   return { recebidoContaId: conta.id, recebidoConta: `${empresa.razaoSocial} · ${rotuloDaConta(conta)}` }
 }
 

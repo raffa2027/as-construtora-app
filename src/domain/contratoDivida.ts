@@ -148,7 +148,7 @@ export function montarContrato(base: BaseDados, vendaId: string, hoje: string): 
     if (vazios.length > 0) faltas.push(`${quem}: falta ${vazios.join(', ')}.`)
   })
   const empresa = base.empresas.find((item) => item.id === (extra?.credorId ?? credorPadraoDoExtra(base, obra)))
-  if (!empresa) faltas.push('Empresa que vende a obra (Dados da obra).')
+  if (!empresa) faltas.push('Empresa responsável pela obra (Dados da obra).')
   else if (!enderecoDaEmpresa(empresa)) faltas.push(`Endereço da sede de ${empresa.razaoSocial} (menu Financeiro > Empresas e contas).`)
   const matricula = base.matriculasUnidade.find((item) => item.unidadeId === unidade.id)
   if (!matricula) faltas.push('Matrícula do imóvel (aba Imóvel).')

@@ -39,7 +39,7 @@ export function EscolherEmpresa({ base, regime, valor, onEscolher, erro }: {
   return (
     <View style={{ gap: 6 }}>
       <Seletor
-        rotulo="Empresa" valor={valor} permitirVazio rotuloVazio="Definir depois" erro={erro}
+        rotulo="Empresa responsável pela obra" valor={valor} permitirVazio rotuloVazio="Definir depois" erro={erro}
         opcoes={opcoes.map((item) => ({ valor: item.id, rotulo: nomeDaEmpresa(item) }))}
         onChange={(escolhida) => onEscolher(base.empresas.find((item) => item.id === escolhida) ?? null)}
       />

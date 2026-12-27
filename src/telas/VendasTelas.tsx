@@ -738,7 +738,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
               <View style={{ gap: 8 }}>
                 {contasDaEmpresa.length > 0 ? (
                   <Seletor rotulo="Conta que recebeu (opcional)" valor={contaRecebida} permitirVazio rotuloVazio="Informar depois" opcoes={contasDaEmpresa.map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))} onChange={setContaRecebida} erro={formulario.erros.contaId} />
-                ) : <Text style={estilos.detalhe}>Cadastre a empresa que vende a obra para escolher a conta que recebeu.</Text>}
+                ) : <Text style={estilos.detalhe}>Informe a empresa responsável pela obra para escolher a conta que recebeu.</Text>}
                 <Text style={estilos.subtitulo}>Comprovante do recebimento (opcional)</Text>
                 {comprovanteRecebido.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => setComprovanteRecebido(comprovanteRecebido.filter((_, j) => j !== i))} />)}
                 <EscolherAnexo aoEscolher={(arquivos) => setComprovanteRecebido([...comprovanteRecebido, ...arquivos])} desabilitado={formulario.salvando} />

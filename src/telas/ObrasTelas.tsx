@@ -276,9 +276,9 @@ export function FormularioObra({ obraId }: { obraId?: string }) {
       </View>
       {!obraId && usuario.administradorGeral ? (
         <>
-          <SecaoDaFicha titulo="Venda da obra" direita="Só administrador" />
+          <SecaoDaFicha titulo="Empresa e regime" direita="Só administrador" />
           <View style={[ficha.bloco, { gap: 8 }]}>
-            <Seletor rotulo="Como a obra será vendida (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => { setRegime(valor as RegimeDaObra | null); setEmpresaId(null) }} />
+            <Seletor rotulo="Regime da obra (opcional)" valor={regime} permitirVazio rotuloVazio="Definir depois" opcoes={OPCOES_REGIME} onChange={(valor) => { setRegime(valor as RegimeDaObra | null); setEmpresaId(null) }} />
             {regime ? <EscolherEmpresa base={base} regime={regime} valor={empresaId} onEscolher={(empresa) => setEmpresaId(empresa?.id ?? null)} /> : null}
           </View>
         </>

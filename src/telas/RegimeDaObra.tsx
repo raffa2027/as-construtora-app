@@ -42,7 +42,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
   }
   const linhas = [
     { titulo: 'Regime', valor: dados?.regime ? ROTULO_REGIME[dados?.regime] : '' },
-    ...(dados?.regime ? [{ titulo: 'Empresa que vende', valor: empresaDaObra ? nomeDaEmpresa(empresaDaObra) : '' }] : []),
+    ...(dados?.regime ? [{ titulo: 'Empresa responsável', valor: empresaDaObra ? nomeDaEmpresa(empresaDaObra) : '' }] : []),
     ...(dados?.regime && dados.regime !== 'ret' ? [{ titulo: 'Imposto sobre a Caixa', valor: `${String(dados.impostoPercentual ?? 6).replace('.', ',')}%${dados.impostoPercentual === undefined ? ' (padrão)' : ''}` }] : []),
     ...(temCnpjProprio(dados?.regime) ? [
       { titulo: `CNPJ da ${nomeDoCnpj(dados?.regime)}`, valor: cnpj?.cnpj ?? '' },
@@ -86,7 +86,7 @@ export function RegimeEcnpjDaObra({ obra, abrirEncerramento }: { obra: Obra; /**
       ) : (
         <View style={ficha.bloco}>
           {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-          <Seletor rotulo="Como a obra será vendida" valor={entrada.regime} permitirVazio rotuloVazio="Escolha o regime" opcoes={OPCOES_REGIME} onChange={(valor) => mudarRegime(valor as RegimeDaObra | null)} erro={formulario.erros.regime} />
+          <Seletor rotulo="Regime da obra" valor={entrada.regime} permitirVazio rotuloVazio="Escolha o regime" opcoes={OPCOES_REGIME} onChange={(valor) => mudarRegime(valor as RegimeDaObra | null)} erro={formulario.erros.regime} />
           {entrada.regime ? (
             <EscolherEmpresa base={base} regime={entrada.regime} valor={empresaId} onEscolher={(empresa) => {
               setEmpresaId(empresa?.id ?? null)

@@ -11,7 +11,7 @@ import type { BaseDados, CnpjDaObra, DadosFiscaisObra, RegimeDaObra, SituacaoCnp
  * São dados fiscais: só o administrador vê e altera.
  */
 
-export const ROTULO_REGIME: Record<RegimeDaObra, string> = { convencional: 'Venda convencional', ret: 'RET (Minha Casa Minha Vida)', spe: 'SPE' }
+export const ROTULO_REGIME: Record<RegimeDaObra, string> = { convencional: 'Convencional', ret: 'RET (Minha Casa Minha Vida)', spe: 'SPE' }
 export const OPCOES_REGIME = (Object.keys(ROTULO_REGIME) as RegimeDaObra[]).map((valor) => ({ valor, rotulo: ROTULO_REGIME[valor] }))
 
 export const SO_ADMIN_REGIME = 'Só o administrador vê e altera o regime e o CNPJ da obra.'

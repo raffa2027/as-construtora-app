@@ -1,3 +1,4 @@
+import { useMenuNoCelular } from '@/telas/MenuNoCelular'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -26,6 +27,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
   const [aba, setAba] = useState<Aba>(abaInicial === 'avisos' ? 'avisos' : 'pendentes')
   const [regras, setRegras] = useState<Record<ChaveAviso, RegraAviso> | null>(null)
   const [salvo, setSalvo] = useState(false)
+  const menu = useMenuNoCelular()
   if (!base || !usuario || !perfil) return null
   const alertas = alertasDoUsuario(base, usuario, perfil, hojeLocal())
   const atuais = regras ?? regrasDoUsuario(base, usuario.id)
@@ -47,7 +49,7 @@ export function Alertas({ abaInicial }: { abaInicial?: string }) {
 
   return (
     <Tela
-      titulo="Alertas"
+      titulo="Alertas" lateral={menu}
       tituloMenor
       subtituloDiscreto
       compacto={false}

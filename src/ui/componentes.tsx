@@ -6,6 +6,7 @@ import { useSessao } from '@/estado/sessao'
 import { Calendario, IconeCalendario } from '@/ui/calendario'
 import { Avatar, Marca } from '@/ui/marca'
 import { GavetaDoMenu, LARGURA_DO_MENU_FIXO } from '@/ui/gavetaDoMenu'
+import { BarraDeBaixo } from '@/ui/barraDeBaixo'
 import { avisosDoMenu } from '@/ui/menuLateral'
 import {
   Keyboard,
@@ -88,7 +89,7 @@ export function Tela({
   fixo?: ReactNode
   /** Fica parado no pé da tela, como o botão de salvar. */
   rodape?: ReactNode
-  /** Menu à esquerda do conteúdo. No celular ele sai do lado e abre por cima, pelo ☰ ou arrastando da borda. */
+  /** Menu à esquerda do conteúdo. No celular ele sai do lado e abre por cima, pelo Menu da barra de baixo ou arrastando da borda. */
   lateral?: ReactNode
   /** Com o menu aberto por cima, o Sair fica no fim dele. */
   onSair?: () => void
@@ -148,12 +149,6 @@ export function Tela({
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }, filete && { borderBottomWidth: 4, borderBottomColor: tema.dourado }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
-            {porCima ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={avisos ? `Abrir menu, ${avisos} avisos` : 'Abrir menu'} testID="menu-abrir" hitSlop={10} style={estilos.botaoMenu} onPress={() => { Keyboard.dismiss(); setMenuAberto(true) }}>
-                {[0, 1, 2].map((risco) => <View key={risco} style={estilos.riscoDoMenu} />)}
-                {avisos ? <View style={estilos.avisoDoMenu}><Text style={estilos.avisoDoMenuTexto}>{avisos > 99 ? '99+' : avisos}</Text></View> : null}
-              </Pressable>
-            ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
               <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
             </Pressable>
@@ -204,13 +199,14 @@ export function Tela({
           ) : null}
           {fixo ? <View style={estilos.fixo}>{fixo}</View> : null}
           <RolagemDaTela.Provider value={rolagem}>
-          <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : insets.bottom + 32 }}>
+          <ScrollView ref={rolagem} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingBottom: teclado ? 380 : rodape ? 16 : porCima ? 32 : insets.bottom + 32 }}>
             <View style={[estilos.miolo, larga && { maxWidth: 1280 }]}>{compacto && subtitulo ? <Text style={estilos.subtituloCompacto}>{subtitulo}</Text> : null}{children}</View>
           </ScrollView>
           </RolagemDaTela.Provider>
-          {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
+          {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: porCima ? 8 : insets.bottom + 8 }]}>{rodape}</View> : null}
         </View>
       </View>
+      {porCima && !teclado ? <BarraDeBaixo avisosDoMenu={avisos} menuAberto={menuAberto} onMenu={() => { Keyboard.dismiss(); setMenuAberto(true) }} /> : null}
       {porCima && menuAberto ? (
         <View style={estilos.camadaDoMenu} {...(arrasta ? puxarParaFechar.panHandlers : null)}>
           <Animated.View style={[estilos.veuDoMenu, { opacity: deslize }]}>
@@ -735,10 +731,6 @@ const estilos = estilosDoTema(() => ({
   subtituloLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   corpo: { flex: 1, flexDirection: 'row' },
   // Nas telas em ficha, o menu lateral fica um pouco afastado do conteúdo.
-  botaoMenu: { width: 30, height: 30, justifyContent: 'center', gap: 5, marginRight: 12 },
-  riscoDoMenu: { width: 24, height: 3, borderRadius: 2, backgroundColor: tema.sobrePrimaria },
-  avisoDoMenu: { position: 'absolute', top: -5, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  avisoDoMenuTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },
   camadaDoMenu: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', zIndex: 20 },
   veuDoMenu: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   faixaDoMenu: { width: 10, backgroundColor: '#EEEBE4', borderRightWidth: 1, borderRightColor: tema.fio },

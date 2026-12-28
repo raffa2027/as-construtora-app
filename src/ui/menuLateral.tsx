@@ -14,7 +14,7 @@ const CHAVE = 'as-obras.menu-recolhido.v1'
 const CHAVE_GRUPOS = 'as-obras.menu-grupos.v1'
 
 /** Desenhos em traço, numa grade de 24 por 24. */
-const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
+const TRACOS: Record<IconeMenu | 'menu' | 'recolher' | 'abrir', string> = {
   inicio: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
   alertas: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   conversas: 'M4 4h16v12H9l-5 4z',
@@ -62,11 +62,12 @@ const TRACOS: Record<IconeMenu | 'recolher' | 'abrir', string> = {
   valores: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
   parceiros: 'M4 5h16v14H4zM9 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16c.5-1.7 1.6-2.5 3-2.5s2.5.8 3 2.5M14 10h4M14 14h4',
   equipes: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.7-5 6-5s6 2 6 5M17 10a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2.2 3 5',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   recolher: 'M15 5l-7 7 7 7',
   abrir: 'M9 5l7 7-7 7',
 }
 
-function Icone({ nome, cor, traco = 1.8 }: { nome: keyof typeof TRACOS; cor: string; traco?: number }) {
+export function Icone({ nome, cor, traco = 1.8 }: { nome: keyof typeof TRACOS; cor: string; traco?: number }) {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Path d={TRACOS[nome]} stroke={cor} strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round" />
@@ -104,12 +105,15 @@ function contagemDoItem(item: ItemMenu, avisos: number, conversas: number): numb
   return item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
 }
 
-/** A soma do que o menu avisa, para mostrar no botão ☰ quando ele está fechado. */
+/** No celular estes três ficam na barra de baixo, e não se repetem no menu. */
+const NA_BARRA_DE_BAIXO: IconeMenu[] = ['inicio', 'alertas', 'conversas']
+
+/** A soma do que o menu avisa, para mostrar no botão Menu quando ele está fechado. */
 export function avisosDoMenu({ itens, avisos = 0, conversas = 0 }: { itens: ItemMenu[]; avisos?: number; conversas?: number }): number {
-  return itens.reduce((total, item) => total + contagemDoItem(item, avisos, conversas), 0)
+  return itens.filter((item) => !NA_BARRA_DE_BAIXO.includes(item.id)).reduce((total, item) => total + contagemDoItem(item, avisos, conversas), 0)
 }
 
-export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }: {
+export function MenuLateral({ itens: todos, ativo, avisos = 0, conversas = 0, onAbrir }: {
   itens: ItemMenu[]
   ativo?: IconeMenu
   /** Quantidade mostrada sobre o item Alertas. */
@@ -122,6 +126,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
   const insets = useSafeAreaInsets()
   const largo = width >= LARGURA_DO_MENU_FIXO
   const gaveta = useContext(GavetaDoMenu)
+  const itens = gaveta ? todos.filter((item) => !NA_BARRA_DE_BAIXO.includes(item.id)) : todos
   const [escolha, setEscolha] = useState<boolean | null>(null)
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE).then((valor) => {

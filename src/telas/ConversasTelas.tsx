@@ -8,6 +8,7 @@ import { itensDoMenuDaObra } from '@/domain/menu'
 import { obrasVisiveis } from '@/domain/permissoes'
 import { VisorDeAnexo } from '@/telas/RecebimentosTelas'
 import { useFormulario } from '@/telas/usarFormulario'
+import { useMenuNoCelular } from '@/telas/MenuNoCelular'
 import { SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { AvatarDoGrupo } from '@/ui/avatarDoGrupo'
@@ -122,6 +123,7 @@ export function ConversasDasObras() {
   const { base, usuario, perfil } = useFormulario()
   const router = useRouter()
   const [verConcluidas, setVerConcluidas] = useState(false)
+  const menu = useMenuNoCelular()
   if (!base || !usuario || !perfil) return null
   const obras = obrasVisiveis(base, usuario, perfil)
     .map((obra) => ({ obra, novas: naoLidasDaObra(base, usuario.id, obra.id) }))
@@ -134,7 +136,7 @@ export function ConversasDasObras() {
   const arquivadas = todasConcluidas.length - concluidas.length
   const novasNasConcluidas = concluidas.reduce((soma, item) => soma + item.novas, 0)
   return (
-    <Tela titulo="Conversas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
+    <Tela titulo="Conversas" lateral={menu} tituloMenor subtituloDiscreto compacto={false} filete subtitulo={total > 0 ? `${total} ${total === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Cada obra tem o seu grupo e as conversas diretas.'}>
       <View style={{ gap: 14 }}>
         {obras.length === 0 ? <Vazio titulo="Nenhuma obra" texto="As conversas ficam dentro de cada obra. Você ainda não está em nenhuma." /> : null}
         {emAndamento.map(({ obra }) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra />)}
@@ -165,12 +167,13 @@ export function ConversasDasObras() {
 /** As obras que a pessoa tirou da própria lista, para rever ou desarquivar. */
 export function ConversasArquivadas() {
   const { base, usuario, perfil } = useFormulario()
+  const menu = useMenuNoCelular()
   if (!base || !usuario || !perfil) return null
   const obras = obrasVisiveis(base, usuario, perfil)
     .filter((obra) => ehConcluida(obra.status) && obraArquivada(base, usuario.id, obra.id))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   return (
-    <Tela titulo="Obras arquivadas" tituloMenor subtituloDiscreto compacto={false} filete subtitulo="Saem só da sua lista de conversas.">
+    <Tela titulo="Obras arquivadas" lateral={menu} tituloMenor subtituloDiscreto compacto={false} filete subtitulo="Saem só da sua lista de conversas.">
       <View style={{ gap: 14 }}>
         {obras.length === 0 ? <Vazio titulo="Nenhuma obra arquivada" texto="Obra concluída pode ser arquivada na tela de conversas." /> : null}
         {obras.map((obra) => <ListaDeConversas key={obra.id} obraId={obra.id} porObra concluida arquivada />)}

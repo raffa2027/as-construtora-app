@@ -7,6 +7,7 @@ import { Calendario, IconeCalendario } from '@/ui/calendario'
 import { Avatar, Marca } from '@/ui/marca'
 import { GavetaDoMenu, LARGURA_DO_MENU_FIXO } from '@/ui/gavetaDoMenu'
 import { BarraDeBaixo } from '@/ui/barraDeBaixo'
+import { folgaDoTopo } from '@/ui/folgaDoTopo'
 import { avisosDoMenu } from '@/ui/menuLateral'
 import {
   Keyboard,
@@ -146,7 +147,7 @@ export function Tela({
     <KeyboardAvoidingView style={estilos.fundo} {...(arrasta && !menuAberto ? puxarParaAbrir.panHandlers : null)}>
       {/* O voltar pelo dedo do iPhone usa a mesma borda: nas telas com menu, quem responde é o menu. */}
       {lateral ? <Stack.Screen options={{ gestureEnabled: !arrasta }} /> : null}
-      <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }, filete && { borderBottomWidth: 4, borderBottomColor: tema.dourado }]}>
+      <View style={[estilos.barra, { paddingTop: insets.top + 10 + folgaDoTopo }, teclado && { paddingBottom: 6 }, filete && { borderBottomWidth: 4, borderBottomColor: tema.dourado }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>

@@ -1,4 +1,5 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
+import { folgaDoTopo } from '@/ui/folgaDoTopo'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useFocusEffect, usePathname } from 'expo-router'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
@@ -178,7 +179,7 @@ export function MenuLateral({ itens: todos, ativo, avisos = 0, conversas = 0, on
   return (
     <View style={[estilos.menu, gaveta ? { flex: 1, width: Math.min(300, width - 64) } : { width: recolhido ? 76 : largo ? 240 : 168 }, { paddingBottom: insets.bottom + 4 }]}>
       {gaveta ? (
-        <View style={[estilos.cabecalho, { paddingTop: insets.top + 14 }]}>
+        <View style={[estilos.cabecalho, { paddingTop: insets.top + 14 + folgaDoTopo }]}>
           <View style={{ flex: 1 }}>
             <Text style={estilos.cabecalhoTitulo} numberOfLines={1}>{gaveta.titulo}</Text>
             {gaveta.subtitulo ? <Text style={estilos.cabecalhoDetalhe} numberOfLines={1}>{gaveta.subtitulo}</Text> : null}

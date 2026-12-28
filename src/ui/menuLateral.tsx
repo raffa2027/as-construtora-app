@@ -1,11 +1,12 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useFocusEffect, usePathname } from 'expo-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { IconeMenu, ItemMenu } from '@/domain/menu'
+import { GavetaDoMenu, LARGURA_DO_MENU_FIXO } from '@/ui/gavetaDoMenu'
 import { tema, tipografia } from '@/ui/tema'
 import { Text } from '@/ui/texto'
 
@@ -98,6 +99,16 @@ function TituloDoGrupo({ nome, aberto, recolhido, onPress }: { nome: string; abe
   )
 }
 
+/** O número sobre um item do menu. */
+function contagemDoItem(item: ItemMenu, avisos: number, conversas: number): number {
+  return item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
+}
+
+/** A soma do que o menu avisa, para mostrar no botão ☰ quando ele está fechado. */
+export function avisosDoMenu({ itens, avisos = 0, conversas = 0 }: { itens: ItemMenu[]; avisos?: number; conversas?: number }): number {
+  return itens.reduce((total, item) => total + contagemDoItem(item, avisos, conversas), 0)
+}
+
 export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }: {
   itens: ItemMenu[]
   ativo?: IconeMenu
@@ -109,7 +120,8 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
 }) {
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const largo = width >= 700
+  const largo = width >= LARGURA_DO_MENU_FIXO
+  const gaveta = useContext(GavetaDoMenu)
   const [escolha, setEscolha] = useState<boolean | null>(null)
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE).then((valor) => {
@@ -117,7 +129,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
     })
   }, [])
   // Sem escolha da pessoa, o celular começa recolhido para sobrar espaço para as obras.
-  const recolhido = escolha ?? !largo
+  const recolhido = gaveta ? false : escolha ?? !largo
 
   // No celular, quem volta para a tela encontra o menu aberto. Não grava: a tela aberta por um item continua recolhida.
   const jaEsteveNaTela = useRef(false)
@@ -149,10 +161,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
 
   /** No celular, escolher um item recolhe o menu: a tela de destino abre com mais espaço. No computador ele fica como está. */
   function abrirItem(item: ItemMenu) {
-    if (!largo && !recolhido) {
-      setEscolha(true)
-      void AsyncStorage.setItem(CHAVE, 'sim')
-    }
+    if (gaveta) gaveta.fechar()
     onAbrir(item)
   }
 
@@ -162,7 +171,18 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
   }
 
   return (
-    <View style={[estilos.menu, { width: recolhido ? 76 : largo ? 240 : 168, paddingBottom: insets.bottom + 4 }]}>
+    <View style={[estilos.menu, gaveta ? { flex: 1, width: Math.min(300, width - 64) } : { width: recolhido ? 76 : largo ? 240 : 168 }, { paddingBottom: insets.bottom + 4 }]}>
+      {gaveta ? (
+        <View style={[estilos.cabecalho, { paddingTop: insets.top + 14 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={estilos.cabecalhoTitulo} numberOfLines={1}>{gaveta.titulo}</Text>
+            {gaveta.subtitulo ? <Text style={estilos.cabecalhoDetalhe} numberOfLines={1}>{gaveta.subtitulo}</Text> : null}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" testID="menu-fechar" hitSlop={12} onPress={gaveta.fechar}>
+            <Text style={estilos.cabecalhoFechar}>✕</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <ScrollView>
         {itens.map((item, indice) => {
           const cabecalho = item.grupo && item.grupo !== itens[indice - 1]?.grupo ? item.grupo : null
@@ -174,7 +194,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           // Conversas, solto no alto, também não ganha o fundo preto.
           const marcado = item.id === ativo && !inicio && item.id !== 'conversas'
           const cor = marcado ? tema.sobrePrimaria : inicio ? tema.primaria : '#3D3D3D'
-          const contagem = item.contagem ?? (item.id === 'alertas' ? avisos : item.id === 'conversas' ? conversas : 0)
+          const contagem = contagemDoItem(item, avisos, conversas)
           return (
             <View key={item.id}>
             {cabecalho ? <TituloDoGrupo nome={cabecalho} aberto recolhido={recolhido} onPress={() => alternarGrupo(cabecalho)} /> : null}
@@ -201,7 +221,11 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
           )
         })}
       </ScrollView>
-      <Pressable
+      {gaveta ? (gaveta.onSair ? (
+        <Pressable accessibilityRole="button" testID="menu-sair" onPress={gaveta.onSair} style={[estilos.item, estilos.rodape]}>
+          <Text style={estilos.titulo}>Sair</Text>
+        </Pressable>
+      ) : null) : <Pressable
         accessibilityRole="button"
         accessibilityLabel={recolhido ? 'Abrir menu' : 'Recolher menu'}
         testID="menu-recolher"
@@ -210,7 +234,7 @@ export function MenuLateral({ itens, ativo, avisos = 0, conversas = 0, onAbrir }
       >
         <Icone nome={recolhido ? 'abrir' : 'recolher'} cor={tema.primaria} />
         <Text style={recolhido ? estilos.curto : estilos.titulo}>{recolhido ? 'Abrir' : 'Recolher menu'}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   )
 }
@@ -229,6 +253,10 @@ const estilos = estilosDoTema(() => ({
   grupoTextoCurto: { fontSize: 10, letterSpacing: 0, textAlign: 'center' },
   grupoSeta: { ...tipografia.titulo, color: tema.tinta, fontSize: 11, lineHeight: 12 },
   rodape: { borderTopWidth: 1, borderTopColor: tema.borda },
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tema.primaria, paddingHorizontal: 14, paddingBottom: 12, borderBottomWidth: 4, borderBottomColor: tema.dourado },
+  cabecalhoTitulo: { ...tipografia.titulo, color: tema.sobrePrimaria, fontSize: 17 },
+  cabecalhoDetalhe: { ...tipografia.texto, color: tema.sobrePrimaria, fontSize: 13, opacity: 0.75 },
+  cabecalhoFechar: { color: tema.sobrePrimaria, fontSize: 22 },
   contagem: { position: 'absolute', top: -6, right: -10, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   contagemTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },
 }))

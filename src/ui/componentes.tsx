@@ -1,18 +1,24 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
-import { usePathname, useRouter } from 'expo-router'
-import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
+import { Stack, useFocusEffect, usePathname, useRouter } from 'expo-router'
+import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { erroAoSairDaData, erroDaDataDigitada, erroDaHora, lerQuantidade, mascararData, mascararHora, mascararQuantidade, mascararValor, quantidadeParaTexto, sufixoDaQuantidade } from '@/domain/datas'
 import { useSessao } from '@/estado/sessao'
 import { Calendario, IconeCalendario } from '@/ui/calendario'
 import { Avatar, Marca } from '@/ui/marca'
+import { GavetaDoMenu, LARGURA_DO_MENU_FIXO } from '@/ui/gavetaDoMenu'
+import { avisosDoMenu } from '@/ui/menuLateral'
 import {
   Keyboard,
+  Animated,
+  BackHandler,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
   Switch,
+  useWindowDimensions,
   View,
   type KeyboardTypeOptions,
 } from 'react-native'
@@ -54,6 +60,7 @@ export function Tela({
   fixo,
   rodape,
   lateral,
+  onSair,
   compacto: compactoEscolhido,
   filete,
   subtituloDiscreto,
@@ -81,8 +88,10 @@ export function Tela({
   fixo?: ReactNode
   /** Fica parado no pé da tela, como o botão de salvar. */
   rodape?: ReactNode
-  /** Menu à esquerda do conteúdo. */
+  /** Menu à esquerda do conteúdo. No celular ele sai do lado e abre por cima, pelo ☰ ou arrastando da borda. */
   lateral?: ReactNode
+  /** Com o menu aberto por cima, o Sair fica no fim dele. */
+  onSair?: () => void
   children: ReactNode
 }) {
   const router = useRouter()
@@ -102,11 +111,49 @@ export function Tela({
       fechar.remove()
     }
   }, [])
+
+  const { width } = useWindowDimensions()
+  const porCima = !!lateral && width < LARGURA_DO_MENU_FIXO
+  // No navegador o arrasto da borda já é do próprio navegador: lá, só o ☰.
+  const arrasta = porCima && Platform.OS !== 'web'
+  const [menuAberto, setMenuAberto] = useState(false)
+  const [deslize] = useState(() => new Animated.Value(0))
+  const fecharMenu = useCallback(() => setMenuAberto(false), [])
+  useEffect(() => {
+    if (!menuAberto) return
+    deslize.setValue(0)
+    Animated.timing(deslize, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start()
+    // No Android, o voltar do aparelho fecha o menu antes de sair da tela.
+    const voltarDoAparelho = BackHandler.addEventListener('hardwareBackPress', () => { setMenuAberto(false); return true })
+    return () => voltarDoAparelho.remove()
+  }, [menuAberto, deslize])
+  // Saindo da tela, o menu não fica aberto para a volta.
+  useFocusEffect(useCallback(() => () => setMenuAberto(false), []))
+  const [puxarParaAbrir, puxarParaFechar] = useMemo(() => [
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 40 && g.dx > 12 && g.dx > Math.abs(g.dy) * 1.5,
+      onPanResponderGrant: () => setMenuAberto(true),
+    }),
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => g.dx < -20 && -g.dx > Math.abs(g.dy) * 1.5,
+      onPanResponderGrant: () => setMenuAberto(false),
+    }),
+  ], [])
+  const avisos = porCima && isValidElement<Parameters<typeof avisosDoMenu>[0]>(lateral) ? avisosDoMenu(lateral.props) : 0
+  const gaveta = useMemo(() => ({ fechar: fecharMenu, titulo: usuario?.nome ?? '', subtitulo, onSair }), [fecharMenu, usuario?.nome, subtitulo, onSair])
   return (
-    <KeyboardAvoidingView style={estilos.fundo}>
+    <KeyboardAvoidingView style={estilos.fundo} {...(arrasta && !menuAberto ? puxarParaAbrir.panHandlers : null)}>
+      {/* O voltar pelo dedo do iPhone usa a mesma borda: nas telas com menu, quem responde é o menu. */}
+      {lateral ? <Stack.Screen options={{ gestureEnabled: !arrasta }} /> : null}
       <View style={[estilos.barra, { paddingTop: insets.top + 10 }, teclado && { paddingBottom: 6 }, filete && { borderBottomWidth: 4, borderBottomColor: tema.dourado }]}>
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
+            {porCima ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={avisos ? `Abrir menu, ${avisos} avisos` : 'Abrir menu'} testID="menu-abrir" hitSlop={10} style={estilos.botaoMenu} onPress={() => { Keyboard.dismiss(); setMenuAberto(true) }}>
+                {[0, 1, 2].map((risco) => <View key={risco} style={estilos.riscoDoMenu} />)}
+                {avisos ? <View style={estilos.avisoDoMenu}><Text style={estilos.avisoDoMenuTexto}>{avisos > 99 ? '99+' : avisos}</Text></View> : null}
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
               <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
             </Pressable>
@@ -140,8 +187,8 @@ export function Tela({
         ) : null}
       </View>
       <View style={estilos.corpo}>
-        {lateral}
-        {lateral && filete ? <View style={estilos.faixaDoMenu} /> : null}
+        {porCima ? null : lateral}
+        {lateral && !porCima && filete ? <View style={estilos.faixaDoMenu} /> : null}
         <View style={estilos.conteudo}>
           {pendentes > 0 ? (
             <View style={[estilos.fixo, { gap: 6 }]}>
@@ -164,6 +211,16 @@ export function Tela({
           {rodape && !teclado ? <View style={[estilos.rodape, { paddingBottom: insets.bottom + 8 }]}>{rodape}</View> : null}
         </View>
       </View>
+      {porCima && menuAberto ? (
+        <View style={estilos.camadaDoMenu} {...(arrasta ? puxarParaFechar.panHandlers : null)}>
+          <Animated.View style={[estilos.veuDoMenu, { opacity: deslize }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar menu" style={{ flex: 1 }} onPress={fecharMenu} />
+          </Animated.View>
+          <Animated.View style={{ transform: [{ translateX: deslize.interpolate({ inputRange: [0, 1], outputRange: [-300, 0] }) }] }}>
+            <GavetaDoMenu.Provider value={gaveta}>{lateral}</GavetaDoMenu.Provider>
+          </Animated.View>
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   )
 }
@@ -678,6 +735,12 @@ const estilos = estilosDoTema(() => ({
   subtituloLinha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   corpo: { flex: 1, flexDirection: 'row' },
   // Nas telas em ficha, o menu lateral fica um pouco afastado do conteúdo.
+  botaoMenu: { width: 30, height: 30, justifyContent: 'center', gap: 5, marginRight: 12 },
+  riscoDoMenu: { width: 24, height: 3, borderRadius: 2, backgroundColor: tema.sobrePrimaria },
+  avisoDoMenu: { position: 'absolute', top: -5, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: tema.perigo, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  avisoDoMenuTexto: { ...tipografia.titulo, color: tema.branco, fontSize: 10 },
+  camadaDoMenu: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, flexDirection: 'row', zIndex: 20 },
+  veuDoMenu: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   faixaDoMenu: { width: 10, backgroundColor: '#EEEBE4', borderRightWidth: 1, borderRightColor: tema.fio },
   conteudo: { flex: 1 },
   fixo: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tema.borda },

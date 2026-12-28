@@ -35,11 +35,15 @@
     <style>
       html,
       body {
-        background-color: #f2f2f2;
+        /* Preto como o cabeçalho: o iPhone esmaece o topo do app instalado com esta cor. */
+        background-color: #1a1a1a;
         /* Sem o "elástico" nem o puxar para recarregar, como num aplicativo. */
         overscroll-behavior: none;
         -webkit-tap-highlight-color: transparent;
         -webkit-text-size-adjust: 100%;
+      }
+      #root {
+        background-color: #f2f2f2;
       }
       /* Segurar o dedo num botão não seleciona o texto dele. */
       button,

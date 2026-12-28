@@ -11,6 +11,7 @@ import { relogioReal } from '@/domain/operacoes'
 import { receberParcelaDoExtra } from '@/domain/vendas'
 import { FiltroDePeriodo, limitesDoMes, usePeriodo } from '@/telas/periodo'
 import { useBaseDoFinanceiro, useContaDaEmpresa, useNomeDaEmpresaEscolhida } from '@/telas/SeletorDeEmpresa'
+import { useEscalaDaLetra } from '@/estado/tamanhoDaLetra'
 import { useFormulario } from '@/telas/usarFormulario'
 import { abrirUnidadeNaVenda } from '@/telas/VendasTelas'
 import { Botao, Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
@@ -34,6 +35,7 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
   const router = useRouter()
   const largo = useWindowDimensions().width >= LARGURA_DE_COMPUTADOR
   const hoje = relogio.agora().slice(0, 10)
+  const escala = useEscalaDaLetra()
   const [aba, setAba] = useState<AbaFinanceiro>(lado)
   const [busca, setBusca] = useState('')
   const [obra, setObra] = useState('')
@@ -228,10 +230,10 @@ export function FinanceiroTela({ lado }: { lado: 'pagar' | 'receber' }) {
                     </>
                   ) : (
                     <>
-                      <Text style={[estilos.data, cor]}>{dataCurta(item)}</Text>
+                      <Text style={[estilos.data, { width: 50 * escala }, cor]}>{dataCurta(item)}</Text>
                       <View style={{ flex: 1 }}>
                         <Text style={[estilos.nome, cor]} numberOfLines={aberta ? 3 : 1}>{venda ? `${item.obra} · ${item.nome}` : item.nome}</Text>
-                        <Text style={[estilos.sub, cor]} numberOfLines={aberta ? 3 : 1}>{venda ? item.detalhe : `${item.obra} · ${item.detalhe}`}</Text>
+                        <Text style={[estilos.sub, cor]} numberOfLines={aberta ? 3 : escala > 1 ? 2 : 1}>{venda ? item.detalhe : `${item.obra} · ${item.detalhe}`}</Text>
                         {item.nota ? <Text style={estilos.parcial}>{item.nota}</Text> : null}
                       </View>
                       <Text style={[estilos.valor, cor]}>{semCifrao(item.valor)}</Text>

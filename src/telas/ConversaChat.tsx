@@ -2,7 +2,7 @@ import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useIsFocused, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native'
+import { ActivityIndicator, AppState, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { AudioModule, AudioQuality, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio'
@@ -21,7 +21,7 @@ import { AvatarDoGrupo } from '@/ui/avatarDoGrupo'
 import { confirmar } from '@/ui/confirmar'
 import { Avatar } from '@/ui/marca'
 import { tema, tipografia } from '@/ui/tema'
-import { Text } from '@/ui/texto'
+import { Text, TextInput } from '@/ui/texto'
 
 const relogio = relogioReal()
 const ATUALIZAR_A_CADA = 60_000

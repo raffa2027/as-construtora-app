@@ -1,7 +1,7 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Image, Modal, Pressable, TextInput, useWindowDimensions, View } from 'react-native'
+import { Image, Modal, Pressable, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { fotosParaPdf } from '@/dados/fotosParaPdf'
 import { useUriDaFoto } from '@/dados/usarFoto'
@@ -26,7 +26,7 @@ import { Botao, Campo, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/co
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta } from '@/ui/lista'
 import { tema, tipografia } from '@/ui/tema'
-import { Text } from '@/ui/texto'
+import { Text, TextInput } from '@/ui/texto'
 
 const SIGLAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 

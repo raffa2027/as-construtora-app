@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 
 /** Presente quando o menu está aberto por cima da tela, no celular (botão ☰ ou arrasto). */
-export type Gaveta = { fechar: () => void; titulo: string; subtitulo?: string; onSair?: () => void }
+export type Gaveta = { fechar: () => void; titulo: string; subtitulo?: string }
 
 export const GavetaDoMenu = createContext<Gaveta | null>(null)
 

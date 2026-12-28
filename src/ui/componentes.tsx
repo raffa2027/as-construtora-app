@@ -8,6 +8,7 @@ import { Avatar, Marca } from '@/ui/marca'
 import { GavetaDoMenu, LARGURA_DO_MENU_FIXO } from '@/ui/gavetaDoMenu'
 import { BarraDeBaixo } from '@/ui/barraDeBaixo'
 import { folgaDoTopo } from '@/ui/folgaDoTopo'
+import { MenuDaConta } from '@/ui/menuDaConta'
 import { avisosDoMenu } from '@/ui/menuLateral'
 import {
   Keyboard,
@@ -92,7 +93,7 @@ export function Tela({
   rodape?: ReactNode
   /** Menu à esquerda do conteúdo. No celular ele sai do lado e abre por cima, pelo Menu da barra de baixo ou arrastando da borda. */
   lateral?: ReactNode
-  /** Com o menu aberto por cima, o Sair fica no fim dele. */
+  /** Sair, no menu que abre pelas iniciais. */
   onSair?: () => void
   children: ReactNode
 }) {
@@ -119,6 +120,8 @@ export function Tela({
   // No navegador o arrasto da borda já é do próprio navegador: lá, só o ☰.
   const arrasta = porCima && Platform.OS !== 'web'
   const [menuAberto, setMenuAberto] = useState(false)
+  const [contaAberta, setContaAberta] = useState(false)
+  const fecharConta = useCallback(() => setContaAberta(false), [])
   const [deslize] = useState(() => new Animated.Value(0))
   const fecharMenu = useCallback(() => setMenuAberto(false), [])
   useEffect(() => {
@@ -130,7 +133,7 @@ export function Tela({
     return () => voltarDoAparelho.remove()
   }, [menuAberto, deslize])
   // Saindo da tela, o menu não fica aberto para a volta.
-  useFocusEffect(useCallback(() => () => setMenuAberto(false), []))
+  useFocusEffect(useCallback(() => () => { setMenuAberto(false); setContaAberta(false) }, []))
   const [puxarParaAbrir, puxarParaFechar] = useMemo(() => [
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => g.x0 < 40 && g.dx > 12 && g.dx > Math.abs(g.dy) * 1.5,
@@ -142,7 +145,7 @@ export function Tela({
     }),
   ], [])
   const avisos = porCima && isValidElement<Parameters<typeof avisosDoMenu>[0]>(lateral) ? avisosDoMenu(lateral.props) : 0
-  const gaveta = useMemo(() => ({ fechar: fecharMenu, titulo: usuario?.nome ?? '', subtitulo, onSair }), [fecharMenu, usuario?.nome, subtitulo, onSair])
+  const gaveta = useMemo(() => ({ fechar: fecharMenu, titulo: usuario?.nome ?? '', subtitulo }), [fecharMenu, usuario?.nome, subtitulo])
   return (
     <KeyboardAvoidingView style={estilos.fundo} {...(arrasta && !menuAberto ? puxarParaAbrir.panHandlers : null)}>
       {/* O voltar pelo dedo do iPhone usa a mesma borda: nas telas com menu, quem responde é o menu. */}
@@ -167,7 +170,7 @@ export function Tela({
           </View>
           <View style={estilos.marcaLinha}>
             {usuario && naInicio ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Minha conta" testID="avatar-logado" onPress={() => router.push(`/usuarios/${usuario.id}`)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Minha conta" testID="avatar-logado" onPress={() => { Keyboard.dismiss(); setContaAberta(true) }}>
                 <Avatar nome={usuario.nome} foto={usuario.foto} tamanho={32} />
               </Pressable>
             ) : null}
@@ -218,6 +221,7 @@ export function Tela({
           </Animated.View>
         </View>
       ) : null}
+      {contaAberta && usuario ? <MenuDaConta nome={usuario.nome} onFechar={fecharConta} onConta={() => router.push(`/usuarios/${usuario.id}`)} onSair={onSair} /> : null}
     </KeyboardAvoidingView>
   )
 }

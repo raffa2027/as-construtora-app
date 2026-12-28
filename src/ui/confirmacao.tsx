@@ -1,6 +1,7 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useEffect, useSyncExternalStore } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/ui/texto'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tema, tipografia } from '@/ui/tema'
 

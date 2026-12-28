@@ -215,7 +215,7 @@ export function MenuLateral({ itens: todos, ativo, avisos = 0, conversas = 0, on
                 <Icone nome={item.id} cor={cor} traco={inicio ? 2 : 1.8} />
                 {contagem ? (
                   <View style={estilos.contagem}>
-                    <Text style={estilos.contagemTexto}>{contagem > 99 ? '99+' : contagem}</Text>
+                    <Text escalaMaxima={1} style={estilos.contagemTexto}>{contagem > 99 ? '99+' : contagem}</Text>
                   </View>
                 ) : null}
               </View>
@@ -227,11 +227,7 @@ export function MenuLateral({ itens: todos, ativo, avisos = 0, conversas = 0, on
           )
         })}
       </ScrollView>
-      {gaveta ? (gaveta.onSair ? (
-        <Pressable accessibilityRole="button" testID="menu-sair" onPress={gaveta.onSair} style={[estilos.item, estilos.rodape]}>
-          <Text style={estilos.titulo}>Sair</Text>
-        </Pressable>
-      ) : null) : <Pressable
+      {gaveta ? null : <Pressable
         accessibilityRole="button"
         accessibilityLabel={recolhido ? 'Abrir menu' : 'Recolher menu'}
         testID="menu-recolher"

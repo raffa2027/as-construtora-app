@@ -38,9 +38,9 @@ export function BarraDeBaixo({ avisosDoMenu, menuAberto, onMenu }: { avisosDoMen
         >
           <View>
             <Icone nome={item.id === 'abrir' ? 'menu' : item.id} cor={tema.tinta} traco={item.marcado ? 2.4 : 1.6} />
-            {item.contagem ? <View style={estilos.aviso}><Text style={estilos.avisoTexto}>{item.contagem > 99 ? '99+' : item.contagem}</Text></View> : null}
+            {item.contagem ? <View style={estilos.aviso}><Text escalaMaxima={1} style={estilos.avisoTexto}>{item.contagem > 99 ? '99+' : item.contagem}</Text></View> : null}
           </View>
-          <Text style={[estilos.nome, item.marcado && estilos.nomeMarcado]}>{item.nome}</Text>
+          <Text escalaMaxima={1.1} style={[estilos.nome, item.marcado && estilos.nomeMarcado]}>{item.nome}</Text>
         </Pressable>
       ))}
     </View>

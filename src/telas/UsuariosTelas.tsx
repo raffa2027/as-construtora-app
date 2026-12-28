@@ -26,6 +26,7 @@ import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem, tirarFotoDePerfil } from '@/telas/escolherImagem'
 import { Avatar } from '@/ui/marca'
+import { EscolhaDoTamanho } from '@/ui/escolhaDoTamanho'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela } from '@/ui/componentes'
 import { semGritar } from '@/domain/nomes'
 import { ListaDeCadastro } from '@/ui/listaDeCadastro'
@@ -69,6 +70,7 @@ export function ListaUsuarios() {
 export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const formulario = useFormulario()
   const router = useRouter()
+  const { sair } = useSessao()
   const { base, usuario, perfil } = formulario
   const editado = base?.usuarios.find((item) => item.id === usuarioId)
   const [nome, setNome] = useState(editado?.nome ?? '')
@@ -227,6 +229,11 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
         ) : (
           <Faixa texto="A foto é opcional e pode ser incluída depois de criar o usuário, por ele mesmo ou pelo administrador." />
         )}
+        {editandoASi ? (
+          <Quadro titulo="Tamanho da letra">
+            <EscolhaDoTamanho />
+          </Quadro>
+        ) : null}
         <Quadro titulo="Acesso">
           <Campo rotulo="Nome" valor={nome} onChange={setNome} erro={formulario.erros.nome} testID="usuario-nome" />
           <Campo rotulo="E-mail" valor={email} onChange={setEmail} erro={formulario.erros.email} semMaiusculas teclado="email-address" testID="usuario-email" />
@@ -328,6 +335,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
         ) : null}
         {senhaGerada ? <Faixa tom="alerta" texto={`Senha provisória, visível só agora: ${senhaGerada}. Ela não fica gravada em texto.`} /> : null}
         <Botao rotulo={formulario.salvando ? 'Salvando…' : 'Salvar usuário'} desabilitado={formulario.salvando} testID="salvar-usuario" onPress={salvar} />
+        {editandoASi ? <Botao rotulo="Sair" variante="secundario" testID="sair" onPress={() => void sair().then((aviso) => { if (aviso) formulario.setErro(aviso) })} /> : null}
       </View>
     </Tela>
   )

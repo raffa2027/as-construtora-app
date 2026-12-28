@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useRouter } from 'expo-router'
 import { alertasDoUsuario } from '@/domain/alertas'
 import { totalDeNaoLidas } from '@/domain/conversas'
@@ -12,9 +11,8 @@ import { Faixa, Tela } from '@/ui/componentes'
 import { MenuLateral } from '@/ui/menuLateral'
 
 export function InicioTela() {
-  const { usuario, perfil, base, sair } = useSessao()
+  const { usuario, perfil, base } = useSessao()
   const router = useRouter()
-  const [avisoSaida, setAvisoSaida] = useState<string | null>(null)
   if (!usuario || !perfil || !base) return null
   const verObras = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')
 
@@ -28,7 +26,6 @@ export function InicioTela() {
       compacto={false}
       filete
       voltar={false}
-      onSair={() => void sair().then(setAvisoSaida)}
       lateral={
         <MenuLateral
           itens={itensDoMenu(base, usuario, perfil)}
@@ -41,7 +38,6 @@ export function InicioTela() {
         />
       }
     >
-      {avisoSaida ? <Faixa tom="alerta" texto={avisoSaida} /> : null}
       {verObras ? <ObrasEmAndamento /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu." />}
       {verObras ? <ObrasConcluidas /> : null}
     </Tela>

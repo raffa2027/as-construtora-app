@@ -56,8 +56,9 @@ export function indicesDuplicados(linhas: Pick<LinhaUnidade, 'bloco' | 'numero'>
  * A unidade pode ser excluída enquanto não tiver venda. A venda entra na etapa 5:
  * até lá nenhuma unidade tem venda, então esta função devolve falso. Ao criar o cadastro de vendas, consulte-o aqui.
  */
-export function unidadeTemVenda(_base: BaseDados, _unidadeId: string): boolean {
-  return false
+/** Venda em curso ou desistida: nos dois casos há histórico que ficaria sem o apartamento. */
+export function unidadeTemVenda(base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string): boolean {
+  return base.vendasUnidade.some((venda) => venda.unidadeId === unidadeId)
 }
 
 export function decidirRemocao(temVenda: boolean): { acao: 'bloquear'; motivo: string } | { acao: 'excluir' } {

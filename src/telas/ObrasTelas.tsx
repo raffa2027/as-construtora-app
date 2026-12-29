@@ -18,6 +18,7 @@ import { obrasVisiveis, pode, podeCriarObra, podeEditarObra } from '@/domain/per
 import { formatarCep, formatarCnpj, nomeExibicaoPessoa } from '@/domain/pessoa'
 import type { BaseDados, Obra, StatusEmpreendimento, Unidade, Usuario } from '@/domain/tipos'
 import { STATUS_EDITAVEIS_ETAPA1 } from '@/domain/tipos'
+import { ROTULO_SITUACAO_VENDA, situacaoDaVenda, vendaAtiva } from '@/domain/vendas'
 import { useSessao } from '@/estado/sessao'
 import { useEmpresaEscolhida } from '@/estado/empresaEscolhida'
 import { escolhaValida, nomeCurtoDaEmpresa } from '@/domain/empresaEscolhida'
@@ -365,7 +366,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
                         <Text style={ficha.forte}>{`Apto ${unidade.numero || 'sem número'}`}</Text>
                         {detalhe ? <Text style={ficha.detalhe}>{detalhe}</Text> : null}
                       </View>
-                      {unidade.area === null ? <Etiqueta texto="Falta a área" tom="ruim" /> : <Etiqueta texto="Disponível" tom="bom" />}
+                      {unidade.area === null ? <Etiqueta texto="Falta a área" tom="ruim" /> : <Etiqueta texto={situacaoDoApartamento(base, unidade.id).nome} tom={situacaoDoApartamento(base, unidade.id).livre ? 'bom' : 'neutro'} />}
                       <Text style={{ color: tema.douradoTexto, fontSize: 18 }}>›</Text>
                     </Pressable>
                   )
@@ -377,6 +378,12 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
         </View>
     </Tela>
   )
+}
+
+/** Livre, reservado ou vendido, conforme a venda em curso do apartamento. */
+function situacaoDoApartamento(base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string | undefined): { nome: string; livre: boolean } {
+  const situacao = situacaoDaVenda(unidadeId ? vendaAtiva(base, unidadeId) : undefined)
+  return { nome: situacao === 'livre' ? 'Disponível' : ROTULO_SITUACAO_VENDA[situacao], livre: situacao === 'livre' }
 }
 
 function entradaDaUnidade(unidade?: Unidade): EntradaUnidade {
@@ -407,11 +414,11 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
   if (!unidade && !podeLancar) return <SemPermissao />
   return (
     <Tela titulo={unidade ? `Apto ${unidade.numero}` : 'Nova unidade'} subtitulo={obra.nome}>
-      <Selo texto="DISPONÍVEL" />
+      <Selo texto={situacaoDoApartamento(base, unidade?.id).nome.toUpperCase()} />
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>
         {`Bloco ${entrada.bloco || '—'} · Andar ${entrada.andar || '—'} · Apartamento ${entrada.numero || '—'}`}
       </Text>
-      <Faixa texto="A negociação da venda entra na etapa 5. Até lá a unidade permanece disponível. Se houver erro, corrija o cadastro. A unidade só pode ser excluída enquanto não tiver venda." />
+      <Faixa texto="Se houver erro, corrija o cadastro aqui. Para excluir, use Editar dados da obra: só dá enquanto não houver venda." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {opcoesDeBloco(obra.estrutura).length > 0 || entrada.bloco ? (
         <Seletor rotulo="Bloco" valor={entrada.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(opcoesDeBloco(obra.estrutura), entrada.bloco))} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor ?? '' }))} erro={formulario.erros.bloco} editavel={podeLancar} testID="unidade-bloco" />

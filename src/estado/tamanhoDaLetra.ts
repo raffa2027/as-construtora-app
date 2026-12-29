@@ -7,7 +7,7 @@ const CHAVE = 'as-obras.tamanho-da-letra.v1'
 export const TAMANHOS_DA_LETRA = [
   { id: 'pequeno', nome: 'Pequeno', escala: 1 },
   { id: 'medio', nome: 'Médio', escala: 1.1 },
-  { id: 'grande', nome: 'Grande', escala: 1.3 },
+  { id: 'grande', nome: 'Grande', escala: 1.25 },
 ] as const
 
 export type TamanhoDaLetra = (typeof TAMANHOS_DA_LETRA)[number]['id']

@@ -2,7 +2,7 @@ import { funcoesPadrao } from '@/domain/equipes'
 import { modeloPadrao } from '@/domain/modeloEtapas'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppState } from 'react-native'
-import { carregarBase, carregarPendencias, carregarSessao, carregarCacheNuvem, carregarUltimoUsuario, limparCacheNuvem, salvarBase, salvarCacheNuvem, salvarPendencias, salvarSessao, salvarUltimoUsuario } from '@/dados/armazenamento'
+import { carregarBase, carregarPendencias, carregarSessao, carregarCacheNuvem, carregarUltimoUsuario, guardarDeLado, limparCacheNuvem, retomarGuardado, salvarBase, salvarCacheNuvem, salvarPendencias, salvarSessao, salvarUltimoUsuario } from '@/dados/armazenamento'
 import { definirTokenRemoto, sincronizarImagens } from '@/dados/imagensRemotas'
 import { criarBaseInicial } from '@/dados/seed'
 import { enviarArquivosNovos } from '@/nuvem/arquivos'
@@ -23,6 +23,8 @@ type Sessao = {
   usuario: Usuario | null
   perfil: Perfil | null
   entrar: (email: string, senha: string) => Promise<string | null>
+  /** Verdadeiro quando o login acabou sem a pessoa ter tocado em Sair. */
+  sessaoTerminou: boolean
   /** Devolve um aviso se não puder sair (alterações ainda não enviadas); nulo se saiu. */
   sair: () => Promise<string | null>
   /** Quantas alterações feitas sem internet ainda não chegaram na nuvem. */
@@ -77,6 +79,30 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     pendRef.current = nova
     setPendentes(totalPendencias(nova))
     await salvarPendencias(nova)
+  }, [])
+
+  const [sessaoTerminou, setSessaoTerminou] = useState(false)
+
+  /** O login acabou (ou passou a ser de outra pessoa): volta à entrada. O que está no aparelho fica onde está. */
+  const encerrarPorFora = useCallback(() => {
+    if (!usuarioIdRef.current) return
+    // Uma leitura em andamento não pode trazer os dados de volta.
+    gravacoesRef.current += 1
+    pendRef.current = {}
+    setPendentes(0)
+    setErroDeEnvio(null)
+    guardarUsuario(null)
+    guardarBase(null)
+    setSessaoTerminou(true)
+  }, [guardarBase, guardarUsuario])
+
+  /** Deixa no aparelho só o que é de quem está entrando. */
+  const assumirAparelho = useCallback(async (usuarioId: string) => {
+    const anterior = await carregarUltimoUsuario()
+    if (anterior && anterior !== usuarioId) await guardarDeLado(anterior)
+    await retomarGuardado(usuarioId)
+    pendRef.current = await carregarPendencias()
+    setPendentes(totalPendencias(pendRef.current))
   }, [])
 
   /** Tenta subir a fila de alterações feitas sem internet. Devolve o motivo se ainda sobrar algo. */
@@ -187,11 +213,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         if (supabase) {
-          const pendSalvas = await carregarPendencias()
-          pendRef.current = pendSalvas
-          setPendentes(totalPendencias(pendSalvas))
           const { data, error: erroSessao } = await supabase.auth.getSession()
           if (!vivo) return
+          if (data.session) await assumirAparelho(data.session.user.id)
+          else {
+            pendRef.current = await carregarPendencias()
+            setPendentes(totalPendencias(pendRef.current))
+            // Havia alguém aqui e o login não vale mais (sem ser falta de internet).
+            if (erroSessao?.name !== 'AuthRetryableFetchError' && await carregarUltimoUsuario()) setSessaoTerminou(true)
+          }
           if (!data.session && erroSessao?.name === 'AuthRetryableFetchError') {
             // Sem internet para renovar o login: abre com os dados guardados neste aparelho.
             const cache = await carregarCacheNuvem()
@@ -239,12 +269,16 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return () => {
       vivo = false
     }
-  }, [puxar, guardarBase, guardarUsuario])
+  }, [puxar, guardarBase, guardarUsuario, assumirAparelho])
 
   // O token do login vale por pouco tempo e é renovado sozinho; as imagens precisam do mais recente.
   useEffect(() => {
     if (!supabase) return undefined
-    const { data } = supabase.auth.onAuthStateChange((_evento, sessao) => definirTokenRemoto(sessao?.access_token ?? null))
+    const { data } = supabase.auth.onAuthStateChange((evento, sessao) => {
+      definirTokenRemoto(sessao?.access_token ?? null)
+      // Saiu por fora (login vencido, senha trocada) ou outra pessoa entrou em outra aba deste navegador.
+      if (evento === 'SIGNED_OUT' || (sessao && usuarioIdRef.current && sessao.user.id !== usuarioIdRef.current)) encerrarPorFora()
+    })
     const aoMudarEstado = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') {
         void supabase?.auth.startAutoRefresh()
@@ -255,7 +289,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe()
       aoMudarEstado.remove()
     }
-  }, [puxar])
+  }, [puxar, encerrarPorFora])
 
   // Mensagens chegam na hora pelo Realtime; a leitura periódica continua como reserva.
   useEffect(() => {
@@ -294,15 +328,23 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha })
       if (error || !data.session) return error?.message === 'Email not confirmed' ? 'Confirme o e-mail antes de entrar.' : 'E-mail ou senha não conferem.'
       definirTokenRemoto(data.session.access_token)
+      await assumirAparelho(data.session.user.id)
+      // Com alterações por enviar, a base guardada volta primeiro: é dela que o envio lê o conteúdo.
+      const haFila = totalPendencias(pendRef.current) > 0
+      guardarBase(haFila ? await carregarCacheNuvem() : null)
       const erro = await puxar()
-      if (erro) return erro
-      if (!baseRef.current?.usuarios.some((item) => item.id === data.session.user.id)) {
+      const reconhecido = () => baseRef.current?.usuarios.some((item) => item.id === data.session.user.id)
+      // Se o envio da fila for recusado, a pessoa entra assim mesmo para ver o motivo e resolver.
+      if (erro && !(haFila && reconhecido())) return erro
+      if (!reconhecido()) {
         await supabase.auth.signOut()
         guardarBase(null)
         await limparCacheNuvem()
         return 'Seu acesso não foi liberado ou está inativo. Fale com o administrador.'
       }
       guardarUsuario(data.session.user.id)
+      setSessaoTerminou(false)
+      if (erro) setErroDeEnvio(erro)
       await salvarUltimoUsuario(data.session.user.id)
       return null
     }
@@ -318,7 +360,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     guardarUsuario(achado.usuario.id)
     await salvarSessao({ usuarioId: achado.usuario.id, versao: achado.usuario.sessaoVersao })
     return null
-  }, [base, puxar, guardarBase, guardarUsuario])
+  }, [base, puxar, guardarBase, guardarUsuario, assumirAparelho])
 
   const sair = useCallback(async (): Promise<string | null> => {
     if (supabase && totalPendencias(pendRef.current) > 0) {
@@ -326,6 +368,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (sobra) return 'Há alterações feitas sem internet que ainda não foram enviadas. Conecte-se e tente sair de novo, para não perdê-las.'
     }
     guardarUsuario(null)
+    setSessaoTerminou(false)
     if (supabase) {
       // Num aparelho compartilhado, os dados da obra não podem ficar para a próxima pessoa.
       await supabase.auth.signOut()
@@ -354,7 +397,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         if (falha && !falha.semConexao) throw new Error(falha.erro)
         if (!falha) fila = {}
       } catch (falha) {
-        if (!(falha instanceof Error) || !falhaDeRede(falha.message)) throw falha
+        if (!(falha instanceof Error) || !falhaDeRede(falha.message)) {
+          const { data, error } = await supabase.auth.getSession()
+          if (data.session || error) throw falha
+          encerrarPorFora()
+          throw new Error('Sua sessão terminou. Entre de novo.')
+        }
         final = nova
       }
       await guardarPendencias(fila)
@@ -365,7 +413,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
     await salvarBase(nova)
     guardarBase(nova)
-  }, [guardarBase, guardarPendencias])
+  }, [guardarBase, guardarPendencias, encerrarPorFora])
 
   const persistir = useCallback(async (nova: BaseDados) => {
     gravacoesRef.current += 1
@@ -414,6 +462,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     usuario,
     perfil,
     entrar,
+    sessaoTerminou,
     sair,
     pendentes,
     erroDeEnvio,
@@ -423,7 +472,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     atualizar,
     lerBase,
     naFila,
-  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar, lerBase, naFila])
+  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sessaoTerminou, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar, lerBase, naFila])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

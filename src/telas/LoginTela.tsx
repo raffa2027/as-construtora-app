@@ -12,7 +12,7 @@ import { Marca } from '@/ui/marca'
 import { tema, varianteDoFundo } from '@/ui/tema'
 
 export function LoginTela() {
-  const { pronto, usuario, base, entrar, erroLeitura } = useSessao()
+  const { pronto, usuario, base, entrar, erroLeitura, sessaoTerminou } = useSessao()
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -42,6 +42,7 @@ export function LoginTela() {
         Gestão das obras do Minha Casa Minha Vida. Uso interno, no canteiro e no escritório.
       </Text>
       {erroLeitura ? <Faixa tom="erro" texto={erroLeitura} /> : null}
+      {sessaoTerminou && !erro ? <Faixa tom="alerta" texto="Sua sessão terminou. Entre de novo." /> : null}
       <Campo rotulo="E-mail" valor={email} onChange={setEmail} teclado="email-address" semMaiusculas testID="email" />
       <Campo rotulo="Senha" valor={senha} onChange={setSenha} senha testID="senha" />
       {erro ? <Faixa tom="erro" texto={erro} /> : null}

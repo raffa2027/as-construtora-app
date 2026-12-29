@@ -71,6 +71,28 @@ export async function limparCacheNuvem(): Promise<void> {
   await AsyncStorage.removeItem(CHAVE_ULTIMO_USUARIO)
 }
 
+const chaveGuardado = (usuarioId: string) => `as-obras.guardado.nuvem.v1.${usuarioId}`
+
+/**
+ * Entrou outra pessoa neste aparelho sem a anterior ter saído: os dados dela saem da frente.
+ * Só o que ainda não foi enviado fica guardado, em separado, para ela mesma quando voltar.
+ */
+export async function guardarDeLado(usuarioId: string): Promise<void> {
+  const [base, pendencias] = await Promise.all([AsyncStorage.getItem(CHAVE_NUVEM), AsyncStorage.getItem(CHAVE_PENDENCIAS)])
+  if (base && pendencias) await AsyncStorage.setItem(chaveGuardado(usuarioId), JSON.stringify({ base, pendencias }))
+  await limparCacheNuvem()
+}
+
+/** Devolve ao lugar o que foi guardado quando outra pessoa entrou. */
+export async function retomarGuardado(usuarioId: string): Promise<void> {
+  const bruto = await AsyncStorage.getItem(chaveGuardado(usuarioId))
+  if (!bruto) return
+  const { base, pendencias } = JSON.parse(bruto) as { base: string; pendencias: string }
+  await AsyncStorage.setItem(CHAVE_NUVEM, base)
+  await AsyncStorage.setItem(CHAVE_PENDENCIAS, pendencias)
+  await AsyncStorage.removeItem(chaveGuardado(usuarioId))
+}
+
 /** Alterações feitas sem internet, esperando para subir. Só ids: o conteúdo está no cache dos dados. */
 export async function carregarPendencias(): Promise<Pendencias> {
   const bruto = await AsyncStorage.getItem(CHAVE_PENDENCIAS)

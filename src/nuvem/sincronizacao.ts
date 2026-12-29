@@ -86,7 +86,8 @@ export async function semearModeloEtapas(cliente: SupabaseClient, base: BaseDado
 export async function semearNuvem(cliente: SupabaseClient, padrao: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(padrao)
   for (const tabela of ['perfis', 'configuracao']) {
-    const { error } = await cliente.from(tabela).upsert(linhas[tabela] ?? [])
+    // O que já existe fica: o cliente novo chega com o nome gravado.
+    const { error } = await cliente.from(tabela).upsert(linhas[tabela] ?? [], { ignoreDuplicates: true })
     if (error) return `Não foi possível preparar ${tabela}: ${error.message}`
   }
   return null

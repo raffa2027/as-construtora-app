@@ -95,19 +95,6 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const [sessaoTerminou, setSessaoTerminou] = useState(false)
 
-  /** O login acabou (ou passou a ser de outra pessoa): volta à entrada. O que está no aparelho fica onde está. */
-  const encerrarPorFora = useCallback(() => {
-    if (!usuarioIdRef.current) return
-    // Uma leitura em andamento não pode trazer os dados de volta.
-    gravacoesRef.current += 1
-    pendRef.current = {}
-    setPendentes(0)
-    setErroDeEnvio(null)
-    guardarUsuario(null)
-    guardarBase(null)
-    setSessaoTerminou(true)
-  }, [guardarBase, guardarUsuario])
-
   /** Deixa no aparelho só o que é de quem está entrando. */
   const assumirAparelho = useCallback(async (usuarioId: string) => {
     const anterior = await carregarUltimoUsuario()
@@ -167,6 +154,19 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     await salvarCacheNuvem(completa)
   }, [guardarBase])
 
+  /** O login acabou (ou passou a ser de outra pessoa): volta à entrada. O que está no aparelho fica onde está. */
+  const encerrarPorFora = useCallback(() => {
+    if (!usuarioIdRef.current) return
+    // Uma leitura em andamento não pode trazer os dados de volta.
+    gravacoesRef.current += 1
+    pendRef.current = {}
+    setPendentes(0)
+    setErroDeEnvio(null)
+    guardarUsuario(null)
+    guardarBase(null)
+    setSessaoTerminou(true)
+  }, [guardarBase, guardarUsuario])
+
   /** Lê a nuvem e troca a base do aparelho. Devolve o motivo, se não der. */
   const lerNuvem = useCallback(async (): Promise<string | null> => {
     if (!supabase) return null
@@ -181,6 +181,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     let nova = montarBase(baixado.linhas, baseRef.current)
     const ator = (await supabase.auth.getUser()).data.user
     const eu = nova.usuarios.find((item) => item.id === ator?.id)
+    // Logado e sem o próprio cadastro: o acesso foi bloqueado no servidor (cliente desativado).
+    if (ator && !eu) {
+      encerrarPorFora()
+      await supabase.auth.signOut({ scope: 'local' })
+      return 'Seu acesso não foi liberado ou está inativo. Fale com o administrador.'
+    }
     if (eu?.administradorGeral && nova.perfis.length === 0) {
       const erro = await semearNuvem(supabase, criarBaseInicial())
       if (erro) return erro
@@ -211,7 +217,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     await salvarCacheNuvem(completa)
     void buscarImagens()
     return null
-  }, [guardarBase, enviarFila, buscarImagens])
+  }, [guardarBase, enviarFila, buscarImagens, encerrarPorFora])
 
   // Uma leitura por vez: quem pede enquanto outra está em andamento recebe o resultado dela.
   const lendoRef = useRef<Promise<string | null> | null>(null)

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "A&S Obras",
+    "name": "MMV Obras",
     "slug": "as-obras",
     "owner": "andrade-silva-construtora",
     "version": "1.0.0",
@@ -53,14 +53,14 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "O A&S Obras usa o microfone para gravar áudios nas conversas da obra."
+          "microphonePermission": "O MMV Obras usa o microfone para gravar áudios nas conversas da obra."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "O A&S Obras usa suas fotos para anexar ao diário de obra.",
-          "cameraPermission": "O A&S Obras usa a câmera para fotografar a obra no diário.",
+          "photosPermission": "O MMV Obras usa suas fotos para anexar ao diário de obra.",
+          "cameraPermission": "O MMV Obras usa a câmera para fotografar a obra no diário.",
           "microphonePermission": false
         }
       ],

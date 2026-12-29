@@ -148,7 +148,7 @@ export function Tela({
         <View style={estilos.barraLinha}>
           <View style={estilos.marcaLinha}>
             <Pressable accessibilityRole="button" accessibilityLabel="Ir para o início" disabled={naInicio} onPress={() => router.replace('/')}>
-              <Marca lugar="cabecalho" altura={36} variante={varianteDoFundo(tema.primaria)} />
+              <Marca lugar="cabecalho" altura={40} variante={varianteDoFundo(tema.primaria)} />
             </Pressable>
             {voltar ? <View style={{ width: compacto ? 22 : 0 }} /> : null}
             {voltar ? (

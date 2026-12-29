@@ -19,6 +19,7 @@ import { useSessao } from '@/estado/sessao'
 import { FotoDoDiario, VisualizadorDeFotos } from '@/telas/DiarioTelas'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
+import { BotoesDeFoto } from '@/ui/botoesDeFoto'
 import { Botao, Campo, CampoData, Faixa, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { Etiqueta } from '@/ui/lista'
 import { Quadro } from '@/ui/quadro'
@@ -209,10 +210,7 @@ function Preenchimento({ obraId, id, somenteLeitura }: { obraId: string; id: str
         </Quadro>
         <Quadro titulo={fotos.length ? `Fotos (${fotos.length})` : 'Fotos'}>
           {somenteLeitura ? null : (
-            <View style={estilos.lado}>
-              <View style={{ flex: 1 }}><Botao pequeno rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} /></View>
-              <View style={{ flex: 1 }}><Botao pequeno rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} /></View>
-            </View>
+            <BotoesDeFoto pequeno incluir={(origem) => void incluirFotos(origem)} />
           )}
           {erroFoto ? <Text style={estilos.erro}>{erroFoto}</Text> : fotos.length === 0 ? <Text style={estilos.detalhe}>Antes e depois, se tiver.</Text> : null}
           {fotos.map((foto, indice) => (

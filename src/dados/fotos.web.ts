@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { conteudoLocal, garantirConteudo } from '@/dados/arquivos.web'
 import type { EscolhaDeFotos, OrigemDaFoto } from '@/dados/fotosComum'
 import type { ArquivoRevisao } from '@/domain/tipos'
+import { androidNoNavegador } from '@/ui/umBotaoDeFoto'
 
 const LADO_MAXIMO = 1280
 
@@ -19,9 +20,11 @@ async function reduzir(uri: string, nome: string): Promise<ArquivoRevisao> {
   return { nomeArquivo: nome.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', tamanho: Math.round((conteudo.length * 3) / 4), uri: '', conteudoBase64: conteudo }
 }
 
-export async function escolherFotos(_origem: OrigemDaFoto, _opcoes: { recortar?: boolean } = {}): Promise<EscolhaDeFotos> {
-  // O navegador precisa abrir o seletor direto no toque; a câmera é oferecida pelo próprio seletor do celular.
-  const resultado = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true })
+export async function escolherFotos(origem: OrigemDaFoto, _opcoes: { recortar?: boolean } = {}): Promise<EscolhaDeFotos> {
+  // O navegador precisa abrir o seletor direto no toque. No iPhone o próprio seletor oferece a câmera; no Android é preciso pedi-la.
+  const resultado = origem === 'camera' && androidNoNavegador
+    ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
+    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true })
   if (resultado.canceled) return { fotos: [] }
   const fotos: ArquivoRevisao[] = []
   for (const [indice, item] of resultado.assets.entries()) fotos.push(await reduzir(item.uri, item.fileName ?? `foto-${indice + 1}`))

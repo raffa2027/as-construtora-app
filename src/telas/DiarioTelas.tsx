@@ -22,6 +22,7 @@ import { useSessao } from '@/estado/sessao'
 import { hojeLocal } from '@/telas/hoje'
 import { useFormulario } from '@/telas/usarFormulario'
 import { entregarPdf } from '@/ui/pdf'
+import { BotoesDeFoto } from '@/ui/botoesDeFoto'
 import { Botao, Campo, Faixa, Seletor, SemPermissao, Tela, Vazio } from '@/ui/componentes'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
 import { Etiqueta } from '@/ui/lista'
@@ -263,10 +264,7 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
 
         <SecaoDaFicha titulo="Fotos" direita={String(fotos.length)} />
         <View style={ficha.bloco}>
-          <View style={estilos.botoes}>
-            <View style={{ flex: 1 }}><Botao rotulo="Tirar foto" variante="secundario" testID="tirar-foto" onPress={() => void incluirFotos('camera')} /></View>
-            <View style={{ flex: 1 }}><Botao rotulo="Galeria" variante="secundario" testID="foto-galeria" onPress={() => void incluirFotos('galeria')} /></View>
-          </View>
+          <BotoesDeFoto incluir={(origem) => void incluirFotos(origem)} />
           {erroFoto || formulario.erros.fotos ? <Text style={estilos.erro}>{erroFoto ?? formulario.erros.fotos}</Text> : <Text style={ficha.detalhe}>Pelo menos uma foto.</Text>}
           {fotos.map((foto, indice) => (
             <View key={foto.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>

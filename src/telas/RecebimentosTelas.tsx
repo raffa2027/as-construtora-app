@@ -20,6 +20,7 @@ import type { AnexoRecebimento, ArquivoRevisao, BaseDados, DocumentoDoRecebiment
 import { AcoesDoArquivo } from '@/telas/ArquivoTelas'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Botao, Campo, CampoData, CampoQuantidade, CampoValor, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
+import { umBotaoDeFoto } from '@/ui/umBotaoDeFoto'
 import { confirmar } from '@/ui/confirmar'
 import { Etiqueta, type Tom } from '@/ui/lista'
 import { Visualizador } from '@/ui/visualizador'
@@ -65,8 +66,14 @@ export function EscolherAnexo({ aoEscolher, desabilitado }: { aoEscolher: (arqui
   return (
     <View style={{ gap: 6 }}>
       <View style={estilos.linha}>
-        <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Foto" variante="secundario" onPress={() => void escolher('camera')} desabilitado={desabilitado} testID="anexo-foto" /></View>
-        <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Galeria" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} /></View>
+        {umBotaoDeFoto ? (
+          <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Incluir foto" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} testID="anexo-foto" /></View>
+        ) : (
+          <>
+            <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Foto" variante="secundario" onPress={() => void escolher('camera')} desabilitado={desabilitado} testID="anexo-foto" /></View>
+            <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="Galeria" variante="secundario" onPress={() => void escolher('galeria')} desabilitado={desabilitado} /></View>
+          </>
+        )}
         <View style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Botao pequeno rotulo="PDF" variante="secundario" onPress={() => void escolher('pdf')} desabilitado={desabilitado} testID="anexo-pdf" /></View>
       </View>
       {erro ? <Text style={[estilos.detalhe, { color: tema.perigo }]}>{erro}</Text> : null}

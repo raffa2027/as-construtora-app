@@ -1,6 +1,6 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Image, Modal, Pressable, useWindowDimensions, View } from 'react-native'
 import { escolherFotos } from '@/dados/fotos'
 import { fotosParaPdf } from '@/dados/fotosParaPdf'
@@ -10,6 +10,7 @@ import { obraEmAndamento } from '@/domain/andamento'
 import { inicioDaSemana, somarDias } from '@/domain/avanco'
 import { formatarDataIso } from '@/domain/datas'
 import { nomeDoMes } from '@/domain/despesas'
+import { marcarDiarioVisto } from '@/domain/diarioVisto'
 import { definirMetaDeVisitas, diarioEditavel, diariosDaObra, diasComVisita, metaDeVisitas, ROTULO_CLIMA, salvarDiario, semanasDoDiario } from '@/domain/diario'
 import { funcoesAtivas } from '@/domain/equipes'
 import { etapasDaObra } from '@/domain/etapas'
@@ -353,6 +354,14 @@ export function DetalheDiario({ obraId, diarioId }: { obraId: string; diarioId: 
   const router = useRouter()
   const contexto = useDiario(obraId)
   const [erroPdf, setErroPdf] = useState<string | null>(null)
+  const sessao = useSessao()
+  const { base: dados, usuario: leitor, persistir } = sessao
+  // Abrir o diário apaga o alerta de "diário novo".
+  useEffect(() => {
+    if (!dados || !leitor) return
+    const vista = marcarDiarioVisto(dados, leitor.id, diarioId, new Date().toISOString())
+    if (vista !== dados) void persistir(vista).catch(() => undefined)
+  }, [dados, leitor, diarioId, persistir])
   if (!contexto) return null
   const { base, obra, ver, lancar } = contexto
   if (!ver) return <SemPermissao />

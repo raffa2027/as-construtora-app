@@ -1,5 +1,6 @@
 import { ROTULO_SITUACAO_SEMANA, diaDoAvanco, inicioDaSemana, situacaoDaSemana, somarDias } from '@/domain/avanco'
 import { naoLidasPorObra } from '@/domain/conversas'
+import { diariosNaoVistos } from '@/domain/diarioVisto'
 import { DIAS_AVISO_PRAZO, pendenciasDeVisita, regrasDoUsuario } from '@/domain/avisos'
 import { formatarDataIso, formatarMoeda } from '@/domain/datas'
 import { antecedenciaDoDocumento, situacaoValidade, textoSituacaoValidade } from '@/domain/documentos'
@@ -60,6 +61,18 @@ export function alertasDoUsuario(base: BaseDados, usuario: Usuario, perfil: Perf
         alertas.push({ id: `etapa-prazo-${etapa.id}`, quando: somarDias(etapa.previsaoTermino, -DIAS_AVISO_PRAZO), titulo: `Etapa perto do prazo: ${etapa.nome}`, detalhe: `${obra.nome} · ${quando} · previsão ${formatarDataIso(etapa.previsaoTermino)}`, rota: `/andamento/${obra.id}/cronograma`, grave: false })
       }
     }
+  }
+
+  for (const diario of diariosNaoVistos(base, usuario)) {
+    const obra = obras.find((item) => item.id === diario.obraId)
+    if (!obra) continue
+    alertas.push({
+      id: `diario-novo-${diario.id}`, quando: diario.criadoEm, rotulo: 'Novo', tom: 'lilas',
+      titulo: `Novo diário de obra: ${obra.nome}`,
+      detalhe: `${diario.autorNome} · ${formatarDataIso(diario.data)}`,
+      rota: `/andamento/${obra.id}/diario/${diario.id}`,
+      grave: false,
+    })
   }
 
   if (permite('diario', 'ver') && regrasDoUsuario(base, usuario.id).posObra.ligado) {

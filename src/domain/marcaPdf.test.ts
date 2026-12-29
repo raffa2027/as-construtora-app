@@ -16,5 +16,7 @@ describe('marca nos PDFs', () => {
     expect(marcaDoPdf(comNome, '46px')).toContain('Obras &lt;Boas&gt;')
     const horizontal = { nomeArquivo: 'a.png', mime: 'image/png', base64: 'QUJD' } as NonNullable<typeof vazia.logo.horizontal>
     expect(documento({ ...comNome, logo: { ...vazia.logo, horizontal } }, 't', '')).toContain('src="data:image/png;base64,QUJD"')
+    const quadrada = { ...horizontal, base64: 'UVVB' }
+    expect(marcaDoPdf({ ...comNome, logo: { ...vazia.logo, horizontal, quadrada } }, '46px')).toContain('base64,UVVB')
   })
 })

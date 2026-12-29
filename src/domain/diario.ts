@@ -84,9 +84,10 @@ export function salvarDiario(base: BaseDados, autorId: string, obraId: string, e
   if (primeiroErro) return { ok: false, erro: primeiroErro, erros }
 
   const etapas = new Set(etapasDaObra(base, obraId).map((etapa) => etapa.id))
-  // Lançamento do administrador fica registrado, mas só o de quem trabalha na obra conta como visita.
-  const conta = !usuario.administradorGeral
-  const assume = !existente || conta
+  // Lançamento do administrador fica registrado, mas só conta como visita se ele estiver marcado como quem também vai à obra.
+  const conta = !usuario.administradorGeral || Boolean(usuario.fazVisitas)
+  // Ao corrigir a visita de outra pessoa, o administrador não toma o lugar do autor.
+  const assume = !existente || !usuario.administradorGeral || (conta && !existente.visita)
   const agora = relogio.agora()
   const diario: DiarioDeObra = {
     id: existente?.id ?? relogio.novoId(),

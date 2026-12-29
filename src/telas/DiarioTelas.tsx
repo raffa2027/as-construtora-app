@@ -254,7 +254,7 @@ function Preenchimento({ obraId, data, existente }: { obraId: string; data: stri
     >
       <View style={ficha.folha}>
         {data < hoje && !existente ? <View style={ficha.bloco}><Faixa tom="alerta" texto="Este diário será marcado como lançado com atraso." /></View> : null}
-        {usuario.administradorGeral ? <View style={ficha.bloco}><Faixa texto="Lançamento do administrador fica registrado, mas não conta como visita do engenheiro." /></View> : null}
+        {usuario.administradorGeral && !usuario.fazVisitas ? <View style={ficha.bloco}><Faixa texto="Lançamento do administrador fica registrado, mas não conta como visita do engenheiro." /></View> : null}
 
         <SecaoDaFicha titulo="Clima" />
         <View style={ficha.bloco}>

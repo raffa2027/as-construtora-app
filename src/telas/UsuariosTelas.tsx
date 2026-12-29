@@ -79,6 +79,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [senhaAtual, setSenhaAtual] = useState('')
   const [perfilId, setPerfilId] = useState(editado?.perfilId ?? base?.perfis.find((item) => item.codigo === 'engenheiro')?.id ?? '')
   const [ativo, setAtivo] = useState(editado?.ativo ?? true)
+  const [fazVisitas, setFazVisitas] = useState(Boolean(editado?.fazVisitas))
   const [obraIds, setObraIds] = useState<string[]>(editado?.obraIds ?? [])
   const [parceiroId, setParceiroId] = useState<string | null>(
     editado ? (base?.pessoas.find((pessoa) => pessoa.usuarioId === editado.id)?.id ?? editado.fornecedorId) : null,
@@ -118,7 +119,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   }
   function salvar() {
     if (!base || !usuario) return
-    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras }
+    const entrada: EntradaUsuario = { nome, email, senha, perfilId, ativo, obraIds, parceiroId, overrides: extras, fazVisitas }
     const trocaDoProprioAcesso = editandoASi && !!editado && (senha.length > 0 || email.trim().toLowerCase() !== editado.email)
     if (trocaDoProprioAcesso && !senhaAtual) {
       formulario.setErro('Informe a senha atual para trocar a senha ou o e-mail.')
@@ -241,6 +242,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
             <Campo rotulo="Senha atual" valor={senhaAtual} onChange={setSenhaAtual} senha testID="usuario-senha-atual" dica="Obrigatória para trocar a sua senha ou o seu e-mail." />
           ) : null}
           <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? 'Deixe em branco para manter a senha. O administrador não vê a senha gravada.' : 'Mínimo de 8 caracteres. A troca é obrigatória no primeiro acesso.'} />
+          {geral && podeGerir ? (
+            <>
+              <Interruptor rotulo="Também faz visitas como engenheiro" valor={fazVisitas} onChange={setFazVisitas} />
+              <Text style={{ color: tema.apagado, fontSize: 13 }}>Ligado, o diário de obra lançado por esta pessoa conta na meta de visitas.</Text>
+            </>
+          ) : null}
           {geral ? null : (
             <>
               <Seletor rotulo="Perfil" valor={perfilId || null} opcoes={base.perfis.filter((item) => usuario.administradorGeral || item.codigo !== 'admin').map((item) => ({ valor: item.id, rotulo: item.nome }))} onChange={(valor) => setPerfilId(valor ?? '')} erro={formulario.erros.perfilId} editavel={podeGerir} dica={base.perfis.find((item) => item.id === perfilId)?.codigo === 'admin' ? 'Este administrador só vê e mexe nas obras marcadas abaixo.' : undefined} />

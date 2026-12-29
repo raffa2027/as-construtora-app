@@ -40,6 +40,22 @@ function gravar(base: BaseDados, autorId: string, data: string, hoje: string): B
 }
 
 describe('diário de obra', () => {
+  it('conta a visita do administrador só quando ele também vai à obra', () => {
+    const { base, admin } = cenario()
+    expect(gravar(base, admin.id, SEXTA, SEXTA).diarios[0]!.visita).toBe(false)
+    const comVisitas = { ...base, usuarios: base.usuarios.map((item) => (item.id === admin.id ? { ...item, fazVisitas: true } : item)) }
+    expect(gravar(comVisitas, admin.id, SEXTA, SEXTA).diarios[0]!.visita).toBe(true)
+  })
+
+  it('passa a contar ao salvar de novo depois de marcar, sem tirar a autoria do engenheiro', () => {
+    const { base, admin, engenheiro } = cenario()
+    const marcar = (dados: BaseDados) => ({ ...dados, usuarios: dados.usuarios.map((item) => (item.id === admin.id ? { ...item, fazVisitas: true } : item)) })
+    const doAdmin = gravar(marcar(gravar(base, admin.id, SEXTA, SEXTA)), admin.id, SEXTA, SEXTA)
+    expect(doAdmin.diarios[0]!.visita).toBe(true)
+    const doEngenheiro = gravar(marcar(gravar(base, engenheiro.id, SEXTA, SEXTA)), admin.id, SEXTA, SEXTA)
+    expect(doEngenheiro.diarios[0]!.autorId).toBe(engenheiro.id)
+  })
+
   it('exige foto, clima e atividades', () => {
     const { base, engenheiro } = cenario()
     const resultado = salvarDiario(base, engenheiro.id, 'obra-1', entrada(SEXTA, { fotos: [], atividades: ' ', climaTarde: null }), SEXTA, relogio)

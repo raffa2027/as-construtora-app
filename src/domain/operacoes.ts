@@ -103,6 +103,7 @@ export type EntradaUsuario = {
   obraIds: string[]
   parceiroId: string | null
   overrides: { modulo: Modulo; acao: Acao; efeito: EfeitoOverride }[]
+  fazVisitas?: boolean
 }
 
 function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: string): { erros: Record<string, string>; email: string } {
@@ -226,6 +227,7 @@ export function atualizarUsuario(
     perfilId: atual.administradorGeral ? atual.perfilId : entrada.perfilId,
     ativo: atual.administradorGeral ? true : entrada.ativo,
     administradorGeral: atual.administradorGeral,
+    fazVisitas: atual.administradorGeral ? (entrada.fazVisitas ?? atual.fazVisitas) : undefined,
     obraIds: atual.administradorGeral ? atual.obraIds : [...new Set(entrada.obraIds)],
   }
   const restantes = base.overridesPermissao.filter((item) => item.usuarioId !== usuarioId)

@@ -65,6 +65,8 @@ export type Usuario = {
   perfilId: string
   ativo: boolean
   administradorGeral: boolean
+  /** Só para o administrador geral: ele também vai à obra, e o diário dele conta como visita. */
+  fazVisitas?: boolean
   obraIds: string[]
   fornecedorId: string | null
   foto: ImagemGuardada | null

@@ -45,6 +45,9 @@ Deno.serve(async (req) => {
     const admin = createClient(url, secreta, { auth: { persistSession: false, autoRefreshToken: false } })
     const { data: ehAdmin } = await quem.rpc('sou_admin')
     const { data: gerencia } = await quem.rpc('perfil_permite', { p_modulo: 'usuarios', p_acao: 'lancar' })
+    // A chave secreta passa por cima das travas: tudo o que se lê abaixo é filtrado pelo cliente de quem chamou.
+    const { data: cliente, error: erroCliente } = await quem.rpc('cliente_atual')
+    if (erroCliente || !cliente) return responder({ erro: 'Não foi possível identificar o seu cadastro no servidor.' }, 403)
 
     const corpo = (await req.json()) as { acao?: string; email?: string; senha?: string; senhaAtual?: string; perfilId?: string; usuarioId?: string }
     const email = (corpo.email ?? '').trim().toLowerCase()
@@ -54,7 +57,7 @@ Deno.serve(async (req) => {
       if (!gerencia) return responder({ erro: 'Seu perfil não cria usuários.' }, 403)
       if (!EMAIL.test(email)) return responder({ erro: 'Informe um e-mail válido.' }, 400)
       if (senha.length < 8) return responder({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
-      const { data: perfil, error: erroPerfil } = await admin.from('perfis').select('dados').eq('id', corpo.perfilId ?? '').maybeSingle()
+      const { data: perfil, error: erroPerfil } = await admin.from('perfis').select('dados').eq('cliente_id', cliente).eq('id', corpo.perfilId ?? '').maybeSingle()
       if (erroPerfil) return responder({ erro: `Não foi possível ler os perfis no servidor: ${erroPerfil.message}` }, 500)
       if (!perfil) return responder({ erro: 'Escolha um perfil.' }, 400)
       if (perfil.dados?.codigo === 'admin' && !ehAdmin) return responder({ erro: 'Só o administrador geral cria outro administrador.' }, 403)
@@ -67,7 +70,7 @@ Deno.serve(async (req) => {
     }
 
     const alvoId = corpo.usuarioId ?? ''
-    const { data: alvo, error: erroAlvo } = await admin.from('usuarios_app').select('id, dados').eq('id', alvoId).maybeSingle()
+    const { data: alvo, error: erroAlvo } = await admin.from('usuarios_app').select('id, dados').eq('cliente_id', cliente).eq('id', alvoId).maybeSingle()
     if (erroAlvo) return responder({ erro: `Não foi possível ler o usuário no servidor: ${erroAlvo.message}` }, 500)
     if (!alvo) return responder({ erro: 'Usuário não encontrado.' }, 404)
     const alvoEhAdmin = alvo.dados?.administradorGeral === true

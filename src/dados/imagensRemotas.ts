@@ -1,5 +1,6 @@
 import { base64ParaBytes, bytesParaBase64, validarFoto, validarLogo } from '@/domain/imagens'
 import type { BaseDados, ImagemGuardada, ImagemPronta } from '@/domain/tipos'
+import { prefixoDoCliente } from '@/nuvem/pastaDoCliente'
 
 type Configuracao = { url: string; chave: string }
 
@@ -24,6 +25,12 @@ export function definirTokenRemoto(novo: string | null): void {
   token = novo
 }
 
+/** Endereço do arquivo na pasta do cliente. Nulo quando não dá para saber qual é. */
+async function endereco(cfg: Configuracao, caminho: string): Promise<string | null> {
+  const prefixo = await prefixoDoCliente()
+  return prefixo === null ? null : `${cfg.url}/storage/v1/object/as-obras/${prefixo}${caminho}`
+}
+
 function cabecalhos(cfg: Configuracao, mime?: string): Record<string, string> {
   return {
     apikey: cfg.chave,
@@ -37,8 +44,10 @@ async function enviar(cfg: Configuracao, caminho: string, imagem: ImagemGuardada
   if (!bytes) return false
   const buffer = new ArrayBuffer(bytes.byteLength)
   new Uint8Array(buffer).set(bytes)
+  const destino = await endereco(cfg, caminho)
+  if (!destino) return false
   try {
-    const resposta = await fetch(`${cfg.url}/storage/v1/object/as-obras/${caminho}`, {
+    const resposta = await fetch(destino, {
       method: 'POST',
       headers: cabecalhos(cfg, imagem.mime),
       body: new Blob([buffer]),
@@ -51,8 +60,10 @@ async function enviar(cfg: Configuracao, caminho: string, imagem: ImagemGuardada
 }
 
 async function apagar(cfg: Configuracao, caminho: string): Promise<boolean> {
+  const destino = await endereco(cfg, caminho)
+  if (!destino) return false
   try {
-    const resposta = await fetch(`${cfg.url}/storage/v1/object/as-obras/${caminho}`, {
+    const resposta = await fetch(destino, {
       method: 'DELETE',
       headers: cabecalhos(cfg),
       signal: sinal(4000),
@@ -64,8 +75,10 @@ async function apagar(cfg: Configuracao, caminho: string): Promise<boolean> {
 }
 
 async function baixar(cfg: Configuracao, caminho: string, nome: string): Promise<ImagemPronta | null> {
+  const origem = await endereco(cfg, caminho)
+  if (!origem) return null
   try {
-    const resposta = await fetch(`${cfg.url}/storage/v1/object/as-obras/${caminho}`, {
+    const resposta = await fetch(origem, {
       headers: cabecalhos(cfg),
       signal: sinal(4000),
     })

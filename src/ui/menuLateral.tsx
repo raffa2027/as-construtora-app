@@ -16,9 +16,9 @@ const CHAVE_GRUPOS = 'as-obras.menu-grupos.v1'
 
 /** Desenhos em traço, numa grade de 24 por 24. */
 const TRACOS: Record<IconeMenu | 'menu' | 'recolher' | 'abrir', string> = {
-  inicio: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
-  alertas: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
-  conversas: 'M4 4h16v12H9l-5 4z',
+  inicio: 'M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4V15a1.5 1.5 0 0 0-1.5-1.5h-3A1.5 1.5 0 0 0 9 15v5.5H5A1.5 1.5 0 0 1 3.5 19z',
+  alertas: 'M6 8.5a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 14.5 6 8.5M10 20a2.3 2.3 0 0 0 4 0',
+  conversas: 'M7.9 20A9 9 0 1 0 4 16.1L2.5 21.5z',
   configuracoes: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
   usuarios: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M17 14.3c2.4.7 4 2.9 4 5.7',
   perfis: 'M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5',
@@ -63,7 +63,7 @@ const TRACOS: Record<IconeMenu | 'menu' | 'recolher' | 'abrir', string> = {
   valores: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
   parceiros: 'M4 5h16v14H4zM9 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16c.5-1.7 1.6-2.5 3-2.5s2.5.8 3 2.5M14 10h4M14 14h4',
   equipes: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.7-5 6-5s6 2 6 5M17 10a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2.2 3 5',
-  menu: 'M4 7h16M4 12h16M4 17h16',
+  menu: 'M3 5.5h18M3 12h18M3 18.5h18',
   recolher: 'M15 5l-7 7 7 7',
   abrir: 'M9 5l7 7-7 7',
 }

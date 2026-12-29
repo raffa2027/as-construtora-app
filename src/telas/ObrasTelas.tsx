@@ -1,10 +1,11 @@
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
+import { apagarAvisoDaObra, guardarAvisoDaObra, lerAvisoDaObra } from '@/telas/avisoDaObra'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { HabiteSeDaObra } from '@/telas/Garantia'
 import { MatrizDaObra } from '@/telas/EmpresasTelas'
 import { RegimeEcnpjDaObra } from '@/telas/RegimeDaObra'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
@@ -337,6 +338,7 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
       rodape={podeEditarObra(base, usuario, perfil, obra.id) ? <Botao rotulo="Editar dados da obra" onPress={() => router.push(`/obras/${obra.id}/editar`)} /> : undefined}
     >
       <View style={ficha.folha}>
+        <AvisoDoCadastro obra={obra} temRegime={Boolean(dadosFiscaisDaObra(base, obra.id)?.regime)} />
         <View style={[ficha.bloco, ficha.linha]}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
         {obra.status === 'OBRA CONCLUÍDA' ? <View style={{ paddingHorizontal: 14, paddingTop: 10 }}><EncerramentoDaObra obraId={obra.id} /></View> : null}
         {obra.status === 'OBRA CONCLUÍDA' ? <><SecaoDaFicha titulo="Garantia da construção" /><HabiteSeDaObra obraId={obra.id} /></> : null}
@@ -480,6 +482,20 @@ function paraEntrada(linha: LinhaUnidade, campos: { id?: string }[]): EntradaUni
   }
 }
 
+/** O que ficou de fora ao salvar a obra nova, enquanto a pessoa está na ficha dela. */
+function AvisoDoCadastro({ obra, temRegime }: { obra: Obra; temRegime: boolean }) {
+  const [aviso] = useState(() => lerAvisoDaObra(obra.id))
+  useEffect(() => () => apagarAvisoDaObra(obra.id), [obra.id])
+  const empresa = aviso.empresa && !(obra.empresaDeVendasId && temRegime) ? aviso.empresa : null
+  if (!empresa && !aviso.etapas) return null
+  return (
+    <View style={{ paddingHorizontal: 14, paddingTop: 10, gap: 8 }}>
+      {empresa ? <Faixa tom="alerta" texto={`A obra foi salva, mas sem a empresa e o regime: ${empresa} Informe em Empresa e regime.`} /> : null}
+      {aviso.etapas ? <Faixa tom="alerta" texto={`A obra foi salva, mas sem as etapas: ${aviso.etapas}`} /> : null}
+    </View>
+  )
+}
+
 /** A tela inteira da obra: o formulário entra como `children`, e as unidades e o botão de salvar ficam aqui. */
 function SecaoUnidades({
   titulo,
@@ -549,6 +565,7 @@ function SecaoUnidades({
       }
       const extra = completar?.(atualizada.base, idObra)
       const completa = extra?.ok ? extra.base : atualizada.base
+      guardarAvisoDaObra(idObra, { etapas: lerAvisoDaObra(idObra).etapas, empresa: extra && !extra.ok ? extra.erro : undefined })
       await onExecutar({ ...atualizada, base: completa }, 'ficar')
       if (extra && !extra.ok) onErro(`A obra foi salva, mas sem o regime e a empresa: ${extra.erro}`)
       return { id: idObra, base: completa }
@@ -563,6 +580,7 @@ function SecaoUnidades({
     const extra = completar?.(semExtra, criada.id)
     const nova = extra?.ok ? extra.base : semExtra
     setIdObra(criada.id)
+    guardarAvisoDaObra(criada.id, { etapas: comEtapas && !comEtapas.ok ? comEtapas.erro : undefined, empresa: extra && !extra.ok ? extra.erro : undefined })
     await onExecutar({ ...criada, base: nova }, 'ficar')
     if (comEtapas && !comEtapas.ok) onErro(`A obra foi salva, mas sem as etapas: ${comEtapas.erro}`)
     if (extra && !extra.ok) onErro(`A obra foi salva, mas sem o regime e a empresa: ${extra.erro}`)

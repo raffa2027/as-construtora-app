@@ -4,6 +4,7 @@ import { totalDeNaoLidas } from '@/domain/conversas'
 import { itensDoMenu } from '@/domain/menu'
 import { pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
+import { useEhDono } from '@/nuvem/dono'
 import { ObrasConcluidas, ObrasEmAndamento } from '@/telas/AndamentoTelas'
 import { BotaoDeEmpresa } from '@/telas/SeletorDeEmpresa'
 import { hojeLocal } from '@/telas/hoje'
@@ -12,6 +13,7 @@ import { MenuLateral } from '@/ui/menuLateral'
 
 export function InicioTela() {
   const { usuario, perfil, base } = useSessao()
+  const ehDono = useEhDono(usuario) === true
   const router = useRouter()
   if (!usuario || !perfil || !base) return null
   const verObras = pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'ver')
@@ -28,7 +30,7 @@ export function InicioTela() {
       voltar={false}
       lateral={
         <MenuLateral
-          itens={itensDoMenu(base, usuario, perfil)}
+          itens={itensDoMenu(base, usuario, perfil, ehDono)}
           ativo="inicio"
           avisos={alertasDoUsuario(base, usuario, perfil, hojeLocal()).length}
           conversas={totalDeNaoLidas(base, usuario.id)}

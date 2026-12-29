@@ -11,7 +11,7 @@ export type IconeMenu = 'inicio' | 'alertas' | 'conversas' | 'configuracoes' | '
 export type ItemMenu = { id: IconeMenu; titulo: string; curto: string; rota: string; grupo?: string; /** Número mostrado sobre o ícone. */ contagem?: number }
 
 /** Menu lateral da tela inicial, na ordem em que aparece. */
-const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boolean })[] = [
+const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boolean; /** Só o dono do aplicativo. */ soDono?: boolean })[] = [
   { id: 'inicio', titulo: 'Início', curto: 'Início', rota: '/' },
   { id: 'alertas', titulo: 'Alertas', curto: 'Alertas', rota: '/alertas' },
   { id: 'conversas', titulo: 'Conversas', curto: 'Conversas', rota: '/conversas' },
@@ -33,15 +33,16 @@ const ITENS: (ItemMenu & { modulo?: Modulo; acao?: Acao; soAdministrador?: boole
   { id: 'tipos-material', titulo: 'Tipos de material', curto: 'Tipos', grupo: 'Cadastros', rota: '/cadastros/tipos-material', modulo: 'pedidos', acao: 'aprovar' },
   { id: 'atividades', titulo: 'Atividades de empreitada', curto: 'Atividades', grupo: 'Cadastros', rota: '/cadastros/atividades', modulo: 'pedidos' },
   { id: 'modelo-etapas', titulo: 'Modelo de etapas', curto: 'Modelo', grupo: 'Cadastros', rota: '/cadastros/modelo-etapas', soAdministrador: true },
-  { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', grupo: 'Cadastros', rota: '/cadastros/sinapi', soAdministrador: true },
+  { id: 'sinapi', titulo: 'Tabela SINAPI', curto: 'SINAPI', grupo: 'Cadastros', rota: '/cadastros/sinapi', soAdministrador: true, soDono: true },
   { id: 'documentos-empresa', titulo: 'Documentos da empresa', curto: 'Doc. empresa', grupo: 'Documentos', rota: '/documentos/empresa', modulo: 'documentos_empresa' },
   { id: 'usuarios', titulo: 'Usuários', curto: 'Usuários', grupo: 'Administração', rota: '/usuarios', modulo: 'usuarios' },
   { id: 'perfis', titulo: 'Perfis', curto: 'Perfis', grupo: 'Administração', rota: '/usuarios/perfis', modulo: 'usuarios' },
   { id: 'configuracoes', titulo: 'Configurações de tela', curto: 'Ajustes', grupo: 'Administração', rota: '/configuracoes', modulo: 'configuracao_empresa' },
 ]
 
-export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil): ItemMenu[] {
+export function itensDoMenu(base: BaseDados, usuario: Usuario, perfil: Perfil, dono = false): ItemMenu[] {
   return ITENS
+    .filter((item) => !item.soDono || dono)
     .filter((item) => !item.soAdministrador || usuario.administradorGeral)
     .filter((item) => !item.modulo || pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, item.modulo, item.acao ?? 'ver'))
     .map(({ id, titulo, curto, rota, grupo }) => ({ id, titulo, curto, rota, grupo }))

@@ -71,7 +71,7 @@ export function BuscaSinapi({ onAdicionar }: { onAdicionar: (dados: ResultadoDeB
 
   if (!nuvemLigada) return <Faixa tom="alerta" texto="A busca na SINAPI precisa de internet e da conta da empresa." />
   if (mes === undefined) return <Text style={estilos.detalhe}>Carregando a tabela SINAPI…</Text>
-  if (mes === null) return <Faixa tom="alerta" texto={erro ?? 'A tabela SINAPI ainda não foi importada. O administrador importa em Tabela SINAPI, no menu.'} />
+  if (mes === null) return <Faixa tom="alerta" texto={erro ?? 'A tabela SINAPI ainda não foi publicada.'} />
 
   function adicionar(item: ResultadoDeBusca, modo: ModoComposicao) {
     const problema = onAdicionar(item, mes as string, modo)

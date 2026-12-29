@@ -8,6 +8,7 @@ import { ErroDeFormato, lerArquivoSinapi, type Referencia } from '@/domain/sinap
 import { buscarItens, carregarItensDoMes, importarReferencia, listarMeses, mesEmUso, type MesSinapi, type ResultadoDeBusca } from '@/nuvem/sinapi'
 import { nuvemLigada } from '@/nuvem/cliente'
 import { useFormulario } from '@/telas/usarFormulario'
+import { useEhDono } from '@/nuvem/dono'
 import { Botao, Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
 import { Etiqueta, Linha, Lista } from '@/ui/lista'
 import { Quadro } from '@/ui/quadro'
@@ -33,6 +34,7 @@ function mensagemDe(falha: unknown): string {
 /** Importação mensal da tabela SINAPI (Goiás, com desoneração). Só o administrador geral, e no computador. */
 export function SinapiTela() {
   const { usuario } = useFormulario()
+  const dono = useEhDono(usuario)
   const [meses, setMeses] = useState<MesSinapi[] | null>(nuvemLigada ? null : [])
   const [etapa, setEtapa] = useState<Etapa>('inicio')
   const [erro, setErro] = useState<string | null>(null)
@@ -85,7 +87,8 @@ export function SinapiTela() {
   }, [mesDaBusca, palavras, tipo, chaveDaBusca])
 
   if (!usuario) return null
-  if (!usuario.administradorGeral) return <SemPermissao />
+  if (dono === null) return null
+  if (!dono) return <SemPermissao texto="Só o dono do aplicativo publica a tabela SINAPI. Os preços já aparecem na busca do orçamento." />
   const achados = resultado && resultado.chave === chaveDaBusca ? resultado.itens : null
   const noComputador = Platform.OS === 'web'
 

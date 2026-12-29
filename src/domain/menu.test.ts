@@ -9,11 +9,15 @@ const perfil = (codigo: string) => base.perfis.find((item) => item.codigo === co
 
 describe('menu lateral', () => {
   it('o administrador vê todos os itens na ordem pedida', () => {
-    expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.titulo)).toEqual([
+    expect(itensDoMenu(base, admin, perfil('admin'), true).map((item) => item.titulo)).toEqual([
       'Início', 'Alertas', 'Conversas', 'Orçamentos a aprovar', 'Pedidos a aprovar', 'Contas a pagar', 'Contas a receber', 'Fluxo de caixa', 'Resultado das obras', 'Despesas administrativas', 'Categorias de despesa', 'Condições de pagamento', 'Empresas e contas', 'Configurações de vendas',
       'Cadastro de obras', 'Cadastro de parceiros', 'Equipes e profissionais', 'Lista de materiais', 'Tipos de material', 'Atividades de empreitada', 'Modelo de etapas', 'Tabela SINAPI',
       'Documentos da empresa', 'Usuários', 'Perfis', 'Configurações de tela',
     ])
+  })
+
+  it('o administrador de outra empresa não vê a Tabela SINAPI', () => {
+    expect(itensDoMenu(base, admin, perfil('admin')).map((item) => item.id)).not.toContain('sinapi')
   })
 
   it('o Diário de pós-obra só aparece no menu de obra concluída', () => {

@@ -25,6 +25,7 @@ import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem, tirarFotoDePerfil } from '@/telas/escolherImagem'
+import { AjusteDeFoto, type FotoEscolhida } from '@/ui/ajusteDeFoto'
 import { Avatar } from '@/ui/marca'
 import { EscolhaDoTamanho } from '@/ui/escolhaDoTamanho'
 import { Botao, Campo, Cartao, Faixa, Interruptor, Seletor, SemPermissao, Tela } from '@/ui/componentes'
@@ -93,6 +94,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
   const [extraEfeito, setExtraEfeito] = useState<EfeitoOverride | null>(null)
   const [erroDaRegra, setErroDaRegra] = useState<string | null>(null)
   const [erroFoto, setErroFoto] = useState<string | null>(null)
+  const [paraAjustar, setParaAjustar] = useState<FotoEscolhida | null>(null)
   const [senhaGerada, setSenhaGerada] = useState<string | null>(null)
   const [secao, setSecao] = useState<'parceiro' | 'extras' | 'seguranca' | null>(null)
   if (!base || !usuario || !perfil) return null
@@ -139,7 +141,8 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
       : criarUsuario(base, usuario.id, entrada, hash ?? '', relogioReal())
     void formulario.executar(resultado, editado ? undefined : '/usuarios')
   }
-  function aplicarFoto(escolhida: { nomeArquivo: string; mime: string; base64: string; tamanho: number }) {
+  function aplicarFoto(escolhida: FotoEscolhida) {
+    setParaAjustar(null)
     if (!base || !usuario || !editado) return
     const validada = validarFoto(escolhida)
     if (!validada.ok) {
@@ -200,7 +203,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
                       onPress={() => {
                         void tirarFotoDePerfil().then(({ foto, erro }) => {
                           if (erro) return setErroFoto(erro)
-                          if (foto) aplicarFoto(foto)
+                          if (foto) setParaAjustar(foto)
                         })
                       }}
                     />
@@ -212,7 +215,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
                       testID="enviar-foto"
                       onPress={() => {
                         void escolherImagem(['image/png', 'image/jpeg']).then((escolhida) => {
-                          if (escolhida) aplicarFoto(escolhida)
+                          if (escolhida) setParaAjustar(escolhida)
                         })
                       }}
                     />
@@ -221,6 +224,10 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
               ) : null}
             </View>
             {erroFoto ? <Text style={{ color: tema.perigo }}>{erroFoto}</Text> : null}
+            {podeFoto && editado.foto ? (
+              <Botao rotulo="Ajustar foto" variante="secundario" testID="ajustar-foto" onPress={() => { const { nomeArquivo, mime, base64 } = editado.foto!; setParaAjustar({ nomeArquivo, mime, base64, tamanho: 0 }) }} />
+            ) : null}
+            <AjusteDeFoto foto={paraAjustar} onUsar={aplicarFoto} onCancelar={() => setParaAjustar(null)} />
             {podeFoto && editado.foto ? (
               <Pressable accessibilityRole="button" hitSlop={8} testID="remover-foto" onPress={() => void formulario.executar(definirFoto(base, usuario.id, editado.id, null, relogioReal()), 'ficar')}>
                 <Text style={{ color: tema.perigo, fontWeight: '700', textAlign: 'center' }}>Remover foto</Text>

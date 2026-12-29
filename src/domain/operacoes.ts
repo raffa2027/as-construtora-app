@@ -1,3 +1,4 @@
+import { marcarTrocas } from '@/domain/logoVersoes'
 import { AVISO_PADRAO_DIAS, marcarVigente, proximoNumeroRevisao, validarAntecedencia, validarValidade } from '@/domain/documentos'
 import { formatarNumero, interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
@@ -931,7 +932,7 @@ export function definirLogo(
     apagarHorizontalEscura: horizontalEscura.apagar,
     apagarQuadradaEscura: quadradaEscura.apagar,
   }
-  return { ok: true, base: { ...base, logo } }
+  return { ok: true, base: { ...base, logo, logoVersoes: marcarTrocas(base, logo, agora) } }
 }
 
 export function definirFoto(base: BaseDados, autorId: string, usuarioId: string, imagem: ImagemPronta | null, relogio: Relogio): Resultado {

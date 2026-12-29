@@ -578,6 +578,8 @@ export type LogoEmpresa = {
   apagarQuadradaEscura: boolean
 }
 
+export type LogoVersoes = Partial<Record<'horizontal' | 'quadrada' | 'horizontalEscura' | 'quadradaEscura', string>>
+
 export function logoVazia(): LogoEmpresa {
   return {
     horizontal: null,
@@ -1329,6 +1331,8 @@ export type BaseDados = {
   revogacoesDocumento: RevogacaoDocumento[]
   overridesPermissao: OverridePermissao[]
   logo: LogoEmpresa
+  /** Quando cada posição da logomarca mudou pela última vez. */
+  logoVersoes?: LogoVersoes
   aparencia?: Aparencia
   eventosAcesso: EventoAcesso[]
   recuperacoesEmail: RecuperacaoEmail[]

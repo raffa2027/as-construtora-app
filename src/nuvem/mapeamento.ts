@@ -1,5 +1,6 @@
+import { semAsTrocadas } from '@/domain/logoVersoes'
 import { normalizarBase } from '@/dados/normalizar'
-import { CHAVES_AVISO, logoVazia, type Aparencia, type BaseDados, type ChaveAviso, type ConfiguracaoApp, type RegraAviso, type Usuario } from '@/domain/tipos'
+import { CHAVES_AVISO, logoVazia, type Aparencia, type BaseDados, type ChaveAviso, type ConfiguracaoApp, type LogoVersoes, type RegraAviso, type Usuario } from '@/domain/tipos'
 
 export type Linha = { id: string; dados: Record<string, unknown>; auth_id?: string }
 export type Linhas = Record<string, Linha[]>
@@ -71,7 +72,7 @@ export function separarEmLinhas(base: BaseDados): Linhas {
       ...(chave === 'usuarios' ? { auth_id: item.id } : {}),
     }))
   }
-  linhas.configuracao = [{ id: CONFIG_ID, dados: { configuracao: base.configuracao, avisos: base.avisos.regras, aparencia: base.aparencia } }]
+  linhas.configuracao = [{ id: CONFIG_ID, dados: { configuracao: base.configuracao, avisos: base.avisos.regras, aparencia: base.aparencia, logoVersoes: base.logoVersoes } }]
   linhas.horas_avisos = Object.entries(base.avisos.horasPorUsuario).map(([id, horas]) => ({ id, dados: horas as Record<string, unknown> }))
   return linhas
 }
@@ -79,7 +80,7 @@ export function separarEmLinhas(base: BaseDados): Linhas {
 /** Monta a base do aparelho com o que veio da nuvem. Logo e fotos em cache são mantidas. */
 export function montarBase(linhas: Linhas, anterior: BaseDados | null): BaseDados {
   const doEstado = (tabela: string) => (linhas[tabela] ?? []).map((linha) => linha.dados)
-  const config = (linhas.configuracao ?? []).find((linha) => linha.id === CONFIG_ID)?.dados as { configuracao?: ConfiguracaoApp; avisos?: Record<ChaveAviso, RegraAviso>; aparencia?: Aparencia } | undefined
+  const config = (linhas.configuracao ?? []).find((linha) => linha.id === CONFIG_ID)?.dados as { configuracao?: ConfiguracaoApp; avisos?: Record<ChaveAviso, RegraAviso>; aparencia?: Aparencia; logoVersoes?: LogoVersoes } | undefined
   const horas: BaseDados['avisos']['horasPorUsuario'] = {}
   for (const linha of linhas.horas_avisos ?? []) horas[linha.id] = linha.dados as Partial<Record<ChaveAviso, string>>
   const bruta = {
@@ -132,7 +133,8 @@ export function montarBase(linhas: Linhas, anterior: BaseDados | null): BaseDado
     revisoes: doEstado('revisoes_documento'),
     revogacoesDocumento: doEstado('revogacoes_documento'),
     overridesPermissao: doEstado('overrides_permissao'),
-    logo: anterior?.logo ?? logoVazia(),
+    logo: anterior ? semAsTrocadas(anterior.logo, anterior.logoVersoes, config?.logoVersoes) : logoVazia(),
+    logoVersoes: config?.logoVersoes,
     eventosAcesso: [],
     recuperacoesEmail: [],
     configuracao: config?.configuracao,

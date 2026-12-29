@@ -80,6 +80,8 @@ async function baixar(cfg: Configuracao, caminho: string, nome: string): Promise
   try {
     const resposta = await fetch(origem, {
       headers: cabecalhos(cfg),
+      // Sem cópia guardada pelo navegador: um arquivo trocado tem o mesmo endereço.
+      cache: 'no-store',
       signal: sinal(4000),
     })
     if (!resposta.ok) return null

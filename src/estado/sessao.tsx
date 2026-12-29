@@ -205,6 +205,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     const completa = await sincronizarImagens(nova, { buscar: false })
     // Houve gravação durante a leitura: esta leitura ficou velha. A próxima, em até 1 minuto, traz o estado certo.
     if (gravacoesRef.current !== gravacoesNoInicio) return null
+    // A logomarca mudou em outro aparelho: a antiga saiu daqui e a nova precisa ser baixada.
+    if (JSON.stringify(baseRef.current?.logoVersoes) !== JSON.stringify(completa.logoVersoes)) buscouImagensRef.current = false
     guardarBase(completa)
     await salvarCacheNuvem(completa)
     void buscarImagens()

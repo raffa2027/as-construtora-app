@@ -43,5 +43,5 @@ export function QuadroDoPainel({ children, onPress, testID, rotulo, style }: { c
 
 const estilos = estilosDoTema(() => ({
   percentual: { ...tipografia.titulo, color: tema.tinta, fontVariant: ['tabular-nums'] },
-  quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderTopWidth: 4, borderTopColor: tema.dourado, borderRadius: 10, padding: 10 },
+  quadro: { backgroundColor: tema.branco, borderWidth: 1, borderColor: tema.fio, borderRadius: 10, padding: 10 },
 }))

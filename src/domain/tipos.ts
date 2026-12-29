@@ -1408,6 +1408,7 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
 export function rotuloAcao(modulo: Modulo, acao: Acao): string {
   if (modulo === 'etapas' && acao === 'aprovar') return 'Confirmar pesos'
   if (modulo === 'usuarios' && acao === 'aprovar') return 'Ativar e inativar'
+  if (modulo === 'dados_bancarios' && acao === 'ver') return 'Ver e alterar'
   return ROTULO_ACAO[acao]
 }
 

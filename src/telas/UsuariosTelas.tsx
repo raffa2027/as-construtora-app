@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Modal, Pressable, View } from 'react-native'
 import { Text } from '@/ui/texto'
 import { bloquearUsuario, encerrarSessoes, redefinirSenha } from '@/domain/acesso'
 import { validarFoto, podeAlterarFoto } from '@/domain/imagens'
@@ -16,13 +16,14 @@ import {
   relogioReal,
   type EntradaUsuario,
 } from '@/domain/operacoes'
-import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
+import { permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
 import { REGRA_DA_SENHA, sha256 } from '@/domain/senha'
 import { nuvemLigada } from '@/nuvem/cliente'
 import { gerirUsuarioNaNuvem } from '@/nuvem/usuarios'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
 import { GRUPOS_MODULO, ROTULO_MODULO, rotuloAcao } from '@/domain/tipos'
+import { acoesNaTela, AJUDA_PERMISSOES } from '@/domain/ajudaPermissoes'
 import { useSessao } from '@/estado/sessao'
 import { escolherImagem, tirarFotoDePerfil } from '@/telas/escolherImagem'
 import { AjusteDeFoto, type FotoEscolhida } from '@/ui/ajusteDeFoto'
@@ -311,12 +312,12 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
             {extras.length === 0 && !incluindoRegra ? <Text style={{ color: tema.apagado, fontSize: 13 }}>Nenhuma permissão extra. Esta pessoa usa só as do perfil.</Text> : null}
             {!incluindoRegra ? <Botao rotulo="Incluir permissão para esta pessoa" variante="secundario" onPress={() => setIncluindoRegra(true)} testID="incluir-permissao" /> : (
               <View style={{ gap: 10 }}>
-                <Seletor rotulo="Módulo" valor={extraModulo} permitirVazio rotuloVazio="Escolha o módulo" opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => {
+                <Seletor rotulo="Módulo" valor={extraModulo} permitirVazio rotuloVazio="Escolha o módulo" opcoes={GRUPOS_MODULO.flatMap((grupo) => grupo.modulos).filter((modulo) => AJUDA_PERMISSOES[modulo]).map((modulo) => ({ valor: modulo, rotulo: ROTULO_MODULO[modulo] }))} onChange={(valor) => {
                   const modulo = (valor as Modulo | null) ?? null
                   setExtraModulo(modulo)
-                  if (!modulo || (extraAcao && !acoesDoModulo(modulo).includes(extraAcao))) setExtraAcao(null)
+                  if (!modulo || (extraAcao && !acoesNaTela(modulo).includes(extraAcao))) setExtraAcao(null)
                 }} />
-                <Seletor rotulo="Ação" valor={extraAcao} permitirVazio rotuloVazio={extraModulo ? 'Escolha a ação' : 'Escolha o módulo primeiro'} opcoes={extraModulo ? acoesDoModulo(extraModulo).map((acao) => ({ valor: acao, rotulo: rotuloAcao(extraModulo, acao) })) : []} onChange={(valor) => setExtraAcao((valor as Acao | null) ?? null)} />
+                <Seletor rotulo="Ação" valor={extraAcao} permitirVazio rotuloVazio={extraModulo ? 'Escolha a ação' : 'Escolha o módulo primeiro'} opcoes={extraModulo ? acoesNaTela(extraModulo).map((acao) => ({ valor: acao, rotulo: rotuloAcao(extraModulo, acao) })) : []} onChange={(valor) => setExtraAcao((valor as Acao | null) ?? null)} />
                 <Seletor rotulo="Efeito" valor={extraEfeito} permitirVazio rotuloVazio="Escolha o efeito" opcoes={[{ valor: 'conceder', rotulo: 'Conceder' }, { valor: 'revogar', rotulo: 'Revogar' }]} onChange={(valor) => setExtraEfeito((valor as EfeitoOverride | null) ?? null)} />
                 {erroDaRegra ? <Text style={{ color: tema.perigo }}>{erroDaRegra}</Text> : null}
                 <Botao rotulo="Incluir regra" variante="secundario" onPress={() => {
@@ -387,7 +388,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
   const existente = base?.perfis.find((item) => item.id === perfilId)
   const [nome, setNome] = useState(existente?.nome ?? '')
   const [permissoes, setPermissoes] = useState<Permissoes>(() => structuredClone(existente?.permissoes ?? permissoesVazias()))
-  const [mostrarProximas, setMostrarProximas] = useState(false)
+  const [ajuda, setAjuda] = useState<Modulo | null>(null)
   const [aberto, setAberto] = useState<Modulo | null>(null)
   if (!base || !usuario || !perfil) return null
   if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) return <SemPermissao />
@@ -415,7 +416,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
     }
     void formulario.executar(atualizarPerfil(base, usuario.id, existente.id, nome, permissoes))
   }
-  const grupos = GRUPOS_MODULO.filter((grupo) => mostrarProximas || grupo.detalhe === 'Etapa 1' || grupo.detalhe === 'Etapa 2')
+  const grupos = GRUPOS_MODULO.map((grupo) => ({ ...grupo, modulos: grupo.modulos.filter((modulo) => AJUDA_PERMISSOES[modulo]) })).filter((grupo) => grupo.modulos.length > 0)
   return (
     <Tela titulo={existente?.nome ?? 'Novo perfil'} subtitulo="Perfil" tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 8 }}>
@@ -426,14 +427,12 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
         <Text style={{ color: tema.apagado, fontSize: 12 }}>{existente ? 'Toque num assunto e ligue ou desligue. Salva na hora.' : 'Toque num assunto e marque o que o perfil pode fazer.'}</Text>
         {grupos.map((grupo) => (
           <View key={grupo.titulo} style={{ gap: 8 }}>
-            {grupo.detalhe === 'Etapa 1' ? null : (
-              <Text style={{ color: tema.tinta, fontWeight: '700', marginTop: 6 }}>{grupo.titulo} · {grupo.detalhe}</Text>
-            )}
+            {grupo.titulo === 'Base' ? null : <Text style={{ color: tema.tinta, fontWeight: '700', marginTop: 6 }}>{grupo.titulo === 'Contratos e desembolso' ? 'Contratos e gastos' : grupo.titulo}</Text>}
             {grupo.modulos.map((modulo) => {
-              const liberadas = acoesDoModulo(modulo).filter((acao) => permissoes[modulo][acao]).map((acao) => rotuloAcao(modulo, acao))
+              const liberadas = acoesNaTela(modulo).filter((acao) => permissoes[modulo][acao]).map((acao) => rotuloAcao(modulo, acao))
               return (
-                <Secao key={modulo} titulo={ROTULO_MODULO[modulo]} embaixo detalhe={liberadas.join(' · ') || 'Sem acesso'} aberta={aberto === modulo} onAlternar={() => setAberto((atual) => (atual === modulo ? null : modulo))}>
-                  {acoesDoModulo(modulo).map((acao) => (
+                <Secao key={modulo} titulo={ROTULO_MODULO[modulo]} embaixo detalhe={liberadas.join(' · ') || 'Sem acesso'} aberta={aberto === modulo} onAlternar={() => setAberto((atual) => (atual === modulo ? null : modulo))} onAjuda={() => setAjuda(modulo)}>
+                  {acoesNaTela(modulo).map((acao) => (
                     <Interruptor
                       key={acao}
                       rotulo={rotuloAcao(modulo, acao)}
@@ -447,7 +446,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
             })}
           </View>
         ))}
-        <Botao rotulo={mostrarProximas ? 'Ocultar módulos das próximas etapas' : 'Mostrar módulos das próximas etapas'} variante="secundario" onPress={() => setMostrarProximas((atual) => !atual)} testID="modulos-futuros" />
+        <ExplicacaoDaPermissao modulo={ajuda} onFechar={() => setAjuda(null)} />
         {bloqueado || existente?.sistema ? null : <Botao rotulo={formulario.salvando ? 'Salvando…' : existente ? 'Salvar o nome' : 'Salvar perfil'} desabilitado={formulario.salvando} testID="salvar-perfil" onPress={salvar} />}
         {existente && !existente.sistema ? (
           <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void formulario.executar(excluirPerfil(base, usuario.id, existente.id), '/usuarios/perfis')}>
@@ -456,5 +455,29 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
         ) : null}
       </View>
     </Tela>
+  )
+}
+
+/** A janela que abre na bolinha com "?" de cada item do perfil. */
+function ExplicacaoDaPermissao({ modulo, onFechar }: { modulo: Modulo | null; onFechar: () => void }) {
+  const ajuda = modulo ? AJUDA_PERMISSOES[modulo] : undefined
+  return (
+    <Modal visible={Boolean(ajuda)} transparent animationType="fade" onRequestClose={onFechar}>
+      {modulo && ajuda ? (
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: tema.branco, borderRadius: 16, padding: 18, gap: 10, width: '100%', maxWidth: 420 }}>
+            <Text style={{ color: tema.tinta, fontSize: 17, fontWeight: '700' }}>{ROTULO_MODULO[modulo]}</Text>
+            <Text style={{ color: tema.tinta, fontSize: 14, lineHeight: 20 }}>{ajuda.texto}</Text>
+            {acoesNaTela(modulo).map((acao) => (
+              <Text key={acao} style={{ color: tema.tinta, fontSize: 14, lineHeight: 20 }}>
+                <Text style={{ fontWeight: '700' }}>{`${rotuloAcao(modulo, acao)}: `}</Text>
+                {ajuda.acoes[acao]}
+              </Text>
+            ))}
+            <Botao rotulo="Entendi" onPress={onFechar} testID="fechar-ajuda" />
+          </View>
+        </View>
+      ) : null}
+    </Modal>
   )
 }

@@ -34,7 +34,7 @@ const estilos = estilosDoTema(() => ({
 }))
 
 /** Um assunto fechado numa linha, que abre ali mesmo ao tocar. Com `embaixo`, o resumo (mais longo) fica sob o título. */
-export function Secao({ titulo, detalhe, alerta, embaixo, aberta, onAlternar, onAjuda, children }: { titulo: string; detalhe?: string; alerta?: boolean; embaixo?: boolean; aberta: boolean; onAlternar: () => void; /** Mostra a bolinha com "?" no canto. */ onAjuda?: () => void; children: ReactNode }) {
+export function Secao({ titulo, detalhe, alerta, embaixo, aberta, onAlternar, onAjuda, children }: { titulo: string; detalhe?: string; alerta?: boolean; embaixo?: boolean; aberta: boolean; onAlternar: () => void; /** Mostra a bolinha com "i" no canto. */ onAjuda?: () => void; children: ReactNode }) {
   return (
     <View style={estilos.quadro}>
       <View>
@@ -45,7 +45,7 @@ export function Secao({ titulo, detalhe, alerta, embaixo, aberta, onAlternar, on
         {/* Fora do botão de abrir: tocar na bolinha não abre nem fecha a seção. */}
         {onAjuda ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`O que é ${titulo}`} hitSlop={10} onPress={onAjuda} style={estilos.ajuda}>
-            <Text escalaMaxima={1} style={estilos.ajudaSinal}>?</Text>
+            <Text escalaMaxima={1} style={estilos.ajudaSinal}>i</Text>
           </Pressable>
         ) : null}
       </View>

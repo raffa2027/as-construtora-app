@@ -458,7 +458,7 @@ export function FormularioPerfil({ perfilId }: { perfilId?: string }) {
   )
 }
 
-/** A janela que abre na bolinha com "?" de cada item do perfil. */
+/** A janela que abre na bolinha com "i" de cada item do perfil. */
 function ExplicacaoDaPermissao({ modulo, onFechar }: { modulo: Modulo | null; onFechar: () => void }) {
   const ajuda = modulo ? AJUDA_PERMISSOES[modulo] : undefined
   return (

@@ -7,6 +7,7 @@ import { situacaoRemota } from '@/dados/sincronizacao'
 import { nomeDaEmpresa } from '@/domain/aparencia'
 import { useSessao } from '@/estado/sessao'
 import { nuvemLigada } from '@/nuvem/cliente'
+import { EsqueciSenhaTela } from '@/telas/EsqueciSenhaTela'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
 import { Marca } from '@/ui/marca'
 import { tema, varianteDoFundo } from '@/ui/tema'
@@ -18,6 +19,8 @@ export function LoginTela() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [esqueci, setEsqueci] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
   const remoto = situacaoRemota()
   const rafael = base?.usuarios.find((item) => item.administradorGeral)
   const mostrarAcessoInicial = !nuvemLigada && Boolean(rafael && senhaAindaEhInicial(rafael.senhaHash))
@@ -28,9 +31,26 @@ export function LoginTela() {
 
   async function aoEntrar() {
     setEnviando(true)
+    setAviso(null)
     const mensagem = await entrar(email, senha)
     setEnviando(false)
     if (mensagem) setErro(mensagem)
+  }
+
+  if (esqueci) {
+    return (
+      <EsqueciSenhaTela
+        emailInicial={email}
+        onVoltar={(novo) => {
+          setEsqueci(false)
+          setErro(null)
+          if (!novo) return
+          setEmail(novo)
+          setSenha('')
+          setAviso('Senha trocada. Entre com a senha nova.')
+        }}
+      />
+    )
   }
 
   return (
@@ -46,7 +66,9 @@ export function LoginTela() {
       <Campo rotulo="E-mail" valor={email} onChange={setEmail} teclado="email-address" semMaiusculas testID="email" />
       <Campo rotulo="Senha" valor={senha} onChange={setSenha} senha testID="senha" />
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
+      {aviso ? <Faixa texto={aviso} /> : null}
       <Botao rotulo={enviando ? 'Entrando…' : 'Entrar'} onPress={() => void aoEntrar()} desabilitado={enviando || !pronto} testID="entrar" />
+      {nuvemLigada ? <Botao rotulo="Esqueci minha senha" variante="fantasma" onPress={() => setEsqueci(true)} testID="esqueci-senha" /> : null}
       {mostrarAcessoInicial ? (
         <View style={{ gap: 6 }}>
           <Faixa

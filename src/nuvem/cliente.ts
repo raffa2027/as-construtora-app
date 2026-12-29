@@ -12,3 +12,13 @@ export const supabase: SupabaseClient | null = nuvemLigada
     auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
   })
   : null
+
+/**
+ * Um acesso à parte, só na memória, para redefinir a senha esquecida: o código do e-mail abre uma sessão,
+ * e ela não pode virar o login do aplicativo.
+ */
+export function clienteDeRecuperacao(): SupabaseClient | null {
+  return nuvemLigada
+    ? createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'as-obras-recuperacao' } })
+    : null
+}

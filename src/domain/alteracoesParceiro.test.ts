@@ -33,6 +33,16 @@ describe('parceiros: edição e alerta para o administrador', () => {
     expect(salvarPessoa(feito.base, eng, feito.id!, rascunho({ papeis: ['EMPREITEIRO'] }), true, relogio).ok).toBe(false)
   })
 
+  it('sem ver dados bancários, o Pix entra no cadastro novo e não muda depois', () => {
+    const { base, eng } = cenario()
+    const novo = salvarPessoa(base, eng, null, rascunho({ papeis: ['EMPREITEIRO'] }), false, relogio)
+    if (!novo.ok) throw new Error(novo.erro)
+    expect(novo.base.pessoas[0]!.pix).toBe('joao@pix')
+    const editado = salvarPessoa(novo.base, eng, novo.id!, rascunho({ papeis: ['EMPREITEIRO'], pix: 'outro@pix' }), false, relogio)
+    if (!editado.ok) throw new Error(editado.erro)
+    expect(editado.base.pessoas[0]!.pix).toBe('joao@pix')
+  })
+
   it('o engenheiro edita os tipos dele, o parceiro mostra que foi modificado e o administrador recebe o alerta', () => {
     const { base, eng, admin, adminUsuario, perfilEng, engUsuario } = cenario()
     const novo = salvarPessoa(base, eng, null, rascunho({ papeis: ['EMPREITEIRO'] }), true, relogio)

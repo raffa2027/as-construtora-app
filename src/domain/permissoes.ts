@@ -85,8 +85,8 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'obra_concluida', 'ver', 'aprovar')
     conceder(permissoes, 'unidades', 'ver')
     conceder(permissoes, 'documentos_obra', 'ver', 'lancar')
+    // Sem 'dados_bancarios': informa o Pix só no cadastro novo, e não vê nem altera o que já está gravado.
     conceder(permissoes, 'fornecedores', 'ver', 'lancar')
-    conceder(permissoes, 'dados_bancarios', 'ver')
     conceder(permissoes, 'etapas', 'ver')
     conceder(permissoes, 'avanco', 'ver', 'lancar')
     conceder(permissoes, 'diario', 'ver', 'lancar')
@@ -98,7 +98,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'estoque', 'ver', 'lancar')
     conceder(permissoes, 'empreitadas', 'ver', 'lancar')
     conceder(permissoes, 'pagamento_compra', 'ver')
-    conceder(permissoes, 'vendas', 'ver', 'lancar')
+    conceder(permissoes, 'vendas', 'ver')
     conceder(permissoes, 'despesas', 'ver')
     // Custo/m² do engenheiro, na etapa 6, depende de orcamento.ver. Preço e margem não entram.
   }

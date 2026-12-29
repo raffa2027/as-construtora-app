@@ -218,7 +218,7 @@ export function FormularioPessoa({ pessoaId, fornecedorDePedido, corretorDaVenda
   // Engenheiro e encarregado: só o administrador cadastra e edita. Os demais só veem.
   const podeLancar = podeLancarGeral && (administrador || !pessoa || !temPapelSoAdministrador(pessoa.papeis))
   const naoVistas = alteracoesNaoVistas(base, usuario.id, pessoa?.id)
-  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papeis).filter((campo) => verBanco || campo.grupo !== 'pagamento')
+  const campos = camposDoCadastro(rascunho.tipoPessoa, rascunho.papeis).filter((campo) => verBanco || !pessoa || campo.grupo !== 'pagamento')
   const usuarios = base.usuarios.filter((item) => usuarioCompativelComPapeis(item, base.perfis.find((perfilItem) => perfilItem.id === item.perfilId), rascunho.papeis))
   function definir<K extends keyof RascunhoPessoa>(campo: K, valor: RascunhoPessoa[K]) {
     setRascunho((atual) => ({ ...atual, [campo]: valor }))
@@ -321,7 +321,7 @@ export function FormularioPessoa({ pessoaId, fornecedorDePedido, corretorDaVenda
       <Quadro titulo="Dados">
         {campos.filter((campo) => campo.grupo !== 'pagamento').map(desenharCampo)}
       </Quadro>
-      {!verBanco ? <Faixa texto="Pix e dados bancários estão ocultos para o seu perfil. Uma alteração não apaga o que já foi lançado." /> : null}
+      {!verBanco && pessoa ? <Faixa texto="Pix e dados bancários estão ocultos para o seu perfil. Uma alteração não apaga o que já foi lançado." /> : null}
       {camposDePagamento.length > 0 ? (
         <Secao embaixo titulo="Pagamento" detalhe={resumoDoPagamento} aberta={partes.includes('pagamento') || camposDePagamento.some((campo) => Boolean(formulario.erros[campo.id]))} onAlternar={() => abrirOuFechar('pagamento')}>
           {camposDePagamento.map(desenharCampo)}

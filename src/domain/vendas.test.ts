@@ -35,7 +35,9 @@ function cenario() {
     servicosOuMateriais: '', emiteNf: false, usuarioId: null, comissaoPercentual: 3,
   }
   const empresa = { id: 'e1', tipo: 'SPE' as const, razaoSocial: 'SPE Tabata Ltda', cnpj: '11222333000181', contas: [{ id: 'cta1', apelido: 'Conta SPE', banco: 'Caixa', agencia: '1234', conta: '5678-9', tipoConta: 'CORRENTE' as const, pix: '' }] }
-  const base: BaseDados = { ...inicial, empresas: [empresa], usuarios: [...inicial.usuarios, eng, enc], obras: [obra], unidades: [unidade('u1', '101'), unidade('u2', '102')], pessoas: [corretor] }
+  // Estes testes são de uma empresa que liberou Lançar em vendas para o engenheiro; de fábrica ele só vê.
+  const perfis = inicial.perfis.map((p) => (p.id === perfilEng.id ? { ...p, permissoes: { ...p.permissoes, vendas: { ...p.permissoes.vendas, lancar: true } } } : p))
+  const base: BaseDados = { ...inicial, perfis, empresas: [empresa], usuarios: [...inicial.usuarios, eng, enc], obras: [obra], unidades: [unidade('u1', '101'), unidade('u2', '102')], pessoas: [corretor] }
   return { base, admin: admin.id, eng: 'eng', enc: 'enc' }
 }
 

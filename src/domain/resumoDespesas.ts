@@ -156,5 +156,5 @@ export function htmlDoResumo(base: BaseDados, obraId: string | null, mes: string
     ${obraId ? tabelaDeTransferencias(base, obraId, mes) : ''}
     <h2>Total geral</h2>
     <table><tr><th></th>${colunas}</tr><tr class="total"><td>Total</td>${celulas(resumo.pago, resumo.aPagar)}</tr>${resumo.posObra.pago + resumo.posObra.aPagar > 0 ? `<tr><td>Dos quais, gastos pós-obra (lançados depois da conclusão)</td>${celulas(resumo.posObra.pago, resumo.posObra.aPagar)}</tr>` : ''}</table>`
-  return documento(titulo, corpo)
+  return documento(base, titulo, corpo)
 }

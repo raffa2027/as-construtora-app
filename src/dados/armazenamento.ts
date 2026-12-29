@@ -93,6 +93,18 @@ export async function retomarGuardado(usuarioId: string): Promise<void> {
   await AsyncStorage.removeItem(chaveGuardado(usuarioId))
 }
 
+/** A marca de quem usou este aparelho por último, para a tela de entrada. Não é apagada ao sair. */
+export type MarcaDoAparelho = Pick<BaseDados, 'logo' | 'aparencia'>
+
+export async function carregarMarca(): Promise<MarcaDoAparelho | null> {
+  const bruto = await AsyncStorage.getItem('as-obras.marca.v1')
+  return bruto ? (JSON.parse(bruto) as MarcaDoAparelho) : null
+}
+
+export async function salvarMarca(marca: MarcaDoAparelho): Promise<void> {
+  await AsyncStorage.setItem('as-obras.marca.v1', JSON.stringify(marca))
+}
+
 /** Alterações feitas sem internet, esperando para subir. Só ids: o conteúdo está no cache dos dados. */
 export async function carregarPendencias(): Promise<Pendencias> {
   const bruto = await AsyncStorage.getItem(CHAVE_PENDENCIAS)

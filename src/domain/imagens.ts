@@ -148,7 +148,7 @@ export function logoPara(lugar: LugarLogo, logo: LogoEscolha | null | undefined,
 
 export function descreverUsoLogo(logo: LogoEscolha): string {
   if (!logo.horizontal && !logo.quadrada && !logo.horizontalEscura && !logo.quadradaEscura) {
-    return 'Sem logo enviada, o aplicativo usa a marca oficial: cinza e dourado no fundo claro, branco e dourado no fundo escuro.'
+    return 'Sem logo enviada, o aplicativo mostra um círculo escrito LOGO no lugar, e os PDFs levam só o nome da construtora.'
   }
   const lugar = logo.horizontal && logo.quadrada
     ? 'O cabeçalho usa a horizontal. O login usa a quadrada.'

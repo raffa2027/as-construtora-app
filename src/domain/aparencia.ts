@@ -27,8 +27,6 @@ export const TEMAS: readonly Tema[] = [
   { id: 'azul', nome: 'Azul e cinza', primaria: '#1F4E79', primariaPress: '#163A5B', dourado: '#8FA3B8', douradoTexto: '#465D76', douradoFundo: '#EDF1F6', destaqueForte: '#465D76' },
 ]
 
-export const NOME_PADRAO_DA_EMPRESA = 'Andrade Silva Construtora'
-
 export function aparenciaPadrao(): Aparencia {
   return { tema: 'preto', nomeEmpresa: '' }
 }
@@ -38,7 +36,7 @@ export function temaPorId(id: string | undefined): Tema {
 }
 
 export function nomeDaEmpresa(base: { aparencia?: Aparencia } | null | undefined): string {
-  return base?.aparencia?.nomeEmpresa.trim() || NOME_PADRAO_DA_EMPRESA
+  return base?.aparencia?.nomeEmpresa.trim() ?? ''
 }
 
 export function definirAparencia(base: BaseDados, autorId: string, entrada: Aparencia): Resultado {

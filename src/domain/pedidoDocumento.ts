@@ -41,5 +41,5 @@ export function htmlDoPedido(base: BaseDados, obra: Obra, pedido: PedidoCompra, 
     </table>
     ${parcelas ? `<h2>Pagamento: ${escaparHtml(pagamento!.condicaoNome)}</h2><table><tbody>${parcelas}</tbody></table>` : ''}
     ${pedido.observacao ? bloco('Observação', [pedido.observacao]) : ''}`
-  return documento(`Pedido de compra ${pedido.numero}`, corpo)
+  return documento(base, `Pedido de compra ${pedido.numero}`, corpo)
 }

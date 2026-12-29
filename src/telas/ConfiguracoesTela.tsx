@@ -10,7 +10,7 @@ import { logoVazia } from '@/domain/tipos'
 import { Botao, Campo, Faixa, SemPermissao, Tela } from '@/ui/componentes'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { Quadro, Secao } from '@/ui/quadro'
-import { QuadroLogo } from '@/ui/marca'
+import { QuadroLogo, SemLogo } from '@/ui/marca'
 import { tema, tipografia, varianteDoFundo } from '@/ui/tema'
 import { escolherImagem } from '@/telas/escolherImagem'
 import { useFormulario } from '@/telas/usarFormulario'
@@ -125,7 +125,7 @@ export function ConfiguracoesTela() {
           <Campo rotulo="Nome da construtora" valor={aparencia.nomeEmpresa} onChange={(valor) => setEscolha((anterior) => ({ ...anterior, nomeEmpresa: valor }))} erro={formulario.erros.nomeEmpresa} editavel={podeLancar} dica="Aparece na entrada do aplicativo e nos PDFs." testID="nome-da-construtora" />
           {principal ? (
             <>
-              <View style={estilos.imagem}><QuadroLogo imagem={principal} largura={220} altura={80} padrao="cabecalho" variante="clara" /></View>
+              <View style={estilos.imagem}><QuadroLogo imagem={principal} largura={220} altura={80} /></View>
               {botoesDaLogo('horizontal', 'enviar-logo-horizontal')}
             </>
           ) : (
@@ -158,7 +158,7 @@ export function ConfiguracoesTela() {
         <Quadro titulo="Pré-visualização">
           <View style={estilos.amostra}>
             <View testID="previa-cabecalho" style={{ backgroundColor: cores.primaria, padding: 12, gap: 4, alignItems: 'flex-start', borderBottomWidth: 4, borderBottomColor: cores.dourado }}>
-              <QuadroLogo imagem={previaCabecalho} largura={previaCabecalho ? 150 : 56} altura={40} fundo={cores.primaria} padrao="cabecalho" variante={varianteCabecalho} />
+              {previaCabecalho ? <QuadroLogo imagem={previaCabecalho} largura={150} altura={40} fundo={cores.primaria} /> : <SemLogo tamanho={36} variante={varianteCabecalho} />}
               <Text style={estilos.tituloDaAmostra}>Contas a pagar</Text>
               <Text style={{ color: tema.sobrePrimariaSuave, fontSize: 12 }}>{nomeDaEmpresa({ aparencia })}</Text>
             </View>
@@ -184,7 +184,7 @@ export function ConfiguracoesTela() {
           ))}
           <Text style={estilos.nomeDoTema}>Na tela de entrada</Text>
           <View testID="previa-login" style={estilos.entrada}>
-            <QuadroLogo imagem={previaLogin} largura={140} altura={140} padrao="login" variante={varianteLogin} />
+            {previaLogin ? <QuadroLogo imagem={previaLogin} largura={140} altura={140} /> : <SemLogo tamanho={112} variante={varianteLogin} />}
           </View>
         </Secao>
         <Secao titulo="Como preparar o arquivo" embaixo detalhe="PNG ou SVG, lado maior de 512 px" aberta={secao === 'arquivo'} onAlternar={() => alternarSecao('arquivo')}>

@@ -1,7 +1,7 @@
 import { custosPorEtapa } from '@/domain/comparativo'
 import { baseDoCusto, custoDaObra, type CustoPorM2 } from '@/domain/custoDaObra'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
-import { LOGO_PDF } from '@/domain/logoPdf'
+import { marcaDoPdf } from '@/domain/marcaPdf'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { ESTILO, graficoDosGrupos, graficoOrcadoRealizado, secoesDePosObra } from '@/domain/relatorioResultado'
 import { tabelaDeTransferencias, type GrupoDoResumo } from '@/domain/resumoDespesas'
@@ -75,7 +75,7 @@ export function custoEmHtml(base: BaseDados, obraId: string, hoje: string): stri
     + graficoOrcadoRealizado(base, obraId, '3. Por etapa da obra')
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>${ESTILO}</style></head><body>
-<table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%"><img src="${LOGO_PDF}" alt="A&amp;S Construtora" style="height:46pt;display:block"/></td>
+<table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%">${marcaDoPdf(base, '46pt')}</td>
 <td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Custo da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · posição em ${formatarDataIso(hoje)}</div>
 <div style="margin-top:6pt;padding:6pt 10pt;background:${faixa.cor};color:#fff;font-weight:700;font-size:12pt;border-radius:4px">${faixa.titulo}<span style="font-weight:400;font-size:9pt"> · ${faixa.detalhe}</span></div>

@@ -20,7 +20,7 @@ export default function LayoutApp() {
   if (!pronto || !usuario) {
     if (erroLeitura) {
       return (
-        <Tela titulo="A&S Obras" voltar={false}>
+        <Tela titulo="Não foi possível abrir" voltar={false}>
           <Faixa tom="erro" texto={erroLeitura} />
         </Tela>
       )

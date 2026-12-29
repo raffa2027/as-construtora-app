@@ -17,12 +17,12 @@ export function htmlDoComparativo(base: BaseDados, obra: Obra, emitidoEm: string
     <td class="n">${formatarMoeda(linha.orcado)}</td><td class="n">${formatarMoeda(linha.realizado)}</td>
     <td class="n">${diferenca(linha.diferenca)}</td><td class="n">${percentual(linha.percentual)}</td></tr>`).join('')
   const corpo = `<h1>Orçado × realizado: ${escaparHtml(obra.nome)}</h1>
-    <div class="sub">${escaparHtml(nomeDaEmpresa(base))} · emitido em ${formatarDataIso(emitidoEm)}</div>
+    <div class="sub">${nomeDaEmpresa(base) ? `${escaparHtml(nomeDaEmpresa(base))} · ` : ''}emitido em ${formatarDataIso(emitidoEm)}</div>
     <div class="aviso">${escaparHtml(NOTA_DO_COMPARATIVO)}</div>
     <table><thead><tr><th>Etapa</th><th class="n">Orçado</th><th class="n">Realizado</th><th class="n">Diferença</th><th class="n">Gasto</th></tr></thead>
       <tbody>${linhas}<tr class="total"><td>Total da obra</td><td class="n">${formatarMoeda(c.orcado)}</td><td class="n">${formatarMoeda(c.realizado)}</td><td class="n">${diferenca(c.diferenca)}</td><td class="n">${percentual(c.percentual)}</td></tr></tbody></table>
     <p class="fino">Material comprado (pedidos aprovados): ${formatarMoeda(c.compras.total)} · pago ao fornecedor ${formatarMoeda(c.compras.pago)} · falta pagar ${formatarMoeda(c.compras.aPagar)}.</p>
     ${c.posObra > 0 ? `<p class="fino">Material de pós-obra (fora das etapas, sem orçamento): ${formatarMoeda(c.posObra)}.</p>` : ''}
     <p class="fino">Em estoque, ainda não usado em etapa: ${formatarMoeda(c.emEstoque)}. Orçamento total aprovado da obra, com mão de obra e empreitadas: ${formatarMoeda(c.orcamentoTotal)}.</p>`
-  return documento(`Orçado x realizado - ${obra.nome}`, corpo)
+  return documento(base, `Orçado x realizado - ${obra.nome}`, corpo)
 }

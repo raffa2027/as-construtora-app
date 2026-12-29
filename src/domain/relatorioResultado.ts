@@ -1,6 +1,6 @@
 import { custosPorEtapa, comparativoDaObra } from '@/domain/comparativo'
 import { formatarDataIso, formatarMoeda, formatarNumero } from '@/domain/datas'
-import { LOGO_PDF } from '@/domain/logoPdf'
+import { marcaDoPdf } from '@/domain/marcaPdf'
 import { contratosNoFluxo, fluxoFinanceiro, totaisDoFluxo } from '@/domain/fluxo'
 import { escaparHtml } from '@/domain/relatorioOrcamento'
 import { gruposDePedidos, itensComDesconto, nomeDaPessoa, tituloDoPedido } from '@/domain/pedidos'
@@ -224,7 +224,7 @@ ${duas('Resultado parcial', s.resultado, t.resultado, true)}
   const local = [obra.cidade, obra.uf].filter(Boolean).join('-')
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><style>${ESTILO}</style></head><body>
-<table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%"><img src="${LOGO_PDF}" alt="A&amp;S Construtora" style="height:46pt;display:block"/></td>
+<table style="margin-bottom:6pt"><tr><td style="border:0;padding:0;width:50%">${marcaDoPdf(base, '46pt')}</td>
 <td style="border:0;padding:0;text-align:right;vertical-align:bottom"><h1>Resultado da obra</h1></td></tr></table>
 <div>${escaparHtml(obra.nome)}${local ? ` · ${escaparHtml(local)}` : ''} · obra concluída · posição em ${formatarDataIso(hoje)}</div>
 ${faixa}

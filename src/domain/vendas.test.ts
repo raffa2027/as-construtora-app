@@ -917,7 +917,7 @@ describe('contrato de confissão de dívida', () => {
     expect(htmlMat).toContain('Apto 101')
     expect(html).toContain('Subtotal · ')
     expect(html).toContain('print-color-adjust: exact')
-    expect(html).toContain('data:image/png;base64')
+    expect(html).not.toContain('<img') // sem logomarca enviada, o PDF não leva marca de ninguém
     // no parcial não há a rosca da receita; no final, há
     expect(html).not.toContain('Para onde foi a receita da obra')
     expect(html).toContain('2. Resultado por apartamento')

@@ -12,7 +12,7 @@ import { Marca } from '@/ui/marca'
 import { tema, varianteDoFundo } from '@/ui/tema'
 
 export function LoginTela() {
-  const { pronto, usuario, base, entrar, erroLeitura, sessaoTerminou } = useSessao()
+  const { pronto, usuario, base, entrar, erroLeitura, sessaoTerminou, marcaLembrada } = useSessao()
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -34,7 +34,7 @@ export function LoginTela() {
   }
 
   return (
-    <Tela titulo="Entrar" subtitulo={nomeDaEmpresa(base)} voltar={false}>
+    <Tela titulo="Entrar" subtitulo={nomeDaEmpresa(base ?? marcaLembrada) || undefined} voltar={false}>
       <View style={{ alignItems: 'center' }} testID="logo-login">
         <Marca lugar="login" altura={140} variante={varianteDoFundo(tema.fundo)} />
       </View>

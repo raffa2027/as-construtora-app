@@ -49,7 +49,7 @@ describe('logo da empresa', () => {
     expect(logoPara('cabecalho', { horizontal: null, quadrada })?.nomeArquivo).toBe('q.png')
     expect(logoPara('login', { horizontal: null, quadrada: null })).toBeNull()
     expect(descreverUsoLogo({ horizontal, quadrada: null })).toMatch(/horizontal/)
-    expect(descreverUsoLogo({ horizontal: null, quadrada: null })).toMatch(/marca oficial/)
+    expect(descreverUsoLogo({ horizontal: null, quadrada: null })).toMatch(/nome da construtora/)
     expect(logoPara('cabecalho', { horizontal, quadrada: null, horizontalEscura: { ...horizontal, nomeArquivo: 'h-escura.png' } }, 'escura')?.nomeArquivo).toBe('h-escura.png')
     expect(logoPara('login', { horizontal, quadrada, horizontalEscura: null, quadradaEscura: null }, 'escura')?.nomeArquivo).toBe('q.png')
     expect(descreverUsoLogo({ horizontal, quadrada: null, horizontalEscura: null })).toMatch(/mesma logo/)

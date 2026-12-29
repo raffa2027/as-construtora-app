@@ -2,7 +2,7 @@ import { funcoesPadrao } from '@/domain/equipes'
 import { modeloPadrao } from '@/domain/modeloEtapas'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppState } from 'react-native'
-import { carregarBase, carregarPendencias, carregarSessao, carregarCacheNuvem, carregarUltimoUsuario, guardarDeLado, limparCacheNuvem, retomarGuardado, salvarBase, salvarCacheNuvem, salvarPendencias, salvarSessao, salvarUltimoUsuario } from '@/dados/armazenamento'
+import { carregarBase, carregarPendencias, carregarSessao, carregarCacheNuvem, carregarUltimoUsuario, guardarDeLado, limparCacheNuvem, carregarMarca, salvarMarca, type MarcaDoAparelho, retomarGuardado, salvarBase, salvarCacheNuvem, salvarPendencias, salvarSessao, salvarUltimoUsuario } from '@/dados/armazenamento'
 import { definirTokenRemoto, sincronizarImagens } from '@/dados/imagensRemotas'
 import { criarBaseInicial } from '@/dados/seed'
 import { enviarArquivosNovos } from '@/nuvem/arquivos'
@@ -25,6 +25,8 @@ type Sessao = {
   entrar: (email: string, senha: string) => Promise<string | null>
   /** Verdadeiro quando o login acabou sem a pessoa ter tocado em Sair. */
   sessaoTerminou: boolean
+  /** Logomarca e nome de quem usou o aparelho por último (a entrada não tem dados ainda). */
+  marcaLembrada: MarcaDoAparelho | null
   /** Devolve um aviso se não puder sair (alterações ainda não enviadas); nulo se saiu. */
   sair: () => Promise<string | null>
   /** Quantas alterações feitas sem internet ainda não chegaram na nuvem. */
@@ -61,6 +63,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   // As cópias em ref existem para os ouvintes (volta do app ao primeiro plano) enxergarem o valor atual.
   const recebidasRef = useRef(semRecebidas())
   const buscouImagensRef = useRef(false)
+  const [marcaLembrada, setMarcaLembrada] = useState<MarcaDoAparelho | null>(null)
+  useEffect(() => {
+    void carregarMarca().then((marca) => setMarcaLembrada((atual) => atual ?? marca))
+  }, [])
   const guardarBase = useCallback((nova: BaseDados | null) => {
     if (!nova) {
       recebidasRef.current = semRecebidas()
@@ -69,6 +75,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     const completa = nova && juntarRecebidas(nova, recebidasRef.current)
     baseRef.current = completa
     setBase(completa)
+    if (completa) {
+      // A entrada não tem dados: a logomarca e o nome ficam lembrados no aparelho.
+      const marca = { logo: completa.logo, aparencia: completa.aparencia }
+      setMarcaLembrada(marca)
+      void salvarMarca(marca)
+    }
   }, [])
   const guardarUsuario = useCallback((id: string | null) => {
     usuarioIdRef.current = id
@@ -463,6 +475,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     perfil,
     entrar,
     sessaoTerminou,
+    marcaLembrada,
     sair,
     pendentes,
     erroDeEnvio,
@@ -472,7 +485,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     atualizar,
     lerBase,
     naFila,
-  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sessaoTerminou, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar, lerBase, naFila])
+  }), [pronto, erroLeitura, base, usuario, perfil, entrar, sessaoTerminou, marcaLembrada, sair, pendentes, erroDeEnvio, enviarAgora, descartarPendencias, persistir, atualizar, lerBase, naFila])
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

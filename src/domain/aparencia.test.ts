@@ -30,7 +30,7 @@ describe('aparência', () => {
     expect(definirAparencia(base, 'ninguem', { tema: 'vinho', nomeEmpresa: '' }).ok).toBe(false)
     const salvo = definirAparencia(base, admin.id, { tema: 'vinho', nomeEmpresa: '  Obras Boas  ' })
     expect(salvo.ok && salvo.base.aparencia).toEqual({ tema: 'vinho', nomeEmpresa: 'Obras Boas' })
-    expect(nomeDaEmpresa(base)).toBe('Andrade Silva Construtora')
+    expect(nomeDaEmpresa(base)).toBe('')
   })
 
   it('vai e volta da nuvem junto com as configurações', () => {

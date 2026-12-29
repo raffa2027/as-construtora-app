@@ -123,14 +123,17 @@ export function SinapiTela() {
     setErro(null)
     try {
       const jaExiste = Boolean(meses?.some((item) => item.mes === referencia.mes))
-      await importarReferencia(referencia, jaExiste, (enviados, total) => setAndamento(`Enviando para a nuvem: ${enviados} de ${total} itens.`))
-      setPronto(`Tabela de ${nomeDoMes(referencia.mes)} importada e em uso.`)
+      const limpou = await importarReferencia(referencia, jaExiste, (enviados, total) => setAndamento(`Enviando para a nuvem: ${enviados} de ${total} itens.`))
+      setPronto(`Tabela de ${nomeDoMes(referencia.mes)} importada e em uso.${limpou ? '' : ' A tabela antiga não pôde ser apagada; a próxima importação tenta de novo.'}`)
       setReferencia(null)
       setConferencia(null)
       setEtapa('inicio')
       await recarregar()
     } catch (falha) {
-      setErro(`Não foi possível importar. Nada foi trocado: o mês que estava valendo continua valendo. ${mensagemDe(falha)}`)
+      // Ao substituir o próprio mês em uso, ele é apagado antes do envio.
+      const perdeu = referencia.mes === emUso?.mes
+      setErro(`Não foi possível importar. ${perdeu ? 'A tabela deste mês foi retirada para ser substituída: importe de novo antes de orçar.' : 'Nada foi trocado: o mês que estava valendo continua valendo.'} ${mensagemDe(falha)}`)
+      await recarregar()
       setEtapa('conferir')
     }
   }
@@ -171,6 +174,9 @@ export function SinapiTela() {
         {etapa === 'conferir' && conferencia ? <ConferenciaCartao conferencia={conferencia} /> : null}
         {etapa === 'conferir' ? (
           <View style={{ gap: 8 }}>
+            {referencia && emUso ? <Faixa tom={referencia.mes < emUso.mes ? 'alerta' : 'info'} texto={referencia.mes === emUso.mes
+              ? `A tabela de ${nomeDoMes(emUso.mes)} será substituída por este arquivo.`
+              : `${referencia.mes < emUso.mes ? `Atenção: este arquivo é mais antigo que o mês em uso. ` : ''}Depois de importar, a tabela de ${nomeDoMes(emUso.mes)} será apagada. Os orçamentos já feitos não mudam.`} /> : null}
             <Botao rotulo={`Importar o mês ${referencia ? nomeDoMes(referencia.mes) : ''}`} onPress={() => void importar()} testID="importar-sinapi" />
             <Botao rotulo="Cancelar" variante="fantasma" onPress={cancelar} />
           </View>

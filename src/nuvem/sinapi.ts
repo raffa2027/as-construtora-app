@@ -43,8 +43,10 @@ export async function carregarItensDoMes(mes: string): Promise<ItemAnterior[]> {
 /**
  * Envia o mês para a nuvem em lotes. O mês só passa a valer no fim, depois de a nuvem conferir que chegou tudo.
  * Se falhar no meio, o que já subiu é apagado e o mês que estava valendo continua valendo.
+ * Depois de publicado, os outros meses são apagados: o orçamento guarda o próprio preço e não precisa deles.
+ * Devolve falso se a tabela nova entrou, mas alguma antiga não pôde ser apagada (a próxima importação tenta de novo).
  */
-export async function importarReferencia(referencia: Referencia, substituir: boolean, aoAvancar: (enviados: number, total: number) => void): Promise<void> {
+export async function importarReferencia(referencia: Referencia, substituir: boolean, aoAvancar: (enviados: number, total: number) => void): Promise<boolean> {
   const nuvem = cliente()
   if (substituir) {
     const { error } = await nuvem.from('sinapi_referencia').delete().eq('mes', referencia.mes)
@@ -82,6 +84,24 @@ export async function importarReferencia(referencia: Referencia, substituir: boo
   } catch (falha) {
     await nuvem.from('sinapi_referencia').delete().eq('mes', referencia.mes)
     throw falha
+  }
+  return apagarOutrosMeses(referencia.mes)
+}
+
+/** Um mês por vez: cada um tem milhares de itens, e todos juntos podem estourar o tempo do servidor. */
+async function apagarOutrosMeses(mesQueFica: string): Promise<boolean> {
+  try {
+    const nuvem = cliente()
+    const antigos = await nuvem.from('sinapi_referencia').select('mes').neq('mes', mesQueFica)
+    if (antigos.error) return false
+    let tudo = true
+    for (const { mes } of antigos.data ?? []) {
+      const { error } = await nuvem.from('sinapi_referencia').delete().eq('mes', mes)
+      if (error) tudo = false
+    }
+    return tudo
+  } catch {
+    return false
   }
 }
 

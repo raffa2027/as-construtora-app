@@ -1397,7 +1397,7 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   publicidade: 'Verba e despesas de publicidade',
   itbi: 'ITBI e despesas por unidade',
   avisos: 'Avisos',
-  configuracao_empresa: 'Configurações da empresa',
+  configuracao_empresa: 'Configurações de tela',
   contas_pagar: 'Contas a pagar',
   contas_receber: 'Contas a receber',
   obra_concluida: 'Botão Obra concluída',

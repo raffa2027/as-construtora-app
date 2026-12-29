@@ -120,7 +120,7 @@ export function ConfiguracoesTela() {
     <Tela titulo="Configurações de tela" subtitulo="Logo e cores" tituloMenor subtituloDiscreto compacto={false} filete>
       <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
-        {podeLancar ? null : <Faixa texto="Seu perfil vê a aparência, mas não altera. Peça a permissão Lançar em Configurações da empresa." />}
+        {podeLancar ? null : <Faixa texto="Seu perfil vê a aparência, mas não altera. Peça a permissão Lançar em Configurações de tela." />}
         <Quadro titulo="Empresa">
           <Campo rotulo="Nome da construtora" valor={aparencia.nomeEmpresa} onChange={(valor) => setEscolha((anterior) => ({ ...anterior, nomeEmpresa: valor }))} erro={formulario.erros.nomeEmpresa} editavel={podeLancar} dica="Aparece na entrada do aplicativo e nos PDFs." testID="nome-da-construtora" />
           {principal ? (

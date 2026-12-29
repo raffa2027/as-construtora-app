@@ -29,7 +29,7 @@ describe('envio da fila', () => {
     const falha = await enviarPendencias(cliente, base, { mensagens_conversa: { novas: ['nova', 'nova-apagada'], alteradas: ['antiga'], apagar: [] } })
     expect(falha).toBeNull()
     expect(pedidos).toEqual([
-      ['upsert', 'mensagens_conversa', ['nova', 'nova-apagada'], { onConflict: 'id', ignoreDuplicates: true }],
+      ['upsert', 'mensagens_conversa', ['nova', 'nova-apagada'], { ignoreDuplicates: true }],
       ['update', 'mensagens_conversa', 'nova-apagada', 'dados->apagada', null],
       ['update', 'mensagens_conversa', 'antiga', 'dados->apagada', null],
     ])

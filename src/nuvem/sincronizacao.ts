@@ -30,6 +30,8 @@ export type FalhaDeEnvio = { erro: string; semConexao: boolean }
 
 const foiApagada = (linha: Linha) => Boolean((linha.dados as { apagada?: unknown }).apagada)
 
+// Os upserts não dizem qual é a chave: o servidor usa a da tabela, que passou a incluir o cliente.
+
 /** Envia à nuvem as linhas da fila, lendo o conteúdo atual na base. Nulo se deu certo. */
 export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados, pendencias: Pendencias): Promise<FalhaDeEnvio | null> {
   const linhas = separarEmLinhas(base)
@@ -41,7 +43,7 @@ export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados,
     // se perdeu, é ignorada no reenvio em vez de ser recusada e travar a fila.
     const soUmaVez = tabela === 'mensagens_conversa'
     if (gravarNovas.length) {
-      const { error } = await cliente.from(tabela).upsert(gravarNovas, { onConflict: 'id', ignoreDuplicates: soUmaVez })
+      const { error } = await cliente.from(tabela).upsert(gravarNovas, { ignoreDuplicates: soUmaVez })
       if (error) return falha(tabela, 'gravar', error.message)
     }
     // Apagada antes de sair da fila, mas já entregue: o apagar ainda precisa chegar.
@@ -68,7 +70,7 @@ export async function enviarPendencias(cliente: SupabaseClient, base: BaseDados,
 export async function semearFuncoes(cliente: SupabaseClient, base: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(base).funcoes_equipe ?? []
   if (!linhas.length) return null
-  const { error } = await cliente.from('funcoes_equipe').upsert(linhas, { onConflict: 'id', ignoreDuplicates: true })
+  const { error } = await cliente.from('funcoes_equipe').upsert(linhas, { ignoreDuplicates: true })
   return error ? `Não foi possível preparar funcoes_equipe: ${error.message}` : null
 }
 
@@ -76,7 +78,7 @@ export async function semearFuncoes(cliente: SupabaseClient, base: BaseDados): P
 export async function semearModeloEtapas(cliente: SupabaseClient, base: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(base).modelo_etapas ?? []
   if (!linhas.length) return null
-  const { error } = await cliente.from('modelo_etapas').upsert(linhas, { onConflict: 'id', ignoreDuplicates: true })
+  const { error } = await cliente.from('modelo_etapas').upsert(linhas, { ignoreDuplicates: true })
   return error ? `Não foi possível preparar modelo_etapas: ${error.message}` : null
 }
 
@@ -84,7 +86,7 @@ export async function semearModeloEtapas(cliente: SupabaseClient, base: BaseDado
 export async function semearNuvem(cliente: SupabaseClient, padrao: BaseDados): Promise<string | null> {
   const linhas = separarEmLinhas(padrao)
   for (const tabela of ['perfis', 'configuracao']) {
-    const { error } = await cliente.from(tabela).upsert(linhas[tabela] ?? [], { onConflict: 'id' })
+    const { error } = await cliente.from(tabela).upsert(linhas[tabela] ?? [])
     if (error) return `Não foi possível preparar ${tabela}: ${error.message}`
   }
   return null

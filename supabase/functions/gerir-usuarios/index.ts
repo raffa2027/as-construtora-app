@@ -24,6 +24,15 @@ function chave(nome: string, legado: string): string {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/** A mesma regra de src/domain/senha.ts, conferida de novo aqui no servidor. Vale para senhas novas. */
+function problemaDaSenha(senha: string, ...dados: string[]): string | null {
+  if (senha.length < 10 || !/\p{L}/u.test(senha) || !/\d/.test(senha)) return 'A senha precisa ter pelo menos 10 caracteres, com letras e números.'
+  const minuscula = senha.toLowerCase()
+  const pessoais = dados.map((dado) => dado.trim().toLowerCase().split(/[\s@]/)[0] ?? '').filter((parte) => parte.length >= 3)
+  if (['senha', 'password', '123456', 'qwerty', 'abcdef', 'abc123', ...pessoais].some((parte) => minuscula.includes(parte))) return 'Essa senha é fácil de adivinhar. Evite sequências, a palavra "senha", o nome e o e-mail da pessoa.'
+  return null
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return responder({ erro: 'Método não permitido.' }, 405)
@@ -56,7 +65,8 @@ Deno.serve(async (req) => {
     if (corpo.acao === 'criar') {
       if (!gerencia) return responder({ erro: 'Seu perfil não cria usuários.' }, 403)
       if (!EMAIL.test(email)) return responder({ erro: 'Informe um e-mail válido.' }, 400)
-      if (senha.length < 8) return responder({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
+      const fraca = problemaDaSenha(senha, email)
+      if (fraca) return responder({ erro: fraca }, 400)
       const { data: perfil, error: erroPerfil } = await admin.from('perfis').select('dados').eq('cliente_id', cliente).eq('id', corpo.perfilId ?? '').maybeSingle()
       if (erroPerfil) return responder({ erro: `Não foi possível ler os perfis no servidor: ${erroPerfil.message}` }, 500)
       if (!perfil) return responder({ erro: 'Escolha um perfil.' }, 400)
@@ -91,7 +101,8 @@ Deno.serve(async (req) => {
         if (!gerencia) return responder({ erro: 'Seu perfil não redefine senhas.' }, 403)
         if (alvoEhAdmin) return responder({ erro: 'A senha do administrador geral só ele mesmo troca.' }, 403)
       }
-      if (senha.length < 8) return responder({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400)
+      const fraca = problemaDaSenha(senha, String(alvo.dados?.nome ?? ''), String(alvo.dados?.email ?? ''))
+      if (fraca) return responder({ erro: fraca }, 400)
       const { error } = await admin.auth.admin.updateUserById(alvo.id, { password: senha })
       if (error) return responder({ erro: 'Não foi possível trocar a senha.' }, 400)
       return responder({ ok: true })

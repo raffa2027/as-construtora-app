@@ -12,7 +12,7 @@ function base(): BaseDados {
   const inicial = criarBaseInicial()
   return {
     ...inicial,
-    usuarios: inicial.usuarios.map((usuario) => ({ ...usuario, trocaSenhaObrigatoria: false, senhaHash: sha256('senha-ok-1') })),
+    usuarios: inicial.usuarios.map((usuario) => ({ ...usuario, trocaSenhaObrigatoria: false, senhaHash: sha256('telha-ok-10') })),
   }
 }
 
@@ -29,22 +29,22 @@ describe('acesso', () => {
     if (quinta.ok) return
     expect(quinta.erro).toMatch(/15 minutos/)
     expect(quinta.base.usuarios[0]?.bloqueioAte).toBe('2026-11-29T12:15:00.000Z')
-    const durante = tentarLogin(quinta.base, 'email@email.com', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:10:00.000Z' })
+    const durante = tentarLogin(quinta.base, 'email@email.com', sha256('telha-ok-10'), { ...relogio, agora: '2026-11-29T12:10:00.000Z' })
     expect(durante.ok).toBe(false)
-    const depois = tentarLogin(quinta.base, 'email@email.com', sha256('senha-ok-1'), { ...relogio, agora: '2026-11-29T12:16:00.000Z' })
+    const depois = tentarLogin(quinta.base, 'email@email.com', sha256('telha-ok-10'), { ...relogio, agora: '2026-11-29T12:16:00.000Z' })
     expect(depois.ok).toBe(true)
     if (depois.ok) expect(depois.base.eventosAcesso.some((item) => item.tipo === 'login')).toBe(true)
   })
 
   it('a troca no primeiro acesso e a redefinição não guardam a senha em claro', () => {
     const dados = base()
-    const trocada = trocarSenha(dados, 'usuario-rafael', sha256('senha-ok-1'), 'nova-senha-2', relogio)
+    const trocada = trocarSenha(dados, 'usuario-rafael', sha256('telha-ok-10'), 'nova-telha-2', relogio)
     expect(trocada.ok).toBe(true)
     if (!trocada.ok) return
-    expect(trocada.base.usuarios[0]?.senhaHash).toBe(sha256('nova-senha-2'))
+    expect(trocada.base.usuarios[0]?.senhaHash).toBe(sha256('nova-telha-2'))
     expect(trocada.base.usuarios[0]?.trocaSenhaObrigatoria).toBe(false)
-    expect(JSON.stringify(trocada.base.eventosAcesso)).not.toContain('nova-senha-2')
-    const curta = trocarSenha(dados, 'usuario-rafael', sha256('senha-ok-1'), 'curta', relogio)
+    expect(JSON.stringify(trocada.base.eventosAcesso)).not.toContain('nova-telha-2')
+    const curta = trocarSenha(dados, 'usuario-rafael', sha256('telha-ok-10'), 'curta', relogio)
     expect(curta.ok).toBe(false)
 
     const redefinida = redefinirSenha(trocada.base, 'usuario-rafael', 'usuario-rafael', relogio)
@@ -64,9 +64,9 @@ describe('acesso', () => {
     expect(pedida.ok).toBe(true)
     if (!pedida.ok) return
     expect(pedida.recuperacao.expiraEm).toBe('2026-11-29T13:00:00.000Z')
-    const expirada = concluirRecuperacaoEmail(pedida.base, pedida.recuperacao.id, 'outra-senha-3', { ...relogio, agora: '2026-11-29T13:00:01.000Z' })
+    const expirada = concluirRecuperacaoEmail(pedida.base, pedida.recuperacao.id, 'outra-telha-3', { ...relogio, agora: '2026-11-29T13:00:01.000Z' })
     expect(expirada.ok).toBe(false)
-    const noPrazo = concluirRecuperacaoEmail(pedida.base, pedida.recuperacao.id, 'outra-senha-3', { ...relogio, agora: '2026-11-29T12:30:00.000Z' })
+    const noPrazo = concluirRecuperacaoEmail(pedida.base, pedida.recuperacao.id, 'outra-telha-3', { ...relogio, agora: '2026-11-29T12:30:00.000Z' })
     expect(noPrazo.ok).toBe(true)
   })
 
@@ -76,7 +76,7 @@ describe('acesso', () => {
     expect(bloquearUsuario(dados, 'usuario-rafael', 'usuario-rafael', true, relogio).ok).toBe(false)
     const ligado = { ...dados, configuracao: { ...dados.configuracao, doisFatoresMasterAtivo: true } }
     expect(doisFatoresExigido(ligado.usuarios[0]!, ligado)).toBe(true)
-    const login = tentarLogin(ligado, 'email@email.com', sha256('senha-ok-1'), relogio)
+    const login = tentarLogin(ligado, 'email@email.com', sha256('telha-ok-10'), relogio)
     expect(login.ok).toBe(false)
   })
 

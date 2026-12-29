@@ -1,5 +1,5 @@
 import { pode } from '@/domain/permissoes'
-import { senhaAceita, sha256 } from '@/domain/senha'
+import { problemaDaSenha, sha256 } from '@/domain/senha'
 import type { BaseDados, EventoAcesso, RecuperacaoEmail, Usuario } from '@/domain/tipos'
 
 export const MAX_TENTATIVAS = 5
@@ -17,10 +17,13 @@ function evento(base: BaseDados, item: Omit<EventoAcesso, 'id'>, relogio: Relogi
 }
 
 export function gerarSenhaProvisoria(aleatorio: () => number = Math.random): string {
-  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+  const numeros = '23456789'
+  const sortear = (de: string) => de[Math.floor(aleatorio() * de.length)] ?? de[0]!
   let senha = ''
-  for (let i = 0; i < 10; i += 1) senha += alfabeto[Math.floor(aleatorio() * alfabeto.length)] ?? 'A'
-  return senha
+  for (let i = 0; i < 10; i += 1) senha += sortear(letras + numeros)
+  // Sempre com pelo menos uma letra e um número, como pede a regra.
+  return senha + sortear(letras) + sortear(numeros)
 }
 
 export function doisFatoresExigido(usuario: Usuario, base: BaseDados): boolean {
@@ -66,7 +69,8 @@ export function trocarSenha(base: BaseDados, usuarioId: string, senhaAtualHash: 
   const usuario = base.usuarios.find((item) => item.id === usuarioId)
   if (!usuario) return { ok: false, erro: 'Usuário não encontrado.' }
   if (usuario.senhaHash !== senhaAtualHash) return { ok: false, erro: 'A senha atual não confere.' }
-  if (!senhaAceita(novaSenha)) return { ok: false, erro: 'A nova senha precisa ter pelo menos 8 caracteres.' }
+  const problema = problemaDaSenha(novaSenha, usuario.nome, usuario.email)
+  if (problema) return { ok: false, erro: problema }
   if (sha256(novaSenha) === usuario.senhaHash) return { ok: false, erro: 'Escolha uma senha diferente da atual.' }
   const atualizado = { ...usuario, senhaHash: sha256(novaSenha), trocaSenhaObrigatoria: false }
   const comTroca = evento(comUsuario(base, atualizado), { usuarioId, tipo: 'troca_senha', quando: relogio.agora, autorId: usuarioId }, relogio)
@@ -135,9 +139,10 @@ export function concluirRecuperacaoEmail(base: BaseDados, recuperacaoId: string,
   const recuperacao = base.recuperacoesEmail.find((item) => item.id === recuperacaoId)
   if (!recuperacao || recuperacao.usadoEm) return { ok: false, erro: 'Link inválido.' }
   if (Date.parse(recuperacao.expiraEm) < Date.parse(relogio.agora)) return { ok: false, erro: 'O link expirou. A validade é de 1 hora.' }
-  if (!senhaAceita(novaSenha)) return { ok: false, erro: 'A nova senha precisa ter pelo menos 8 caracteres.' }
   const usuario = base.usuarios.find((item) => item.id === recuperacao.usuarioId)
   if (!usuario) return { ok: false, erro: 'Usuário não encontrado.' }
+  const problema = problemaDaSenha(novaSenha, usuario.nome, usuario.email)
+  if (problema) return { ok: false, erro: problema }
   const atualizado = { ...usuario, senhaHash: sha256(novaSenha), trocaSenhaObrigatoria: false }
   const usada = base.recuperacoesEmail.map((item) => (item.id === recuperacaoId ? { ...item, usadoEm: relogio.agora } : item))
   const comSenha = evento(comUsuario({ ...base, recuperacoesEmail: usada }, atualizado), { usuarioId: usuario.id, tipo: 'troca_senha', quando: relogio.agora, autorId: usuario.id }, relogio)

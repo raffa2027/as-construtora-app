@@ -79,8 +79,20 @@ export function sha256(mensagem: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7].map((parte) => parte.toString(16).padStart(8, '0')).join('')
 }
 
-export const TAMANHO_MINIMO_SENHA = 8
+export const TAMANHO_MINIMO_SENHA = 10
 
-export function senhaAceita(senha: string): boolean {
-  return senha.length >= TAMANHO_MINIMO_SENHA
+export const REGRA_DA_SENHA = 'Pelo menos 10 caracteres, com letras e números.'
+
+const OBVIAS = ['senha', 'password', '123456', 'qwerty', 'abcdef', 'abc123']
+
+/**
+ * Diz o que falta numa senha nova, ou nulo se ela serve. `dados` são o nome e o e-mail da pessoa, que não podem estar nela.
+ * As senhas já cadastradas continuam valendo: a regra é só para as novas. A função do servidor repete esta regra.
+ */
+export function problemaDaSenha(senha: string, ...dados: string[]): string | null {
+  if (senha.length < TAMANHO_MINIMO_SENHA || !/\p{L}/u.test(senha) || !/\d/.test(senha)) return REGRA_DA_SENHA
+  const minuscula = senha.toLowerCase()
+  const pessoais = dados.map((dado) => dado.trim().toLowerCase().split(/[\s@]/)[0] ?? '').filter((parte) => parte.length >= 3)
+  if ([...OBVIAS, ...pessoais].some((parte) => minuscula.includes(parte))) return 'Essa senha é fácil de adivinhar. Evite sequências, a palavra "senha", o seu nome e o seu e-mail.'
+  return null
 }

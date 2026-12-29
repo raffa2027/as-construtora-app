@@ -18,7 +18,7 @@ import {
 } from '@/domain/operacoes'
 import { acoesDoModulo, permissoesVazias, pode } from '@/domain/permissoes'
 import { nomeExibicaoPessoa } from '@/domain/pessoa'
-import { sha256 } from '@/domain/senha'
+import { REGRA_DA_SENHA, sha256 } from '@/domain/senha'
 import { nuvemLigada } from '@/nuvem/cliente'
 import { gerirUsuarioNaNuvem } from '@/nuvem/usuarios'
 import type { Acao, EfeitoOverride, Modulo, Permissoes } from '@/domain/tipos'
@@ -241,7 +241,7 @@ export function FormularioUsuario({ usuarioId }: { usuarioId?: string }) {
           {editandoASi && editado ? (
             <Campo rotulo="Senha atual" valor={senhaAtual} onChange={setSenhaAtual} senha testID="usuario-senha-atual" dica="Obrigatória para trocar a sua senha ou o seu e-mail." />
           ) : null}
-          <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? 'Deixe em branco para manter a senha. O administrador não vê a senha gravada.' : 'Mínimo de 8 caracteres. A troca é obrigatória no primeiro acesso.'} />
+          <Campo rotulo={editado ? 'Nova senha' : 'Senha provisória'} valor={senha} onChange={setSenha} senha erro={formulario.erros.senha} testID="usuario-senha" dica={editado ? `Deixe em branco para manter a senha. Senha nova: ${REGRA_DA_SENHA.toLowerCase()}` : `${REGRA_DA_SENHA} A troca é obrigatória no primeiro acesso.`} />
           {geral && podeGerir ? (
             <>
               <Interruptor rotulo="Também faz visitas como engenheiro" valor={fazVisitas} onChange={setFazVisitas} />

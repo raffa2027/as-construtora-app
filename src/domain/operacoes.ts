@@ -5,7 +5,7 @@ import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } 
 import { mudancasDoParceiro, nomeExibicaoPessoa, soDigitos, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
 import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
 import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
-import { senhaAceita } from '@/domain/senha'
+import { problemaDaSenha } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
 import type {
   Acao,
@@ -115,7 +115,8 @@ function validarUsuario(base: BaseDados, entrada: EntradaUsuario, ignorarId?: st
   else if (base.usuarios.some((item) => item.email === email && item.id !== ignorarId)) erros.email = 'Já existe usuário com este e-mail.'
   if (!base.perfis.some((perfil) => perfil.id === entrada.perfilId)) erros.perfilId = 'Escolha um perfil.'
   if (!ignorarId && !entrada.senha) erros.senha = 'Informe uma senha.'
-  if (entrada.senha && !senhaAceita(entrada.senha)) erros.senha = 'A senha precisa ter pelo menos 8 caracteres.'
+  const problema = entrada.senha ? problemaDaSenha(entrada.senha, entrada.nome, email) : null
+  if (problema) erros.senha = problema
   const chaves = new Set<string>()
   for (const extra of entrada.overrides) {
     const chave = `${extra.modulo}:${extra.acao}`

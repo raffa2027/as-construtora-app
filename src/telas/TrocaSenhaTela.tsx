@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { trocarSenha } from '@/domain/acesso'
-import { senhaAceita, sha256 } from '@/domain/senha'
+import { problemaDaSenha, REGRA_DA_SENHA, sha256 } from '@/domain/senha'
 import { supabase } from '@/nuvem/cliente'
 import { useSessao } from '@/estado/sessao'
 import { Botao, Campo, Faixa, Tela } from '@/ui/componentes'
 
-async function trocarSenhaNaNuvem(atual: string, nova: string, email: string): Promise<string | null> {
+async function trocarSenhaNaNuvem(atual: string, nova: string, nome: string, email: string): Promise<string | null> {
   if (!supabase) return null
-  if (!senhaAceita(nova)) return 'A nova senha precisa ter pelo menos 8 caracteres.'
+  const fraca = problemaDaSenha(nova, nome, email)
+  if (fraca) return fraca
   if (nova === atual) return 'Escolha uma senha diferente da atual.'
   const conferiu = await supabase.auth.signInWithPassword({ email, password: atual })
   if (conferiu.error) return 'A senha atual não confere.'
@@ -27,7 +28,7 @@ export function TrocaSenhaTela() {
     if (!base || !usuario) return
     setSalvando(true)
     if (supabase) {
-      const problema = await trocarSenhaNaNuvem(atual, nova, usuario.email)
+      const problema = await trocarSenhaNaNuvem(atual, nova, usuario.nome, usuario.email)
       if (problema) {
         setSalvando(false)
         setErro(problema)
@@ -56,10 +57,10 @@ export function TrocaSenhaTela() {
 
   return (
     <Tela titulo="Trocar senha" subtitulo="Obrigatório no primeiro acesso e depois de uma redefinição." voltar={false}>
-      <Faixa texto="Escolha uma senha sua, com pelo menos 8 caracteres. O administrador não vê a senha." />
+      <Faixa texto="Escolha uma senha sua. O administrador não vê a senha." />
       {erro ? <Faixa tom="erro" texto={erro} /> : null}
       <Campo rotulo="Senha atual" valor={atual} onChange={setAtual} senha testID="senha-atual" />
-      <Campo rotulo="Nova senha" valor={nova} onChange={setNova} senha testID="senha-nova" dica="Mínimo de 8 caracteres." />
+      <Campo rotulo="Nova senha" valor={nova} onChange={setNova} senha testID="senha-nova" dica={REGRA_DA_SENHA} />
       <Botao rotulo={salvando ? 'Salvando…' : 'Trocar senha'} desabilitado={salvando} testID="confirmar-troca" onPress={() => void salvar()} />
     </Tela>
   )

@@ -37,21 +37,26 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
   const concluidas = resumo.concluida
   const emVenda = resumo.em_andamento
   const todas = concluidas === linhas.length
-  const textoDasConcluidas = `${concluidas} de ${linhas.length} ${concluidas === 1 ? 'concluída' : 'concluídas'}`
   const textoEmVenda = emVenda > 0 ? `${emVenda} em venda` : ''
   const reservadas = resumo.reservada > 0 ? `${resumo.reservada} ${resumo.reservada === 1 ? 'reservada' : 'reservadas'}` : ''
   const variosBlocos = new Set(linhas.map((item) => item.unidade.bloco)).size > 1
+  const aptosReservados = linhas.filter((item) => item.situacaoVenda === 'reservada').map((item) => (variosBlocos && item.unidade.bloco ? `${item.unidade.bloco}-${item.unidade.numero}` : item.unidade.numero))
   const fileiras = Array.from({ length: Math.ceil(linhas.length / POR_LINHA) }, (_, indice) => linhas.slice(indice * POR_LINHA, (indice + 1) * POR_LINHA))
 
   return (
     <QuadroDoPainel>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} onPress={() => setEscolha(!aberto)} style={estilos.topo} testID="vendas-da-obra">
-        <Text style={[estilos.titulo, { flex: 1 }]}>{aberto ? 'Vendas' : [`Vendas: ${textoDasConcluidas}`, textoEmVenda, reservadas].filter(Boolean).join(' · ')}</Text>
+        <Text style={[estilos.titulo, { flex: 1 }]}>{aberto ? 'Vendas' : [`Vendas: ${concluidas} de ${linhas.length} ${linhas.length === 1 ? 'concluída' : 'concluídas'}`, textoEmVenda].filter(Boolean).join(' · ')}</Text>
         <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
       </Pressable>
+      {aptosReservados.length ? (
+        <View style={estilos.avisoDeReserva} testID="aviso-de-reserva">
+          <Text style={estilos.textoDaReserva}>{aptosReservados.length === 1 ? `Apartamento ${aptosReservados[0]} reservado` : `Reservados: ${aptosReservados.slice(0, -1).join(', ')} e ${aptosReservados.at(-1)}`}</Text>
+        </View>
+      ) : null}
       {aberto ? (
         <View style={{ gap: 8, marginTop: 4 }}>
-          <Text style={[estilos.numero, todas && { color: tema.sucesso }]}>{textoDasConcluidas}</Text>
+          <Text style={[estilos.numero, todas && { color: tema.sucesso }]}>{textoDasVendasConcluidas(concluidas, linhas.length)}</Text>
           {linhas.length <= MAXIMO_NA_GRADE ? (
             <View style={{ gap: 4 }}>
               {fileiras.map((fileira, indice) => (
@@ -79,6 +84,35 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
         </View>
       ) : null}
     </QuadroDoPainel>
+  )
+}
+
+const textoDasVendasConcluidas = (concluidas: number, total: number) => `${concluidas} de ${total} ${total === 1 ? 'venda concluída' : 'vendas concluídas'}`
+
+/** O resumo compacto das vendas, para a tela Início: contagem, barra e legenda, sem os apartamentos. */
+export function ResumoCompactoDeVendas({ obraId }: { obraId: string }) {
+  const { base, usuario, perfil } = useSessao()
+  if (!base || !usuario || !perfil) return null
+  if (!pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'vendas', 'ver', { obraId })) return null
+  const linhas = linhasDeVendas(base, obraId, hojeLocal())
+  if (linhas.length === 0) return null
+  const resumo = resumoDeVendas(linhas)
+  const partes = [
+    { chave: 'concluida', total: resumo.concluida, texto: resumo.concluida === 1 ? 'concluída' : 'concluídas', cor: estilos.concluida },
+    { chave: 'em_andamento', total: resumo.em_andamento, texto: 'em venda', cor: estilos.emVendaNaBarra },
+    { chave: 'reservada', total: resumo.reservada, texto: resumo.reservada === 1 ? 'reservada' : 'reservadas', cor: estilos.reservada },
+    { chave: 'livre', total: resumo.livre, texto: 'à venda', cor: null },
+  ].filter((parte) => parte.total > 0)
+  return (
+    <View style={{ gap: 5, marginTop: 4 }}>
+      <Text style={estilos.contagem}>{textoDasVendasConcluidas(resumo.concluida, linhas.length)}</Text>
+      <View style={estilos.barra}>
+        {partes.map((parte) => <View key={parte.chave} style={[{ flex: parte.total }, parte.cor, { borderWidth: 0 }]} />)}
+      </View>
+      <View style={estilos.legenda}>
+        {partes.map((parte) => <Legenda key={parte.chave} estilo={parte.cor} texto={`${parte.total} ${parte.texto}`} />)}
+      </View>
+    </View>
   )
 }
 
@@ -114,6 +148,10 @@ const estilos = estilosDoTema(() => ({
   unidadeTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
   concluida: { backgroundColor: tema.sucesso, borderColor: tema.sucesso },
   emVenda: { borderColor: tema.sucesso, borderWidth: 2 },
+  emVendaNaBarra: { backgroundColor: tema.sucesso, borderColor: tema.sucesso, opacity: 0.35 },
+  avisoDeReserva: { backgroundColor: tema.alertaFundo, borderLeftWidth: 5, borderLeftColor: tema.andamentoAtencao, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 8, marginTop: 6 },
+  textoDaReserva: { ...tipografia.titulo, color: tema.tinta, fontSize: 13.5 },
+  contagem: { ...tipografia.titulo, color: tema.tinta, fontSize: 13.5 },
   reservada: { backgroundColor: tema.andamentoAtencao, borderColor: tema.andamentoAtencao },
   barra: { flexDirection: 'row', height: 10, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: tema.borda },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },

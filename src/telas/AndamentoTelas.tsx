@@ -11,11 +11,11 @@ import { etapasDaObra, situacaoEtapa } from '@/domain/etapas'
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
 import { obrasVisiveis, pode } from '@/domain/permissoes'
-import { obraConcluida } from '@/domain/tipos'
+import { obraConcluida, type Obra } from '@/domain/tipos'
 import { useSessao } from '@/estado/sessao'
 import { EncerramentoDaObra } from '@/telas/EncerramentoTela'
 import { hojeLocal } from '@/telas/hoje'
-import { QuadroDeVendas } from '@/telas/QuadroDeVendas'
+import { QuadroDeVendas, ResumoCompactoDeVendas } from '@/telas/QuadroDeVendas'
 import { useObrasDaEmpresa } from '@/telas/SeletorDeEmpresa'
 import { Faixa, Tela } from '@/ui/componentes'
 import { ficha } from '@/ui/ficha'
@@ -24,20 +24,46 @@ import { MenuLateral } from '@/ui/menuLateral'
 import { Anel, QuadroDoPainel } from '@/ui/painelDaObra'
 import { tema, tipografia } from '@/ui/tema'
 
-/** Lista das obras em andamento. Usada na tela inicial. */
-export function ObrasEmAndamento() {
+type AbaDoInicio = 'andamento' | 'em_venda' | 'finalizadas'
+
+/** As obras da tela inicial, em três abas. Sempre abre nas obras em andamento, que são a prioridade. */
+export function ObrasDoInicio() {
   const { base, usuario, perfil } = useSessao()
-  const router = useRouter()
+  const [aba, setAba] = useState<AbaDoInicio>('andamento')
   const daEmpresa = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
   if (!base || !usuario || !perfil) return null
-  const obras = ordenarEmAndamento(daEmpresa)
+  const concluidas = obrasConcluidas(daEmpresa)
+  const emAndamento = ordenarEmAndamento(daEmpresa)
+  const emVenda = concluidas.filter((obra) => obra.status !== 'EMPREENDIMENTO FINALIZADO')
+  const finalizadas = concluidas.filter((obra) => obra.status === 'EMPREENDIMENTO FINALIZADO')
+  const abas: { chave: AbaDoInicio; nome: string; total: number }[] = [
+    { chave: 'andamento', nome: 'Andamento', total: emAndamento.length },
+    { chave: 'em_venda', nome: 'Em venda', total: emVenda.length },
+    { chave: 'finalizadas', nome: 'Finalizadas', total: finalizadas.length },
+  ]
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={estilos.abas}>
+        {abas.map((item) => (
+          <Pressable key={item.chave} accessibilityRole="tab" accessibilityState={{ selected: aba === item.chave }} accessibilityLabel={`${item.nome}, ${item.total}`} testID={`aba-${item.chave}`} onPress={() => setAba(item.chave)} style={[estilos.aba, aba === item.chave && estilos.abaMarcada]}>
+            <Text style={[estilos.abaTexto, aba === item.chave && estilos.abaTextoMarcado]} numberOfLines={1} adjustsFontSizeToFit>{`${item.nome} ${item.total}`}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {aba === 'andamento' ? <ObrasEmAndamento obras={emAndamento} /> : null}
+      {aba === 'em_venda' ? <ObrasEmVenda obras={emVenda} /> : null}
+      {aba === 'finalizadas' ? <ObrasFinalizadas obras={finalizadas} /> : null}
+    </View>
+  )
+}
+
+function ObrasEmAndamento({ obras }: { obras: Obra[] }) {
+  const { base, usuario, perfil } = useSessao()
+  const router = useRouter()
+  if (!base || !usuario || !perfil) return null
   const hoje = hojeLocal()
   return (
     <View style={{ gap: 8 }}>
-      <View style={estilos.titulo}>
-        <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>Obras em andamento</Text>
-        {obras.length ? <Text style={ficha.coluna}>{obras.length}</Text> : null}
-      </View>
       {obras.length === 0 ? (
         <Text style={{ color: tema.apagado }}>
           {usuario.administradorGeral
@@ -83,34 +109,40 @@ export function ObrasEmAndamento() {
   )
 }
 
-/** Obras concluídas, recolhidas por padrão. Servem para lançar gastos de pós-obra, acompanhar vendas e contas que continuam depois do encerramento. */
-export function ObrasConcluidas() {
-  const { base, usuario, perfil } = useSessao()
+const localDaConcluida = (obra: Obra) => [[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · '), obra.dataRealTermino ? `concluída em ${formatarDataIso(obra.dataRealTermino)}` : STATUS_DA_OBRA[obra.status].nome].filter(Boolean).join(' · ')
+
+/** Obras concluídas e ainda não finalizadas, com o resumo das vendas, que passam a ser o principal. */
+function ObrasEmVenda({ obras }: { obras: Obra[] }) {
   const router = useRouter()
-  const [aberta, setAberta] = useState(false)
-  const daEmpresa = useObrasDaEmpresa(usuario, base && usuario && perfil ? obrasVisiveis(base, usuario, perfil) : [])
-  if (!base || !usuario || !perfil) return null
-  const obras = obrasConcluidas(daEmpresa)
-  if (obras.length === 0) return null
+  if (obras.length === 0) return <Text style={{ color: tema.apagado }}>Nenhuma obra concluída aguardando venda.</Text>
   return (
     <View style={{ gap: 8 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberta }} onPress={() => setAberta((valor) => !valor)} style={estilos.grupo} testID="obras-concluidas">
-        <Text style={[ficha.coluna, { flex: 1, fontSize: 12 }]}>{`Obras concluídas (${obras.length})`}</Text>
-        <Text style={{ color: tema.douradoTexto, fontSize: 14 }}>{aberta ? '▾' : '▸'}</Text>
-      </Pressable>
-      {aberta ? (
-        <View style={estilos.lista}>
-          {obras.map((obra, indice) => (
-            <Pressable key={obra.id} accessibilityRole="button" accessibilityLabel={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} testID={`obra-concluida-${obra.id}`} onPress={() => router.push(`/andamento/${obra.id}`)} style={({ pressed }) => [estilos.linha, indice > 0 && estilos.separador, pressed && { opacity: 0.6 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
-                <Text style={ficha.detalhe}>{[[semGritar(obra.cidade), obra.uf].filter(Boolean).join(' · '), obra.dataRealTermino ? `concluída em ${formatarDataIso(obra.dataRealTermino)}` : STATUS_DA_OBRA[obra.status].nome].filter(Boolean).join(' · ')}</Text>
-              </View>
-              <Text style={estilos.seta}>›</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : <Text style={{ color: tema.apagado }}>Toque para ver. Dá para lançar gastos de pós-obra, acompanhar vendas e contas.</Text>}
+      {obras.map((obra) => (
+        <QuadroDoPainel key={obra.id} rotulo={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} onPress={() => router.push(`/andamento/${obra.id}`)} testID={`obra-concluida-${obra.id}`}>
+          <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
+          <Text style={ficha.detalhe}>{localDaConcluida(obra)}</Text>
+          <ResumoCompactoDeVendas obraId={obra.id} />
+        </QuadroDoPainel>
+      ))}
+    </View>
+  )
+}
+
+/** Empreendimentos finalizados: servem para os gastos de pós-obra e a consulta. */
+function ObrasFinalizadas({ obras }: { obras: Obra[] }) {
+  const router = useRouter()
+  if (obras.length === 0) return <Text style={{ color: tema.apagado }}>Nenhum empreendimento finalizado.</Text>
+  return (
+    <View style={estilos.lista}>
+      {obras.map((obra, indice) => (
+        <Pressable key={obra.id} accessibilityRole="button" accessibilityLabel={`${obra.nome}, ${STATUS_DA_OBRA[obra.status].nome}`} testID={`obra-concluida-${obra.id}`} onPress={() => router.push(`/andamento/${obra.id}`)} style={({ pressed }) => [estilos.linha, indice > 0 && estilos.separador, pressed && { opacity: 0.6 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={estilos.nome}>{semGritar(obra.nome)}</Text>
+            <Text style={ficha.detalhe}>{localDaConcluida(obra)}</Text>
+          </View>
+          <Text style={estilos.seta}>›</Text>
+        </Pressable>
+      ))}
     </View>
   )
 }
@@ -194,8 +226,11 @@ export function SecaoEmBreve({ obraId, secao }: { obraId: string; secao: string 
 }
 
 const estilos = estilosDoTema(() => ({
-  titulo: { flexDirection: 'row', gap: 8, paddingHorizontal: 4, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: tema.primaria },
-  grupo: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 2, borderTopColor: tema.primaria, paddingTop: 14, paddingBottom: 2, paddingHorizontal: 4, marginTop: 8 },
+  abas: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: tema.fio },
+  aba: { flex: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  abaMarcada: { borderBottomColor: tema.primaria },
+  abaTexto: { fontSize: 14, color: tema.apagado },
+  abaTextoMarcado: { color: tema.tinta, fontFamily: tipografia.titulo.fontFamily },
   cartao: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nome: { ...tipografia.titulo, color: tema.tinta, fontSize: 15 },
   situacao: { ...tipografia.titulo, color: tema.tinta, fontSize: 16 },

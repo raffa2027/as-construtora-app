@@ -5,7 +5,7 @@ import { itensDoMenu } from '@/domain/menu'
 import { pode } from '@/domain/permissoes'
 import { useSessao } from '@/estado/sessao'
 import { useEhDono } from '@/nuvem/dono'
-import { ObrasConcluidas, ObrasEmAndamento } from '@/telas/AndamentoTelas'
+import { ObrasDoInicio } from '@/telas/AndamentoTelas'
 import { BotaoDeEmpresa } from '@/telas/SeletorDeEmpresa'
 import { hojeLocal } from '@/telas/hoje'
 import { Faixa, Tela } from '@/ui/componentes'
@@ -40,8 +40,7 @@ export function InicioTela() {
         />
       }
     >
-      {verObras ? <ObrasEmAndamento /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu." />}
-      {verObras ? <ObrasConcluidas /> : null}
+      {verObras ? <ObrasDoInicio /> : <Faixa texto="Seu perfil não acompanha obras. Use o menu." />}
     </Tela>
   )
 }

@@ -94,7 +94,7 @@ describe('grupos de vendas e terreno', () => {
     const r = incluirCategoriasDeVendas(base, admin, novoId)
     if (!r.ok) throw new Error(r.erro)
     expect(r.base.gruposDespesa.filter((g) => g.nome === 'Terreno')).toHaveLength(1)
-    const vendas = r.base.gruposDespesa.find((g) => g.nome === 'Vendas')!
+    const vendas = r.base.gruposDespesa.find((g) => g.nome === 'Custos de vendas')!
     expect(categoriasDoGrupo(r.base, vendas.id).map((c) => c.nome)).toEqual(expect.arrayContaining(['Comissão do corretor', 'ITBI da venda', 'Produto da Caixa', 'Seguro da Caixa']))
     const terreno = r.base.gruposDespesa.find((g) => g.nome === 'Terreno')!
     expect(categoriasDoGrupo(r.base, terreno.id).map((c) => c.nome)).toEqual(expect.arrayContaining(['ITBI', 'ITBI do terreno', 'Cartório do terreno', 'Valor do terreno']))

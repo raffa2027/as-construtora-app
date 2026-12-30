@@ -18,7 +18,7 @@ export function ehCategoriaDeVenda(base: Pick<BaseDados, 'categoriasDespesa' | '
 
 // Comissão e corretagem são do apartamento (botão próprio); as da lista de Vendas (ITBI, cartório, Caixa) também.
 const chave = (nome: string) => nome.trim().toLowerCase()
-const doApartamento = new Set(GRUPOS_DE_VENDA.find((grupo) => grupo.nome === 'Vendas')!.categorias.map(chave))
+const doApartamento = new Set(GRUPOS_DE_VENDA.find((grupo) => grupo.nome === 'Custos de vendas')!.categorias.map(chave))
 
 /** Tipos que se lançam em "Custos gerais de venda": publicidade, estande e os que o administrador criar. */
 export function categoriasDeVendaGerais(base: Pick<BaseDados, 'categoriasDespesa' | 'gruposDespesa'>): { id: string; nome: string }[] {

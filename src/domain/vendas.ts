@@ -1,4 +1,4 @@
-import { categoriasDeVendaGerais } from '@/domain/custosDeVenda'
+import { categoriasDeVendaGerais, ehGrupoDeVenda } from '@/domain/custosDeVenda'
 import { chaveDaAtividade } from '@/domain/atividades'
 import { empresaQueMovimenta, configuracaoDeVendas, etapasAtivas, nomeDaEmpresa, rotuloDaConta } from '@/domain/empresas'
 import { interpretarData } from '@/domain/datas'
@@ -609,17 +609,33 @@ export function laudosParaAvisar(base: BaseDados, usuarioId: string, hoje: strin
 
 // ---------------------------------------------------------------- custos da venda
 
-const GRUPO_DE_VENDAS = 'Vendas'
 export const CATEGORIA_DA_COMISSAO = 'Comissão do corretor'
 export const SEM_CATEGORIAS_DE_VENDAS = 'Faltam as categorias de Vendas. O administrador cria em Categorias de despesa, no botão "Incluir os grupos de Vendas e Terreno".'
 
-/** Categorias do grupo Vendas que se lançam como custo da unidade. A comissão não está aqui: tem o seu próprio botão. */
+/** Categorias dos grupos de venda ("Vendas" ou "Custos de vendas"), sem as inativas. */
+function categoriasDosGruposDeVenda(base: BaseDados) {
+  const grupos = new Set(base.gruposDespesa.filter(ehGrupoDeVenda).map((item) => item.id))
+  return base.categoriasDespesa.filter((item) => grupos.has(item.grupoId) && !item.inativo)
+}
+
+/** Tipos que se lançam como custo da unidade. A comissão tem botão próprio; publicidade e estande são da obra toda. */
 export function categoriasDeCustoDaVenda(base: BaseDados): { id: string; nome: string }[] {
-  const grupo = base.gruposDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(GRUPO_DE_VENDAS))
-  if (!grupo) return []
-  return base.categoriasDespesa
-    .filter((item) => item.grupoId === grupo.id && !item.inativo && chaveDaAtividade(item.nome) !== chaveDaAtividade(CATEGORIA_DA_COMISSAO))
+  const nomes = new Set<string>()
+  return categoriasDosGruposDeVenda(base)
+    .filter((item) => {
+      const chave = chaveDaAtividade(item.nome)
+      if (item.automatica || /comiss|corretagem|publicidade|estande/i.test(chave) || nomes.has(chave)) return false
+      nomes.add(chave)
+      return true
+    })
     .map((item) => ({ id: item.id, nome: item.nome }))
+}
+
+/** Onde cai a conta da comissão: a categoria de fábrica ou, na lista do cliente novo, "Comissões" ou "Corretagem". */
+function categoriaDaComissao(base: BaseDados) {
+  const com = (lista: BaseDados['categoriasDespesa'], nome: string) => lista.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(nome))
+  const deVenda = categoriasDosGruposDeVenda(base)
+  return com(base.categoriasDespesa, CATEGORIA_DA_COMISSAO) ?? com(deVenda, 'Comissões') ?? com(deVenda, 'Corretagem')
 }
 
 export const custosDaUnidade = (base: Pick<BaseDados, 'despesas'>, unidadeId: string) =>
@@ -750,7 +766,7 @@ export function gerarContaDaComissao(base: BaseDados, autorId: string, vendaId: 
   if (!venda.corretorId) return { ok: false, erro: 'Informe o corretor da venda antes de gerar a conta da comissão.' }
   const comissao = comissaoDaVenda(venda)
   if (!(comissao.total > 0)) return { ok: false, erro: 'Informe o valor da Caixa e o percentual da comissão antes de gerar a conta.' }
-  const categoria = base.categoriasDespesa.find((item) => chaveDaAtividade(item.nome) === chaveDaAtividade(CATEGORIA_DA_COMISSAO))
+  const categoria = categoriaDaComissao(base)
   if (!categoria) return { ok: false, erro: SEM_CATEGORIAS_DE_VENDAS }
   const unidade = base.unidades.find((item) => item.id === venda.unidadeId)
   const corretor = base.pessoas.find((item) => item.id === venda.corretorId)

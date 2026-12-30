@@ -292,7 +292,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
         <>
           <View>
             {linhas.map((item) => <Informacao key={item.titulo} nome={item.titulo} valor={item.valor ? formatarDataIso(item.valor) : 'Não informado'} falta={!item.valor} />)}
-            <Informacao nome="Valor do laudo" valor={laudo?.valor ? formatarMoeda(laudo.valor) : 'Não informado'} falta={!laudo?.valor} />
+            <Informacao nome="Valor da avaliação" valor={laudo?.valor ? formatarMoeda(laudo.valor) : 'Não informado'} falta={!laudo?.valor} />
             {laudo?.acompanhouNome ? <Informacao nome="Acompanhou" valor={laudo.acompanhouNome} /> : null}
           </View>
           {laudo?.observacao ? <Text style={estilos.detalhe}>{laudo.observacao}</Text> : null}
@@ -307,7 +307,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Campo rotulo="Quem da empresa acompanhou" valor={entrada.acompanhouNome} onChange={(v) => atualizar('acompanhouNome', v)} />
           <CampoData rotulo="Laudo emitido em" valor={entrada.laudoEm} onChange={(v) => atualizar('laudoEm', v)} erro={formulario.erros.laudoEm} />
           <Text style={estilos.detalhe}>O laudo vale seis meses a partir da data em que foi emitido. O app calcula a validade.</Text>
-          <CampoValor rotulo="Valor do laudo (R$)" valor={valorLaudo} onChange={setValorLaudo} erro={formulario.erros.valorLaudo} />
+          <CampoValor rotulo="Valor da avaliação (R$)" valor={valorLaudo} onChange={setValorLaudo} erro={formulario.erros.valorLaudo} />
           <Campo rotulo="Observação" valor={entrada.observacao} onChange={(v) => atualizar('observacao', v)} multilinha />
           {entrada.anexosNovos.map((anexo, i) => <LinhaDeAnexo key={`${anexo.nomeArquivo}-${i}`} anexo={anexo} onRemover={() => atualizar('anexosNovos', entrada.anexosNovos.filter((_, j) => j !== i))} />)}
           <EscolherAnexo aoEscolher={(arquivos) => atualizar('anexosNovos', [...entrada.anexosNovos, ...arquivos])} desabilitado={formulario.salvando} />

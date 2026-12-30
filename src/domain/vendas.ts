@@ -224,7 +224,7 @@ export function salvarLaudo(base: BaseDados, autorId: string, unidadeId: string,
   depois(vistoria ?? guia ?? solicitada, laudoEm, 'laudoEm', 'O laudo não pode ser antes da vistoria.')
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise as datas do laudo.', erros }
   const valor = entrada.valor ?? null
-  if (valor !== null && !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'O valor do laudo precisa ser maior que zero.', erros: { valorLaudo: 'Informe o valor.' } }
+  if (valor !== null && !(Number.isFinite(valor) && valor > 0)) return { ok: false, erro: 'O valor da avaliação precisa ser maior que zero.', erros: { valorLaudo: 'Informe o valor.' } }
   const validadeAte = laudoEm ? somarMeses(laudoEm, MESES_DE_VALIDADE_DO_LAUDO) : null
   const atual = base.laudosUnidade.find((item) => item.unidadeId === unidadeId)
   const laudo: LaudoDaUnidade = {

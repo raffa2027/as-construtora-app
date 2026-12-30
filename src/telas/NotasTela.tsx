@@ -7,7 +7,7 @@ import { documentosDeCompra, filtrarDocumentosDeCompra, ROTULO_TIPO, type Filtro
 import { itensDoMenuDaObra } from '@/domain/menu'
 import { semGritar } from '@/domain/nomes'
 import { podeConsultarCompras } from '@/domain/pedidos'
-import { obrasVisiveis } from '@/domain/permissoes'
+import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { useFormulario } from '@/telas/usarFormulario'
 import { Campo, Faixa, SemPermissao, Seletor, Tela } from '@/ui/componentes'
 import { ficha, SecaoDaFicha } from '@/ui/ficha'
@@ -26,7 +26,7 @@ export function NotasEPedidos({ obraId }: { obraId: string }) {
   if (!base || !usuario || !perfil) return null
   const obra = obrasVisiveis(base, usuario, perfil).find((item) => item.id === obraId)
   if (!obra) return <Tela titulo="Notas e pedidos recebidos"><Faixa tom="erro" texto="Obra não encontrada no seu recorte." /></Tela>
-  if (!podeConsultarCompras(base, usuario.id, obraId)) return <SemPermissao />
+  if (!podeConsultarCompras(base, usuario.id, obraId) || !pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'notas_pedidos', 'ver', { obraId })) return <SemPermissao />
   const todos = documentosDeCompra(base, obraId).filter((item) => item.tipo !== 'pedido_compra')
   const contar = (tipo: FiltroDeDocumentoDeCompra) => (tipo === 'todos' ? todos.length : todos.filter((item) => item.tipo === tipo).length)
   const lista = filtrarDocumentosDeCompra(todos, filtro, busca, destino)

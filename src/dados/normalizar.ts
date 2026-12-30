@@ -24,6 +24,8 @@ export function normalizarBase(lido: BaseDados, primeiraVezComDiario = false): B
       const permissoes = completarPermissoes(perfil.permissoes)
       // Na chegada do diário, o encarregado passa a consultá-lo.
       if (primeiraVezComDiario && perfil.codigo === 'encarregado') permissoes.diario = { ...permissoes.diario, ver: true }
+      // Perfil gravado antes desta chave existir: continua vendo as notas como via, até alguém desmarcar.
+      if (!perfil.permissoes?.notas_pedidos) permissoes.notas_pedidos = { ...permissoes.notas_pedidos, ver: permissoes.pedidos.ver || permissoes.recebimento.ver }
       return { ...perfil, permissoes }
     }),
     usuarios: lido.usuarios.map((usuario) => ({

@@ -53,8 +53,12 @@ export const MODULOS_COM_APROVACAO: readonly Modulo[] = ['usuarios', 'etapas', '
 /** Módulos sem exclusão. Unidades nunca saem do cadastro, então a matriz não oferece Excluir. */
 export const MODULOS_SEM_EXCLUSAO: readonly Modulo[] = ['unidades']
 
+/** Telas só de consulta: a matriz oferece apenas Ver. */
+export const MODULOS_SO_DE_CONSULTA: readonly Modulo[] = ['notas_pedidos']
+
 export function acoesDoModulo(modulo: Modulo): Acao[] {
   return ACOES.filter((acao) => {
+    if (acao !== 'ver' && MODULOS_SO_DE_CONSULTA.includes(modulo)) return false
     if (acao === 'aprovar' && !MODULOS_COM_APROVACAO.includes(modulo)) return false
     if (acao === 'excluir' && MODULOS_SEM_EXCLUSAO.includes(modulo)) return false
     return true
@@ -96,6 +100,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'pedidos', 'ver', 'lancar')
     conceder(permissoes, 'nf_compra', 'ver', 'lancar')
     conceder(permissoes, 'recebimento', 'ver', 'lancar')
+    conceder(permissoes, 'notas_pedidos', 'ver')
     conceder(permissoes, 'estoque', 'ver', 'lancar')
     conceder(permissoes, 'empreitadas', 'ver', 'lancar')
     conceder(permissoes, 'pagamento_compra', 'ver')
@@ -107,7 +112,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'obras', 'ver')
     conceder(permissoes, 'etapas', 'ver')
     conceder(permissoes, 'diario', 'ver')
-    // Não tem 'pedidos': essa permissão também abre empreitadas, despesas e pagamentos. Para dar entrada nos pedidos e consultar notas basta o recebimento.
+    // Não tem 'pedidos': essa permissão também abre empreitadas, despesas e pagamentos. Para dar entrada nos pedidos basta o recebimento. A tela de notas e pedidos recebidos fica desligada.
     conceder(permissoes, 'nf_compra', 'ver', 'lancar')
     conceder(permissoes, 'recebimento', 'ver', 'lancar')
     // Só consulta o estoque.

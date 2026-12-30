@@ -69,3 +69,8 @@ export function textoSituacaoValidade(situacao: SituacaoValidade): string {
   if (situacao.situacao === 'avisar') return situacao.dias === 0 ? 'vence hoje' : `vence em ${situacao.dias} ${situacao.dias === 1 ? 'dia' : 'dias'}`
   return ''
 }
+
+/** Documento que ainda tem arquivo. Se todos os arquivos foram excluídos, ele não segura mais nada. */
+export function documentoEmUso(base: { revisoes: Pick<RevisaoDocumento, 'documentoId' | 'excluida'>[] }, documentoId: string): boolean {
+  return base.revisoes.some((revisao) => revisao.documentoId === documentoId && !revisao.excluida)
+}

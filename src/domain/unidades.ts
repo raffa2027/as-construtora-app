@@ -1,4 +1,5 @@
 import { semAcento } from '@/domain/estrutura'
+import { documentoEmUso } from '@/domain/documentos'
 import type { BaseDados, ValorCampo } from '@/domain/tipos'
 
 export type LinhaUnidade = {
@@ -56,16 +57,24 @@ export function indicesDuplicados(linhas: Pick<LinhaUnidade, 'bloco' | 'numero'>
  * A unidade pode ser excluída enquanto não tiver venda. A venda entra na etapa 5:
  * até lá nenhuma unidade tem venda, então esta função devolve falso. Ao criar o cadastro de vendas, consulte-o aqui.
  */
-/** Venda em curso ou desistida: nos dois casos há histórico que ficaria sem o apartamento. */
-export function unidadeTemVenda(base: Pick<BaseDados, 'vendasUnidade'>, unidadeId: string): boolean {
-  return base.vendasUnidade.some((venda) => venda.unidadeId === unidadeId)
+type ComVinculos = Pick<BaseDados, 'vendasUnidade' | 'laudosUnidade' | 'matriculasUnidade' | 'documentos' | 'revisoes' | 'despesas'>
+
+/** O que está ligado ao apartamento e ficaria solto se ele fosse excluído. Venda desistida também é histórico. */
+export function usosDaUnidade(base: ComVinculos, unidadeId: string): string[] {
+  const daqui = (item: { unidadeId?: string | null }) => item.unidadeId === unidadeId
+  return [
+    base.vendasUnidade.some(daqui) ? 'venda' : '',
+    base.laudosUnidade.some(daqui) ? 'laudo' : '',
+    base.matriculasUnidade.some(daqui) ? 'matrícula' : '',
+    base.documentos.some((documento) => daqui(documento) && documentoEmUso(base, documento.id)) ? 'documento' : '',
+    base.despesas.some(daqui) ? 'despesa' : '',
+  ].filter(Boolean)
 }
 
-export function decidirRemocao(temVenda: boolean): { acao: 'bloquear'; motivo: string } | { acao: 'excluir' } {
-  if (temVenda) {
-    return { acao: 'bloquear', motivo: 'Unidade com venda não pode ser excluída. Corrija o cadastro se houver erro.' }
-  }
-  return { acao: 'excluir' }
+export function decidirRemocao(usos: string[]): { acao: 'bloquear'; motivo: string } | { acao: 'excluir' } {
+  if (usos.length === 0) return { acao: 'excluir' }
+  const lista = usos.length === 1 ? usos[0] : `${usos.slice(0, -1).join(', ')} e ${usos[usos.length - 1]}`
+  return { acao: 'bloquear', motivo: `Não dá para excluir: esta unidade tem ${lista}. Corrija o cadastro se houver erro.` }
 }
 
 /** Texto curto da unidade para listas e seletores. Ex.: "Apto 101 · Bloco A · 1º andar". */

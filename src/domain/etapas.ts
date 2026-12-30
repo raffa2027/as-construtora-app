@@ -226,6 +226,13 @@ export function removerEtapa(base: BaseDados, autorId: string, etapaId: string):
   if (!etapa) return { ok: false, erro: 'Etapa não encontrada.' }
   if (base.orcamentos.some((item) => item.etapaId === etapaId)) return { ok: false, erro: 'Esta etapa tem orçamento e não pode ser excluída. Descarte o orçamento em elaboração, ou mantenha a etapa.' }
   if (base.pedidos.some((pedido) => pedido.itens.some((item) => item.destino?.tipo === 'etapa' && item.destino.etapaId === etapaId))) return { ok: false, erro: 'Esta etapa tem pedido de compra e não pode ser excluída. Descarte o pedido em elaboração, ou mantenha a etapa.' }
+  const daqui = (item: { etapaId: string | null }) => item.etapaId === etapaId
+  const usos = [
+    base.despesas.some(daqui) ? 'despesa' : '',
+    base.contratosEmpreitada.some(daqui) || base.pagamentosEmpreitada.some(daqui) ? 'contrato de empreitada' : '',
+    base.saidasEstoque.some(daqui) ? 'saída de estoque' : '',
+  ].filter(Boolean)
+  if (usos.length > 0) return { ok: false, erro: `Esta etapa não pode ser excluída: tem ${usos.join(', ')}. Mantenha a etapa, ou mude antes esses lançamentos.` }
   const atual = contexto(base, autorId, etapa.obraId, 'excluir')
   if (!atual.ok) return atual
   if (atual.confirmado && !atual.administrador) return { ok: false, erro: SO_ADMINISTRADOR }

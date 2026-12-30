@@ -418,7 +418,7 @@ export function FormularioUnidade({ obraId, unidadeId }: { obraId: string; unida
       <Text style={{ color: tema.tinta, fontSize: 16, fontWeight: '700' }}>
         {`Bloco ${entrada.bloco || '—'} · Andar ${entrada.andar || '—'} · Apartamento ${entrada.numero || '—'}`}
       </Text>
-      <Faixa texto="Se houver erro, corrija o cadastro aqui. Para excluir, use Editar dados da obra: só dá enquanto não houver venda." />
+      <Faixa texto="Se houver erro, corrija o cadastro aqui. Para excluir, use Editar dados da obra: só dá se não houver venda, laudo, matrícula, documento ou despesa." />
       {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
       {opcoesDeBloco(obra.estrutura).length > 0 || entrada.bloco ? (
         <Seletor rotulo="Bloco" valor={entrada.bloco || null} opcoes={listaDeOpcoes(opcoesComValorAtual(opcoesDeBloco(obra.estrutura), entrada.bloco))} onChange={(valor) => setEntrada((atual) => ({ ...atual, bloco: valor ?? '' }))} erro={formulario.erros.bloco} editavel={podeLancar} testID="unidade-bloco" />

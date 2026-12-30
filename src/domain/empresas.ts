@@ -1,4 +1,5 @@
 import { MARCADORES_DA_PROMISSORIA, marcadoresDesconhecidos } from '@/domain/marcadoresContrato'
+import { documentoEmUso } from '@/domain/documentos'
 import type { Resultado } from '@/domain/operacoes'
 import { cnpjValido, formatarCep, formatarCnpj, soDigitos } from '@/domain/pessoa'
 import {
@@ -103,8 +104,13 @@ export function salvarEmpresa(base: BaseDados, autorId: string, entrada: Entrada
 }
 
 /** Onde a empresa está em uso: obras que vendem por ela e valores extras que a têm como credor. */
-export function usoDaEmpresa(base: Pick<BaseDados, 'obras' | 'vendasUnidade'>, empresaId: string): number {
-  return base.obras.filter((item) => item.empresaDeVendasId === empresaId || item.matrizId === empresaId).length + base.vendasUnidade.filter((item) => item.extraDoCliente?.credorId === empresaId).length
+export function usoDaEmpresa(base: Pick<BaseDados, 'obras' | 'vendasUnidade' | 'documentos' | 'revisoes' | 'despesas' | 'contasRecorrentes'>, empresaId: string): number {
+  const daqui = (item: { empresaId?: string }) => item.empresaId === empresaId
+  return base.obras.filter((item) => item.empresaDeVendasId === empresaId || item.matrizId === empresaId).length
+    + base.vendasUnidade.filter((item) => item.extraDoCliente?.credorId === empresaId).length
+    + base.documentos.filter((item) => daqui(item) && documentoEmUso(base, item.id)).length
+    + base.despesas.filter(daqui).length
+    + base.contasRecorrentes.filter(daqui).length
 }
 
 export function definirEmpresaAtiva(base: BaseDados, autorId: string, empresaId: string, ativa: boolean): Resultado {
@@ -118,7 +124,7 @@ export function definirEmpresaAtiva(base: BaseDados, autorId: string, empresaId:
 export function excluirEmpresa(base: BaseDados, autorId: string, empresaId: string): Resultado {
   if (!podeGerirEmpresas(base, autorId)) return { ok: false, erro: SO_ADMIN_EMPRESAS }
   if (!base.empresas.some((item) => item.id === empresaId)) return { ok: false, erro: 'Empresa não encontrada.' }
-  if (usoDaEmpresa(base, empresaId) > 0) return { ok: false, erro: 'Esta empresa já está em uso (obra ou valor extra de cliente). Inative em vez de excluir.' }
+  if (usoDaEmpresa(base, empresaId) > 0) return { ok: false, erro: 'Esta empresa já está em uso (obra, venda, documento ou despesa). Inative em vez de excluir.' }
   return { ok: true, base: { ...base, empresas: base.empresas.filter((item) => item.id !== empresaId) } }
 }
 

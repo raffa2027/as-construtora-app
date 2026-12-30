@@ -3,7 +3,7 @@ import { AVISO_PADRAO_DIAS, marcarVigente, proximoNumeroRevisao, validarAntecede
 import { formatarNumero, interpretarData, interpretarNumero } from '@/domain/datas'
 import { permissoesVazias, pode, podeCriarObra, podeEditarObra, obrasVisiveis } from '@/domain/permissoes'
 import { mudancasDoParceiro, nomeExibicaoPessoa, soDigitos, papeisExigemVinculo, SO_ADMIN_CADASTRA_ENGENHEIRO, temPapelSoAdministrador, usuarioCompativelComPapeis, validarPessoa, type RascunhoPessoa } from '@/domain/pessoa'
-import { chaveBlocoNumero, decidirRemocao, unidadeTemVenda, rotuloUnidade } from '@/domain/unidades'
+import { chaveBlocoNumero, decidirRemocao, usosDaUnidade, rotuloUnidade } from '@/domain/unidades'
 import { lerEstrutura, opcoesDeAndar, opcoesDeBloco, estruturaVazia, textoOficial, type EntradaEstrutura } from '@/domain/estrutura'
 import { problemaDaSenha } from '@/domain/senha'
 import { podeAlterarFoto } from '@/domain/imagens'
@@ -548,7 +548,7 @@ export function removerUnidade(base: BaseDados, autorId: string, unidadeId: stri
     return { ok: false, erro: SEM_PERMISSAO }
   }
   if (!obraVisivel(base, atual.usuario, atual.perfil, unidade.obraId)) return { ok: false, erro: SEM_PERMISSAO }
-  const decisao = decidirRemocao(unidadeTemVenda(base, unidadeId))
+  const decisao = decidirRemocao(usosDaUnidade(base, unidadeId))
   if (decisao.acao === 'bloquear') return { ok: false, erro: decisao.motivo }
   return { ok: true, id: unidadeId, base: { ...base, unidades: base.unidades.filter((item) => item.id !== unidadeId) } }
 }

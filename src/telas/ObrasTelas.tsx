@@ -326,7 +326,8 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
     { titulo: 'Previsão de término', valor: obra.previsaoTermino ? formatarDataIso(obra.previsaoTermino) : '' },
     { titulo: 'Área total', valor: obra.areaTotal !== null ? `${formatarNumero(obra.areaTotal)} m²` : '' },
     { titulo: 'Soma das áreas das unidades', valor: soma > 0 ? `${formatarNumero(soma)} m²` : '' },
-    { titulo: 'Capital previsto', valor: obra.capitalInvestido !== null ? formatarMoeda(obra.capitalInvestido) : '' },
+    // Quanto foi investido só aparece para quem também edita a obra: o encarregado apenas consulta.
+    ...(pode(usuario, perfil, base.overridesPermissao, base.revogacoesDocumento, 'obras', 'lancar') ? [{ titulo: 'Capital previsto', valor: obra.capitalInvestido !== null ? formatarMoeda(obra.capitalInvestido) : '' }] : []),
   ]
   return (
     <Tela

@@ -151,6 +151,9 @@ export function definirAtivo(base: BaseDados, autorId: string, usuarioId: string
   return { ok: true, id: usuarioId, base: { ...base, usuarios: base.usuarios.map((item) => (item.id === usuarioId ? { ...item, ativo } : item)) } }
 }
 
+/** O administrador geral e quem está no perfil de administrador são os únicos que distribuem permissões. */
+const mandaNasPermissoes = (autor: { usuario: Usuario; perfil: Perfil }): boolean => autor.usuario.administradorGeral || autor.perfil.codigo === 'admin'
+
 export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaUsuario, senhaHash: string, relogio: Relogio): Resultado {
   const autor = ator(base, autorId)
   if (!autor || !pode(autor.usuario, autor.perfil, base.overridesPermissao, base.revogacoesDocumento, 'usuarios', 'lancar')) {
@@ -163,6 +166,9 @@ export function criarUsuario(base: BaseDados, autorId: string, entrada: EntradaU
   if (!entrada.ativo && !podeAtivarUsuarios(base, autor)) return { ok: false, erro: SEM_PERMISSAO_ATIVAR }
   const { erros, email } = validarUsuario(base, entrada)
   if (Object.keys(erros).length) return { ok: false, erro: 'Revise o usuário.', erros }
+  if (!mandaNasPermissoes(autor) && entrada.overrides.some((extra) => extra.efeito === 'conceder')) {
+    return { ok: false, erro: 'Só o administrador concede permissão extra.' }
+  }
   const id = relogio.novoId()
   const usuario: Usuario = {
     id,
@@ -232,10 +238,21 @@ export function atualizarUsuario(
     fazVisitas: atual.administradorGeral ? (entrada.fazVisitas ?? atual.fazVisitas) : undefined,
     obraIds: atual.administradorGeral ? atual.obraIds : [...new Set(entrada.obraIds)],
   }
+  if (!autor.usuario.administradorGeral && entrada.perfilId !== atual.perfilId) {
+    if (editandoASi) return { ok: false, erro: 'Só o administrador muda o seu perfil.' }
+    if (base.perfis.find((item) => item.id === entrada.perfilId)?.codigo === 'admin') return { ok: false, erro: 'Só o administrador master cria outro administrador.' }
+  }
   const restantes = base.overridesPermissao.filter((item) => item.usuarioId !== usuarioId)
+  const anteriores = base.overridesPermissao.filter((item) => item.usuarioId === usuarioId)
+  // A regra que não mudou fica como estava: regravar com outro código pareceria uma concessão nova.
+  const igual = (extra: EntradaUsuario['overrides'][number]) => anteriores.find((item) => item.modulo === extra.modulo && item.acao === extra.acao && item.efeito === extra.efeito)
   const overrides = atual.administradorGeral
     ? []
-    : entrada.overrides.map((extra) => ({ id: relogio.novoId(), usuarioId, ...extra }))
+    : entrada.overrides.map((extra) => igual(extra) ?? { id: relogio.novoId(), usuarioId, ...extra })
+  if (!mandaNasPermissoes(autor)) {
+    if (overrides.some((item) => item.efeito === 'conceder' && !anteriores.includes(item))) return { ok: false, erro: 'Só o administrador concede permissão extra.' }
+    if (editandoASi && anteriores.some((item) => item.efeito === 'revogar' && !overrides.includes(item))) return { ok: false, erro: 'Só o administrador tira uma restrição sua.' }
+  }
   const ligado = aplicarVinculoParceiro(
     {
       ...base,
@@ -268,6 +285,9 @@ export function atualizarPerfil(base: BaseDados, autorId: string, perfilId: stri
   if (perfil.acessoTotal || perfil.codigo === 'admin') {
     return { ok: false, erro: 'O perfil de administrador geral permanece com acesso total.' }
   }
+  const autor = ator(base, autorId)!
+  const ligouAlguma = Object.entries(permissoes).some(([modulo, acoes]) => Object.entries(acoes).some(([acao, ligada]) => ligada && !perfil.permissoes[modulo as Modulo]?.[acao as Acao]))
+  if (ligouAlguma && !mandaNasPermissoes(autor)) return { ok: false, erro: 'Só o administrador liga permissões em um perfil.' }
   const nomeLimpo = perfil.sistema ? perfil.nome : nome.trim()
   if (!nomeLimpo) return { ok: false, erro: 'Informe o nome do perfil.', erros: { nome: 'Informe o nome do perfil.' } }
   if (base.perfis.some((item) => item.id !== perfilId && item.nome.localeCompare(nomeLimpo, 'pt-BR', { sensitivity: 'base' }) === 0)) {

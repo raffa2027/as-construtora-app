@@ -33,8 +33,12 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
 
   const aberto = escolha ?? obraConcluida(obra)
   const resumo = resumoDeVendas(linhas)
-  const vendidas = resumo.em_andamento + resumo.concluida
-  const todas = vendidas === linhas.length
+  // Só é concluída a venda com o recebimento da Caixa; "em venda" é a que começou e ainda não chegou lá.
+  const concluidas = resumo.concluida
+  const emVenda = resumo.em_andamento
+  const todas = concluidas === linhas.length
+  const textoDasConcluidas = `${concluidas} de ${linhas.length} ${concluidas === 1 ? 'concluída' : 'concluídas'}`
+  const textoEmVenda = emVenda > 0 ? `${emVenda} em venda` : ''
   const reservadas = resumo.reservada > 0 ? `${resumo.reservada} ${resumo.reservada === 1 ? 'reservada' : 'reservadas'}` : ''
   const variosBlocos = new Set(linhas.map((item) => item.unidade.bloco)).size > 1
   const fileiras = Array.from({ length: Math.ceil(linhas.length / POR_LINHA) }, (_, indice) => linhas.slice(indice * POR_LINHA, (indice + 1) * POR_LINHA))
@@ -42,12 +46,12 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
   return (
     <QuadroDoPainel>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} onPress={() => setEscolha(!aberto)} style={estilos.topo} testID="vendas-da-obra">
-        <Text style={[estilos.titulo, { flex: 1 }]}>{aberto ? 'Vendas' : [`Vendas: ${vendidas} de ${linhas.length}`, reservadas].filter(Boolean).join(' · ')}</Text>
+        <Text style={[estilos.titulo, { flex: 1 }]}>{aberto ? 'Vendas' : [`Vendas: ${textoDasConcluidas}`, textoEmVenda, reservadas].filter(Boolean).join(' · ')}</Text>
         <Text style={estilos.seta}>{aberto ? '▾' : '▸'}</Text>
       </Pressable>
       {aberto ? (
         <View style={{ gap: 8, marginTop: 4 }}>
-          <Text style={[estilos.numero, todas && { color: tema.sucesso }]}>{`${vendidas} de ${linhas.length} vendidas`}</Text>
+          <Text style={[estilos.numero, todas && { color: tema.sucesso }]}>{textoDasConcluidas}</Text>
           {linhas.length <= MAXIMO_NA_GRADE ? (
             <View style={{ gap: 4 }}>
               {fileiras.map((fileira, indice) => (
@@ -59,13 +63,15 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
             </View>
           ) : (
             <View style={estilos.barra}>
-              <View style={{ flex: vendidas, backgroundColor: tema.sucesso }} />
+              <View style={{ flex: concluidas, backgroundColor: tema.sucesso }} />
+              <View style={{ flex: emVenda, backgroundColor: tema.sucesso, opacity: 0.35 }} />
               <View style={{ flex: resumo.reservada, backgroundColor: tema.andamentoAtencao }} />
               <View style={{ flex: resumo.livre }} />
             </View>
           )}
           <View style={estilos.legenda}>
-            <Legenda estilo={estilos.vendida} texto={`${vendidas} ${vendidas === 1 ? 'vendida' : 'vendidas'}`} />
+            <Legenda estilo={estilos.concluida} texto={`${concluidas} ${concluidas === 1 ? 'concluída' : 'concluídas'}`} />
+            <Legenda estilo={estilos.emVenda} texto={`${emVenda} em venda`} />
             {reservadas ? <Legenda estilo={estilos.reservada} texto={reservadas} /> : null}
             <Legenda estilo={null} texto={`${resumo.livre} à venda`} />
           </View>
@@ -78,12 +84,13 @@ export function QuadroDeVendas({ obraId }: { obraId: string }) {
 
 function Quadradinho({ linha, comBloco }: { linha: LinhaDeVenda; comBloco: boolean }) {
   const { situacaoVenda, unidade } = linha
-  const vendida = situacaoVenda === 'em_andamento' || situacaoVenda === 'concluida'
+  const concluida = situacaoVenda === 'concluida'
+  const emVenda = situacaoVenda === 'em_andamento'
   const nome = comBloco && unidade.bloco ? `${unidade.bloco}-${unidade.numero}` : unidade.numero
-  const situacao = vendida ? 'vendida' : situacaoVenda === 'reservada' ? 'reservada' : 'à venda'
+  const situacao = concluida ? 'venda concluída' : emVenda ? 'em venda' : situacaoVenda === 'reservada' ? 'reservada' : 'à venda'
   return (
-    <View accessible accessibilityLabel={`Apartamento ${nome}, ${situacao}`} style={[estilos.unidade, vendida && estilos.vendida, situacaoVenda === 'reservada' && estilos.reservada]}>
-      <Text style={[estilos.unidadeTexto, vendida && { color: tema.branco }]} numberOfLines={1} adjustsFontSizeToFit>{nome}</Text>
+    <View accessible accessibilityLabel={`Apartamento ${nome}, ${situacao}`} style={[estilos.unidade, concluida && estilos.concluida, emVenda && estilos.emVenda, situacaoVenda === 'reservada' && estilos.reservada]}>
+      <Text style={[estilos.unidadeTexto, concluida && { color: tema.branco }, emVenda && { color: tema.sucesso }]} numberOfLines={1} adjustsFontSizeToFit>{nome}</Text>
     </View>
   )
 }
@@ -105,7 +112,8 @@ const estilos = estilosDoTema(() => ({
   fileira: { flexDirection: 'row', gap: 4 },
   unidade: { flex: 1, minHeight: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: tema.borda, borderRadius: 4, backgroundColor: tema.branco, paddingHorizontal: 2 },
   unidadeTexto: { ...tipografia.titulo, color: tema.tinta, fontSize: 12 },
-  vendida: { backgroundColor: tema.sucesso, borderColor: tema.sucesso },
+  concluida: { backgroundColor: tema.sucesso, borderColor: tema.sucesso },
+  emVenda: { borderColor: tema.sucesso, borderWidth: 2 },
   reservada: { backgroundColor: tema.andamentoAtencao, borderColor: tema.andamentoAtencao },
   barra: { flexDirection: 'row', height: 10, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: tema.borda },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },

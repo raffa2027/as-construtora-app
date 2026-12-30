@@ -393,9 +393,9 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
 export function documentosQueFaltam(base: Pick<BaseDados, 'laudosUnidade' | 'matriculasUnidade'>, unidadeId: string): string | null {
   const faltas = [
     base.laudosUnidade.some((item) => item.unidadeId === unidadeId && item.laudoEm) ? null : 'o laudo',
-    base.matriculasUnidade.some((item) => item.unidadeId === unidadeId && item.numero) ? null : 'a matrícula',
+    base.matriculasUnidade.some((item) => item.unidadeId === unidadeId && item.numero) ? null : 'a matrícula (registro)',
   ].filter(Boolean)
-  return faltas.length ? `Para concluir a venda, registre ${faltas.join(' e ')} deste apartamento.` : null
+  return faltas.length ? `Falta ${faltas.join(' e ')} deste apartamento. Registre na aba Imóvel para concluir a venda.` : null
 }
 
 const FINALIZADO = 'Empreendimento finalizado: reabra-o para mudar as vendas.'

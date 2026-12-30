@@ -13,7 +13,7 @@ import { nomeExibicaoPessoa, formatarCpf, formatarTelefone } from '@/domain/pess
 import { obrasVisiveis, pode } from '@/domain/permissoes'
 import { ESTADOS_CIVIS, ETAPAS_DA_VENDA, type ArquivoRevisao, type BaseDados, type ClienteDaVenda, type Obra, type Unidade, type VendaUnidade } from '@/domain/tipos'
 import {
-  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, definirAliquotaDoRet, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
+  anexarNaVenda, completarRecebimentoDaCaixa, tituloDaUnidade, compradoresDaVenda, documentosDeVendas, GRUPOS_DE_DOCUMENTO, TIPOS_DE_DOCUMENTO_DA_VENDA, salvarMatricula, diferencaDaVenda, dividirEmParcelas, documentosQueFaltam, parcelasDoExtraEmAtraso, receberParcelaDoExtra, baixarParcelaDoExtra, totalBaixadoDoExtra, removerExtraDoCliente, definirCredorDoExtra, definirAliquotaDoRet, salvarExtraDoCliente, totalRecebidoDoExtra, definirCorretorDaVenda, definirValorDaUnidade, iniciarVenda, AVISO_ADIANTAMENTO, categoriasDeCustoDaVenda, comissaoDaVenda, custosDaUnidade, gerarContaDaComissao, lancarCustoDaVenda, totalDeCustosDaUnidade, definirComissaoDaVenda, definirValorDaCaixa, desfazerUltimaEtapa, desistenciasDaUnidade, desistirDaVenda, ehAdministrador, linhasDeVendas, podeLancarVendas, podeVerVendas, proximaEtapa,
   registrarEtapa, reservarUnidade, resumoDeVendas, ROTULO_ETAPA, ROTULO_SITUACAO_LAUDO, ROTULO_SITUACAO_VENDA, ROTULO_CURTO_DA_SITUACAO, textoDaEtapaAtual, salvarClienteDaVenda, salvarLaudo, situacaoDaVenda, situacaoDoLaudo, vendaAtiva,
   type EntradaCliente, type EntradaLaudo, type SituacaoDaVenda, type SituacaoDoLaudo,
 } from '@/domain/vendas'
@@ -226,6 +226,11 @@ const valorDigitado = (texto: string): number | null => {
   return typeof numero === 'number' ? numero : null
 }
 
+/** O motivo de o app não ter gravado. Cada parte da ficha tem o seu formulário, então cada uma precisa mostrar o próprio aviso. */
+function AvisoDoErro({ texto }: { texto: string | null }) {
+  return texto ? <View style={ficha.bloco}><Faixa tom="erro" texto={texto} /></View> : null
+}
+
 /** Uma parte da ficha: o título com o traço e o conteúdo embaixo. */
 function ParteDaFicha({ titulo, direita, children }: { titulo: string; direita?: string; children: ReactNode }) {
   return (
@@ -263,6 +268,7 @@ function SecaoValorDaUnidade({ base, unidade }: { base: BaseDados; unidade: Unid
           <Botao pequeno rotulo="Salvar o valor" variante="secundario" desabilitado={formulario.salvando} testID="salvar-valor-unidade" onPress={() => { const n = interpretarNumero(valor); void formulario.executar(definirValorDaUnidade(base, usuario.id, unidade.id, typeof n === 'number' ? n : null), 'ficar') }} />
         </View>
       ) : null}
+      <AvisoDoErro texto={formulario.erro} />
     </ParteDaFicha>
   )
 }
@@ -315,6 +321,7 @@ function SecaoLaudo({ base, unidade, obra, podeLancar, situacaoLaudo }: { base: 
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       )}
+      <AvisoDoErro texto={formulario.erro} />
     </ParteDaFicha>
   )
 }
@@ -570,6 +577,7 @@ function SecaoMatricula({ base, unidade, obra }: { base: BaseDados; unidade: Uni
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => { setEditando(false); formulario.setErro(null) }} />
         </View>
       )}
+      <AvisoDoErro texto={formulario.erro} />
     </ParteDaFicha>
   )
 }
@@ -660,6 +668,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
     if (parte === 'documentos') return <View style={ficha.bloco}><Text style={estilos.detalhe}>Os documentos da venda ficam disponíveis depois que a venda for iniciada. A matrícula e o laudo estão na aba Imóvel.</Text></View>
     return (
       <ParteDaFicha titulo="Venda do apartamento">
+        <AvisoDoErro texto={formulario.erro} />
         <Text style={estilos.detalhe}>A reserva é só uma informação e é opcional. Dá para registrar uma pré-reserva ou começar a venda direto, quando ela acontecer.</Text>
         {!podeLancar ? <Faixa texto="Seu perfil só consulta as vendas." /> : (
           <View style={{ gap: 10 }}>
@@ -679,6 +688,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
   if (situacao === 'reservada') {
     return (
       <ParteDaFicha titulo="Pré-reserva">
+        <AvisoDoErro texto={formulario.erro} />
         <Text style={estilos.detalhe}>{`Corretor: ${nomeDoCorretor(base, venda.corretorId) || 'não informado'} · reservado em ${formatarDataIso(venda.reservadaEm)}${venda.interessado ? ` para ${venda.interessado}` : ''}`}</Text>
         {venda.observacao ? <Text style={estilos.detalhe}>{venda.observacao}</Text> : null}
         {podeLancar ? (
@@ -719,6 +729,7 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
 
   const painelDeDocumentos = (
       <ParteDaFicha titulo="Incluir documento" direita={String(venda.anexos.length)}>
+        <AvisoDoErro texto={formulario.erro} />
         <Text style={estilos.detalhe}>Escolha o tipo e anexe. Tudo o que for guardado aparece em Todos os documentos desta venda.</Text>
         {podeLancar ? (
           <View style={{ gap: 8 }}>
@@ -732,12 +743,14 @@ function SecaoVenda({ base, unidade, obra, venda, podeLancar, admin, parte }: { 
 
   return (
     <View>
+      <AvisoDoErro texto={formulario.erro} />
       {aberta && podeLancar ? (
         <ParteDaFicha titulo="Registrar etapa">
           <View style={{ gap: 8 }}>
             <Text style={estilos.destaque}>{proxima ? ROTULO_ETAPA[proxima] : 'Todas as etapas foram registradas.'}</Text>
             {proxima === 'recebido' ? (
               <View style={{ gap: 8 }}>
+                {documentosQueFaltam(base, unidade.id) ? <Faixa tom="alerta" texto={documentosQueFaltam(base, unidade.id)!} /> : null}
                 {contasDaEmpresa.length > 0 ? (
                   <Seletor rotulo="Conta que recebeu (opcional)" valor={contaRecebida} permitirVazio rotuloVazio="Informar depois" opcoes={contasDaEmpresa.map((conta) => ({ valor: conta.id, rotulo: rotuloDaConta(conta) }))} onChange={setContaRecebida} erro={formulario.erros.contaId} />
                 ) : <Text style={estilos.detalhe}>Informe a empresa responsável pela obra para escolher a conta que recebeu.</Text>}
@@ -1127,6 +1140,7 @@ function SecaoExtra({ base, venda, podeLancar, admin, preco, empresaPadraoId }: 
           <Botao rotulo="Cancelar" variante="fantasma" onPress={() => setEditando(false)} />
         </View>
       ) : null}
+      <AvisoDoErro texto={formulario.erro} />
     </PainelRecolhivel>
   )
 }
@@ -1155,6 +1169,7 @@ function ComissaoConta({ base, venda, concluida }: { base: BaseDados; venda: Ven
       ) : (
         <Botao pequeno rotulo="Adiantar a comissão (exceção)" variante="fantasma" desabilitado={formulario.salvando} testID="adiantar-comissao" onPress={() => void gerar(true)} />
       )}
+      <AvisoDoErro texto={formulario.erro} />
     </View>
   )
 }
@@ -1268,6 +1283,7 @@ function SecaoCustos({ base, obraId, unidade, podeLancar }: { base: BaseDados; o
           {verPagos ? listaDeCustos(pagos) : null}
         </View>
       ) : null}
+      <AvisoDoErro texto={formulario.erro} />
     </ParteDaFicha>
   )
 }

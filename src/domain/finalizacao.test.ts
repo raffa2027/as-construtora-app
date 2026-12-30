@@ -40,7 +40,7 @@ describe('finalizar empreendimento', () => {
     expect(documentosQueFaltam({ laudosUnidade: [], matriculasUnidade: [] }, 'u')).toContain('o laudo e a matrícula')
     const laudo = { unidadeId: 'u', laudoEm: hoje } as BaseDados['laudosUnidade'][number]
     const matricula = { unidadeId: 'u', numero: '123' } as BaseDados['matriculasUnidade'][number]
-    expect(documentosQueFaltam({ laudosUnidade: [laudo], matriculasUnidade: [] }, 'u')).toContain('registre a matrícula')
+    expect(documentosQueFaltam({ laudosUnidade: [laudo], matriculasUnidade: [] }, 'u')).toContain('Falta a matrícula (registro)')
     expect(documentosQueFaltam({ laudosUnidade: [laudo], matriculasUnidade: [matricula] }, 'u')).toBeNull()
   })
 })

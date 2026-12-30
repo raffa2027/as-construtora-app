@@ -53,7 +53,8 @@ const COLECOES = [
   { tabela: 'overrides_permissao', chave: 'overridesPermissao' },
 ] as const
 
-export const TABELAS: string[] = [...COLECOES.map((item) => item.tabela), 'configuracao', 'horas_avisos']
+// 'empresas_contas' é só de leitura: o servidor a preenche a partir do cadastro da empresa e só a entrega a quem tem a permissão.
+export const TABELAS: string[] = [...COLECOES.map((item) => item.tabela), 'configuracao', 'horas_avisos', 'empresas_contas']
 
 const CONFIG_ID = 'app'
 
@@ -120,7 +121,11 @@ export function montarBase(linhas: Linhas, anterior: BaseDados | null): BaseDado
     condicoesPagamento: doEstado('condicoes_pagamento'),
     contasRecorrentes: doEstado('contas_recorrentes'),
     dadosFiscaisObra: doEstado('dados_fiscais_obra'),
-    empresas: doEstado('empresas'),
+    empresas: doEstado('empresas').map((empresa) => ({
+      ...empresa,
+      // Sem a permissão a tabela vem vazia; o que ainda estiver no cadastro antigo vale até ser apagado.
+      contas: (linhas.empresas_contas ?? []).find((linha) => linha.id === empresa.id)?.dados.contas ?? empresa.contas ?? [],
+    })),
     configuracoesVendas: doEstado('configuracoes_vendas'),
     matriculasUnidade: doEstado('matriculas_unidade'),
     laudosUnidade: doEstado('laudos_unidade'),

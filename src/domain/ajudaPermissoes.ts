@@ -25,6 +25,10 @@ export const AJUDA_PERMISSOES: Partial<Record<Modulo, AjudaDoModulo>> = {
     texto: 'Os dados usados para pagar um parceiro: chave Pix, banco, agência e conta. Desligado, a pessoa informa o Pix só quando cadastra um parceiro novo; depois de salvo, o dado fica escondido para ela.',
     acoes: { ver: 'Ver e alterar os dados de parceiros já cadastrados.' },
   },
+  contas_empresa: {
+    texto: 'Banco, agência, conta e Pix da sua construtora. Sem esta chave, a pessoa não escolhe a conta nos pagamentos nem põe os dados dela em carnê e contrato.',
+    acoes: { ver: 'Ver as contas. Cadastrar e alterar continua só com o administrador.' },
+  },
   tipos_documento: { texto: 'Os nomes dos documentos, como Alvará ou Projeto.', acoes: { ver: 'Consultar os nomes.', lancar: 'Criar e alterar nomes de documento.' } },
   equipes: { texto: 'Pedreiros, serventes e equipes.', acoes: { ver: 'Consultar a lista.', lancar: 'Cadastrar e alterar.' } },
   configuracao_empresa: { texto: 'Nome, logomarca e cores da construtora.', acoes: { ver: 'Abrir a tela.', lancar: 'Trocar a logomarca, o nome e as cores.' } },

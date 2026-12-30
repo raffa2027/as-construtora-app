@@ -40,6 +40,7 @@ export const MODULOS = [
   'contas_receber',
   'obra_concluida',
   'empreendimento_finalizado',
+  'contas_empresa',
 ] as const
 export type Modulo = (typeof MODULOS)[number]
 
@@ -1402,6 +1403,7 @@ export const ROTULO_MODULO: Record<Modulo, string> = {
   contas_receber: 'Contas a receber',
   obra_concluida: 'Botão Obra concluída',
   empreendimento_finalizado: 'Botão Empreendimento finalizado',
+  contas_empresa: 'Contas bancárias da empresa',
 }
 
 /** Nome da ação em um módulo. Em etapas, aprovar é confirmar os pesos; em usuários, ativar e inativar. */
@@ -1439,7 +1441,7 @@ export const GRUPOS_MODULO: { titulo: string; detalhe: string; modulos: Modulo[]
   {
     titulo: 'Base',
     detalhe: 'Etapa 1',
-    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'tipos_documento', 'equipes', 'configuracao_empresa', 'obra_concluida', 'empreendimento_finalizado', 'contas_pagar', 'contas_receber', 'avisos'],
+    modulos: ['usuarios', 'obras', 'unidades', 'fornecedores', 'dados_bancarios', 'contas_empresa', 'tipos_documento', 'equipes', 'configuracao_empresa', 'obra_concluida', 'empreendimento_finalizado', 'contas_pagar', 'contas_receber', 'avisos'],
   },
   {
     titulo: 'Documentos',

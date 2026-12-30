@@ -78,6 +78,7 @@ export function permissoesPadrao(codigo: CodigoPerfilSistema): Permissoes {
     conceder(permissoes, 'obras', 'ver')
     conceder(permissoes, 'contas_pagar', 'ver', 'lancar')
     conceder(permissoes, 'contas_receber', 'ver', 'lancar')
+    conceder(permissoes, 'contas_empresa', 'ver')
   }
   if (codigo === 'engenheiro') {
     conceder(permissoes, 'obras', 'ver', 'lancar')

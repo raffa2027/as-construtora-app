@@ -153,7 +153,7 @@ const estilos = estilosDoTema(() => ({
   textoDaReserva: { ...tipografia.titulo, color: tema.tinta, fontSize: 13.5 },
   contagem: { ...tipografia.titulo, color: tema.tinta, fontSize: 13.5 },
   reservada: { backgroundColor: tema.andamentoAtencao, borderColor: tema.andamentoAtencao },
-  barra: { flexDirection: 'row', height: 10, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: tema.borda },
+  barra: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: tema.borda },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   marca: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, borderColor: tema.borda, backgroundColor: tema.branco },

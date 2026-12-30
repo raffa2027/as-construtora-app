@@ -302,6 +302,7 @@ export function iniciarVenda(base: BaseDados, autorId: string, unidadeId: string
   if (!unidade) return { ok: false, erro: 'Unidade não encontrada.' }
   const autor = permitido(base, autorId, unidade.obraId, 'lancar')
   if (!autor) return { ok: false, erro: SEM_PERMISSAO_VENDAS }
+  if (finalizado(base, unidade.obraId)) return { ok: false, erro: FINALIZADO }
   const existente = vendaAtiva(base, unidadeId)
   if (existente) {
     if (situacaoDaVenda(existente) !== 'reservada') return { ok: false, erro: 'A venda desta unidade já começou.' }
@@ -376,6 +377,8 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
   }
   let recebimento: Partial<VendaUnidade> = {}
   if (entrada.chave === 'recebido') {
+    const falta = documentosQueFaltam(base, venda.unidadeId)
+    if (falta) return { ok: false, erro: falta }
     const dadosDaConta = contaDoRecebimento(base, venda, entrada.contaId ?? null)
     if (typeof dadosDaConta === 'string') return { ok: false, erro: dadosDaConta, erros: { contaId: dadosDaConta } }
     recebimento = { ...dadosDaConta, anexos: [...venda.anexos, ...(entrada.comprovante ?? []).map((arquivo) => novoAnexo({ ...arquivo, tipoDoc: 'Comprovante de recebimento' }, autor.usuario, relogio))] }
@@ -386,6 +389,18 @@ export function registrarEtapa(base: BaseDados, autorId: string, vendaId: string
 }
 
 /** A conta, da empresa que recebe pela obra (na filial do RET, a matriz), onde o dinheiro caiu. Vazia (sem conta) é aceito; conta que não é da empresa da obra, não. */
+/** A venda só é concluída com o laudo e a matrícula do apartamento registrados. */
+export function documentosQueFaltam(base: Pick<BaseDados, 'laudosUnidade' | 'matriculasUnidade'>, unidadeId: string): string | null {
+  const faltas = [
+    base.laudosUnidade.some((item) => item.unidadeId === unidadeId && item.laudoEm) ? null : 'o laudo',
+    base.matriculasUnidade.some((item) => item.unidadeId === unidadeId && item.numero) ? null : 'a matrícula',
+  ].filter(Boolean)
+  return faltas.length ? `Para concluir a venda, registre ${faltas.join(' e ')} deste apartamento.` : null
+}
+
+const FINALIZADO = 'Empreendimento finalizado: reabra-o para mudar as vendas.'
+const finalizado = (base: BaseDados, obraId: string) => base.obras.find((item) => item.id === obraId)?.status === 'EMPREENDIMENTO FINALIZADO'
+
 function contaDoRecebimento(base: BaseDados, venda: VendaUnidade, contaId: string | null): Pick<VendaUnidade, 'recebidoContaId' | 'recebidoConta'> | string {
   if (!contaId) return { recebidoContaId: null, recebidoConta: '' }
   const obra = base.obras.find((item) => item.id === venda.obraId)
@@ -465,6 +480,7 @@ export function desfazerUltimaEtapa(base: BaseDados, autorId: string, vendaId: s
   if (typeof achada === 'string') return { ok: false, erro: achada }
   if (!ehAdministrador(base, autorId)) return { ok: false, erro: 'Só o administrador desfaz uma etapa já registrada.' }
   const { venda, autor } = achada
+  if (finalizado(base, venda.obraId)) return { ok: false, erro: FINALIZADO }
   if (venda.etapas.length === 0) return { ok: false, erro: 'Não há etapa para desfazer.' }
   const ultima = venda.etapas[venda.etapas.length - 1]!
   if (ultima.chave !== 'recebido') {

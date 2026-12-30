@@ -150,6 +150,7 @@ function lerPeso(texto: string): number | null | 'invalido' {
 export function criarEtapasDoModelo(base: BaseDados, autorId: string, obraId: string, relogio: Relogio): Resultado {
   const atual = contexto(base, autorId, obraId, 'lancar')
   if (!atual.ok) return atual
+  if (base.obras.find((item) => item.id === obraId)?.status === 'EMPREENDIMENTO FINALIZADO') return { ok: false, erro: 'Empreendimento finalizado: reabra-o para mudar as etapas.' }
   if (etapasDaObra(base, obraId).length) return { ok: false, erro: 'Esta obra já tem etapas.' }
   // Usa o modelo da empresa; sem ele, as etapas fixas do app.
   const modelo = [...(base.modeloEtapas ?? [])].sort((a, b) => a.ordem - b.ordem)
@@ -173,6 +174,7 @@ export function criarEtapasDoModelo(base: BaseDados, autorId: string, obraId: st
 export function salvarEtapa(base: BaseDados, autorId: string, obraId: string, etapaId: string | null, entrada: EntradaEtapa, relogio: Relogio): Resultado {
   const atual = contexto(base, autorId, obraId, 'lancar')
   if (!atual.ok) return atual
+  if (base.obras.find((item) => item.id === obraId)?.status === 'EMPREENDIMENTO FINALIZADO') return { ok: false, erro: 'Empreendimento finalizado: reabra-o para mudar as etapas.' }
   const lista = etapasDaObra(base, obraId)
   const existente = etapaId ? lista.find((etapa) => etapa.id === etapaId) : undefined
   if (etapaId && !existente) return { ok: false, erro: 'Etapa não encontrada.' }

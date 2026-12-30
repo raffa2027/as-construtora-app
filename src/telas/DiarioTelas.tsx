@@ -1,3 +1,4 @@
+import { obraConcluida } from '@/domain/tipos'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
@@ -192,6 +193,7 @@ function Chip({ texto, rotulo, marcado, onPress }: { texto: string; rotulo?: str
 export function FormularioDiario({ obraId, data }: { obraId: string; data: string }) {
   const contexto = useDiario(obraId)
   if (!contexto) return null
+  if (contexto.ver && contexto.obra && obraConcluida(contexto.obra)) return <SemPermissao texto="Obra concluída. O diário não recebe mais registros." />
   if (!contexto.ver || !contexto.lancar) return <SemPermissao texto="Seu perfil não preenche o diário desta obra." />
   const dia = data || hojeLocal()
   const existente = contexto.base.diarios.find((item) => item.obraId === obraId && item.data === dia)

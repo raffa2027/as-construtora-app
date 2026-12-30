@@ -43,6 +43,15 @@ function cenario() {
 
 const laudo = (extra: Partial<EntradaLaudo> = {}): EntradaLaudo => ({ vistoriaSolicitadaEm: '01/11/2026', guiaPagaEm: '03/11/2026', vistoriaEm: '08/11/2026', acompanhouNome: 'Yuri', laudoEm: '15/11/2026', observacao: '', anexosNovos: [], ...extra })
 
+/** A venda só conclui com laudo e matrícula: completa o que o teste não registrou. */
+function comDocumentos(base: BaseDados): BaseDados {
+  return {
+    ...base,
+    laudosUnidade: base.laudosUnidade.some((item) => item.unidadeId === 'u1') ? base.laudosUnidade : [...base.laudosUnidade, { id: 'u1', unidadeId: 'u1', obraId: 'o1', laudoEm: '2026-11-15', validadeAte: '2027-05-15', anexos: [] } as never],
+    matriculasUnidade: base.matriculasUnidade.some((item) => item.unidadeId === 'u1') ? base.matriculasUnidade : [...base.matriculasUnidade, { id: 'u1', unidadeId: 'u1', obraId: 'o1', numero: '1', anexos: [] } as never],
+  }
+}
+
 function reservada() {
   const c = cenario()
   const r = reservarUnidade(c.base, c.eng, 'u1', { corretorId: 'c1', interessado: 'Maria', observacao: '' }, relogio)
@@ -131,7 +140,7 @@ describe('venda da unidade', () => {
 
   it('anda pelas etapas em ordem; a minuta pede o comprador e o valor da Caixa', () => {
     const { base, eng, vendaId } = reservada()
-    const etapa = (b: BaseDados, chave: Parameters<typeof registrarEtapa>[3]['chave'], data = '10/12/2026') => registrarEtapa(b, eng, vendaId, { chave, data, observacao: '' }, relogio)
+    const etapa = (b: BaseDados, chave: Parameters<typeof registrarEtapa>[3]['chave'], data = '10/12/2026') => registrarEtapa(comDocumentos(b), eng, vendaId, { chave, data, observacao: '' }, relogio)
     expect(etapa(base, 'minuta').ok).toBe(false)
     let atual = base
     for (const chave of ['documentos', 'conformidade', 'conforme'] as const) {
@@ -328,7 +337,7 @@ describe('custos da venda e conta da comissão', () => {
     }
     const v = definirValorDaCaixa(atual, eng, vendaId, 100000)
     if (!v.ok) throw new Error(v.erro)
-    const fim = registrarEtapa(v.base, eng, vendaId, { chave: 'recebido', data: '20/12/2026', observacao: '' }, relogio)
+    const fim = registrarEtapa(comDocumentos(v.base), eng, vendaId, { chave: 'recebido', data: '20/12/2026', observacao: '' }, relogio)
     if (!fim.ok) throw new Error(fim.erro)
     const c = definirComissaoDaVenda(fim.base, admin, vendaId, { percentual: 3, extra: 500, motivoDoExtra: 'Bônus' })
     if (!c.ok) throw new Error(c.erro)
@@ -344,7 +353,7 @@ describe('custos da venda e conta da comissão', () => {
     const passos = ['documentos', 'conformidade', 'conforme', 'minuta', 'itbi', 'cartorio', 'reenvio', 'conforme_final', 'ordem_pagamento', 'recebido'] as const
     for (const chave of passos) {
       const cliente = chave === 'minuta' ? { nome: 'Maria Silva', cpf: '390.533.447-05', telefone: '(62) 99999-0000', email: '' } : undefined
-      const r = registrarEtapa(atual, eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente, valorCaixa: chave === 'minuta' ? 100000 : undefined }, relogio)
+      const r = registrarEtapa(comDocumentos(atual), eng, vendaId, { chave, data: '10/12/2026', observacao: '', cliente, valorCaixa: chave === 'minuta' ? 100000 : undefined }, relogio)
       if (!r.ok) throw new Error(r.erro)
       atual = r.base
     }
@@ -538,7 +547,7 @@ describe('valor extra do cliente', () => {
     if (!m.ok) throw new Error(m.erro)
     expect(textoDaEtapaAtual(vendaAtiva(m.base, 'u1'), etapasAtivas(m.base))).toBe('Etapa 1 de 2: Contrato assinado')
     expect(proximaEtapa(vendaAtiva(m.base, 'u1')!, etapasAtivas(m.base))).toBe('recebido')
-    const r = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
+    const r = registrarEtapa(comDocumentos(m.base), eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
     if (!r.ok) throw new Error(r.erro)
     expect(situacaoDaVenda(vendaAtiva(r.base, 'u1'))).toBe('concluida')
     // salvar só juros e multa não perde as etapas escolhidas
@@ -566,9 +575,9 @@ describe('valor extra do cliente', () => {
     expect(aberta).toHaveLength(1)
     expect(aberta[0]).toMatchObject({ tipo: 'caixa', valor: 150000, situacao: 'a_receber', vencimento: null })
     // conta de outra empresa não vale
-    const ruim = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '', contaId: 'qualquer' }, relogio)
+    const ruim = registrarEtapa(comDocumentos(m.base), eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '', contaId: 'qualquer' }, relogio)
     expect(ruim.ok).toBe(false)
-    const semConta = registrarEtapa(m.base, eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
+    const semConta = registrarEtapa(comDocumentos(m.base), eng, vendaId, { chave: 'recebido', data: '11/12/2026', observacao: '' }, relogio)
     if (!semConta.ok) throw new Error(semConta.erro)
     expect(contasAReceber(semConta.base, '2026-12-20')[0]).toMatchObject({ situacao: 'recebida', recebidoEm: '2026-12-11', conta: '' })
     expect(completarRecebimentoDaCaixa(semConta.base, eng, vendaId, 'cta1', [], relogio).ok).toBe(false)

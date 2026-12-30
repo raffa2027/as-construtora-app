@@ -33,7 +33,7 @@ export const AJUDA_PERMISSOES: Partial<Record<Modulo, AjudaDoModulo>> = {
   equipes: { texto: 'Pedreiros, serventes e equipes.', acoes: { ver: 'Consultar a lista.', lancar: 'Cadastrar e alterar.' } },
   configuracao_empresa: { texto: 'Nome, logomarca e cores da construtora.', acoes: { ver: 'Abrir a tela.', lancar: 'Trocar a logomarca, o nome e as cores.' } },
   obra_concluida: { texto: 'O botão que encerra a construção.', acoes: { aprovar: 'Poder apertar o botão.' } },
-  empreendimento_finalizado: { texto: 'O botão que encerra o empreendimento inteiro.', acoes: { aprovar: 'Poder apertar o botão.' } },
+  empreendimento_finalizado: { texto: 'O botão que encerra o empreendimento, com tudo vendido e pago. A pessoa precisa também ver Contas a pagar e Vendas, e editar obras.', acoes: { aprovar: 'Finalizar e reabrir o empreendimento.' } },
   documentos_empresa: { texto: 'CNPJ, contrato social e certidões da construtora.', acoes: { ver: 'Abrir os documentos.', lancar: 'Enviar arquivos.', excluir: 'Apagar documentos.' } },
   documentos_obra: { texto: 'Alvará, projetos e matrícula de cada obra.', acoes: { ver: 'Abrir os documentos.', lancar: 'Enviar arquivos.', excluir: 'Apagar documentos.' } },
   etapas: { texto: 'Fundação, alvenaria, telhado e as demais etapas.', acoes: { ver: 'Ver o cronograma.', lancar: 'Criar e mudar etapas.', aprovar: 'Definir quanto cada etapa vale na obra.', excluir: 'Apagar etapas.' } },

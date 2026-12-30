@@ -19,7 +19,7 @@ import { aprovarOrcamentos, enviarParaAprovacao, salvarOrcamento } from '@/domai
 import { registrarRecebimento } from '@/domain/recebimentos'
 import type { Resultado } from '@/domain/operacoes'
 import type { BaseDados, ChaveEtapaVenda, Pessoa, Relogio } from '@/domain/tipos'
-import { iniciarVenda, proximaEtapa, registrarEtapa, reservarUnidade, situacaoDaVenda, vendaAtiva } from '@/domain/vendas'
+import { iniciarVenda, proximaEtapa, registrarEtapa, reservarUnidade, salvarLaudo, salvarMatricula, situacaoDaVenda, vendaAtiva } from '@/domain/vendas'
 import { etapasAtivas } from '@/domain/empresas'
 
 let n = 0
@@ -76,12 +76,14 @@ describe('caminho inteiro: da obra à venda e ao encerramento', () => {
     const categoria = passo('categoria', salvarCategoria(base, admin, { grupoId: grupo, nome: 'Água' }, relogio.novoId))
     passo('despesa', salvarDespesa(base, admin, obra, null, { categoriaId: categoria, descricao: 'Conta de água', valor: 150, data: HOJE, recebedor: 'Saneago', etapaId: fundacao, observacao: '' }, relogio))
 
-    passo('diário', salvarDiario(base, admin, obra, { data: HOJE, climaManha: 'SOL', climaTarde: 'SOL', equipe: [{ funcao: 'Pedreiro', quantidade: '2' }], etapaIds: [fundacao], atividades: 'Concretagem da fundação', ocorrencias: '', fotos: [{ id: 'f1', uri: 'file:///foto.jpg', conteudoBase64: 'AAAA', mime: 'image/jpeg', nome: 'foto.jpg', tamanho: 3, legenda: '' } as never] }, HOJE, relogio))
+    passo('diário', salvarDiario(base, admin, obra, { data: HOJE, climaManha: 'SOL', climaTarde: 'SOL', equipe: [{ funcao: 'Pedreiro', quantidade: '2' }], etapaIds: [fundacao], atividades: 'Concretagem da fundação', ocorrencias: '', fotos: [{ id: 'f1', uri: 'file:///foto.jpg', conteudoBase64: 'AAAA', mime: 'image/jpeg', nomeArquivo: 'foto.jpg', tamanho: 3, legenda: '' } as never] }, HOJE, relogio))
     const semana = semanasAbertas(base, obra, HOJE)[0]!
     passo('avanço', salvarAvanco(base, admin, obra, { semana, percentuais: { [fundacao]: 100, [alvenaria]: 100 }, observacao: '', justificativa: '' }, HOJE, relogio))
 
     passo('reserva', reservarUnidade(base, admin, u1, { corretorId: 'corr', interessado: 'Cliente Modelo', observacao: '' }, relogio))
     const venda = passo('iniciar venda', iniciarVenda(base, admin, u1, { corretorId: 'corr', interessado: 'Cliente Modelo', observacao: '' }, relogio))
+    passo('laudo', salvarLaudo(base, admin, u1, { vistoriaSolicitadaEm: '', guiaPagaEm: '', vistoriaEm: '', acompanhouNome: '', laudoEm: '01/12/2026', observacao: '', anexosNovos: [] } as never, relogio))
+    passo('matrícula', salvarMatricula(base, admin, u1, { numero: '123', cartorio: 'Cartório 1', anexosNovos: [] }, relogio))
     let chave: ChaveEtapaVenda | null
     while ((chave = proximaEtapa(base.vendasUnidade.find((item) => item.id === venda)!, etapasAtivas(base)))) {
       passo(`venda: ${chave}`, registrarEtapa(base, admin, venda, {

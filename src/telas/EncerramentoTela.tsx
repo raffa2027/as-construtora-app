@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { formatarDataIso } from '@/domain/datas'
-import { concluirObra, etapasPendentes, reabrirObra, textoSubetapasPendentes } from '@/domain/encerramento'
+import { avisoDeCnpjAberto, concluirObra, etapasPendentes, finalizarEmpreendimento, pendenciasParaFinalizar, podeFinalizarEmpreendimento, reabrirEmpreendimento, reabrirObra, textoSubetapasPendentes } from '@/domain/encerramento'
 import { etapasDaObra } from '@/domain/etapas'
 import { podeEncerrarObra } from '@/domain/permissoes'
 import { hojeLocal } from '@/telas/hoje'
@@ -12,7 +12,7 @@ import { Linha, Lista } from '@/ui/lista'
 import { Text } from '@/ui/texto'
 import { tema } from '@/ui/tema'
 
-type Modo = 'fechado' | 'pendencias' | 'confirmar' | 'reabrir'
+type Modo = 'fechado' | 'pendencias' | 'confirmar' | 'reabrir' | 'pendencias-finais' | 'finalizar' | 'reabrir-final'
 
 /** Concluir e reabrir a obra. Só conclui com todas as etapas em 100%; se faltar alguma, mostra qual. */
 export function EncerramentoDaObra({ obraId }: { obraId: string }) {
@@ -23,10 +23,13 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
   const { base, usuario, perfil } = formulario
   if (!base || !usuario || !perfil) return null
   const obra = base.obras.find((item) => item.id === obraId)
-  if (!obra || !podeEncerrarObra(usuario, perfil, base, obraId, 'obra_concluida')) return null
+  if (!obra) return null
+  const concluir = podeEncerrarObra(usuario, perfil, base, obraId, 'obra_concluida')
+  const finaliza = podeFinalizarEmpreendimento(base, usuario.id, obraId)
   const hoje = hojeLocal()
   const concluida = obra.status === 'OBRA CONCLUÍDA'
-  if (!concluida && obra.status === 'EMPREENDIMENTO FINALIZADO') return null
+  const finalizado = obra.status === 'EMPREENDIMENTO FINALIZADO'
+  if (finalizado ? !finaliza : concluida ? !concluir && !finaliza : !concluir) return null
 
   function fechar() {
     formulario.setErro(null)
@@ -40,7 +43,34 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
     setModo(semEtapas || etapasPendentes(base!, obraId).length ? 'pendencias' : 'confirmar')
   }
 
+  const cnpj = avisoDeCnpjAberto(base, obraId)
+
+  if (finalizado) {
+    return (
+      <View style={{ gap: 8 }}>
+        {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
+        {cnpj ? <Faixa tom="alerta" texto={cnpj} /> : null}
+        {modo === 'reabrir-final' ? (
+          <View style={{ gap: 8 }}>
+            <Campo rotulo="Motivo da reabertura" valor={motivo} onChange={setMotivo} multilinha erro={formulario.erros.motivo} testID="motivo-reabrir" />
+            <Botao
+              rotulo="Confirmar reabertura"
+              variante="perigo"
+              desabilitado={formulario.salvando}
+              testID="confirmar-reabrir-empreendimento"
+              onPress={() => void formulario.executar(reabrirEmpreendimento(base, usuario.id, obraId, motivo, hoje), 'ficar').then(() => setModo('fechado'))}
+            />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
+          </View>
+        ) : (
+          <Botao pequeno rotulo="Reabrir empreendimento" variante="secundario" testID="reabrir-empreendimento" onPress={() => setModo('reabrir-final')} />
+        )}
+      </View>
+    )
+  }
+
   if (concluida) {
+    const faltas = pendenciasParaFinalizar(base, obraId, hoje)
     return (
       <View style={{ gap: 8 }}>
         {formulario.erro ? <Faixa tom="erro" texto={formulario.erro} /> : null}
@@ -56,8 +86,27 @@ export function EncerramentoDaObra({ obraId }: { obraId: string }) {
             />
             <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
           </View>
+        ) : modo === 'pendencias-finais' ? (
+          <View style={{ gap: 8 }}>
+            <Faixa tom="erro" texto={`O empreendimento ainda não pode ser finalizado. ${faltas.join(' ')}`} />
+            <Botao rotulo="Fechar" variante="fantasma" onPress={fechar} />
+          </View>
+        ) : modo === 'finalizar' ? (
+          <View style={{ gap: 8 }}>
+            <Faixa tom="alerta" texto={`${cnpj ? `${cnpj} ` : ''}Finalizar o empreendimento ${obra.nome}? Não entram mais vendas, pedidos nem etapas; o pós-obra continua.`} />
+            <Botao
+              rotulo="Confirmar: finalizar empreendimento"
+              desabilitado={formulario.salvando}
+              testID="confirmar-finalizar"
+              onPress={() => void formulario.executar(finalizarEmpreendimento(base, usuario.id, obraId, hoje), 'ficar').then(() => setModo('fechado'))}
+            />
+            <Botao rotulo="Cancelar" variante="fantasma" onPress={fechar} />
+          </View>
         ) : (
-          <Botao pequeno rotulo="Reabrir obra" variante="secundario" testID="reabrir-obra" onPress={() => setModo('reabrir')} />
+          <>
+            {finaliza ? <Botao pequeno rotulo="Finalizar empreendimento" testID="finalizar-empreendimento" onPress={() => { formulario.setErro(null); setModo(faltas.length ? 'pendencias-finais' : 'finalizar') }} /> : null}
+            {concluir ? <Botao pequeno rotulo="Reabrir obra" variante="secundario" testID="reabrir-obra" onPress={() => setModo('reabrir')} /> : null}
+          </>
         )}
       </View>
     )

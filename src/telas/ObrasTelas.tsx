@@ -1,3 +1,4 @@
+import { obraConcluida } from '@/domain/tipos'
 import { estilosDoTema } from '@/ui/estilosDoTema'
 import { useRouter } from 'expo-router'
 import { apagarAvisoDaObra, guardarAvisoDaObra, lerAvisoDaObra } from '@/telas/avisoDaObra'
@@ -342,8 +343,8 @@ export function DetalheObra({ obraId, abrirEncerramentoDoCnpj }: { obraId: strin
       <View style={ficha.folha}>
         <AvisoDoCadastro obra={obra} temRegime={Boolean(dadosFiscaisDaObra(base, obra.id)?.regime)} />
         <View style={[ficha.bloco, ficha.linha]}><Etiqueta texto={STATUS_DA_OBRA[obra.status].nome} tom={STATUS_DA_OBRA[obra.status].tom} /></View>
-        {obra.status === 'OBRA CONCLUÍDA' ? <View style={{ paddingHorizontal: 14, paddingTop: 10 }}><EncerramentoDaObra obraId={obra.id} /></View> : null}
-        {obra.status === 'OBRA CONCLUÍDA' ? <><SecaoDaFicha titulo="Garantia da construção" /><HabiteSeDaObra obraId={obra.id} /></> : null}
+        {obraConcluida(obra) ? <View style={{ paddingHorizontal: 14, paddingTop: 10 }}><EncerramentoDaObra obraId={obra.id} /></View> : null}
+        {obraConcluida(obra) ? <><SecaoDaFicha titulo="Garantia da construção" /><HabiteSeDaObra obraId={obra.id} /></> : null}
         <SecaoDaFicha titulo="Identificação" />
         {dados.map((item) => <DadoDaFicha key={item.titulo} titulo={item.titulo} valor={item.valor} />)}
         {obra.observacoes ? <View style={ficha.bloco}><Text style={ficha.texto}>{obra.observacoes}</Text></View> : null}
